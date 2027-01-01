@@ -5,7 +5,7 @@ namespace skull.scene
 pub enum Screen { Title, Play, Pause, Won }
 
 @derive(Copy, Eq)
-pub enum WidgetKind { Text, Button, Panel }
+pub enum WidgetKind { Text, Button, Panel, Bar, Radar }
 
 /// A piece of the game's interface. Sizes and offsets are in pixels of a 720 pixel high window.
 pub struct Widget {
@@ -25,4 +25,9 @@ pub struct Widget {
     pub show: Option<Screen> = .Some(Screen.Play)
     /// What a button does: "start", "resume", "restart", "next", "quit" or a map file to load.
     pub action: str = ""
+    /// What a bar shows, "health" or one of the map's values, and what fills it.
+    pub value: str = ""
+    pub max: f32 = 100.0
+    /// How far a radar sees, in world units.
+    pub range: f32 = 30.0
 }

@@ -37,7 +37,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
     }
     kinds.push("group")
     kinds.push("emitter")
-    let known: Vec<str> = ["mode", "background", "camera", "music", "ambient", "next", "panel", "text", "button", "values", "rule", "spawn"]
+    let known: Vec<str> = ["mode", "background", "camera", "music", "ambient", "next", "panel", "text", "button", "bar", "radar", "values", "rule", "spawn"]
     if mode == skull.scene.Mode.Space {
         known.push("sun")
         known.push("sky")

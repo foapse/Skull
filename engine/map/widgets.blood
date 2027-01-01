@@ -3,7 +3,7 @@ namespace skull.map
 // The game's interface: `[[panel]]`, `[[text]]` and `[[button]]`, drawn in that order.
 fn widgets(doc: toml.Value, next: str) -> Vec<skull.scene.Widget> fails { BadLevel } {
     let out: Vec<skull.scene.Widget> = []
-    for name in ["panel", "text", "button"] {
+    for name in ["panel", "text", "button", "bar", "radar"] {
         let list = doc.get_array(name.clone()) ?? []
         for i in 0..list.len() {
             let entry = list[i].clone()
@@ -22,10 +22,17 @@ fn widget(t: toml.Value, name: str, label: str) -> skull.scene.Widget fails { Ba
     let kind = match name {
         "panel" => skull.scene.WidgetKind.Panel
         "text" => skull.scene.WidgetKind.Text
+        "bar" => skull.scene.WidgetKind.Bar
+        "radar" => skull.scene.WidgetKind.Radar
         _ => skull.scene.WidgetKind.Button
     }
     let keys: Vec<str> = ["anchor", "offset", "color", "show"]
-    if kind != skull.scene.WidgetKind.Panel {
+    if kind == skull.scene.WidgetKind.Bar {
+        keys.push("value")
+        keys.push("max")
+    }
+    if kind == skull.scene.WidgetKind.Radar { keys.push("range") }
+    if kind != skull.scene.WidgetKind.Panel && kind != skull.scene.WidgetKind.Radar {
         keys.push("text")
         keys.push("scale")
     }
@@ -38,26 +45,42 @@ fn widget(t: toml.Value, name: str, label: str) -> skull.scene.Widget fails { Ba
         .Panel => skull.scene.Rgb { r: 16, g: 20, b: 32 }
         .Text => skull.scene.Rgb { r: 255, g: 255, b: 255 }
         .Button => skull.scene.Rgb { r: 52, g: 64, b: 96 }
+        .Bar => skull.scene.Rgb { r: 224, g: 74, b: 66 }
+        .Radar => skull.scene.Rgb { r: 16, g: 22, b: 30 }
     }
     let flat = math.Vec3 {}
     let offset = point(t, "offset", flat, label)?
     let size = point(t, "size", flat, label)?
-    let opacity: f32 = if kind == skull.scene.WidgetKind.Panel { 0.8 } else { 1.0 }
+    if t.get("size") is .None {
+        if kind == skull.scene.WidgetKind.Bar { size = math.Vec3.new(220.0, 22.0, 0.0) }
+        if kind == skull.scene.WidgetKind.Radar { size = math.Vec3.new(160.0, 160.0, 0.0) }
+    }
+    let opacity: f32 = match kind {
+        .Panel => 0.8
+        .Radar => 0.65
+        _ => 1.0
+    }
     let out = skull.scene.Widget {
         kind
         text: word(t, "text", label)?
         anchor: anchor(t, label)?
         offset: math.Vec2.new(offset.x, offset.y)
         size: math.Vec2.new(size.x, size.y)
-        scale: within(t, "scale", 3.0, 40.0, label)?
+        // A label has to fit inside its bar.
+        scale: within(t, "scale", if kind == skull.scene.WidgetKind.Bar { 2.0 } else { 3.0 }, 40.0, label)?
         color: color(t, "color", usual, label)?
         opacity: within(t, "opacity", opacity, 1.0, label)?
         show: show(t, label)?
         action: word(t, "action", label)?
+        value: word(t, "value", label)?
+        max: within(t, "max", 100.0, 1000000.0, label)?
+        range: within(t, "range", 30.0, 200.0, label)?
     }
     if kind == skull.scene.WidgetKind.Panel {
         if !(out.size.x > 0.0 && out.size.y > 0.0) { fail BadLevel { why: "$label: size = [width, height] is missing" } }
-    } else if out.text.is_empty() {
+    } else if kind == skull.scene.WidgetKind.Bar {
+        if out.value.is_empty() { fail BadLevel { why: "$label: value = \"health\" or a name from [values] is missing" } }
+    } else if kind != skull.scene.WidgetKind.Radar && out.text.is_empty() {
         fail BadLevel { why: "$label: text is missing" }
     }
     if kind == skull.scene.WidgetKind.Button && !known_action(out.action) {

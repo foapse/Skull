@@ -304,3 +304,13 @@ on = "guards"
 every = 4
 most = 2
 count = 4
+
+[[bar]]
+value = "health"
+anchor = "bottom left"
+offset = [20, -20]
+text = "Health {health}"
+
+[[radar]]
+anchor = "top right"
+offset = [-20, 20]

@@ -9,7 +9,13 @@ fn go(mut s: Session, screen: skull.scene.Screen) {
 }
 
 pub fn values(s: Session) -> skull.ui.Values {
-    if s.game is .Some(game) { return values_of(game, s.seconds) }
+    if s.game is .Some(game) {
+        let out = values_of(game, s.seconds)
+        if s.world is .Some(world) {
+            if listener(s) is .Some((_, right)) { sighted(mut out, s.widgets.view_of(), game, world, right) }
+        }
+        return out
+    }
     skull.ui.Values { seconds: s.seconds }
 }
 
@@ -20,8 +26,35 @@ pub fn values_of(game: skull.rules.Game, seconds: f64) -> skull.ui.Values {
         total: game.total
         falls: game.falls
         health: game.health.to_u64()
+        full_health: game.full_health.to_u64()
         seconds
         named: game.numbers()
+    }
+}
+
+/// Fills in what a radar shows, if there is one, with `right` pointing to the right of the
+/// view.
+pub fn sighted(mut values: skull.ui.Values, widgets: [skull.scene.Widget], game: skull.rules.Game, world: skull.world.World, right: math.Vec3) {
+    let wanted = false
+    for i in 0..widgets.len() {
+        if widgets[i].kind == skull.scene.WidgetKind.Radar { wanted = true }
+    }
+    if !wanted { return }
+    let flat = world.mode == skull.scene.Mode.Flat
+    let ahead = math.Vec3.new(right.z, 0.0, -right.x)
+    let found = game.around(world)
+    for i in 0..found.len() {
+        let (off, what) = found[i]
+        // A level seen from the side shows height where the others show depth.
+        let at = if flat { math.Vec2.new(off.x, off.y) } else { math.Vec2.new(off.dot(right), off.dot(ahead)) }
+        let kind: skull.ui.Blip = match what {
+            0 => .Pickup
+            1 => .Goal
+            2 => .Foe
+            3 => .Friend
+            _ => .Talker
+        }
+        values.blips.push((at, kind))
     }
 }
 

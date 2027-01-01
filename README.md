@@ -582,15 +582,26 @@ offset = [0, 20]
 text = "Start"
 action = "start"
 show = "title"
+
+[[bar]]
+value = "health"
+anchor = "bottom left"
+offset = [20, -20]
+
+[[radar]]
+anchor = "top right"
+offset = [-20, 20]
 ```
 
-`[[text]]`, `[[button]]` and `[[panel]]` build the interface of a game. Sizes are in pixels of a 720 pixel high window and scale with it.
+`[[text]]`, `[[button]]`, `[[panel]]`, `[[bar]]` and `[[radar]]` build the interface of a game. Sizes are in pixels of a 720 pixel high window and scale with it.
 
 | Key | Meaning |
 |---|---|
 | `text` | what it says; `{collected}`, `{total}`, `{falls}`, `{health}` and `{time}` are filled in |
 | `anchor`, `offset` | `center` (if left out), a side such as `top` or a corner such as `bottom right`, and the distance from there |
-| `size` | `[width, height]` of a panel or button; a button without one fits its text |
+| `value`, `max` | what a bar shows, `health` or a name from `[values]`, and how much fills it (100, health fills with the player's own) |
+| `range` | how far a radar sees (30): pickups, the goal, enemies that move, other players and people to talk to, with what lies ahead up |
+| `size` | `[width, height]` of a panel, bar, radar or button; a button without one fits its text |
 | `scale`, `color`, `opacity` | size of the letters (3), color, and how solid a panel or text is |
 | `show` | `play` (if left out), `title`, `pause`, `won` or `always` |
 | `action` | of a button: `start`, `resume`, `restart`, `next`, `quit` or a map file to load |

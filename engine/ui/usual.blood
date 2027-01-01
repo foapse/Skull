@@ -20,7 +20,7 @@ pub fn widgets(own: [skull.scene.Widget], needs: Needs) -> Vec<skull.scene.Widge
     let won = false
     let health = false
     for i in 0..own.len() {
-        if own[i].text.contains("{health}") { health = true }
+        if own[i].text.contains("{health}") || own[i].value == "health" { health = true }
         if own[i].show == .Some(skull.scene.Screen.Pause) { pause = true }
         if own[i].show == .Some(skull.scene.Screen.Won) { won = true }
         out.push(copy(own[i]))
@@ -76,6 +76,9 @@ fn copy(w: skull.scene.Widget) -> skull.scene.Widget {
         opacity: w.opacity
         show: w.show
         action: w.action.clone()
+        value: w.value.clone()
+        max: w.max
+        range: w.range
     }
 }
 
