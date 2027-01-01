@@ -8,6 +8,7 @@ Package {
     test_deps: [
         Dep { name: "skull.scene" }
         Dep { name: "skull.map", caps: [.Fs] }
+        Dep { name: "skull.world" }
     ]
     ffi: .Some { value: Ffi {
         symbols: ["skull_wgpu_*"]

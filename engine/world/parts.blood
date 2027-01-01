@@ -1,0 +1,47 @@
+namespace skull.world
+
+@derive(Copy)
+pub struct Transform {
+    pub position: math.Vec3 = math.Vec3 {}
+    pub rotation: math.Quat = math.Quat.IDENTITY
+}
+
+pub fn Transform.matrix(t: Transform) -> math.Mat4 {
+    math.Mat4.from_rotation_translation(t.rotation, t.position)
+}
+
+pub fn Transform.blend(a: Transform, b: Transform, alpha: f32) -> Transform {
+    Transform { position: a.position.lerp(b.position, alpha), rotation: a.rotation.nlerp(b.rotation, alpha) }
+}
+
+/// Turning and back-and-forth movement, both relative to the parent.
+@derive(Copy)
+pub struct Motion {
+    pub base: math.Vec3
+    pub axis: math.Vec3
+    pub angle: f32 = 0.0
+    pub spin: f32 = 0.0
+    pub travel: math.Vec3 = math.Vec3 {}
+    pub period: f32 = 0.0
+}
+
+pub fn Motion.moves(m: Motion) -> bool { m.spin != 0.0 || m.period > 0.0 }
+
+pub fn Motion.pose(m: Motion, time: f64) -> Transform {
+    let position = m.base
+    if m.period > 0.0 {
+        let round = std.f64.fract(time / m.period.to_f64()).to_f32()
+        position = position.add(m.travel.scale(0.5 - 0.5 * std.f32.cos(round * 6.2831853)))
+    }
+    let turns = (m.angle.to_f64() + m.spin.to_f64() * time) / 360.0
+    let radians = std.f64.fract(turns).to_f32() * 6.2831853
+    Transform { position, rotation: math.Quat.from_axis_angle(m.axis, radians) }
+}
+
+@derive(Copy)
+pub struct Visual {
+    pub shape: skull.scene.Shape
+    pub color: skull.scene.Rgb
+    /// Draw order in 2D, higher is closer.
+    pub layer: f32 = 0.0
+}

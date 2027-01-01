@@ -5,13 +5,14 @@ namespace skull.render
 
 const SHADOW_SIZE: f32 = 2048.0
 
-pub fn frame(level: skull.scene.Level, camera: skull.scene.Camera, time: f32, width: u32, height: u32) -> Frame {
-    let space = level.mode == skull.scene.Mode.Space
+/// Pictures `scene` from `camera`. `alpha` blends between the last two simulation steps.
+pub fn frame(scene: skull.world.World, camera: skull.scene.Camera, alpha: f32, width: u32, height: u32) -> Frame {
+    let space = scene.mode == skull.scene.Mode.Space
     let aspect = width.to_f32() / height.to_f32()
     let eye = if space { camera.at } else { math.Vec3.new(camera.at.x, camera.at.y, 100.0) }
     let target = if space { camera.target } else { math.Vec3.new(camera.at.x, camera.at.y, 0.0) }
 
-    let (center, radius) = skull.scene.bounds(level)
+    let (center, radius) = scene.bounds()
     // Huge grounds would spread the shadow map too thin, so stay around what the camera looks at.
     let reach = eye.sub(target).length()
     if space && radius > reach {
@@ -26,10 +27,10 @@ pub fn frame(level: skull.scene.Level, camera: skull.scene.Camera, time: f32, wi
     } else {
         orthographic(camera.height * aspect, camera.height, 0.1, 1000.0)
     }
-    let bg = level.background
+    let bg = scene.background
 
     Frame {
-        vertices: mesh(level, time)
+        vertices: mesh(scene, alpha)
         camera: multiply(look_at(eye, target), projection)
         light: multiply(
             look_at(center.add(sun.scale(radius * 2.0)), center),

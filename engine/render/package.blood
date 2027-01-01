@@ -4,6 +4,7 @@ Package {
     test_caps: [.Fs]
     deps: [
         Dep { name: "skull.scene" }
+        Dep { name: "skull.world" }
         Dep { name: "math", source: .Blood }
     ]
     test_deps: [Dep { name: "skull.map", caps: [.Fs] }]

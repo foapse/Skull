@@ -1,0 +1,34 @@
+namespace skull.world
+
+/// A handle to one thing in a world. It stops being valid when that thing is despawned.
+@derive(Copy, Eq)
+pub struct Entity { priv index: u32, priv generation: u32 }
+
+pub struct Entities {
+    priv generations: Vec<u32> = []
+    priv free: Vec<u32> = []
+}
+
+pub fn Entities.spawn(mut all: Entities) -> Entity {
+    if !all.free.is_empty() {
+        let index = all.free[all.free.len() - 1]
+        all.free.truncate(all.free.len() - 1)
+        return Entity { index, generation: all.generations[index.to_u64()] }
+    }
+    let index = all.generations.len().to_u32()
+    all.generations.push(0u32)
+    Entity { index, generation: 0u32 }
+}
+
+pub fn Entities.alive(all: Entities, e: Entity) -> bool {
+    e.index.to_u64() < all.generations.len() && all.generations[e.index.to_u64()] == e.generation
+}
+
+pub fn Entities.despawn(mut all: Entities, e: Entity) -> bool {
+    if !all.alive(e) { return false }
+    all.generations[e.index.to_u64()] = e.generation.wrapping_add(1u32)
+    all.free.push(e.index)
+    true
+}
+
+pub fn Entities.count(all: Entities) -> u64 { all.generations.len() - all.free.len() }

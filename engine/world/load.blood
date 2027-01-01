@@ -1,0 +1,30 @@
+namespace skull.world
+
+/// Builds the starting state described by a level. Item order is draw order in 2D.
+pub fn build(level: skull.scene.Level) -> World {
+    let w = World { mode: level.mode, background: level.background }
+    let axis = if level.mode == skull.scene.Mode.Space { math.Vec3.Y } else { math.Vec3.Z }
+    let made: Vec<Entity> = []
+    for i in 0..level.items.len() {
+        let item = level.items[i]
+        let e = w.spawn(Transform { position: item.at })
+        made.push(e)
+        w.animate(e, Motion {
+            base: item.at
+            axis
+            angle: item.rotate
+            spin: item.spin
+            travel: item.travel
+            period: item.period
+        })
+        if item.shape is .Empty {} else {
+            let layer = (i + 1).to_f32() / level.items.len().to_f32()
+            w.visuals.set(e, Visual { shape: item.shape, color: item.color, layer })
+        }
+        if !item.name.is_empty() { let _ = w.name(e, item.name) }
+    }
+    for i in 0..level.items.len() {
+        if level.items[i].parent is .Some(p) { let _ = w.attach(made[i], made[p]) }
+    }
+    w
+}

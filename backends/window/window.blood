@@ -72,6 +72,7 @@ pub fn open(path: str, panel: bool) -> u8 needs { ui.WindowHost, std.sys.Fs, std
     let screen = Screen { session: skull.session.open(path), panel }
     let size = (0u32, 0u32)
     let clock = std.time.Timer.start()
+    let last = 0u64
 
     while r.next(mut screen,
         { _, sh => sh.window(ui.app.MAIN, "Skull", 1280.0, 720.0) },
@@ -86,6 +87,9 @@ pub fn open(path: str, panel: bool) -> u8 needs { ui.WindowHost, std.sys.Fs, std
             .Loaded { ms, .. } => say("loaded $path in $ms ms")
             .Failed { why } => say("error: $why")
         }
+        let now = clock.elapsed_ms()
+        skull.session.advance(mut screen.session, (now - last).to_f64() / 1000.0)
+        last = now
         let moving = skull.session.animated(screen.session)
         r.set_idle_wait_ms(if moving { 8u64 } else { 30u64 })
 
@@ -97,13 +101,9 @@ pub fn open(path: str, panel: bool) -> u8 needs { ui.WindowHost, std.sys.Fs, std
         screen.h = info.h
         screen.session.view_height = info.h
 
-        let seconds = (clock.elapsed_ms().to_f64() / 1000.0).to_f32()
-        if skull.session.frame(screen.session, seconds, size.0, size.1) is .Some(shot) {
+        if skull.session.frame(screen.session, size.0, size.1) is .Some(shot) {
             let timer = std.time.Timer.start()
-            let objects = match screen.session.level {
-                .Some(level) => level.items.len()
-                .None => 0
-            }
+            let objects = skull.session.objects(screen.session)
             try {
                 let pixels = skull.render.pixels(shot)?
                 let _ = r.with_window(ui.app.MAIN) { sh =>

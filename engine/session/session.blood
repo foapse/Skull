@@ -3,7 +3,9 @@ namespace skull.session
 /// A running level without any window: reloading, camera input and pictures.
 pub struct Session {
     pub path: str
-    pub level: Option<skull.scene.Level> = .None
+    pub world: Option<skull.world.World> = .None
+    camera: Option<skull.scene.Camera> = .None
+    ticker: skull.world.Ticker = skull.world.Ticker.new()
     pub rig: skull.render.Rig = skull.render.Rig {}
     pub error: str = ""
     pub view_height: f32 = 720.0
@@ -43,7 +45,11 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock } {
     try {
         let next = skull.map.load(s.path)?
         let objects = next.items.len()
-        s.level = .Some(move next)
+        let built = skull.world.build(next)
+        // Keep the clock, so that saving a map does not restart every movement.
+        if s.world is .Some(old) { built.seek(old.tick()) }
+        s.camera = .Some(next.camera)
+        s.world = .Some(move built)
         s.error = ""
         .Loaded { objects, ms: timer.elapsed_ms() }
     } catch {
@@ -67,9 +73,11 @@ pub fn input(mut s: Session, msg: Input) {
         }
         .Point { x, y } => {
             if s.grabbed {
-                if s.level is .Some(level) {
-                    s.rig.drag(level.mode, level.camera.height, x - s.x, y - s.y, s.view_height)
-                    s.dirty = true
+                if s.world is .Some(world) {
+                    if s.camera is .Some(camera) {
+                        s.rig.drag(world.mode, camera.height, x - s.x, y - s.y, s.view_height)
+                        s.dirty = true
+                    }
                 }
                 s.x = x
                 s.y = y
@@ -84,9 +92,16 @@ pub fn input(mut s: Session, msg: Input) {
 }
 
 pub fn animated(s: Session) -> bool {
-    match s.level {
-        .Some(level) => skull.scene.animated(level)
+    match s.world {
+        .Some(world) => world.animated()
         .None => false
+    }
+}
+
+pub fn objects(s: Session) -> u64 {
+    match s.world {
+        .Some(world) => world.count()
+        .None => 0
     }
 }
 
@@ -97,11 +112,22 @@ pub fn take_dirty(mut s: Session) -> bool {
     dirty
 }
 
-pub fn frame(s: Session, time: f32, width: u32, height: u32) -> Option<skull.render.Frame> {
-    match s.level {
-        .Some(level) => {
-            let camera = skull.render.aim(level.camera, level.mode, s.rig)
-            .Some(skull.render.frame(level, camera, time, width, height))
+/// Runs as many fixed steps as the elapsed time asks for.
+pub fn advance(mut s: Session, seconds: f64) {
+    let steps = s.ticker.advance(seconds)
+    if s.world is .Some(_) {
+        let .Some(world) = s.world.take() else { return }
+        for _ in 0..steps { world.step() }
+        s.world = .Some(move world)
+    }
+}
+
+pub fn frame(s: Session, width: u32, height: u32) -> Option<skull.render.Frame> {
+    let .Some(camera) = s.camera else { return .None }
+    match s.world {
+        .Some(world) => {
+            let view = skull.render.aim(camera, world.mode, s.rig)
+            .Some(skull.render.frame(world, view, s.ticker.alpha(), width, height))
         }
         .None => .None
     }

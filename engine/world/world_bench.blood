@@ -1,0 +1,28 @@
+namespace skull.world
+
+// 10,000 entities in chains of four, all of them turning.
+fn crowd() -> World {
+    let w = World {}
+    let parent: Option<Entity> = .None
+    for i in 0..10000u64 {
+        let at = math.Vec3.new((i % 100).to_f32(), 0.0, (i / 100).to_f32())
+        let e = w.spawn(Transform { position: at })
+        w.animate(e, Motion { base: at, axis: math.Vec3.Y, spin: 30.0 })
+        if i % 4 != 0 { if parent is .Some(p) { let _ = w.attach(e, p) } }
+        parent = .Some(e)
+    }
+    w
+}
+
+pub fn bench_step_10k(mut b: std.perf.Bencher) -> u64 {
+    let w = crowd()
+    while b.step() { w.step() }
+    w.tick()
+}
+
+pub fn bench_matrices_10k(mut b: std.perf.Bencher) -> u64 {
+    let w = crowd()
+    let total: u64 = 0
+    while b.step() { total += w.matrices(0.5).len() }
+    total
+}

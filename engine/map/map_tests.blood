@@ -16,3 +16,24 @@ test "reports unknown keys" {
     }
     assert why == "rect #1: unknown key \"sise\""
 }
+
+fn refusal(text: str) -> str {
+    try {
+        let _ = parse(text)?
+        ""
+    } catch {
+        BadLevel { why } => why.clone()
+    }
+}
+
+test "parents may be declared after their children" {
+    let level = parse("[[box]]\nparent = \"arm\"\n[[group]]\nname = \"arm\"\n")?
+    assert level.items[0].parent == .Some(1u64)
+    assert level.items[1].parent == .None
+}
+
+test "reports broken links" {
+    assert refusal("[[box]]\nparent = \"nobody\"\n") == "box #1: there is nothing called \"nobody\" to attach to"
+    assert refusal("[[box]]\nname = \"a\"\n[[box]]\nname = \"a\"\n") == "box #2: the name \"a\" is already used"
+    assert refusal("[[box]]\nname = \"a\"\nparent = \"b\"\n[[box]]\nname = \"b\"\nparent = \"a\"\n") == "box #1: its parents form a loop"
+}

@@ -1,0 +1,51 @@
+namespace skull.world
+
+/// One kind of component, stored densely. Any package can keep its own pool next to a world.
+pub struct Pool<T> {
+    priv slots: Vec<u32> = []
+    priv owners: Vec<Entity> = []
+    priv items: Vec<T> = []
+}
+
+pub fn Pool.len<T>(pool: Pool<T>) -> u64 { pool.items.len() }
+
+pub fn Pool.find<T>(pool: Pool<T>, e: Entity) -> Option<u64> {
+    let slot = e.index.to_u64()
+    if slot >= pool.slots.len() || pool.slots[slot] == 0u32 { return .None }
+    let at = (pool.slots[slot] - 1u32).to_u64()
+    if pool.owners[at] != e { return .None }
+    .Some(at)
+}
+
+pub fn Pool.owner<T>(pool: Pool<T>, at: u64) -> Entity { pool.owners[at] }
+
+pub fn Pool.at<T>(pool: Pool<T>, at: u64) -> view T { pool.items[at] }
+
+pub fn Pool.set<T>(mut pool: Pool<T>, e: Entity, move item: T) {
+    let slot = e.index.to_u64()
+    if pool.slots.len() <= slot {
+        pool.slots.reserve(slot + 1 - pool.slots.len())
+        while pool.slots.len() <= slot { pool.slots.push(0u32) }
+    }
+    if pool.slots[slot] != 0u32 {
+        let at = (pool.slots[slot] - 1u32).to_u64()
+        pool.owners[at] = e
+        pool.items[at] = item
+        return
+    }
+    pool.owners.push(e)
+    pool.items.push(item)
+    pool.slots[slot] = pool.items.len().to_u32()
+}
+
+pub fn Pool.remove<T>(mut pool: Pool<T>, e: Entity) -> bool {
+    let .Some(at) = pool.find(e) else { return false }
+    let last = pool.owners[pool.owners.len() - 1]
+    try {
+        let _ = pool.owners.swap_remove(at)?
+        let _ = pool.items.swap_remove(at)?
+    } catch { std.NotFound => return false }
+    if last != e { pool.slots[last.index.to_u64()] = at.to_u32() + 1u32 }
+    pool.slots[e.index.to_u64()] = 0u32
+    true
+}

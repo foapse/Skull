@@ -21,6 +21,7 @@ pub fn parse(text: str) -> skull.scene.Level fails { BadLevel } {
         kinds.push("rect")
         kinds.push("circle")
     }
+    kinds.push("group")
     let known: Vec<str> = ["mode", "background", "camera"]
     for i in 0..kinds.len() { known.push(kinds[i].clone()) }
     only(doc, known.view_of(), "the map")?
@@ -32,15 +33,54 @@ pub fn parse(text: str) -> skull.scene.Level fails { BadLevel } {
         items: []
     }
 
+    let parents: Vec<str> = []
+    let labels: Vec<str> = []
+    let named: Map<str, u64> = Map.new()
     for k in 0..kinds.len() {
         let name = kinds[k].clone()
         let list = doc.get_array(name) ?? []
         for i in 0..list.len() {
             let entry = list[i].clone()
-            level.items.push(item(entry, name, "$name #${i + 1}", mode)?)
+            let label = "$name #${i + 1}"
+            let next = item(entry, name, label, mode)?
+            if !next.name.is_empty() {
+                if named.get_view_str(next.name) is .Some(_) {
+                    let taken = next.name.clone()
+                    fail BadLevel { why: "$label: the name \"$taken\" is already used" }
+                }
+                named.insert(next.name.clone(), level.items.len())
+            }
+            parents.push(word(entry, "parent", label)?)
+            labels.push(label.clone())
+            level.items.push(next)
         }
     }
+    link(mut level, parents.view_of(), labels.view_of(), named)?
     level
+}
+
+fn link(mut level: skull.scene.Level, parents: [str], labels: [str], named: Map<str, u64>) fails { BadLevel } {
+    for i in 0..level.items.len() {
+        if parents[i].is_empty() { continue }
+        let label = labels[i].clone()
+        let wanted = parents[i].clone()
+        let .Some(found) = named.get_view_str(wanted) else {
+            fail BadLevel { why: "$label: there is nothing called \"$wanted\" to attach to" }
+        }
+        let at: u64 = found
+        level.items[i].parent = .Some(at)
+    }
+    for i in 0..level.items.len() {
+        let current = i
+        for _ in 0..level.items.len() {
+            let .Some(next) = level.items[current].parent else { break }
+            current = next
+        }
+        if level.items[current].parent is .Some(_) {
+            let label = labels[i].clone()
+            fail BadLevel { why: "$label: its parents form a loop" }
+        }
+    }
 }
 
 fn camera(doc: toml.Value, mode: skull.scene.Mode) -> skull.scene.Camera fails { BadLevel } {
@@ -71,12 +111,18 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     let zero = math.Vec3 {}
     let one = math.Vec3.new(1.0, 1.0, 1.0)
     let sized = kind == "box" || kind == "rect"
-    let keys: Vec<str> = ["at", "color", "rotate", "spin", "move", "period"]
-    if sized { keys.push("size") } else { keys.push("radius") }
+    let group = kind == "group"
+    let keys: Vec<str> = ["name", "parent", "at", "rotate", "spin", "move", "period"]
+    if !group {
+        keys.push("color")
+        if sized { keys.push("size") } else { keys.push("radius") }
+    }
     if kind == "cylinder" { keys.push("height") }
     only(t, keys.view_of(), label)?
 
-    let shape = if sized {
+    let shape = if group {
+        skull.scene.Shape.Empty
+    } else if sized {
         let size = if space { vector(t, "size", one, label)? } else { point(t, "size", one, label)? }
         skull.scene.Shape.Box { size }
     } else if kind == "cylinder" {
@@ -85,7 +131,8 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         skull.scene.Shape.Ball { radius: scalar(t, "radius", 0.5, label)? }
     }
     let travel = if space { vector(t, "move", zero, label)? } else { point(t, "move", zero, label)? }
-    let item = skull.scene.Item {
+    skull.scene.Item {
+        name: word(t, "name", label)?
         shape
         at: if space { vector(t, "at", zero, label)? } else { point(t, "at", zero, label)? }
         color: color(t, "color", skull.scene.Rgb { r: 220, g: 220, b: 220 }, label)?
@@ -94,7 +141,13 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         travel
         period: scalar(t, "period", if t.get("move") is .None { 0.0 } else { 4.0 }, label)?
     }
-    item
+}
+
+fn word(t: toml.Value, key: str, label: str) -> str fails { BadLevel } {
+    if t.get(key) is .None { return "" }
+    let text = t.get_str(key) ?? ""
+    if text.is_empty() { fail BadLevel { why: "$label: $key must be a non-empty text" } }
+    text
 }
 
 fn only(t: toml.Value, keys: [str], label: str) fails { BadLevel } {

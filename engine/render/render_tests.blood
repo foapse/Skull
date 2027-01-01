@@ -2,7 +2,7 @@ namespace skull.render
 
 test "the camera target lands in the middle of the screen" {
     let level = skull.map.parse("[camera]\nposition = [3, 4, 5]\ntarget = [1, 2, -1]\n")?
-    let m = frame(level, level.camera, 0.0, 320u32, 200u32).camera
+    let m = frame(skull.world.build(level), level.camera, 1.0, 320u32, 200u32).camera
     let t = level.camera.target
     let x = t.x * m[0] + t.y * m[4] + t.z * m[8] + m[12]
     let y = t.x * m[1] + t.y * m[5] + t.z * m[9] + m[13]
@@ -13,11 +13,18 @@ test "the camera target lands in the middle of the screen" {
 }
 
 test "moving things move" {
-    let level = skull.map.parse("[[box]]\nmove = [4, 0, 0]\nperiod = 2\n")?
-    assert skull.scene.animated(level)
-    let start = mesh(level, 0.0)
-    let half = mesh(level, 1.0)
+    let scene = skull.world.build(skull.map.parse("[[box]]\nmove = [4, 0, 0]\nperiod = 2\n")?)
+    assert scene.animated()
+    let start = mesh(scene, 1.0)
+    scene.seek(60u64)
+    let half = mesh(scene, 1.0)
     assert half[0] - start[0] > 3.9
+}
+
+test "groups are not drawn" {
+    let scene = skull.world.build(skull.map.parse("[[group]]\nname = \"a\"\n")?)
+    assert scene.count() == 1
+    assert mesh(scene, 1.0).is_empty()
 }
 
 test "dragging orbits without changing the distance" {
@@ -33,7 +40,7 @@ test "dragging orbits without changing the distance" {
 test "the blank renderer fills the background" {
     provide { Renderer.Blank } {
         let level = skull.map.parse("background = \"#102030\"\n")?
-        let out = pixels(frame(level, level.camera, 0.0, 4u32, 2u32))?
+        let out = pixels(frame(skull.world.build(level), level.camera, 1.0, 4u32, 2u32))?
         assert out.len() == 32
         assert out[28] == 16u8 && out[29] == 32u8 && out[30] == 48u8
     }

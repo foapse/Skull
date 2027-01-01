@@ -1,0 +1,90 @@
+namespace skull.world
+
+fn near(a: math.Vec3, b: math.Vec3) -> bool { a.distance(b) < 0.001 }
+
+fn spot(w: World, e: Entity, alpha: f32) -> math.Vec3 {
+    let all = w.matrices(alpha)
+    match all.find(e) {
+        .Some(i) => all.at(i).transform_point3(math.Vec3 {})
+        .None => math.Vec3.splat(-1.0)
+    }
+}
+
+test "a handle dies with its entity, even when the slot is reused" {
+    let w = World {}
+    let first = w.spawn(Transform {})
+    w.despawn(first)
+    let second = w.spawn(Transform {})
+    assert !w.alive(first)
+    assert w.alive(second)
+    assert first != second
+    assert w.count() == 1
+}
+
+test "pools keep working after removals" {
+    let w = World {}
+    let pool = Pool<u64> {}
+    let a = w.spawn(Transform {})
+    let b = w.spawn(Transform {})
+    let c = w.spawn(Transform {})
+    pool.set(a, 1u64)
+    pool.set(b, 2u64)
+    pool.set(c, 3u64)
+    assert pool.remove(a)
+    assert !pool.remove(a)
+    assert pool.len() == 2
+    assert pool.find(c) is .Some(i) && pool.at(i) == 3u64
+    assert pool.find(b) is .Some(j) && pool.at(j) == 2u64
+}
+
+test "children move with their parent" {
+    let w = World {}
+    let arm = w.spawn(Transform { position: math.Vec3.new(0.0, 1.0, 0.0) })
+    let hand = w.spawn(Transform { position: math.Vec3.new(2.0, 0.0, 0.0) })
+    assert w.attach(hand, arm)
+    assert near(spot(w, hand, 1.0), math.Vec3.new(2.0, 1.0, 0.0))
+    w.animate(arm, Motion { base: math.Vec3.new(0.0, 1.0, 0.0), axis: math.Vec3.Y, spin: 90.0 })
+    for _ in 0..60 { w.step() }
+    assert near(spot(w, hand, 1.0), math.Vec3.new(0.0, 1.0, -2.0))
+}
+
+test "loops are refused and despawning takes the children along" {
+    let w = World {}
+    let a = w.spawn(Transform {})
+    let b = w.spawn(Transform {})
+    let c = w.spawn(Transform {})
+    assert w.attach(b, a)
+    assert w.attach(c, b)
+    assert !w.attach(a, c)
+    assert !w.attach(a, a)
+    w.despawn(b)
+    assert w.alive(a) && !w.alive(b) && !w.alive(c)
+}
+
+test "frames between two steps are blended" {
+    let w = World {}
+    let e = w.spawn(Transform {})
+    w.step()
+    w.place(e, Transform { position: math.Vec3.new(4.0, 0.0, 0.0) })
+    assert near(spot(w, e, 0.25), math.Vec3.new(1.0, 0.0, 0.0))
+}
+
+test "the ticker gives whole steps and drops a long stall" {
+    let t = Ticker {}
+    assert t.advance(STEP * 2.5) == 2u32
+    assert t.alpha() > 0.49 && t.alpha() < 0.51
+    assert t.advance(STEP * 0.6) == 1u32
+    assert t.advance(10.0) == 8u32
+    assert t.advance(0.0) == 0u32
+}
+
+test "seeking equals stepping" {
+    let level = skull.map.parse("[[box]]\nname = \"b\"\nmove = [4, 0, 0]\nspin = 40\n")?
+    let stepped = build(level)
+    for _ in 0..90 { stepped.step() }
+    let jumped = build(level)
+    jumped.seek(90u64)
+    let .Some(a) = stepped.find("b") else { assert false; return }
+    let .Some(b) = jumped.find("b") else { assert false; return }
+    assert near(spot(stepped, a, 1.0), spot(jumped, b, 1.0))
+}

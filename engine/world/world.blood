@@ -1,0 +1,207 @@
+namespace skull.world
+
+struct Node {
+    parent: Option<Entity>
+    local: Transform
+    previous: Transform
+}
+
+/// The running state of a level.
+pub struct World {
+    pub mode: skull.scene.Mode = skull.scene.Mode.Space
+    pub background: skull.scene.Rgb = skull.scene.Rgb { r: 27, g: 29, b: 35 }
+    pub visuals: Pool<Visual> = Pool<Visual> {}
+    priv entities: Entities = Entities {}
+    priv nodes: Pool<Node> = Pool<Node> {}
+    priv motions: Pool<Motion> = Pool<Motion> {}
+    priv names: Map<str, Entity> = Map.new()
+    priv tick: u64 = 0
+}
+
+pub fn World.spawn(mut w: World, local: Transform) -> Entity {
+    let e = w.entities.spawn()
+    w.nodes.set(e, Node { parent: .None, local, previous: local })
+    e
+}
+
+pub fn World.alive(w: World, e: Entity) -> bool { w.entities.alive(e) }
+
+pub fn World.count(w: World) -> u64 { w.entities.count() }
+
+pub fn World.tick(w: World) -> u64 { w.tick }
+
+pub fn World.time(w: World) -> f64 { w.tick.to_f64() * STEP }
+
+/// Removes the entity and everything attached to it.
+pub fn World.despawn(mut w: World, e: Entity) {
+    if !w.alive(e) { return }
+    let gone: Vec<Entity> = []
+    for i in 0..w.nodes.len() {
+        let other = w.nodes.owner(i)
+        if w.descends(other, e) { gone.push(other) }
+    }
+    for other in gone {
+        let _ = w.nodes.remove(other)
+        let _ = w.visuals.remove(other)
+        let _ = w.motions.remove(other)
+        let _ = w.entities.despawn(other)
+    }
+}
+
+/// True if `e` is `ancestor` or hangs somewhere below it.
+pub fn World.descends(w: World, e: Entity, ancestor: Entity) -> bool {
+    let current = e
+    while true {
+        if current == ancestor { return true }
+        let .Some(parent) = w.parent(current) else { break }
+        current = parent
+    }
+    false
+}
+
+pub fn World.parent(w: World, e: Entity) -> Option<Entity> {
+    let .Some(i) = w.nodes.find(e) else { return .None }
+    w.nodes.items[i].parent
+}
+
+/// Refuses dead entities and links that would form a loop.
+pub fn World.attach(mut w: World, child: Entity, parent: Entity) -> bool {
+    if !w.alive(child) || !w.alive(parent) || w.descends(parent, child) { return false }
+    let .Some(i) = w.nodes.find(child) else { return false }
+    w.nodes.items[i].parent = .Some(parent)
+    true
+}
+
+pub fn World.detach(mut w: World, child: Entity) {
+    if w.nodes.find(child) is .Some(i) { w.nodes.items[i].parent = .None }
+}
+
+pub fn World.transform(w: World, e: Entity) -> Option<Transform> {
+    let .Some(i) = w.nodes.find(e) else { return .None }
+    .Some(w.nodes.items[i].local)
+}
+
+/// Places the entity relative to its parent. Blends from the old place during the next frame.
+pub fn World.place(mut w: World, e: Entity, local: Transform) {
+    if w.nodes.find(e) is .Some(i) { w.nodes.items[i].local = local }
+}
+
+pub fn World.animate(mut w: World, e: Entity, motion: Motion) {
+    if !w.alive(e) { return }
+    w.motions.set(e, motion)
+    let pose = motion.pose(w.time())
+    if w.nodes.find(e) is .Some(i) {
+        w.nodes.items[i].local = pose
+        w.nodes.items[i].previous = pose
+    }
+}
+
+pub fn World.animated(w: World) -> bool {
+    for i in 0..w.motions.len() {
+        if w.motions.items[i].moves() { return true }
+    }
+    false
+}
+
+/// False if another living entity already has this name.
+pub fn World.name(mut w: World, e: Entity, name: str) -> bool {
+    if w.find(name) is .Some(other) { return other == e }
+    if !w.alive(e) { return false }
+    w.names.insert(name.clone(), e)
+    true
+}
+
+pub fn World.find(w: World, name: str) -> Option<Entity> {
+    let .Some(found) = w.names.get_view_str(name) else { return .None }
+    let e: Entity = found
+    if w.alive(e) { .Some(e) } else { .None }
+}
+
+/// Advances the world by one fixed step.
+pub fn World.step(mut w: World) {
+    for i in 0..w.nodes.len() { w.nodes.items[i].previous = w.nodes.items[i].local }
+    w.tick += 1
+    w.apply_motions()
+}
+
+/// Jumps to a point in time. Only movement that is a function of time can do this.
+pub fn World.seek(mut w: World, tick: u64) {
+    w.tick = tick
+    w.apply_motions()
+    for i in 0..w.nodes.len() { w.nodes.items[i].previous = w.nodes.items[i].local }
+}
+
+fn World.apply_motions(mut w: World) {
+    let time = w.time()
+    for i in 0..w.motions.len() {
+        if !w.motions.items[i].moves() { continue }
+        if w.nodes.find(w.motions.owner(i)) is .Some(n) { w.nodes.items[n].local = w.motions.items[i].pose(time) }
+    }
+}
+
+/// World matrix of every entity, `alpha` of the way from the previous step to the current one.
+pub fn World.matrices(w: World, alpha: f32) -> Pool<math.Mat4> {
+    let out = Pool<math.Mat4> {}
+    let chain: Vec<u64> = []
+    for i in 0..w.nodes.len() {
+        chain.clear()
+        let current = w.nodes.owner(i)
+        let above = math.Mat4.IDENTITY
+        while true {
+            if out.find(current) is .Some(done) {
+                above = out.items[done]
+                break
+            }
+            let .Some(n) = w.nodes.find(current) else { break }
+            chain.push(n)
+            let .Some(parent) = w.nodes.items[n].parent else { break }
+            current = parent
+        }
+        for k in 0..chain.len() {
+            let n = chain[chain.len() - 1 - k]
+            let node = w.nodes.items[n]
+            above = above.mul(node.previous.blend(node.local, alpha).matrix())
+            out.set(w.nodes.owner(n), above)
+        }
+    }
+    out
+}
+
+/// Center and radius of everything that can ever be visible. Does not change while things move.
+pub fn World.bounds(w: World) -> (math.Vec3, f32) {
+    if w.visuals.len() == 0 { return (math.Vec3 {}, 1.0) }
+    let lo = math.Vec3.new(1000000.0, 1000000.0, 1000000.0)
+    let hi = math.Vec3.new(-1000000.0, -1000000.0, -1000000.0)
+    for i in 0..w.visuals.len() {
+        let size = match w.visuals.items[i].shape {
+            .Empty => 0.0
+            .Box { size } => size.length() * 0.5
+            .Ball { radius } => radius
+            .Pillar { radius, height } => std.f32.sqrt(radius * radius + height * height * 0.25)
+        }
+        let (anchor, slack) = w.reach(w.visuals.owner(i))
+        let r = size + slack
+        lo = lo.min(anchor.sub(math.Vec3.splat(r)))
+        hi = hi.max(anchor.add(math.Vec3.splat(r)))
+    }
+    (lo.add(hi).scale(0.5), hi.sub(lo).length() * 0.5)
+}
+
+// A fixed point and how far the entity can get from it, since parents may turn their children anywhere.
+fn World.reach(w: World, e: Entity) -> (math.Vec3, f32) {
+    let current = e
+    let slack = 0.0f32
+    while true {
+        let .Some(n) = w.nodes.find(current) else { break }
+        let home = w.nodes.items[n].local.position
+        let travel = 0.0f32
+        if w.motions.find(current) is .Some(m) {
+            home = w.motions.items[m].base
+            travel = w.motions.items[m].travel.length()
+        }
+        let .Some(parent) = w.nodes.items[n].parent else { return (home, slack + travel) }
+        slack += home.length() + travel
+        current = parent
+    }
+    (math.Vec3 {}, slack)
+}

@@ -2,23 +2,24 @@ namespace skull.render
 
 const TAU: f32 = 6.2831853
 
-@derive(Copy)
-struct Pose { at: math.Vec3, sin: f32, cos: f32, upright: bool, color: skull.scene.Rgb }
+struct Pose { world: math.Mat4, flat: bool, layer: f32, color: skull.scene.Rgb }
 
 /// Triangle list with position, normal and color for every vertex.
-pub fn mesh(level: skull.scene.Level, time: f32) -> Vec<f32> {
+pub fn mesh(scene: skull.world.World, alpha: f32) -> Vec<f32> {
     let out: Vec<f32> = []
-    let count = level.items.len()
-    let space = level.mode == skull.scene.Mode.Space
-    for i in 0..count {
-        let it = level.items[i]
-        let pose = pose_of(level.mode, it, time, (i + 1).to_f32() / count.to_f32())
-        match it.shape {
+    let matrices = scene.matrices(alpha)
+    let flat = scene.mode == skull.scene.Mode.Flat
+    for i in 0..scene.visuals.len() {
+        let visual = scene.visuals.at(i)
+        let .Some(m) = matrices.find(scene.visuals.owner(i)) else { continue }
+        let pose = Pose { world: matrices.at(m), flat, layer: visual.layer, color: visual.color }
+        match visual.shape {
+            .Empty => {}
             .Box { size } => {
-                if space { cuboid(pose, size, mut out) } else { rect(pose, size, mut out) }
+                if flat { rect(pose, size, mut out) } else { cuboid(pose, size, mut out) }
             }
             .Ball { radius } => {
-                if space { sphere(pose, radius, mut out) } else { disc(pose, radius, mut out) }
+                if flat { disc(pose, radius, mut out) } else { sphere(pose, radius, mut out) }
             }
             .Pillar { radius, height } => cylinder(pose, radius, height, mut out)
         }
@@ -26,28 +27,10 @@ pub fn mesh(level: skull.scene.Level, time: f32) -> Vec<f32> {
     out
 }
 
-fn pose_of(mode: skull.scene.Mode, it: skull.scene.Item, time: f32, layer: f32) -> Pose {
-    let at = it.at
-    if it.period > 0.0 {
-        let phase = 0.5 - 0.5 * std.f32.cos(time / it.period * TAU)
-        at = at.add(it.travel.scale(phase))
-    }
-    if mode == skull.scene.Mode.Flat { at.z = layer }
-    let angle = (it.rotate + it.spin * time) * (TAU / 360.0)
-    Pose { at, sin: std.f32.sin(angle), cos: std.f32.cos(angle), upright: mode == skull.scene.Mode.Space, color: it.color }
-}
-
-fn turn(pose: Pose, p: math.Vec3) -> math.Vec3 {
-    if pose.upright {
-        math.Vec3.new(p.x * pose.cos + p.z * pose.sin, p.y, p.z * pose.cos - p.x * pose.sin)
-    } else {
-        math.Vec3.new(p.x * pose.cos - p.y * pose.sin, p.x * pose.sin + p.y * pose.cos, p.z)
-    }
-}
-
 fn vertex(pose: Pose, p: math.Vec3, normal: math.Vec3, mut out: Vec<f32>) {
-    let w = turn(pose, p).add(pose.at)
-    let n = turn(pose, normal)
+    let w = pose.world.transform_point3(p)
+    if pose.flat { w.z = pose.layer }
+    let n = pose.world.transform_vector3(normal)
     out.push(w.x)
     out.push(w.y)
     out.push(w.z)

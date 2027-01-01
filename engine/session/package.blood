@@ -3,6 +3,7 @@ Package {
     caps: [.Fs, .Clock]
     deps: [
         Dep { name: "skull.scene" }
+        Dep { name: "skull.world" }
         Dep { name: "skull.map", caps: [.Fs] }
         Dep { name: "skull.render" }
         Dep { name: "math", source: .Blood }
