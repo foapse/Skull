@@ -35,7 +35,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
     }
     kinds.push("group")
     kinds.push("emitter")
-    let known: Vec<str> = ["mode", "background", "camera", "music", "next", "panel", "text", "button"]
+    let known: Vec<str> = ["mode", "background", "camera", "music", "next", "panel", "text", "button", "values", "rule"]
     if mode == skull.scene.Mode.Space { known.push("sun") }
     let shared: Vec<str> = ["include", "prefab", "use"]
     for i in 0..kinds.len() { shared.push(kinds[i].clone()) }
@@ -54,6 +54,8 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         music: word(doc, "music", "the map")?
         items: []
         next: word(doc, "next", "the map")?
+        values: values(doc)?
+        rules: rules(doc)?
     }
     level.widgets = widgets(doc, level.next)?
 
@@ -87,6 +89,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
     }
     link(mut level, parents.view_of(), labels.view_of(), named)?
     signals_connect(level, labels.view_of())?
+    values_known(level, labels.view_of())?
     level
 }
 
@@ -220,7 +223,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     keys.push("on")
     for key in ["slide", "time", "appear", "vanish", "hidden"] { keys.push(key.clone()) }
     if solid || mesh {
-        for key in ["sends", "hold", "toggle", "stomp", "chase", "patrol", "push", "health", "harm", "shoot", "after", "every"] { keys.push(key.clone()) }
+        for key in ["sends", "hold", "toggle", "stomp", "chase", "patrol", "push", "health", "harm", "shoot", "after", "every", "add", "set", "say", "win", "lose"] { keys.push(key.clone()) }
         if !(t.get("chase") is .None && t.get("patrol") is .None && t.get("push") is .None) {
             keys.push("speed")
             keys.push("jump")

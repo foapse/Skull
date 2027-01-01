@@ -1,0 +1,135 @@
+namespace skull.map
+
+// `[values]`, `[[rule]]` and what objects do when they are switched on.
+
+// Numbers every game has. Only health can be changed.
+const BUILT_IN: [str; 5] = ["health", "collected", "defeated", "falls", "seconds"]
+
+fn values(doc: toml.Value) -> Vec<skull.scene.Value> fails { BadLevel } {
+    let out: Vec<skull.scene.Value> = []
+    if doc.get("values") is .None { return out }
+    let .Some(table) = doc.get_table("values") else { fail BadLevel { why: "values must be a table of names and numbers" } }
+    let .Table { entries } = table else { fail BadLevel { why: "values must be a table of names and numbers" } }
+    for i in 0..entries.len() {
+        let name = entries[i].key.clone()
+        for taken in BUILT_IN {
+            if name == taken { fail BadLevel { why: "values: \"$name\" exists already" } }
+        }
+        if name.contains(" ") { fail BadLevel { why: "values: \"$name\" may not contain spaces" } }
+        let value = entries[i].value.clone()
+        let start = amount(value, "values: $name")?
+        out.push(skull.scene.Value { name: name.clone(), start })
+    }
+    out
+}
+
+fn amount(value: toml.Value, label: str) -> i64 fails { BadLevel } {
+    let n = number(value) ?? 0.5
+    if n != std.f32.floor(n) { fail BadLevel { why: "$label must be a whole number" } }
+    n.to_i64()
+}
+
+// `add = { score = 5 }` and `set`, into `out`.
+fn changes(t: toml.Value, key: str, set: bool, label: str, mut out: Vec<skull.scene.Change>) fails { BadLevel } {
+    if t.get(key) is .None { return }
+    let bad = BadLevel { why: "$label: $key must be a table such as { score = 1 }" }
+    let .Some(table) = t.get_table(key) else { fail bad }
+    let .Table { entries } = table else { fail bad }
+    for i in 0..entries.len() {
+        let name = entries[i].key.clone()
+        let value = entries[i].value.clone()
+        let n = amount(value, "$label: $key $name")?
+        out.push(skull.scene.Change { name: name.clone(), amount: n, set })
+    }
+}
+
+fn does(t: toml.Value, label: str) -> skull.scene.Does fails { BadLevel } {
+    let out: Vec<skull.scene.Change> = []
+    changes(t, "set", true, label, mut out)?
+    changes(t, "add", false, label, mut out)?
+    skull.scene.Does {
+        changes: move out
+        say: word(t, "say", label)?
+        win: flag(t, "win", label)?
+        lose: flag(t, "lose", label)?
+    }
+}
+
+fn rules(doc: toml.Value) -> Vec<skull.scene.Rule> fails { BadLevel } {
+    let out: Vec<skull.scene.Rule> = []
+    let list = doc.get_array("rule") ?? []
+    for i in 0..list.len() {
+        let t = list[i].clone()
+        let label = "rule #${i + 1}"
+        only(t, ["when", "sends", "add", "set", "say", "win", "lose"], label)?
+        let rule = skull.scene.Rule { sends: word(t, "sends", label)?, does: does(t, label)? }
+        condition(mut rule, word(t, "when", label)?, label)?
+        if rule.does.nothing() && rule.sends.is_empty() { fail BadLevel { why: "$label does nothing" } }
+        out.push(move rule)
+    }
+    out
+}
+
+// `when = "score >= 10"`, `when = "gate"` for a signal, or `when = "start"`.
+fn condition(mut rule: skull.scene.Rule, when: str, label: str) fails { BadLevel } {
+    let words: Vec<str> = []
+    for word in when.split(" ") {
+        if !word.is_empty() { words.push(word.clone()) }
+    }
+    if words.len() == 1 {
+        if words[0] != "start" { rule.signal = words[0].clone() }
+        return
+    }
+    let bad = BadLevel { why: "$label: when must be a signal, \"start\" or like \"score >= 10\"" }
+    if words.len() != 3 { fail bad }
+    rule.value = words[0].clone()
+    rule.compare = match words[1] {
+        "==" => skull.scene.Compare.Equal
+        "!=" => skull.scene.Compare.Unequal
+        "<" => skull.scene.Compare.Less
+        "<=" => skull.scene.Compare.AtMost
+        ">" => skull.scene.Compare.More
+        ">=" => skull.scene.Compare.AtLeast
+        _ => fail bad
+    }
+    let than = std.num.parse_f64(words[2]) ?? 0.5
+    if than != std.f64.floor(than) { fail bad }
+    rule.than = than.to_i64()
+}
+
+// Every value that is read or changed must be one the map has.
+fn values_known(level: skull.scene.Level, labels: [str]) fails { BadLevel } {
+    for i in 0..level.items.len() {
+        let label = labels[i].clone()
+        changeable(level, level.items[i].logic.does.changes.view_of(), label)?
+        let ammo = level.items[i].logic.ammo.clone()
+        if !ammo.is_empty() && !declared(level, ammo) { fail BadLevel { why: "$label: there is no value \"$ammo\" in [values]" } }
+    }
+    for i in 0..level.rules.len() {
+        let label = "rule #${i + 1}"
+        changeable(level, level.rules[i].does.changes.view_of(), label)?
+        let read = level.rules[i].value.clone()
+        if !read.is_empty() && !declared(level, read) && !built_in(read) { fail BadLevel { why: "$label: there is no value \"$read\" in [values]" } }
+    }
+}
+
+fn changeable(level: skull.scene.Level, changes: [skull.scene.Change], label: str) fails { BadLevel } {
+    for i in 0..changes.len() {
+        let name = changes[i].name.clone()
+        if name != "health" && !declared(level, name) { fail BadLevel { why: "$label: there is no value \"$name\" in [values]" } }
+    }
+}
+
+fn declared(level: skull.scene.Level, name: str) -> bool {
+    for i in 0..level.values.len() {
+        if level.values[i].name == name { return true }
+    }
+    false
+}
+
+fn built_in(name: str) -> bool {
+    for known in BUILT_IN {
+        if name == known { return true }
+    }
+    false
+}

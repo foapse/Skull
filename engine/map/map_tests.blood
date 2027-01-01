@@ -90,3 +90,9 @@ test "a placed prefab is turned into place, and each copy keeps its own signals"
     assert refusal("[[use]]\nprefab = \"tree\"\n") == "use #1: there is no prefab called \"tree\""
     assert refusal("[prefab.a]\n[[prefab.a.use]]\nprefab = \"a\"\n[[use]]\nprefab = \"a\"\n").ends_with("or in a circle")
 }
+
+test "a rule or object may only change values the map has" {
+    assert refusal("[[rule]]\nwhen = \"start\"\nadd = { score = 1 }\n").contains("there is no value \"score\"")
+    assert refusal("[[rule]]\nwhen = \"lives > 1\"\nwin = true\n").contains("there is no value \"lives\"")
+    assert refusal("[values]\nhealth = 1\n").contains("exists already")
+}

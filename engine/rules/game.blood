@@ -47,6 +47,18 @@ pub struct Game {
     gunners: Vec<Gunner> = []
     shots: Vec<Shot> = []
     clocks: Vec<Clock> = []
+    // The value shots take from.
+    ammo: str = ""
+    vars: Vec<Var> = []
+    watches: Vec<Watch> = []
+    deeds: Vec<skull.scene.Does> = []
+    // Signals switched on by rules.
+    raised: Vec<str> = []
+    // Seconds since the player last started.
+    age: f32 = 0.0
+    /// What the map last said, shown while `message_left` is above zero.
+    pub message: str = ""
+    pub message_left: f32 = 0.0
 }
 
 /// A game on `world`, which must just have been built from `level`.
@@ -66,6 +78,7 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
     for i in 0..std.num.min(level.items.len(), world.items.len()) {
         game.wire(level, i, mut world)
     }
+    game.learn(level)
     let movers: Vec<skull.world.Entity> = []
     if game.player is .Some(e) { movers.push(e) }
     for i in 0..game.walkers.len() { movers.push(game.walkers[i].entity) }
@@ -99,6 +112,7 @@ pub fn Game.carry_over(mut g: Game, mut world: skull.world.World, old: Game, old
 pub fn Game.respawn(mut g: Game, mut world: skull.world.World) {
     let .Some(e) = g.player else { return }
     g.walker = skull.physics.Walker.new()
+    g.age = 0.0
     g.send_home(mut world)
     for i in 0..g.crates.len() { g.put_back(mut world, i) }
     g.recover(mut world)
@@ -122,6 +136,7 @@ pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: skull.phys
     if lost { g.add(Event { sound: world.fall, volume: 1.0 }) }
     g.touch(mut world, moved)
     g.fight(mut world, moved, controls)
+    g.judge(mut world)
     let killed = g.health == 0u32
     if killed { burst_of(mut world, "puff", player, 30u32) }
     if killed || lost {
@@ -133,7 +148,7 @@ pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: skull.phys
 
 // Collects, wins, switches and runs into hazards.
 fn Game.touch(mut g: Game, mut world: skull.world.World, moved: skull.physics.Moved) {
-    g.switch(world, moved)
+    g.switch(mut world, moved)
     let .Some(player) = g.player else { return }
     let nearby = g.space.near(world, player, moved.center, moved.half.length() + 1.0)
     for i in 0..nearby.len() {
@@ -150,7 +165,7 @@ fn Game.touch(mut g: Game, mut world: skull.world.World, moved: skull.physics.Mo
             }
         } else if world.alive(other.entity) {
             g.hear(world, other.entity)
-            g.fired(other.entity)
+            g.fired(mut world, other.entity)
             burst_of(mut world, "sparkle", other.entity, 24u32)
             world.despawn(other.entity)
             g.collected += 1
@@ -174,7 +189,7 @@ fn Game.stomp(mut g: Game, mut world: skull.world.World, enemy: skull.world.Enti
 }
 
 fn Game.destroy(mut g: Game, mut world: skull.world.World, e: skull.world.Entity) {
-    g.fired(e)
+    g.fired(mut world, e)
     g.add(Event { sound: world.stomp, volume: 1.0 })
     burst_of(mut world, "puff", e, 26u32)
     world.despawn(e)

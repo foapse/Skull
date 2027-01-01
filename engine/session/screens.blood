@@ -9,14 +9,20 @@ fn go(mut s: Session, screen: skull.scene.Screen) {
 }
 
 pub fn values(s: Session) -> skull.ui.Values {
-    let out = skull.ui.Values { seconds: s.seconds }
-    if s.game is .Some(game) {
-        out.collected = game.collected
-        out.total = game.total
-        out.falls = game.falls
-        out.health = game.health.to_u64()
+    if s.game is .Some(game) { return values_of(game, s.seconds) }
+    skull.ui.Values { seconds: s.seconds }
+}
+
+/// What texts may mention about a game that has been played for `seconds`.
+pub fn values_of(game: skull.rules.Game, seconds: f64) -> skull.ui.Values {
+    skull.ui.Values {
+        collected: game.collected
+        total: game.total
+        falls: game.falls
+        health: game.health.to_u64()
+        seconds
+        named: game.numbers()
     }
-    out
 }
 
 // The widget index of the button that Enter would press.

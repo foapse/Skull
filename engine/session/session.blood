@@ -309,6 +309,9 @@ pub fn frame(s: Session, width: u32, height: u32) -> Option<skull.render.Frame> 
                 skull.text.rect(mut out.overlay, x - 2.0, y - 2.0, 4.0, 4.0, [1.0, 1.0, 1.0, 0.75])
             }
             skull.ui.draw(mut out.overlay, s.widgets.view_of(), s.screen, values(s), focused(s), width, height)
+            if s.game is .Some(game) {
+                if game.message_left > 0.0 && s.screen == skull.scene.Screen.Play { skull.ui.notice(mut out.overlay, game.message, width, height) }
+            }
             .Some(move out)
         }
         .None => .None

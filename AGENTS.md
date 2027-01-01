@@ -29,6 +29,7 @@ Build with `blood build skull.app.main --opt 2 -o skull.exe` from PowerShell or 
 | a way to reuse things across maps | `skull.map` `prefab.blood` and `include.blood` |
 | something the editor should do | `skull.edit`; it changes the map text and never keeps its own state of the level |
 | a new kind of component | a `Pool` in the package that owns the behaviour |
+| a new action maps can take | `skull.scene` `rule.blood`, `skull.map` `rules.blood`, `perform` in `skull.rules` `custom.blood` |
 | a new behaviour in games | `skull.scene` `logic.blood` (the data), `skull.map` `logic.blood` (the key), a list in `skull.rules` that runs each step |
 | another renderer or window | a new package under `backends/`, one line in `app/main.blood` |
 | a new subsystem | a new package under `engine/`, a row in the architecture document |

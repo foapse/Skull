@@ -51,6 +51,7 @@ fn Game.arm(mut g: Game, level: skull.scene.Level, i: u64, e: skull.world.Entity
         g.full_health = std.num.max(health, 1u32)
         g.health = g.full_health
         g.gun = gun
+        g.ammo = level.items[i].logic.ammo.clone()
         return
     }
     if health > 0u32 { g.targets.push(Target { entity: e, full: health, left: health }) }
@@ -140,6 +141,11 @@ fn Game.fire(mut g: Game, mut world: skull.world.World, player: skull.world.Enti
     if way.length() > 0.1 { g.facing = way.normalize_or_zero() }
     let .Some(gun) = g.gun else { return }
     if !controls.fire || g.cooling > 0.0 { return }
+    if !g.ammo.is_empty() {
+        let name = g.ammo.clone()
+        if g.value(name) <= 0 { return }
+        g.change(name, -1, false)
+    }
     let aim = if controls.aim.length() > 0.5 { controls.aim.normalize_or_zero() } else { g.facing }
     let from = moved.center
     if !flat { from.y = from.y + std.num.max(moved.half.y - BELOW_TOP, 0.0) }

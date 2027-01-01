@@ -186,6 +186,37 @@ sends = "guards"
 
 The player shoots with the left mouse button in first and third person, with F or Ctrl, or the right trigger: where the view points, or with the map's own camera the way they last walked. Everything else that can shoot fires at the player when in range and in sight. After being hurt the player cannot be hurt for a second. `maps/arena.toml` puts it together.
 
+## Values and rules
+
+A map keeps numbers of its own and says what happens when something comes about, so a score, ammunition or keys need no code.
+
+```toml
+[values]
+score = 0
+ammo = 30
+
+[[sphere]]
+at = [4, 0.5, 0]
+pickup = true
+add = { ammo = 20 }
+say = "Ammunition"
+
+[[rule]]
+when = "score >= 500"
+sends = "bridge"
+say = "The bridge is down"
+```
+
+| Key | Meaning |
+|---|---|
+| `add`, `set` | change values; `health` can be changed too, up to what the player started with |
+| `say` | shows a line of text for a few seconds |
+| `win`, `lose` | wins the level, or starts the player over |
+| `sends` | switches a signal on |
+| `when` | of a `[[rule]]`: `"start"`, the name of a signal, or a comparison such as `"ammo <= 0"` |
+
+On an object these happen each time it is switched on: touched, taken or destroyed. A `[[rule]]` acts each time its `when` comes true. Comparisons can read the map's values and `health`, `collected`, `defeated`, `falls` and `seconds` since the player last started. Texts show a value as `{score}`. With `shoot = { uses = "ammo" }` every shot takes one and none are left at 0.
+
 ## Prefabs and several files
 
 ```toml

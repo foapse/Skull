@@ -1,0 +1,46 @@
+namespace skull.scene
+
+// What a map adds to the rules: numbers of its own, and what happens when something comes about.
+
+/// A number the map keeps, such as a score or ammunition.
+pub struct Value {
+    pub name: str
+    pub start: i64
+}
+
+pub struct Change {
+    pub name: str
+    pub amount: i64
+    /// Puts the value at `amount` instead of adding it.
+    pub set: bool
+}
+
+/// What happens at one moment.
+pub struct Does {
+    pub changes: Vec<Change> = []
+    /// Shown to the player for a few seconds.
+    pub say: str = ""
+    pub win: bool = false
+    /// The player starts over.
+    pub lose: bool = false
+}
+
+pub fn Does.nothing(d: Does) -> bool {
+    d.changes.is_empty() && d.say.is_empty() && !d.win && !d.lose
+}
+
+@derive(Copy, Eq)
+pub enum Compare { Equal, Unequal, Less, AtMost, More, AtLeast }
+
+/// Does something each time its condition comes true.
+pub struct Rule {
+    /// The signal waited for. Without it and without `value` the rule runs when the level starts.
+    pub signal: str = ""
+    /// The number that is compared with `than`.
+    pub value: str = ""
+    pub compare: Compare = .AtLeast
+    pub than: i64 = 0
+    /// A signal this switches on.
+    pub sends: str = ""
+    pub does: Does
+}

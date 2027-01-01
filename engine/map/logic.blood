@@ -70,7 +70,15 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         gun: gun(t, label)?
         after
         every
+        does: does(t, label)?
+        ammo: ammo(t, label)?
     }
+}
+
+// `shoot = { uses = "ammo" }`.
+fn ammo(t: toml.Value, label: str) -> str fails { BadLevel } {
+    let .Some(g) = t.get_table("shoot") else { return "" }
+    word(g, "uses", "$label: shoot")?
 }
 
 fn whole(t: toml.Value, key: str, fallback: f32, label: str) -> u32 fails { BadLevel } {
@@ -88,7 +96,7 @@ fn gun(t: toml.Value, label: str) -> Option<skull.scene.Gun> fails { BadLevel } 
         return .None
     }
     let inside = "$label: shoot"
-    only(g, ["damage", "speed", "wait", "range", "size", "color"], inside)?
+    only(g, ["damage", "speed", "wait", "range", "size", "color", "uses"], inside)?
     let out = skull.scene.Gun {
         damage: whole(g, "damage", 1.0, inside)?
         speed: within(g, "speed", usual.speed, 500.0, inside)?
@@ -146,6 +154,9 @@ fn walker_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLe
 // Every signal that is waited for must be sent by something.
 fn signals_connect(level: skull.scene.Level, labels: [str]) fails { BadLevel } {
     let sent: Map<str, u64> = Map.new()
+    for i in 0..level.rules.len() {
+        if !level.rules[i].sends.is_empty() { sent.insert(level.rules[i].sends.clone(), i) }
+    }
     for i in 0..level.items.len() {
         if !level.items[i].logic.sends.is_empty() { sent.insert(level.items[i].logic.sends.clone(), i) }
     }
@@ -155,6 +166,12 @@ fn signals_connect(level: skull.scene.Level, labels: [str]) fails { BadLevel } {
         if sent.get_view_str(wanted) is .None {
             let label = labels[i].clone()
             fail BadLevel { why: "$label: nothing sends \"$wanted\"" }
+        }
+    }
+    for i in 0..level.rules.len() {
+        let wanted = level.rules[i].signal.clone()
+        if !wanted.is_empty() && sent.get_view_str(wanted) is .None {
+            fail BadLevel { why: "rule #${i + 1}: nothing sends \"$wanted\"" }
         }
     }
 }

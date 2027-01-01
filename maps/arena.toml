@@ -1,5 +1,6 @@
 # Fighting: click or press F to shoot. Turrets fire at what they can see, sentries run at you and
-# hurt by touch. Destroy all of them to open the gate, then time the blinking beam.
+# hurt by touch. Destroy all of them to open the gate, then time the blinking beam. Ammunition,
+# score and messages are values and rules of this map.
 background = "#1c2236"
 next = "halls.toml"
 
@@ -10,6 +11,45 @@ view = "first"
 from = [0.4, 0.75, 0.5]
 color = "#c8d2ff"
 intensity = 0.8
+
+[values]
+ammo = 30
+score = 0
+
+[[rule]]
+when = "start"
+say = "Destroy every guard"
+
+[[rule]]
+when = "guards"
+say = "The gate opens"
+add = { score = 250 }
+
+[[rule]]
+when = "ammo <= 0"
+say = "Out of ammunition"
+
+[prefab.ammo]
+[[prefab.ammo.box]]
+at = [0, 0.4, 0]
+size = [0.45, 0.3, 0.45]
+color = "#ffc840"
+glow = 1.2
+spin = 70
+pickup = true
+add = { ammo = 20 }
+say = "Ammunition"
+
+[prefab.medkit]
+[[prefab.medkit.box]]
+at = [0, 0.4, 0]
+size = [0.4, 0.4, 0.4]
+color = "#50ff90"
+glow = 1.2
+spin = 70
+pickup = true
+add = { health = 3 }
+say = "Patched up"
 
 [prefab.turret]
 [[prefab.turret.cylinder]]
@@ -27,6 +67,7 @@ color = "#ff5a48"
 glow = 1.4
 health = 3
 sends = "guards"
+add = { score = 100 }
 shoot = { wait = 1.4, speed = 13, range = 17, color = "#ff4a3a", size = 0.22 }
 
 [prefab.sentry]
@@ -42,6 +83,7 @@ health = 2
 chase = 9
 speed = 3.2
 sends = "guards"
+add = { score = 50 }
 
 [prefab.pillar]
 [[prefab.pillar.box]]
@@ -156,7 +198,27 @@ size = [0.7, 1.7, 0.7]
 jump = 1.2
 speed = 5
 health = 6
-shoot = { wait = 0.22, speed = 30, range = 40 }
+shoot = { wait = 0.22, speed = 30, range = 40, uses = "ammo" }
+
+[[use]]
+prefab = "ammo"
+at = [-11, 0, 12]
+
+[[use]]
+prefab = "ammo"
+at = [11, 0, 0]
+
+[[use]]
+prefab = "ammo"
+at = [-6, 0, -8]
+
+[[use]]
+prefab = "medkit"
+at = [11, 0, 12]
+
+[[use]]
+prefab = "medkit"
+at = [-11, 0, -2]
 
 [[use]]
 prefab = "pillar"
@@ -195,8 +257,15 @@ prefab = "sentry"
 at = [3, 0, -7]
 
 [[text]]
-text = "Click or F to shoot"
+text = "Score {score}"
 anchor = "top"
 offset = [0, 18]
-scale = 2
+scale = 3
 color = "#c8d0ff"
+
+[[text]]
+text = "Ammo {ammo}"
+anchor = "bottom right"
+offset = [-24, -24]
+scale = 3
+color = "#ffd860"

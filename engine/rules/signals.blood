@@ -13,6 +13,8 @@ struct Sender {
     consumed: bool
     on: bool = false
     touched: bool = false
+    // What happens when it switches on.
+    deed: Option<u64> = .None
 }
 
 // A sender that time switches.
@@ -39,12 +41,19 @@ fn Game.wire(mut g: Game, level: skull.scene.Level, i: u64, mut world: skull.wor
     let e = world.items[i]
     let role = level.items[i].role
     g.arm(level, i, e)
-    if !level.items[i].logic.sends.is_empty() {
+    let acts = !level.items[i].logic.does.nothing()
+    if !level.items[i].logic.sends.is_empty() || acts {
+        let deed: Option<u64> = .None
+        if acts {
+            deed = .Some(g.deeds.len())
+            if level.items[i].logic.does.win { g.goals += 1 }
+            g.deeds.push(copy(level.items[i].logic.does))
+        }
         let (after, every) = (level.items[i].logic.after, level.items[i].logic.every)
         let timed = after > 0.0 || every > 0.0
         if timed { g.clocks.push(Clock { sender: g.senders.len(), after, every }) }
         let consumed = role == skull.scene.Role.Pickup || level.items[i].logic.stomp || level.items[i].logic.health > 0u32 || timed
-        g.senders.push(Sender { entity: e, signal: level.items[i].logic.sends.clone(), trigger: level.items[i].logic.trigger, consumed })
+        g.senders.push(Sender { entity: e, signal: level.items[i].logic.sends.clone(), trigger: level.items[i].logic.trigger, consumed, deed })
     }
     let effect = level.items[i].logic.effect
     if effect != skull.scene.Effect.Nothing {
@@ -66,6 +75,9 @@ fn Game.wire(mut g: Game, level: skull.scene.Level, i: u64, mut world: skull.wor
 
 /// Whether every sender of `signal` is on, and there is at least one.
 pub fn Game.signal(g: Game, signal: str) -> bool {
+    for i in 0..g.raised.len() {
+        if g.raised[i] == signal { return true }
+    }
     let any = false
     for i in 0..g.senders.len() {
         if g.senders[i].signal != signal { continue }
@@ -78,8 +90,10 @@ pub fn Game.signal(g: Game, signal: str) -> bool {
 /// The names of the signals that are on, each once.
 pub fn Game.signals(g: Game) -> Vec<str> {
     let out: Vec<str> = []
+    for i in 0..g.raised.len() { out.push(g.raised[i].clone()) }
     for i in 0..g.senders.len() {
         let name = g.senders[i].signal.clone()
+        if name.is_empty() { continue }
         let known = false
         for k in 0..out.len() {
             if out[k] == name { known = true }
@@ -92,7 +106,7 @@ pub fn Game.signals(g: Game) -> Vec<str> {
 // Lets everything that waits for a signal do its thing.
 fn Game.react(mut g: Game, mut world: skull.world.World) {
     let dt = skull.world.STEP.to_f32()
-    for i in 0..g.clocks.len() { g.tick(i, dt) }
+    for i in 0..g.clocks.len() { g.tick(mut world, i, dt) }
     for i in 0..g.receivers.len() {
         let on = g.signal(g.receivers[i].signal)
         let e = g.receivers[i].entity
@@ -119,23 +133,31 @@ fn Game.react(mut g: Game, mut world: skull.world.World) {
     }
 }
 
-fn Game.tick(mut g: Game, i: u64, dt: f32) {
+// Switches a sender, and does what comes with it if it has just gone on.
+fn Game.turn(mut g: Game, mut world: skull.world.World, i: u64, on: bool) {
+    let before = g.senders[i].on
+    g.senders[i].on = on
+    if !on || before { return }
+    if g.senders[i].deed is .Some(deed) { g.perform(mut world, deed) }
+}
+
+fn Game.tick(mut g: Game, mut world: skull.world.World, i: u64, dt: f32) {
     let clock = g.clocks[i]
     clock.seconds += dt
     if clock.every > 0.0 {
         if clock.seconds >= clock.every {
             clock.seconds -= clock.every
             let on = g.senders[clock.sender].on
-            g.senders[clock.sender].on = !on
+            g.turn(mut world, clock.sender, !on)
         }
     } else if clock.seconds >= clock.after {
-        g.senders[clock.sender].on = true
+        g.turn(mut world, clock.sender, true)
     }
     g.clocks[i] = clock
 }
 
 // Sets the senders the player is touching.
-fn Game.switch(mut g: Game, world: skull.world.World, moved: skull.physics.Moved) {
+fn Game.switch(mut g: Game, mut world: skull.world.World, moved: skull.physics.Moved) {
     let reach = moved.half.add(math.Vec3.splat(REACH))
     for i in 0..g.senders.len() {
         if g.senders[i].consumed { continue }
@@ -146,9 +168,9 @@ fn Game.switch(mut g: Game, world: skull.world.World, moved: skull.physics.Moved
         let began = touching && !g.senders[i].touched
         let before = g.senders[i].on
         match g.senders[i].trigger {
-            .Once => if touching { g.senders[i].on = true }
-            .Hold => g.senders[i].on = touching
-            .Toggle => if began { g.senders[i].on = !before }
+            .Once => if touching { g.turn(mut world, i, true) }
+            .Hold => g.turn(mut world, i, touching)
+            .Toggle => if began { g.turn(mut world, i, !before) }
         }
         g.senders[i].touched = touching
         if g.senders[i].on != before { g.hear(world, g.senders[i].entity) }
@@ -156,9 +178,9 @@ fn Game.switch(mut g: Game, world: skull.world.World, moved: skull.physics.Moved
 }
 
 // A pickup or enemy is gone; its signal stays on.
-fn Game.fired(mut g: Game, e: skull.world.Entity) {
+fn Game.fired(mut g: Game, mut world: skull.world.World, e: skull.world.Entity) {
     for i in 0..g.senders.len() {
-        if g.senders[i].entity == e { g.senders[i].on = true }
+        if g.senders[i].entity == e { g.turn(mut world, i, true) }
     }
 }
 

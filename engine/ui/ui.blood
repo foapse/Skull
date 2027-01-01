@@ -4,7 +4,6 @@ namespace skull.ui
 const DESIGN_HEIGHT: f32 = 720.0
 
 /// The numbers a text may mention.
-@derive(Copy)
 pub struct Values {
     pub collected: u64 = 0
     pub total: u64 = 0
@@ -12,6 +11,8 @@ pub struct Values {
     pub health: u64 = 0
     /// Time played.
     pub seconds: f64 = 0.0
+    /// The map's own, by name.
+    pub named: Vec<(str, i64)> = []
 }
 
 /// A rectangle in window pixels.
@@ -35,11 +36,26 @@ pub fn fill(text: str, values: Values) -> str {
     let tenth = tenths % 10
     let pad = if seconds < 10 { "0" } else { "" }
     let time = "$minutes:$pad$seconds.$tenth"
-    text.replace("{collected}", "${values.collected}")
+    let out = text.replace("{collected}", "${values.collected}")
         .replace("{total}", "${values.total}")
         .replace("{falls}", "${values.falls}")
         .replace("{health}", "${values.health}")
         .replace("{time}", time)
+    for i in 0..values.named.len() {
+        let name = values.named[i].0.clone()
+        out = out.replace("{$name}", "${values.named[i].1}")
+    }
+    out
+}
+
+/// A line of text across the upper part of the picture, for what a game says in passing.
+pub fn notice(mut out: Vec<f32>, text: str, width: u32, height: u32) {
+    let s = std.num.max(std.f32.round(3.0 * height.to_f32() / DESIGN_HEIGHT), 1.0)
+    let long = (skull.text.cells(text).to_f32() * skull.text.ADVANCE - 1.0) * s
+    let x = std.f32.round((width.to_f32() - long) * 0.5)
+    let y = std.f32.round(height.to_f32() * 0.22)
+    skull.text.draw(mut out, text, x + s, y + s, s, [0.0, 0.0, 0.0, 0.7])
+    skull.text.draw(mut out, text, x, y, s, [1.0, 0.95, 0.8, 1.0])
 }
 
 // Window pixels per font pixel; whole numbers keep the letters sharp.

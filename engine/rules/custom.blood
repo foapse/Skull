@@ -1,0 +1,124 @@
+namespace skull.rules
+
+// The map's own rules: numbers it keeps, and what happens when something comes about.
+
+// Seconds a message stays.
+const SAID: f32 = 3.0
+
+struct Var {
+    name: str
+    value: i64
+}
+
+struct Watch {
+    signal: str
+    value: str
+    compare: skull.scene.Compare
+    than: i64
+    sends: str
+    deed: u64
+    was: bool = false
+}
+
+fn Game.learn(mut g: Game, level: skull.scene.Level) {
+    for i in 0..level.values.len() {
+        g.vars.push(Var { name: level.values[i].name.clone(), value: level.values[i].start })
+    }
+    for i in 0..level.rules.len() {
+        g.watches.push(Watch {
+            signal: level.rules[i].signal.clone()
+            value: level.rules[i].value.clone()
+            compare: level.rules[i].compare
+            than: level.rules[i].than
+            sends: level.rules[i].sends.clone()
+            deed: g.deeds.len()
+        })
+        if level.rules[i].does.win { g.goals += 1 }
+        g.deeds.push(copy(level.rules[i].does))
+    }
+}
+
+fn copy(d: skull.scene.Does) -> skull.scene.Does {
+    let changes: Vec<skull.scene.Change> = []
+    for i in 0..d.changes.len() {
+        changes.push(skull.scene.Change { name: d.changes[i].name.clone(), amount: d.changes[i].amount, set: d.changes[i].set })
+    }
+    skull.scene.Does { changes: move changes, say: d.say.clone(), win: d.win, lose: d.lose }
+}
+
+/// A number of the map, or one of health, collected, defeated, falls and seconds.
+pub fn Game.value(g: Game, name: str) -> i64 {
+    match name {
+        "health" => g.health.to_u64().to_i64()
+        "collected" => g.collected.to_i64()
+        "defeated" => g.defeated.to_i64()
+        "falls" => g.falls.to_i64()
+        "seconds" => g.age.to_i64()
+        _ => {
+            for i in 0..g.vars.len() {
+                if g.vars[i].name == name { return g.vars[i].value }
+            }
+            0
+        }
+    }
+}
+
+/// The map's own numbers by name.
+pub fn Game.numbers(g: Game) -> Vec<(str, i64)> {
+    let out: Vec<(str, i64)> = []
+    for i in 0..g.vars.len() { out.push((g.vars[i].name.clone(), g.vars[i].value)) }
+    out
+}
+
+fn Game.change(mut g: Game, name: str, amount: i64, set: bool) {
+    let value = if set { amount } else { g.value(name) + amount }
+    if name == "health" {
+        g.health = std.num.clamp(value, 0, g.full_health.to_u64().to_i64()).to_u64().to_u32()
+        return
+    }
+    for i in 0..g.vars.len() {
+        if g.vars[i].name == name { g.vars[i].value = value }
+    }
+}
+
+fn Game.perform(mut g: Game, mut world: skull.world.World, deed: u64) {
+    for i in 0..g.deeds[deed].changes.len() {
+        let name = g.deeds[deed].changes[i].name.clone()
+        g.change(name, g.deeds[deed].changes[i].amount, g.deeds[deed].changes[i].set)
+    }
+    if !g.deeds[deed].say.is_empty() {
+        g.message = g.deeds[deed].say.clone()
+        g.message_left = SAID
+    }
+    if g.deeds[deed].lose { g.health = 0u32 }
+    if g.deeds[deed].win { g.win(mut world, .None) }
+}
+
+fn Game.holds(g: Game, i: u64) -> bool {
+    if !g.watches[i].signal.is_empty() { return g.signal(g.watches[i].signal) }
+    if g.watches[i].value.is_empty() { return true }
+    let value = g.value(g.watches[i].value)
+    let than = g.watches[i].than
+    match g.watches[i].compare {
+        .Equal => value == than
+        .Unequal => value != than
+        .Less => value < than
+        .AtMost => value <= than
+        .More => value > than
+        .AtLeast => value >= than
+    }
+}
+
+fn Game.judge(mut g: Game, mut world: skull.world.World) {
+    let dt = skull.world.STEP.to_f32()
+    g.age += dt
+    g.message_left = std.num.max(g.message_left - dt, 0.0)
+    for i in 0..g.watches.len() {
+        let now = g.holds(i)
+        if now && !g.watches[i].was {
+            if !g.watches[i].sends.is_empty() { g.raised.push(g.watches[i].sends.clone()) }
+            g.perform(mut world, g.watches[i].deed)
+        }
+        g.watches[i].was = now
+    }
+}

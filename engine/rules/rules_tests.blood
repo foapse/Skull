@@ -224,3 +224,13 @@ test "a timed signal switches on, and one that repeats goes off again" {
     hold(mut r, 1.0, skull.physics.Controls {})
     assert r.game.signal("late") && !r.game.signal("blink")
 }
+
+const KEEPING: str = "[values]\nscore = 0\nammo = 2\n[[rule]]\nwhen = \"score >= 5\"\nsends = \"rich\"\nsay = \"Enough\"\n"
+
+test "values change by pickups and shots, and a rule acts once its condition comes true" {
+    let coin = "[[sphere]]\nat = [0, 0.5, 0]\nradius = 0.3\npickup = true\nadd = { score = 5 }\n"
+    let r = start("${KEEPING}${FLOOR}shoot = { uses = \"ammo\", wait = 0.1 }\n${coin}")
+    hold(mut r, 1.0, skull.physics.Controls { fire: true })
+    assert r.game.value("ammo") == 0
+    assert r.game.value("score") == 5 && r.game.signal("rich") && r.game.message == "Enough"
+}

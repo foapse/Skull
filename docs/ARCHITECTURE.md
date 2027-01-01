@@ -67,6 +67,8 @@ One step of one walker in a level with 10,000 still solids takes 2 µs (`blood b
 
 Nothing here knows a genre: health, harm, guns and timers are each a key any object can have, and they meet the rest through signals.
 
+A map extends the rules with data, not code: numbers (`[values]`), and `Does`, a list of changes, a message, winning or losing, attached to an object or to a condition (`[[rule]]`). A new action is a field there and a line in `Game.perform`.
+
 Shots are points the rules move and test against what the `Space` finds near them; the world only shows them (`World.trace`), one step at a time.
 
 A new behaviour is a field in `skull.scene.Logic`, its key in `skull.map`, and a list in `skull.rules` that runs each step.
