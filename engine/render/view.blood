@@ -21,7 +21,7 @@ pub fn frame(scene: skull.world.World, camera: skull.scene.Camera, alpha: f32, w
     }
     radius = std.num.max(radius, 1.0)
 
-    let sun = math.Vec3.new(-0.55, 0.72, 0.42).normalize_or_zero()
+    let sun = scene.sun.from.normalize_or_zero()
     let projection = if space {
         perspective(camera.fov, aspect, 0.1, 2000.0)
     } else {
@@ -29,7 +29,9 @@ pub fn frame(scene: skull.world.World, camera: skull.scene.Camera, alpha: f32, w
     }
     let bg = scene.background
 
-    let (placed, batches) = instances(scene, alpha)
+    let matrices = scene.matrices(alpha)
+    let (placed, batches) = instances(scene, matrices)
+    let sunlight = linear(scene.sun.color).scale(scene.sun.intensity)
     Frame {
         instances: placed
         batches
@@ -40,6 +42,8 @@ pub fn frame(scene: skull.world.World, camera: skull.scene.Camera, alpha: f32, w
         )
         eye: [eye.x, eye.y, eye.z]
         sun: [sun.x, sun.y, sun.z]
+        sun_color: [sunlight.x, sunlight.y, sunlight.z]
+        lights: lamps(scene, matrices, eye)
         background: [bg.r.to_f32() / 255.0, bg.g.to_f32() / 255.0, bg.b.to_f32() / 255.0]
         lit: space
         shadow_bias: radius / SHADOW_SIZE * 3.5

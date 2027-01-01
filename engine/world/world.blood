@@ -10,7 +10,9 @@ struct Node {
 pub struct World {
     pub mode: skull.scene.Mode = skull.scene.Mode.Space
     pub background: skull.scene.Rgb = skull.scene.Rgb { r: 27, g: 29, b: 35 }
+    pub sun: skull.scene.Sun = skull.scene.Sun.usual()
     pub visuals: Pool<Visual> = Pool<Visual> {}
+    pub lights: Pool<skull.scene.Light> = Pool<skull.scene.Light> {}
     priv entities: Entities = Entities {}
     priv nodes: Pool<Node> = Pool<Node> {}
     priv motions: Pool<Motion> = Pool<Motion> {}
@@ -45,6 +47,7 @@ pub fn World.despawn(mut w: World, e: Entity) {
     for other in gone {
         let _ = w.nodes.remove(other)
         let _ = w.visuals.remove(other)
+        let _ = w.lights.remove(other)
         let _ = w.motions.remove(other)
         let _ = w.entities.despawn(other)
     }

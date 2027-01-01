@@ -28,8 +28,8 @@ pub layer Wgpu: skull.render.Renderer needs { Native } {
 pub layer Backend = { Native, Wgpu }
 
 // Same order as the uniform block in the shader.
-fn pack(frame: skull.render.Frame) -> [f32; 52] {
-    let out: [f32; 52] = [0.0; 52]
+fn pack(frame: skull.render.Frame) -> [f32; 572] {
+    let out: [f32; 572] = [0.0; 572]
     for i in 0..16u64 {
         out[i] = frame.camera[i]
         out[16 + i] = frame.light[i]
@@ -38,6 +38,7 @@ fn pack(frame: skull.render.Frame) -> [f32; 52] {
         out[32 + i] = frame.eye[i]
         out[36 + i] = frame.sun[i]
         out[40 + i] = frame.background[i]
+        out[52 + i] = frame.sun_color[i]
     }
     out[44] = if frame.lit { 1.0 } else { 0.0 }
     out[45] = frame.shadow_bias
@@ -45,5 +46,8 @@ fn pack(frame: skull.render.Frame) -> [f32; 52] {
     out[47] = frame.fog_scale
     out[48] = frame.width.to_f32()
     out[49] = frame.height.to_f32()
+    let lamps = std.num.min(frame.lights.len(), 512u64)
+    out[56] = (lamps / 8).to_f32()
+    for i in 0..lamps { out[60 + i] = frame.lights[i] }
     out
 }

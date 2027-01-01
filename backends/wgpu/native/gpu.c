@@ -12,9 +12,11 @@
 #define INSTANCE_FLOATS 24
 #define MAX_MESHES 4096
 #define OVERLAY_FLOATS 6
-#define UNIFORM_FLOATS 52
+#define UNIFORM_FLOATS 572
 #define SAMPLES 4
-#define SCENE_FORMAT WGPUTextureFormat_RGBA8Unorm
+#define SCENE_FORMAT WGPUTextureFormat_RGBA16Float
+#define PICTURE_FORMAT WGPUTextureFormat_RGBA8Unorm
+#define BLOOM_LEVELS 5
 #define RELEASE(kind, x) do { if (x) { wgpu##kind##Release(x); (x) = NULL; } } while (0)
 
 typedef struct {
@@ -35,7 +37,7 @@ typedef struct {
 /* The last pass writes to a window or to a readback texture, which may differ in format. */
 typedef struct {
     WGPUTextureFormat format;
-    WGPURenderPipeline blit, overlay;
+    WGPURenderPipeline present, overlay;
 } Output;
 
 static struct {
@@ -46,13 +48,14 @@ static struct {
     WGPUShaderModule module;
     WGPUBindGroupLayout layouts[3];
     WGPUPipelineLayout frame_only, lit, textured;
-    WGPURenderPipeline solid, shadow, sky;
+    WGPURenderPipeline solid, shadow, sky, bright, down, up;
+    WGPUSampler smooth_sampler;
     Output outputs[2];
     WGPUBuffer uniforms;
     Mesh meshes[MAX_MESHES];
     Stream instances, overlay;
-    WGPUBindGroup frame_group, shadow_group, scene_group;
-    Target shadow_map, color, depth, resolved, picture;
+    WGPUBindGroup frame_group, shadow_group, present_group, down_groups[BLOOM_LEVELS], up_groups[BLOOM_LEVELS];
+    Target shadow_map, color, depth, resolved, picture, bloom[BLOOM_LEVELS];
     WGPUBuffer readback;
     uint32_t width, height, row_bytes;
     WGPUSurface surface;
@@ -216,6 +219,10 @@ static WGPURenderPipeline new_pipeline(Recipe r) {
         {WGPUBlendOperation_Add, WGPUBlendFactor_SrcAlpha, WGPUBlendFactor_OneMinusSrcAlpha},
         {WGPUBlendOperation_Add, WGPUBlendFactor_One, WGPUBlendFactor_OneMinusSrcAlpha},
     };
+    if (r.blend == 2) {
+        WGPUBlendComponent add = {WGPUBlendOperation_Add, WGPUBlendFactor_One, WGPUBlendFactor_One};
+        over.color = over.alpha = add;
+    }
     WGPUColorTargetState target = {0};
     target.format = r.format;
     target.writeMask = WGPUColorWriteMask_All;
@@ -293,14 +300,20 @@ static int setup(const uint8_t *shader, size_t shader_len) {
     shadow_entries[1].binding = 1;
     shadow_entries[1].visibility = WGPUShaderStage_Fragment;
     shadow_entries[1].sampler.type = WGPUSamplerBindingType_Comparison;
-    WGPUBindGroupLayoutEntry scene_entry = {0};
-    scene_entry.visibility = WGPUShaderStage_Fragment;
-    scene_entry.texture.sampleType = WGPUTextureSampleType_Float;
-    scene_entry.texture.viewDimension = WGPUTextureViewDimension_2D;
+    WGPUBindGroupLayoutEntry post_entries[3] = {0};
+    for (int i = 0; i < 3; i++) {
+        post_entries[i].binding = (uint32_t)i;
+        post_entries[i].visibility = WGPUShaderStage_Fragment;
+    }
+    post_entries[0].texture.sampleType = WGPUTextureSampleType_Float;
+    post_entries[0].texture.viewDimension = WGPUTextureViewDimension_2D;
+    post_entries[1].sampler.type = WGPUSamplerBindingType_Filtering;
+    post_entries[2].texture.sampleType = WGPUTextureSampleType_Float;
+    post_entries[2].texture.viewDimension = WGPUTextureViewDimension_2D;
 
     g.layouts[0] = new_layout(&frame_entry, 1);
     g.layouts[1] = new_layout(shadow_entries, 2);
-    g.layouts[2] = new_layout(&scene_entry, 1);
+    g.layouts[2] = new_layout(post_entries, 3);
     g.frame_only = new_pipeline_layout(g.layouts[0], NULL);
     g.lit = new_pipeline_layout(g.layouts[0], g.layouts[1]);
     g.textured = new_pipeline_layout(g.layouts[0], g.layouts[2]);
@@ -320,6 +333,13 @@ static int setup(const uint8_t *shader, size_t shader_len) {
     Recipe sky = {"vs_full", "fs_sky", g.frame_only, SCENE_FORMAT, SAMPLES, 0, 0, 0, {0},
                   WGPUCullMode_Back, 1, 0, 0, 0};
     g.sky = new_pipeline(sky);
+    Recipe post = {"vs_full", "fs_bright", g.textured, SCENE_FORMAT, 1, 0, 0, 0, {0}, WGPUCullMode_None, 0, 0, 0, 0};
+    g.bright = new_pipeline(post);
+    post.fragment = "fs_down";
+    g.down = new_pipeline(post);
+    post.fragment = "fs_up";
+    post.blend = 2;
+    g.up = new_pipeline(post);
 
     g.uniforms = new_buffer(UNIFORM_FLOATS * sizeof(float), WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst);
     if (!new_target(&g.shadow_map, SHADOW_SIZE, SHADOW_SIZE, WGPUTextureFormat_Depth32Float, 1,
@@ -336,6 +356,9 @@ static int setup(const uint8_t *shader, size_t shader_len) {
     sampler_descriptor.compare = WGPUCompareFunction_LessEqual;
     sampler_descriptor.maxAnisotropy = 1;
     WGPUSampler sampler = wgpuDeviceCreateSampler(g.device, &sampler_descriptor);
+    WGPUSamplerDescriptor smooth = sampler_descriptor;
+    smooth.compare = WGPUCompareFunction_Undefined;
+    g.smooth_sampler = wgpuDeviceCreateSampler(g.device, &smooth);
 
     WGPUBindGroupEntry uniform_entry = {0};
     uniform_entry.buffer = g.uniforms;
@@ -349,24 +372,34 @@ static int setup(const uint8_t *shader, size_t shader_len) {
     g.shadow_group = new_group(g.layouts[1], shadow_bindings, 2);
     wgpuSamplerRelease(sampler);
 
-    return g.solid && g.shadow && g.sky && g.frame_group && g.shadow_group && !g.failed;
+    return g.solid && g.shadow && g.sky && g.bright && g.down && g.up && g.frame_group && g.shadow_group && !g.failed;
 }
 
 static Output *output_for(WGPUTextureFormat format) {
     for (int i = 0; i < 2; i++) {
         Output *out = &g.outputs[i];
-        if (out->blit && out->format == format) return out;
-        if (out->blit) continue;
-        Recipe blit = {"vs_full", "fs_blit", g.textured, format, 1, 0, 0, 0, {0}, WGPUCullMode_None, 0, 0, 0, 0};
+        if (out->present && out->format == format) return out;
+        if (out->present) continue;
+        Recipe present = {"vs_full", "fs_present", g.textured, format, 1, 0, 0, 0, {0}, WGPUCullMode_None, 0, 0, 0, 0};
         Recipe overlay = {"vs_overlay", "fs_overlay", g.frame_only, format, 1, OVERLAY_FLOATS * 4, 2, 0,
                           {WGPUVertexFormat_Float32x2, WGPUVertexFormat_Float32x4},
                           WGPUCullMode_None, 0, 0, 1, 0};
         out->format = format;
-        out->blit = new_pipeline(blit);
+        out->present = new_pipeline(present);
         out->overlay = new_pipeline(overlay);
-        return out->blit && out->overlay ? out : NULL;
+        return out->present && out->overlay ? out : NULL;
     }
     return NULL;
+}
+
+static WGPUBindGroup post_group(WGPUTextureView first, WGPUTextureView second) {
+    WGPUBindGroupEntry entries[3] = {0};
+    entries[0].textureView = first;
+    entries[1].binding = 1;
+    entries[1].sampler = g.smooth_sampler;
+    entries[2].binding = 2;
+    entries[2].textureView = second;
+    return new_group(g.layouts[2], entries, 3);
 }
 
 static int resize(uint32_t w, uint32_t h) {
@@ -375,19 +408,31 @@ static int resize(uint32_t w, uint32_t h) {
     drop_target(&g.depth);
     drop_target(&g.resolved);
     drop_target(&g.picture);
-    RELEASE(BindGroup, g.scene_group);
+    RELEASE(BindGroup, g.present_group);
+    for (int i = 0; i < BLOOM_LEVELS; i++) {
+        drop_target(&g.bloom[i]);
+        RELEASE(BindGroup, g.down_groups[i]);
+        RELEASE(BindGroup, g.up_groups[i]);
+    }
     RELEASE(Buffer, g.readback);
     g.width = g.height = 0;
 
+    WGPUTextureUsage sampled = WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding;
     if (!new_target(&g.color, w, h, SCENE_FORMAT, SAMPLES, WGPUTextureUsage_RenderAttachment)) return 0;
     if (!new_target(&g.depth, w, h, WGPUTextureFormat_Depth32Float, SAMPLES,
                     WGPUTextureUsage_RenderAttachment)) return 0;
-    if (!new_target(&g.resolved, w, h, SCENE_FORMAT, 1,
-                    WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding)) return 0;
-    WGPUBindGroupEntry scene = {0};
-    scene.textureView = g.resolved.view;
-    g.scene_group = new_group(g.layouts[2], &scene, 1);
-    if (!g.scene_group || g.failed) return 0;
+    if (!new_target(&g.resolved, w, h, SCENE_FORMAT, 1, sampled)) return 0;
+    for (int i = 0; i < BLOOM_LEVELS; i++) {
+        uint32_t bw = w >> (i + 1), bh = h >> (i + 1);
+        if (!new_target(&g.bloom[i], bw ? bw : 1, bh ? bh : 1, SCENE_FORMAT, 1, sampled)) return 0;
+    }
+    /* A pass may not read the texture it writes, so the unused second slot takes the scene. */
+    for (int i = 0; i < BLOOM_LEVELS; i++) {
+        g.down_groups[i] = post_group(i ? g.bloom[i - 1].view : g.resolved.view, g.resolved.view);
+        if (i + 1 < BLOOM_LEVELS) g.up_groups[i] = post_group(g.bloom[i + 1].view, g.resolved.view);
+    }
+    g.present_group = post_group(g.resolved.view, g.bloom[0].view);
+    if (!g.present_group || g.failed) return 0;
     g.width = w;
     g.height = h;
     return 1;
@@ -479,6 +524,30 @@ static void encode_scene(WGPUCommandEncoder encoder, const Job *job) {
     finish_pass(pass);
 }
 
+static void post_pass(WGPUCommandEncoder encoder, WGPURenderPipeline pipeline, WGPUBindGroup group,
+                      WGPUTextureView target, WGPULoadOp load) {
+    WGPURenderPassColorAttachment color = color_attachment(target);
+    color.loadOp = load;
+    WGPURenderPassDescriptor descriptor = {0};
+    descriptor.colorAttachmentCount = 1;
+    descriptor.colorAttachments = &color;
+    WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &descriptor);
+    wgpuRenderPassEncoderSetPipeline(pass, pipeline);
+    wgpuRenderPassEncoderSetBindGroup(pass, 0, g.frame_group, 0, NULL);
+    wgpuRenderPassEncoderSetBindGroup(pass, 1, group, 0, NULL);
+    wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
+    finish_pass(pass);
+}
+
+/* Shrinks the bright parts level by level, then adds them back up into the largest one. */
+static void encode_bloom(WGPUCommandEncoder encoder, const Job *job) {
+    if (job->uniforms[44] <= 0.5f) return;
+    for (int i = 0; i < BLOOM_LEVELS; i++)
+        post_pass(encoder, i ? g.down : g.bright, g.down_groups[i], g.bloom[i].view, WGPULoadOp_Clear);
+    for (int i = BLOOM_LEVELS - 2; i >= 0; i--)
+        post_pass(encoder, g.up, g.up_groups[i], g.bloom[i].view, WGPULoadOp_Load);
+}
+
 static void encode_output(WGPUCommandEncoder encoder, const Job *job, const Output *out, WGPUTextureView view) {
     WGPURenderPassColorAttachment color = color_attachment(view);
     WGPURenderPassDescriptor descriptor = {0};
@@ -486,8 +555,8 @@ static void encode_output(WGPUCommandEncoder encoder, const Job *job, const Outp
     descriptor.colorAttachments = &color;
     WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &descriptor);
     wgpuRenderPassEncoderSetBindGroup(pass, 0, g.frame_group, 0, NULL);
-    wgpuRenderPassEncoderSetPipeline(pass, out->blit);
-    wgpuRenderPassEncoderSetBindGroup(pass, 1, g.scene_group, 0, NULL);
+    wgpuRenderPassEncoderSetPipeline(pass, out->present);
+    wgpuRenderPassEncoderSetBindGroup(pass, 1, g.present_group, 0, NULL);
     wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
     uint32_t count = (uint32_t)(job->overlay_floats / OVERLAY_FLOATS);
     if (count) {
@@ -573,10 +642,10 @@ int32_t skull_wgpu_draw(const uint8_t *shader, size_t shader_len, const float *i
     if (pixels_len < (size_t)w * h * 4) return 1;
     int code = prepare(&job);
     if (code) return code;
-    Output *out = output_for(SCENE_FORMAT);
+    Output *out = output_for(PICTURE_FORMAT);
     if (!out) return 3;
     if (!g.picture.view) {
-        if (!new_target(&g.picture, w, h, SCENE_FORMAT, 1,
+        if (!new_target(&g.picture, w, h, PICTURE_FORMAT, 1,
                         WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_CopySrc)) return 4;
         g.row_bytes = (w * 4 + 255) & ~255u;
         g.readback = new_buffer((uint64_t)g.row_bytes * h, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
@@ -585,6 +654,7 @@ int32_t skull_wgpu_draw(const uint8_t *shader, size_t shader_len, const float *i
 
     WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(g.device, NULL);
     encode_scene(encoder, &job);
+    encode_bloom(encoder, &job);
     encode_output(encoder, &job, out, g.picture.view);
     WGPUTexelCopyTextureInfo from = {0};
     from.texture = g.picture.texture;
@@ -669,6 +739,7 @@ int32_t skull_wgpu_present(uint64_t window, const uint8_t *shader, size_t shader
     WGPUTextureView view = wgpuTextureCreateView(next.texture, NULL);
     WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(g.device, NULL);
     encode_scene(encoder, &job);
+    encode_bloom(encoder, &job);
     encode_output(encoder, &job, out, view);
     submit(encoder);
     wgpuSurfacePresent(g.surface);

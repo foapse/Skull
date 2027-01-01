@@ -1,0 +1,110 @@
+# Materials and lamps at dusk. Rows of spheres go from glossy to rough, plain below and metal above.
+background = "#161c2c"
+
+[camera]
+position = [0, 5.5, 12]
+target = [0, 1.2, 0]
+fov = 45
+
+[sun]
+from = [-0.4, 0.5, 0.6]
+color = "#9db4ff"
+intensity = 0.35
+
+[[box]]
+at = [0, -0.5, 0]
+size = [200, 1, 200]
+color = "#4a4d57"
+roughness = 0.7
+
+[[sphere]]
+at = [-3.6, 0.6, 0]
+radius = 0.6
+color = "#c8503c"
+roughness = 0.1
+
+[[sphere]]
+at = [-1.8, 0.6, 0]
+radius = 0.6
+color = "#c8503c"
+roughness = 0.35
+
+[[sphere]]
+at = [0, 0.6, 0]
+radius = 0.6
+color = "#c8503c"
+roughness = 0.9
+
+[[sphere]]
+at = [-3.6, 2.1, -0.8]
+radius = 0.6
+color = "#e8c070"
+metallic = 1
+roughness = 0.15
+
+[[sphere]]
+at = [-1.8, 2.1, -0.8]
+radius = 0.6
+color = "#e8c070"
+metallic = 1
+roughness = 0.4
+
+[[sphere]]
+at = [0, 2.1, -0.8]
+radius = 0.6
+color = "#cfd6df"
+metallic = 1
+roughness = 0.2
+
+[[box]]
+at = [3.2, 0.9, -0.5]
+size = [1.4, 1.8, 1.4]
+color = "#3a4150"
+spin = 20
+
+[[box]]
+at = [3.2, 2.3, -0.5]
+size = [0.5, 0.5, 0.5]
+color = "#7fe3ff"
+glow = 6
+spin = -60
+move = [0, 0.5, 0]
+period = 3
+
+[[cylinder]]
+at = [1.8, 0.9, 1.6]
+radius = 0.08
+height = 1.8
+color = "#ffd27f"
+glow = 5
+
+[[light]]
+at = [1.8, 2.0, 1.6]
+color = "#ffb45e"
+intensity = 5
+range = 9
+
+[[light]]
+at = [3.2, 3.0, 0.4]
+color = "#6fd4ff"
+intensity = 4
+range = 8
+
+[[group]]
+name = "carousel"
+at = [-1.8, 1.4, 0]
+spin = 50
+
+[[light]]
+parent = "carousel"
+at = [3, 0.3, 0]
+color = "#ff5fa8"
+intensity = 3
+range = 6
+
+[[sphere]]
+parent = "carousel"
+at = [3, 0.3, 0]
+radius = 0.09
+color = "#ff5fa8"
+glow = 8

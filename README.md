@@ -67,6 +67,23 @@ color = "#cfc8b8"
 | `name` | lets other objects attach to this one |
 | `parent` | name of the object to hang on; `at`, `rotate` and `move` are then relative to it |
 
+In 3D, shapes also take `roughness` from 0 (glossy) to 1 (dull, 0.6 if left out), `metallic` from 0 to 1, and `glow` for surfaces that shine by themselves and bloom.
+
+```toml
+[sun]
+from = [-0.4, 0.5, 0.6]
+color = "#9db4ff"
+intensity = 0.35
+
+[[light]]
+at = [1.8, 2.0, 1.6]
+color = "#ffb45e"
+intensity = 5
+range = 9
+```
+
+A `[[light]]` shines in all directions up to `range` and can move and attach like any object. The 64 lamps nearest to the camera are used, and only the sun casts shadows. See `maps/gallery.toml`.
+
 A `[[group]]` is not drawn. It is a pivot that carries whatever is attached to it, as in `maps/orrery.toml`, where a moon circles a planet that circles a sun.
 
 With `mode = "2d"` you place `[[rect]]` and `[[circle]]` entries using two coordinates, and the camera takes `at` and `height`. See `maps/ledge.toml`. Y points up in both modes.

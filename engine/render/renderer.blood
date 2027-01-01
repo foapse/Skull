@@ -13,6 +13,10 @@ pub struct Frame {
     pub eye: [f32; 3]
     /// Direction towards the sun.
     pub sun: [f32; 3]
+    /// Linear, already multiplied by its strength.
+    pub sun_color: [f32; 3]
+    /// Eight floats per lamp: position, range, linear color, one unused.
+    pub lights: Vec<f32>
     pub background: [f32; 3]
     /// False draws the vertex colors as they are, used for 2D.
     pub lit: bool

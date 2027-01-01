@@ -42,6 +42,9 @@ pub fn Motion.pose(m: Motion, time: f64) -> Transform {
 pub struct Visual {
     pub shape: skull.scene.Shape
     pub color: skull.scene.Rgb
+    pub roughness: f32 = 0.6
+    pub metallic: f32 = 0.0
+    pub glow: f32 = 0.0
     /// Draw order in 2D, higher is closer.
     pub layer: f32 = 0.0
 }

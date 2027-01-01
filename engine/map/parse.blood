@@ -17,12 +17,14 @@ pub fn parse(text: str) -> skull.scene.Level fails { BadLevel } {
         kinds.push("box")
         kinds.push("sphere")
         kinds.push("cylinder")
+        kinds.push("light")
     } else {
         kinds.push("rect")
         kinds.push("circle")
     }
     kinds.push("group")
     let known: Vec<str> = ["mode", "background", "camera"]
+    if mode == skull.scene.Mode.Space { known.push("sun") }
     for i in 0..kinds.len() { known.push(kinds[i].clone()) }
     only(doc, known.view_of(), "the map")?
 
@@ -30,6 +32,7 @@ pub fn parse(text: str) -> skull.scene.Level fails { BadLevel } {
         mode
         background: color(doc, "background", skull.scene.Rgb { r: 27, g: 29, b: 35 }, "the map")?
         camera: camera(doc, mode)?
+        sun: sun(doc)?
         items: []
     }
 
@@ -106,21 +109,50 @@ fn camera(doc: toml.Value, mode: skull.scene.Mode) -> skull.scene.Camera fails {
     cam
 }
 
+fn sun(doc: toml.Value) -> skull.scene.Sun fails { BadLevel } {
+    let sun = skull.scene.Sun.usual()
+    let .Some(t) = doc.get_table("sun") else { return sun }
+    only(t, ["from", "color", "intensity"], "sun")?
+    sun.from = vector(t, "from", sun.from, "sun")?
+    if !(sun.from.length() > 0.0) { fail BadLevel { why: "sun: from must point somewhere" } }
+    sun.color = color(t, "color", sun.color, "sun")?
+    sun.intensity = within(t, "intensity", sun.intensity, 100.0, "sun")?
+    sun
+}
+
+fn within(t: toml.Value, key: str, fallback: f32, most: f32, label: str) -> f32 fails { BadLevel } {
+    let value = scalar(t, key, fallback, label)?
+    if !(value >= 0.0 && value <= most) { fail BadLevel { why: "$label: $key must be between 0 and $most" } }
+    value
+}
+
 fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.scene.Item fails { BadLevel } {
     let space = mode == skull.scene.Mode.Space
     let zero = math.Vec3 {}
     let one = math.Vec3.new(1.0, 1.0, 1.0)
     let sized = kind == "box" || kind == "rect"
     let group = kind == "group"
+    let lamp = kind == "light"
+    let solid = !group && !lamp
     let keys: Vec<str> = ["name", "parent", "at", "rotate", "spin", "move", "period"]
-    if !group {
+    if solid {
         keys.push("color")
         if sized { keys.push("size") } else { keys.push("radius") }
+        if space {
+            keys.push("roughness")
+            keys.push("metallic")
+            keys.push("glow")
+        }
     }
     if kind == "cylinder" { keys.push("height") }
+    if lamp {
+        keys.push("color")
+        keys.push("intensity")
+        keys.push("range")
+    }
     only(t, keys.view_of(), label)?
 
-    let shape = if group {
+    let shape = if !solid {
         skull.scene.Shape.Empty
     } else if sized {
         let size = if space { vector(t, "size", one, label)? } else { point(t, "size", one, label)? }
@@ -130,12 +162,26 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     } else {
         skull.scene.Shape.Ball { radius: scalar(t, "radius", 0.5, label)? }
     }
+    let light: Option<skull.scene.Light> = if lamp {
+        let range = within(t, "range", 8.0, 10000.0, label)?
+        .Some(skull.scene.Light {
+            color: color(t, "color", skull.scene.Rgb { r: 255, g: 220, b: 180 }, label)?
+            intensity: within(t, "intensity", 3.0, 1000.0, label)?
+            range
+        })
+    } else {
+        .None
+    }
     let travel = if space { vector(t, "move", zero, label)? } else { point(t, "move", zero, label)? }
     skull.scene.Item {
         name: word(t, "name", label)?
         shape
         at: if space { vector(t, "at", zero, label)? } else { point(t, "at", zero, label)? }
         color: color(t, "color", skull.scene.Rgb { r: 220, g: 220, b: 220 }, label)?
+        roughness: within(t, "roughness", 0.6, 1.0, label)?
+        metallic: within(t, "metallic", 0.0, 1.0, label)?
+        glow: within(t, "glow", 0.0, 50.0, label)?
+        light
         rotate: scalar(t, "rotate", 0.0, label)?
         spin: scalar(t, "spin", 0.0, label)?
         travel

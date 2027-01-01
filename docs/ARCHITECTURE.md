@@ -58,6 +58,7 @@ Not done yet: despawning looks at every entity, and pools of other packages are 
 
 - Each shape is uploaded once and drawn instanced. All instance data is rebuilt every frame something moves, which is about 1.7 ms for 10,000 objects.
 - Nothing outside the view is skipped yet, and round shapes have one level of detail.
+- Every pixel loops over all lamps in the frame, which is fine for dozens and not for thousands. Lamps cast no shadows.
 - While a window is being dragged or resized, Windows holds the program inside its own loop and the picture stands still.
 
 ## Size

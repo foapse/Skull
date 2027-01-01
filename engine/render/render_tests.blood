@@ -15,16 +15,16 @@ test "the camera target lands in the middle of the screen" {
 test "moving things move" {
     let scene = skull.world.build(skull.map.parse("[[box]]\nmove = [4, 0, 0]\nperiod = 2\n")?)
     assert scene.animated()
-    let (start, _) = instances(scene, 1.0)
+    let (start, _) = instances(scene, scene.matrices(1.0))
     scene.seek(60u64)
-    let (half, _) = instances(scene, 1.0)
+    let (half, _) = instances(scene, scene.matrices(1.0))
     assert half[12] - start[12] > 3.9
 }
 
 test "instances are grouped by shape and groups are left out" {
     let scene = skull.world.build(skull.map.parse("[[sphere]]\n[[box]]\nsize = [2, 3, 4]\n[[sphere]]\n[[group]]\n")?)
     assert scene.count() == 4
-    let (data, batches) = instances(scene, 1.0)
+    let (data, batches) = instances(scene, scene.matrices(1.0))
     assert data.len() == 3 * INSTANCE_FLOATS
     assert batches.len() == 6
     assert batches[0] == BOX && batches[2] == 1u32
@@ -65,4 +65,11 @@ test "the blank renderer fills the background" {
         assert out.len() == 32
         assert out[28] == 16u8 && out[29] == 32u8 && out[30] == 48u8
     }
+}
+
+test "lamps follow their parents and the nearest ones win" {
+    let scene = skull.world.build(skull.map.parse("[[group]]\nname = \"g\"\nat = [5, 0, 0]\n[[light]]\nparent = \"g\"\nat = [0, 2, 0]\n")?)
+    let out = lamps(scene, scene.matrices(1.0), math.Vec3 {})
+    assert out.len() == 8
+    assert out[0] == 5.0 && out[1] == 2.0 && out[3] == 8.0
 }

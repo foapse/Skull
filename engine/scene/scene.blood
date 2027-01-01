@@ -6,6 +6,26 @@ pub enum Mode { Flat, Space }
 @derive(Copy, Eq)
 pub struct Rgb { pub r: u8, pub g: u8, pub b: u8 }
 
+/// A lamp that shines in all directions and fades out at `range`.
+@derive(Copy)
+pub struct Light {
+    pub color: Rgb
+    pub intensity: f32
+    pub range: f32
+}
+
+@derive(Copy)
+pub struct Sun {
+    /// Direction towards the sun.
+    pub from: math.Vec3
+    pub color: Rgb
+    pub intensity: f32
+}
+
+pub fn Sun.usual() -> Sun {
+    Sun { from: math.Vec3.new(-0.55, 0.72, 0.42), color: Rgb { r: 255, g: 251, b: 238 }, intensity: 1.05 }
+}
+
 @derive(Copy)
 pub struct Camera {
     pub at: math.Vec3
@@ -33,11 +53,17 @@ pub struct Item {
     pub spin: f32 = 0.0
     pub travel: math.Vec3 = math.Vec3 {}
     pub period: f32 = 0.0
+    pub roughness: f32 = 0.6
+    pub metallic: f32 = 0.0
+    /// How strongly the surface shines by itself.
+    pub glow: f32 = 0.0
+    pub light: Option<Light> = .None
 }
 
 pub struct Level {
     pub mode: Mode
     pub background: Rgb
     pub camera: Camera
+    pub sun: Sun
     pub items: Vec<Item>
 }
