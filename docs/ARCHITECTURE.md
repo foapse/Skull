@@ -7,7 +7,8 @@
 | `skull.scene` | `engine/scene` | level data as written in a map | none |
 | `skull.world` | `engine/world` | the running state: entities, parents, components, fixed time step | none |
 | `skull.model` | `engine/model` | reads glTF models into vertex data, skeletons and clips | none |
-| `skull.physics` | `engine/physics` | the player's movement, collisions, pickups, scripted play | none |
+| `skull.physics` | `engine/physics` | collisions and walking, for the player and everyone else | none |
+| `skull.rules` | `engine/rules` | the game: score, signals, doors, enemies, winning, scripted play | none |
 | `skull.map` | `engine/map` | TOML maps, loading, change detection | files |
 | `skull.input` | `engine/input` | keys, mouse and gamepad as plain data | none |
 | `skull.window` | `engine/window` | the `Window` service | none |
@@ -54,9 +55,15 @@ Not done yet: despawning looks at every entity, and pools of other packages are 
 
 ## Physics
 
-Solids are boxes, balls and upright cylinders, and the player is an upright box that gets pushed out of whatever it overlaps. Boxes may be turned around the level's axis. `Game` holds the state of play and works on a `World`, so it needs no window and gives the same result every run.
+Solids are boxes, balls and upright cylinders. A `Walker` is an upright box that walks, falls and jumps and gets pushed out of whatever it overlaps. It does not know who steers it: the keyboard steers the player's, a few lines of behaviour steer an enemy's.
 
-One step in a level with 10,000 solids takes 0.4 ms (`blood bench`). Every step looks at all of them; there is no spatial index yet, and nothing falls or gets pushed except the player.
+One step of one walker in a level with 10,000 solids takes 0.4 ms (`blood bench`). Every walker looks at every body; there is no spatial index yet, and nothing gets pushed around.
+
+## Rules
+
+`skull.rules.Game` is the state of play on top of a `World`, without a window and with the same result every run. Objects talk through named signals: some send one, such as a switch or a defeated enemy, others wait for it, such as a door. Neither side knows the other, so a new kind of sender or reaction touches one place.
+
+A new behaviour is a field in `skull.scene.Logic`, its key in `skull.map`, and a list in `skull.rules` that runs each step.
 
 ## Animation
 

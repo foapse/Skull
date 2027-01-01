@@ -1,0 +1,110 @@
+namespace skull.map
+
+// Signals, what reacts to them and how figures move on their own.
+
+fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skull.scene.Logic fails { BadLevel } {
+    let sends = word(t, "sends", label)?
+    let hold = flag(t, "hold", label)?
+    let toggle = flag(t, "toggle", label)?
+    if (hold || toggle) && sends.is_empty() { fail BadLevel { why: "$label: hold and toggle need sends = \"name\"" } }
+    if hold && toggle { fail BadLevel { why: "$label: choose one of hold and toggle" } }
+    let trigger = if hold {
+        skull.scene.Trigger.Hold
+    } else if toggle {
+        skull.scene.Trigger.Toggle
+    } else {
+        skull.scene.Trigger.Once
+    }
+
+    let on = word(t, "on", label)?
+    let slides = t.get("slide") is .Some(_)
+    let appear = flag(t, "appear", label)?
+    let vanish = flag(t, "vanish", label)?
+    let effects = (if slides { 1u32 } else { 0u32 }) + (if appear { 1u32 } else { 0u32 }) + (if vanish { 1u32 } else { 0u32 })
+    if on.is_empty() && effects > 0u32 { fail BadLevel { why: "$label: slide, appear and vanish need on = \"name\"" } }
+    if !on.is_empty() && effects != 1u32 { fail BadLevel { why: "$label: on needs exactly one of slide, appear and vanish" } }
+    let effect = if slides {
+        skull.scene.Effect.Slide
+    } else if appear {
+        skull.scene.Effect.Appear
+    } else if vanish {
+        skull.scene.Effect.Vanish
+    } else {
+        skull.scene.Effect.Nothing
+    }
+    if !(t.get("time") is .None) && !slides { fail BadLevel { why: "$label: time belongs to slide" } }
+    if slides && !(t.get("move") is .None) { fail BadLevel { why: "$label: choose one of move and slide" } }
+    let zero = math.Vec3 {}
+    let slide = if space { vector(t, "slide", zero, label)? } else { point(t, "slide", zero, label)? }
+    let time = within(t, "time", 0.6, 600.0, label)?
+    if !(time > 0.0) { fail BadLevel { why: "$label: time must be positive" } }
+
+    let stomp = flag(t, "stomp", label)?
+    if stomp && role != skull.scene.Role.Hazard { fail BadLevel { why: "$label: only a hazard can be stomped" } }
+    skull.scene.Logic {
+        sends
+        trigger
+        on
+        effect
+        slide
+        time
+        hidden: flag(t, "hidden", label)?
+        chase: within(t, "chase", 0.0, 1000.0, label)?
+        patrol: route(t, space, label)?
+        stomp
+    }
+}
+
+// `patrol = [[x, y, z], ...]`, two numbers each in 2D.
+fn route(t: toml.Value, space: bool, label: str) -> Vec<math.Vec3> fails { BadLevel } {
+    let out: Vec<math.Vec3> = []
+    if t.get("patrol") is .None { return out }
+    let list = t.get_array("patrol") ?? []
+    let width: u64 = if space { 3 } else { 2 }
+    let bad = BadLevel { why: "$label: patrol must be a list of points with $width numbers each" }
+    for i in 0..list.len() {
+        let entry = list[i].clone()
+        let .Array { items } = entry else { fail bad }
+        if items.len() != width { fail bad }
+        let at: [f32; 3] = [0.0, 0.0, 0.0]
+        for k in 0..width {
+            let value = items[k].clone()
+            let .Some(n) = number(value) else { fail bad }
+            at[k] = n
+        }
+        out.push(math.Vec3.new(at[0], at[1], at[2]))
+    }
+    if out.is_empty() { fail bad }
+    out
+}
+
+// Figures that walk on their own need a body and may not also be moved by something else.
+fn walker_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLevel } {
+    if !item.logic.walks() { return }
+    if item.role != skull.scene.Role.Hazard && item.role != skull.scene.Role.Scenery {
+        fail BadLevel { why: "$label: only hazards and scenery can chase or patrol" }
+    }
+    if item.shape is .Empty { fail BadLevel { why: "$label: something without a shape cannot walk" } }
+    if item.shape is .Model { scale: _ } {
+        if item.hitbox is .None { fail BadLevel { why: "$label: a model that walks needs a hitbox" } }
+    }
+    for key in ["move", "spin", "parent", "on"] {
+        if !(t.get(key) is .None) { fail BadLevel { why: "$label: something that walks cannot also use $key" } }
+    }
+}
+
+// Every signal that is waited for must be sent by something.
+fn signals_connect(level: skull.scene.Level, labels: [str]) fails { BadLevel } {
+    let sent: Map<str, u64> = Map.new()
+    for i in 0..level.items.len() {
+        if !level.items[i].logic.sends.is_empty() { sent.insert(level.items[i].logic.sends.clone(), i) }
+    }
+    for i in 0..level.items.len() {
+        let wanted = level.items[i].logic.on.clone()
+        if wanted.is_empty() { continue }
+        if sent.get_view_str(wanted) is .None {
+            let label = labels[i].clone()
+            fail BadLevel { why: "$label: nothing sends \"$wanted\"" }
+        }
+    }
+}

@@ -1,25 +1,26 @@
 namespace skull.physics
 
-// One player walking in a level of 10,000 boxes.
-pub fn bench_step_10k(mut b: std.perf.Bencher) -> u64 {
+// One walker in a level of 10,000 boxes.
+pub fn bench_walk_10k(mut b: std.perf.Bencher) -> u64 {
     let world = skull.world.World.new()
     for i in 0..10000u64 {
         let e = world.spawn(skull.world.Transform { position: math.Vec3.new((i % 100).to_f32(), 0.0, (i / 100).to_f32()) })
         world.bodies.set(e, skull.world.Body { role: skull.scene.Role.Scenery, hull: skull.world.Hull.Box, half: math.Vec3.splat(0.5) })
     }
-    let player = world.spawn(skull.world.Transform { position: math.Vec3.new(50.0, 1.0, 50.0) })
-    world.bodies.set(player, skull.world.Body {
+    let figure = world.spawn(skull.world.Transform { position: math.Vec3.new(50.0, 1.0, 50.0) })
+    world.bodies.set(figure, skull.world.Body {
         role: skull.scene.Role.Player
         hull: skull.world.Hull.Box
         half: math.Vec3.splat(0.5)
         speed: 6.0
         jump: 2.0
     })
-    let game = Game.new(world)
+    let walker = Walker.new()
     let total: u64 = 0
     while b.step() {
-        game.step(mut world, Controls { walk: math.Vec3.new(1.0, 0.0, 0.0) })
-        total += game.collected + 1
+        if walker.walk(mut world, figure, Controls { walk: math.Vec3.new(1.0, 0.0, 0.0) }) is .Some(moved) {
+            total += moved.center.x.to_u64() + 1
+        }
     }
     total
 }

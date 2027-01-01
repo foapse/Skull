@@ -28,6 +28,7 @@ pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>
     }
     for i in 0..scene.visuals.len() {
         let visual = scene.visuals.at(i)
+        if !scene.shown(scene.visuals.owner(i)) { continue }
         let .Some(m) = matrices.find(scene.visuals.owner(i)) else { continue }
         let (mesh, size) = match visual.shape {
             .Empty => continue
@@ -141,6 +142,7 @@ pub const MOST_LIGHTS: u64 = 64
 pub fn lamps(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>, eye: math.Vec3) -> Vec<f32> {
     let found: Vec<(f32, u64)> = []
     for i in 0..scene.lights.len() {
+        if scene.absent(scene.lights.owner(i)) { continue }
         let .Some(m) = matrices.find(scene.lights.owner(i)) else { continue }
         let at = point(matrices.at(m).w_axis)
         found.push((at.distance(eye) - scene.lights.at(i).range, i))

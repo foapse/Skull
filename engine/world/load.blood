@@ -37,15 +37,20 @@ pub fn build(level: skull.scene.Level) -> World {
             })
         }
         if item.light is .Some(light) { w.lights.set(e, light) }
-        if item.role == skull.scene.Role.Player { w.poses.set(e, Pose {}) }
+        if item.role == skull.scene.Role.Player || item.logic.walks() { w.poses.set(e, Pose {}) }
         if !item.animation.is_empty() { w.clips_wanted.set(e, item.animation.clone()) }
         if body(item) is .Some(found) { w.bodies.set(e, found) }
-        let name = if item.sound.is_empty() { usual_sound(item.role) } else { item.sound.clone() }
+        let usual = if !item.logic.sends.is_empty() && item.role == skull.scene.Role.Scenery { "click" } else { usual_sound(item.role) }
+        let name = if item.sound.is_empty() { usual.clone() } else { item.sound.clone() }
         let sound = w.sound(name)
-        if sound != 0u32 { w.noises.set(e, Noise { sound, volume: item.volume, range: item.range }) }
+        // Scenery hums all the time; everything else is heard when something happens to it.
+        let looping = item.role == skull.scene.Role.Scenery && item.logic.sends.is_empty() && !item.logic.walks()
+        if sound != 0u32 { w.noises.set(e, Noise { sound, volume: item.volume, range: item.range, looping }) }
         if item.role == skull.scene.Role.Player {
             w.fall = w.sound("hurt")
             w.win = w.sound("win")
+            w.click = w.sound("click")
+            w.stomp = w.sound("land")
         }
         if !item.name.is_empty() { let _ = w.name(e, item.name) }
     }
@@ -78,7 +83,8 @@ fn body(item: skull.scene.Item) -> Option<Body> {
             (Hull.Box, math.Vec3 {})
         }
     }
-    if item.role == skull.scene.Role.Scenery && !item.solid { return .None }
+    // Something to walk through is only worth a body if touching it does something.
+    if item.role == skull.scene.Role.Scenery && !item.solid && item.logic.sends.is_empty() && !item.logic.walks() { return .None }
     let lift = 0.0f32
     if item.hitbox is .Some(size) {
         hull = Hull.Box
@@ -86,5 +92,5 @@ fn body(item: skull.scene.Item) -> Option<Body> {
         // A model's origin is at its feet.
         if item.shape is .Model { scale: _ } { lift = half.y }
     }
-    .Some(Body { role: item.role, hull, half, lift, speed: item.speed, jump: item.jump })
+    .Some(Body { role: item.role, hull, half, lift, speed: item.speed, jump: item.jump, solid: item.solid })
 }

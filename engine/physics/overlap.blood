@@ -5,6 +5,8 @@ namespace skull.physics
 pub struct Collider {
     pub entity: skull.world.Entity
     pub role: skull.scene.Role
+    /// Whether walkers are pushed out of it.
+    pub solid: bool = true
     pub hull: skull.world.Hull
     pub center: math.Vec3
     pub half: math.Vec3

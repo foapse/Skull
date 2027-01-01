@@ -21,9 +21,7 @@ fn Speaker.restart(mut s: Speaker, world: skull.world.World, fresh: bool) needs 
     s.loops.clear()
     for i in 0..world.noises.len() {
         let e = world.noises.owner(i)
-        if world.bodies.find(e) is .Some(b) {
-            if world.bodies.at(b).role != skull.scene.Role.Scenery { continue }
-        }
+        if !world.noises.at(i).looping { continue }
         let voice = skull.audio.Audio.play(world.noises.at(i).sound, 0.0, 0.0, 1.0, true)
         if voice != 0u32 { s.loops.push(Loop { entity: e, voice }) }
     }
@@ -56,7 +54,8 @@ fn Speaker.update(mut s: Speaker, mut session: skull.session.Session) needs { sk
             }
             let noise = world.noises.at(n)
             let source = world.matrix_of(loop_.entity, 1.0).transform_point3(math.Vec3 {})
-            let (left, ahead) = skull.audio.ears(at, right, source, noise.range, noise.volume)
+            let volume = if world.absent(loop_.entity) { 0.0 } else { noise.volume }
+            let (left, ahead) = skull.audio.ears(at, right, source, noise.range, volume)
             skull.audio.Audio.adjust(loop_.voice, left, ahead)
         }
     }

@@ -1,0 +1,39 @@
+namespace skull.scene
+
+/// When an object that sends a signal counts as switched on.
+@derive(Copy, Eq)
+pub enum Trigger {
+    /// From the first touch on.
+    Once
+    /// While it is being touched.
+    Hold
+    /// Each touch switches it over.
+    Toggle
+}
+
+/// What an object does while the signal it waits for is on.
+@derive(Copy, Eq)
+pub enum Effect { Nothing, Slide, Appear, Vanish }
+
+/// How an object takes part in the game beyond being there.
+pub struct Logic {
+    /// Signal this object switches on.
+    pub sends: str = ""
+    pub trigger: Trigger = .Once
+    /// Signal this object waits for.
+    pub on: str = ""
+    pub effect: Effect = .Nothing
+    /// How far a sliding object moves, and in how many seconds.
+    pub slide: math.Vec3 = math.Vec3 {}
+    pub time: f32 = 0.6
+    /// Never drawn, for trigger zones and invisible walls.
+    pub hidden: bool = false
+    /// Runs after the player within this distance.
+    pub chase: f32 = 0.0
+    /// Walks from its start to each of these and back again.
+    pub patrol: Vec<math.Vec3> = []
+    /// A hazard that is defeated by landing on it.
+    pub stomp: bool = false
+}
+
+pub fn Logic.walks(l: Logic) -> bool { l.chase > 0.0 || !l.patrol.is_empty() }

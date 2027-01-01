@@ -70,6 +70,7 @@ pub fn parse(text: str) -> skull.scene.Level fails { BadLevel } {
         }
     }
     link(mut level, parents.view_of(), labels.view_of(), named)?
+    signals_connect(level, labels.view_of())?
     level
 }
 
@@ -182,6 +183,15 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
             keys.push("jump")
         }
     }
+    keys.push("on")
+    for key in ["slide", "time", "appear", "vanish", "hidden"] { keys.push(key.clone()) }
+    if solid || mesh {
+        for key in ["sends", "hold", "toggle", "stomp", "chase", "patrol"] { keys.push(key.clone()) }
+        if !(t.get("chase") is .None && t.get("patrol") is .None) {
+            keys.push("speed")
+            keys.push("jump")
+        }
+    }
     only(t, keys.view_of(), label)?
     let role = role(t, label)?
     if mesh && role == skull.scene.Role.Player && t.get("hitbox") is .None {
@@ -223,7 +233,8 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         .Some(size)
     }
     let travel = if space { vector(t, "move", zero, label)? } else { point(t, "move", zero, label)? }
-    skull.scene.Item {
+    let logic = logic(t, label, space, role)?
+    let made = skull.scene.Item {
         name: word(t, "name", label)?
         shape
         at: if space { vector(t, "at", zero, label)? } else { point(t, "at", zero, label)? }
@@ -250,7 +261,10 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         spin: scalar(t, "spin", 0.0, label)?
         travel
         period: scalar(t, "period", if t.get("move") is .None { 0.0 } else { 4.0 }, label)?
+        logic: move logic
     }
+    walker_rules(t, made, label)?
+    made
 }
 
 fn word(t: toml.Value, key: str, label: str) -> str fails { BadLevel } {

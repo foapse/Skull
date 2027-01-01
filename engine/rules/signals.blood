@@ -1,0 +1,133 @@
+namespace skull.rules
+
+// A signal is on when everything that sends it is. Objects waiting for it react.
+
+// Touching counts although solid things keep the player just outside them.
+const REACH: f32 = 0.08
+
+struct Sender {
+    entity: skull.world.Entity
+    signal: str
+    trigger: skull.scene.Trigger
+    // Pickups and enemies switch on when they are taken or defeated, not when touched.
+    consumed: bool
+    on: bool = false
+    touched: bool = false
+}
+
+struct Receiver {
+    entity: skull.world.Entity
+    signal: str
+    effect: skull.scene.Effect
+    start: math.Vec3
+    slide: math.Vec3
+    time: f32
+    // How far along the slide is, 0 to 1.
+    progress: f32 = 0.0
+}
+
+fn Game.wire(mut g: Game, level: skull.scene.Level, i: u64, mut world: skull.world.World) {
+    let e = world.items[i]
+    let role = level.items[i].role
+    if !level.items[i].logic.sends.is_empty() {
+        let consumed = role == skull.scene.Role.Pickup || level.items[i].logic.stomp
+        g.senders.push(Sender { entity: e, signal: level.items[i].logic.sends.clone(), trigger: level.items[i].logic.trigger, consumed })
+    }
+    let effect = level.items[i].logic.effect
+    if effect != skull.scene.Effect.Nothing {
+        g.receivers.push(Receiver {
+            entity: e
+            signal: level.items[i].logic.on.clone()
+            effect
+            start: level.items[i].at
+            slide: level.items[i].logic.slide
+            time: level.items[i].logic.time
+        })
+    }
+    if level.items[i].logic.stomp { g.stompable.push(e) }
+    if level.items[i].logic.walks() { g.walkers.push(npc(level, i, e)) }
+    if level.items[i].logic.hidden { world.set_invisible(e, true) }
+    if effect == skull.scene.Effect.Appear { world.set_absent(e, true) }
+}
+
+/// Whether every sender of `signal` is on, and there is at least one.
+pub fn Game.signal(g: Game, signal: str) -> bool {
+    let any = false
+    for i in 0..g.senders.len() {
+        if g.senders[i].signal != signal { continue }
+        if !g.senders[i].on { return false }
+        any = true
+    }
+    any
+}
+
+/// The names of the signals that are on, each once.
+pub fn Game.signals(g: Game) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0..g.senders.len() {
+        let name = g.senders[i].signal.clone()
+        let known = false
+        for k in 0..out.len() {
+            if out[k] == name { known = true }
+        }
+        if !known && g.signal(name) { out.push(name.clone()) }
+    }
+    out
+}
+
+// Lets everything that waits for a signal do its thing.
+fn Game.react(mut g: Game, mut world: skull.world.World) {
+    let dt = skull.world.STEP.to_f32()
+    for i in 0..g.receivers.len() {
+        let on = g.signal(g.receivers[i].signal)
+        let e = g.receivers[i].entity
+        match g.receivers[i].effect {
+            .Appear => world.set_absent(e, !on)
+            .Vanish => world.set_absent(e, on)
+            .Slide => {
+                let goal: f32 = if on { 1.0 } else { 0.0 }
+                let step = dt / g.receivers[i].time
+                let progress = g.receivers[i].progress
+                if progress == goal { continue }
+                progress = if goal > progress { std.num.min(progress + step, goal) } else { std.num.max(progress - step, goal) }
+                g.receivers[i].progress = progress
+                // Eases in and out, as a heavy door would.
+                let eased = progress * progress * (3.0 - 2.0 * progress)
+                if world.transform(e) is .Some(t) {
+                    let moved = t
+                    moved.position = g.receivers[i].start.add(g.receivers[i].slide.scale(eased))
+                    world.place(e, moved)
+                }
+            }
+            .Nothing => {}
+        }
+    }
+}
+
+// Sets the senders the player is touching.
+fn Game.switch(mut g: Game, world: skull.world.World, moved: skull.physics.Moved) {
+    let reach = moved.half.add(math.Vec3.splat(REACH))
+    for i in 0..g.senders.len() {
+        if g.senders[i].consumed { continue }
+        let touching = false
+        if skull.physics.collider(world, g.senders[i].entity) is .Some(other) {
+            touching = skull.physics.overlap(moved.center, reach, other) is .Some(_)
+        }
+        let began = touching && !g.senders[i].touched
+        let before = g.senders[i].on
+        match g.senders[i].trigger {
+            .Once => if touching { g.senders[i].on = true }
+            .Hold => g.senders[i].on = touching
+            .Toggle => if began { g.senders[i].on = !before }
+        }
+        g.senders[i].touched = touching
+        if g.senders[i].on != before { g.hear(world, g.senders[i].entity) }
+    }
+}
+
+// A pickup or enemy is gone; its signal stays on.
+fn Game.fired(mut g: Game, e: skull.world.Entity) {
+    for i in 0..g.senders.len() {
+        if g.senders[i].entity == e { g.senders[i].on = true }
+    }
+}

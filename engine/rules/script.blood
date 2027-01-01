@@ -1,4 +1,4 @@
-namespace skull.physics
+namespace skull.rules
 
 @derive(Show)
 pub struct BadScript { pub why: str }
@@ -13,7 +13,7 @@ pub fn Game.drive(mut g: Game, mut world: skull.world.World, command: str) fails
     if trimmed.is_empty() || words.len() > 2 { fail BadScript { why: "\"$trimmed\" is not a command like \"right 1.5\"" } }
     let seconds = if words.len() == 2 { std.num.parse_f64(words[1]) ?? -1.0 } else { 1.0 }
     if !(seconds >= 0.0 && seconds <= LONGEST) { fail BadScript { why: "\"$trimmed\": the time must be 0 to 600 seconds" } }
-    let controls = Controls {}
+    let controls = skull.physics.Controls {}
     for word in words[0].split("+") {
         match word {
             "left" => controls.walk.x = -1.0

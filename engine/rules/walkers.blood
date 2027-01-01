@@ -1,0 +1,75 @@
+namespace skull.rules
+
+// Figures that walk on their own. They move exactly as the player does; only who decides differs.
+
+// A patrol point counts as reached within this distance.
+const NEAR: f32 = 0.25
+
+struct Npc {
+    entity: skull.world.Entity
+    walker: skull.physics.Walker
+    // The start, then the patrol points, visited round and round.
+    route: Vec<math.Vec3>
+    next: u64 = 0
+    chase: f32
+}
+
+fn npc(level: skull.scene.Level, i: u64, e: skull.world.Entity) -> Npc {
+    let route: Vec<math.Vec3> = [level.items[i].at]
+    for k in 0..level.items[i].logic.patrol.len() { route.push(level.items[i].logic.patrol[k]) }
+    Npc { entity: e, walker: skull.physics.Walker.new(), route, chase: level.items[i].logic.chase }
+}
+
+// Where to walk from `at`, in the plane the level is walked in.
+fn towards(at: math.Vec3, goal: math.Vec3, flat: bool) -> math.Vec3 {
+    let way = goal.sub(at)
+    way.y = 0.0
+    if flat { way.z = 0.0 }
+    way
+}
+
+// Runs after the player if near, else follows the route, which for a pure chaser is just home.
+fn Npc.decide(mut n: Npc, world: skull.world.World, prey: math.Vec3) -> skull.physics.Controls {
+    let flat = world.mode == skull.scene.Mode.Flat
+    let .Some(t) = world.transform(n.entity) else { return skull.physics.Controls {} }
+    if n.chase > 0.0 {
+        let way = towards(t.position, prey, flat)
+        if way.length() < n.chase && std.f32.abs(prey.y - t.position.y) < n.chase {
+            return skull.physics.Controls { walk: way.normalize_or_zero() }
+        }
+    }
+    let way = towards(t.position, n.route[n.next], flat)
+    if way.length() < NEAR {
+        n.next = (n.next + 1) % n.route.len()
+        return skull.physics.Controls {}
+    }
+    skull.physics.Controls { walk: way.normalize_or_zero() }
+}
+
+fn Game.roam(mut g: Game, mut world: skull.world.World) {
+    let prey = g.position(world) ?? math.Vec3 {}
+    for i in 0..g.walkers.len() {
+        let e = g.walkers[i].entity
+        if !world.alive(e) || world.absent(e) { continue }
+        let controls = g.walkers[i].decide(world, prey)
+        let walker = g.walkers[i].walker
+        if walker.walk(mut world, e, controls) is .Some(moved) {
+            if moved.center.y < g.floor { world.despawn(e) }
+        }
+        g.walkers[i].walker = walker
+    }
+}
+
+// After the player lost, everyone starts over where they began.
+fn Game.send_home(mut g: Game, mut world: skull.world.World) {
+    for i in 0..g.walkers.len() {
+        g.walkers[i].walker = skull.physics.Walker.new()
+        g.walkers[i].next = 0
+        let e = g.walkers[i].entity
+        if world.transform(e) is .Some(t) {
+            let moved = t
+            moved.position = g.walkers[i].route[0]
+            world.place(e, moved)
+        }
+    }
+}

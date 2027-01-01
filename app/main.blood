@@ -84,7 +84,7 @@ fn shot(path: str, out: str, seconds: f32, screen: skull.scene.Screen) -> u8 nee
     try {
         let level = skull.map.load(path)?
         let world = skull.world.build(level)
-        let game = skull.physics.Game.new(world)
+        let game = skull.rules.Game.new(level, mut world)
         let steps = (std.num.max(seconds, 0.0).to_f64() / skull.world.STEP + 0.5).to_u64()
         for _ in 0..steps {
             world.step()
@@ -102,7 +102,7 @@ fn sim(path: str, script: str, out: str) -> u8 needs { std.sys.Fs, std.sys.Stdio
     try {
         let level = skull.map.load(path)?
         let world = skull.world.build(level)
-        let game = skull.physics.Game.new(world)
+        let game = skull.rules.Game.new(level, mut world)
         if game.player is .None {
             skull.player.say("error: the map has no player")
             return 1u8
@@ -119,10 +119,15 @@ fn sim(path: str, script: str, out: str) -> u8 needs { std.sys.Fs, std.sys.Stdio
             if !heard.is_empty() { heard = ", sounds:$heard" }
             let at = game.position(world) ?? math.Vec3 {}
             let depth = if level.mode == skull.scene.Mode.Space { ", ${tenths(at.z)}" } else { "" }
-            let footing = if game.grounded { "on the ground" } else { "in the air" }
+            let footing = if game.walker.grounded { "on the ground" } else { "in the air" }
             let word = command.trim()
             let won = if game.won { ", won" } else { "" }
-            skull.player.say("$word: at (${tenths(at.x)}, ${tenths(at.y)}$depth), $footing, collected ${game.collected}/${game.total}, falls ${game.falls}$won$heard")
+            let foes = if game.defeated > 0 { ", defeated ${game.defeated}" } else { "" }
+            let active = ""
+            let signals = game.signals()
+            for i in 0..signals.len() { active = "$active ${signals[i]}" }
+            if !active.is_empty() { active = ", on:$active" }
+            skull.player.say("$word: at (${tenths(at.x)}, ${tenths(at.y)}$depth), $footing, collected ${game.collected}/${game.total}, falls ${game.falls}$foes$active$won$heard")
         }
         if out.is_empty() { return 0u8 }
         let screen = if game.won { skull.scene.Screen.Won } else { skull.scene.Screen.Play }
@@ -130,13 +135,13 @@ fn sim(path: str, script: str, out: str) -> u8 needs { std.sys.Fs, std.sys.Stdio
         picture(mut world, level, game, path, out, screen, values)
     } catch {
         skull.map.BadLevel { why } => { skull.player.say("error: $why"); 1u8 }
-        skull.physics.BadScript { why } => { skull.player.say("error: $why"); 1u8 }
+        skull.rules.BadScript { why } => { skull.player.say("error: $why"); 1u8 }
     }
 }
 
 fn tenths(x: f32) -> f32 { std.f32.round(x * 10.0) / 10.0 }
 
-fn picture(mut world: skull.world.World, level: skull.scene.Level, game: skull.physics.Game, path: str, out: str, screen: skull.scene.Screen, values: skull.ui.Values) -> u8 needs { std.sys.Fs, std.sys.Stdio, skull.render.Renderer } {
+fn picture(mut world: skull.world.World, level: skull.scene.Level, game: skull.rules.Game, path: str, out: str, screen: skull.scene.Screen, values: skull.ui.Values) -> u8 needs { std.sys.Fs, std.sys.Stdio, skull.render.Renderer } {
     try {
         skull.render.load_shapes()?
         let library = skull.assets.Library.new()

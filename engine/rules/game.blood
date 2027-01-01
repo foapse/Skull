@@ -1,0 +1,173 @@
+namespace skull.rules
+
+/// Something that happened and should be heard.
+@derive(Copy)
+pub struct Event {
+    /// Id from `World.sound`.
+    pub sound: u32
+    pub volume: f32
+}
+
+const MOST_EVENTS: u64 = 64
+// How high the player is thrown by landing on an enemy.
+const STOMP_BOUNCE: f32 = 1.2
+
+/// The state of play on top of a world: the player, the score, the signals and everyone who
+/// walks on their own.
+pub struct Game {
+    pub player: Option<skull.world.Entity> = .None
+    pub walker: skull.physics.Walker = skull.physics.Walker.new()
+    pub collected: u64 = 0
+    pub total: u64 = 0
+    pub falls: u64 = 0
+    pub defeated: u64 = 0
+    goals: u64 = 0
+    /// A goal was touched, or without goals everything was collected.
+    pub won: bool = false
+    pub spawn: math.Vec3 = math.Vec3 {}
+    /// What happened since whoever plays the sounds last cleared this.
+    pub events: Vec<Event> = []
+    floor: f32 = -1000.0
+    senders: Vec<Sender> = []
+    receivers: Vec<Receiver> = []
+    walkers: Vec<Npc> = []
+    stompable: Vec<skull.world.Entity> = []
+}
+
+/// A game on `world`, which must just have been built from `level`.
+pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game {
+    let game = Game {}
+    for i in 0..world.bodies.len() {
+        let body = world.bodies.at(i)
+        if body.role == skull.scene.Role.Pickup { game.total += 1 }
+        if body.role == skull.scene.Role.Goal { game.goals += 1 }
+        if body.role == skull.scene.Role.Player {
+            let e = world.bodies.owner(i)
+            game.player = .Some(e)
+            if world.transform(e) is .Some(t) { game.spawn = t.position }
+        }
+    }
+    for i in 0..std.num.min(level.items.len(), world.items.len()) {
+        game.wire(level, i, mut world)
+    }
+    let (center, radius) = world.bounds()
+    game.floor = std.num.min(center.y - radius, game.spawn.y) - 12.0
+    game
+}
+
+pub fn Game.position(g: Game, world: skull.world.World) -> Option<math.Vec3> {
+    let .Some(e) = g.player else { return .None }
+    let .Some(t) = world.transform(e) else { return .None }
+    .Some(t.position)
+}
+
+/// Continues from `old` after the level was reloaded, unless the start point was moved.
+pub fn Game.carry_over(mut g: Game, mut world: skull.world.World, old: Game, old_world: skull.world.World) {
+    if g.spawn != old.spawn { return }
+    let .Some(e) = g.player else { return }
+    let .Some(at) = old.position(old_world) else { return }
+    g.walker = old.walker
+    let .Some(t) = world.transform(e) else { return }
+    let moved = t
+    moved.position = at
+    world.place(e, moved)
+}
+
+/// Back to the start, and everyone who walks back to theirs.
+pub fn Game.respawn(mut g: Game, mut world: skull.world.World) {
+    let .Some(e) = g.player else { return }
+    g.walker = skull.physics.Walker.new()
+    g.send_home(mut world)
+    let .Some(t) = world.transform(e) else { return }
+    let moved = t
+    moved.position = g.spawn
+    world.place(e, moved)
+}
+
+/// Runs one step of `skull.world.STEP` seconds. Call after `World.step`.
+pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: skull.physics.Controls) {
+    let .Some(player) = g.player else { return }
+    g.react(mut world)
+    let .Some(moved) = g.walker.walk(mut world, player, controls) else { return }
+    if moved.jumped { g.hear(world, player) }
+    g.roam(mut world)
+    let lost = moved.center.y < g.floor
+    if lost { g.add(Event { sound: world.fall, volume: 1.0 }) }
+    if g.touch(mut world, moved) || lost {
+        g.falls += 1
+        g.respawn(mut world)
+    }
+    if g.goals == 0 && g.total > 0 && g.collected == g.total { g.win(world, .None) }
+}
+
+// Collects, wins, switches and fights; true if the player did not survive.
+fn Game.touch(mut g: Game, mut world: skull.world.World, moved: skull.physics.Moved) -> bool {
+    g.switch(world, moved)
+    let .Some(player) = g.player else { return false }
+    let nearby = skull.physics.colliders(world, player, moved.center, moved.half.length() + 1.0)
+    let died = false
+    for i in 0..nearby.len() {
+        let other = nearby[i]
+        if other.role == skull.scene.Role.Scenery { continue }
+        if skull.physics.overlap(moved.center, moved.half, other) is .None { continue }
+        if other.role == skull.scene.Role.Goal {
+            g.win(world, .Some(other.entity))
+        } else if other.role == skull.scene.Role.Hazard {
+            if g.stomps(moved, other) {
+                g.defeat(mut world, other.entity)
+            } else {
+                g.hear(world, other.entity)
+                died = true
+            }
+        } else if world.alive(other.entity) {
+            g.hear(world, other.entity)
+            g.fired(other.entity)
+            world.despawn(other.entity)
+            g.collected += 1
+        }
+    }
+    died
+}
+
+// Coming down on it from above, and it is one that gives way.
+fn Game.stomps(g: Game, moved: skull.physics.Moved, other: skull.physics.Collider) -> bool {
+    let fall = g.walker.velocity.y * skull.world.STEP.to_f32()
+    if !(g.walker.velocity.y < 0.0) || moved.center.y - moved.half.y - fall < other.center.y { return false }
+    for i in 0..g.stompable.len() {
+        if g.stompable[i] == other.entity { return true }
+    }
+    false
+}
+
+fn Game.defeat(mut g: Game, mut world: skull.world.World, enemy: skull.world.Entity) {
+    g.fired(enemy)
+    if world.noises.find(enemy) is .Some(_) {
+        g.add(Event { sound: world.stomp, volume: 1.0 })
+    }
+    world.despawn(enemy)
+    g.defeated += 1
+    g.walker.bounce(STOMP_BOUNCE)
+}
+
+// Only the first time counts.
+fn Game.win(mut g: Game, world: skull.world.World, goal: Option<skull.world.Entity>) {
+    if g.won { return }
+    g.won = true
+    if goal is .Some(e) {
+        if world.noises.find(e) is .Some(_) {
+            g.hear(world, e)
+            return
+        }
+    }
+    g.add(Event { sound: world.win, volume: 1.0 })
+}
+
+fn Game.hear(mut g: Game, world: skull.world.World, e: skull.world.Entity) {
+    let .Some(i) = world.noises.find(e) else { return }
+    let noise = world.noises.at(i)
+    g.add(Event { sound: noise.sound, volume: noise.volume })
+}
+
+fn Game.add(mut g: Game, event: Event) {
+    if event.sound != 0u32 && g.events.len() < MOST_EVENTS { g.events.push(event) }
+}

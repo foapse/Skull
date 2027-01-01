@@ -1,0 +1,174 @@
+namespace skull.rules
+
+const FLOOR: str = "[[box]]\nat = [0, -0.5, 0]\nsize = [20, 1, 20]\n[[box]]\nname = \"me\"\nplayer = true\nat = [0, 2, 0]\n"
+
+struct Run {
+    world: skull.world.World
+    game: Game
+}
+
+fn start(text: str) -> Run {
+    try {
+        let level = skull.map.parse(text)?
+        let world = skull.world.build(level)
+        let game = Game.new(level, mut world)
+        Run { world: move world, game: move game }
+    } catch {
+        skull.map.BadLevel { why: _ } => Run { world: skull.world.World.new(), game: Game {} }
+    }
+}
+
+fn hold(mut r: Run, seconds: f32, controls: skull.physics.Controls) {
+    let steps = (seconds.to_f64() / skull.world.STEP + 0.5).to_u64()
+    for i in 0..steps {
+        let now = controls
+        now.jump = controls.jump && i == 0
+        r.world.step()
+        r.game.step(mut r.world, now)
+    }
+}
+
+fn at(r: Run) -> math.Vec3 { r.game.position(r.world) ?? math.Vec3.splat(-999.0) }
+
+fn near(a: f32, b: f32) -> bool { std.f32.abs(a - b) < 0.05 }
+
+test "falls onto the floor and rests there" {
+    let r = start(FLOOR)
+    hold(mut r, 1.0, skull.physics.Controls {})
+    assert r.game.walker.grounded
+    assert near(at(r).y, 0.5)
+}
+
+test "walks, and a wall stops the walk" {
+    let r = start("${FLOOR}[[box]]\nat = [3, 1, 0]\nsize = [1, 2, 6]\n")
+    hold(mut r, 0.5, skull.physics.Controls {})
+    hold(mut r, 2.0, skull.physics.Controls { walk: math.Vec3.new(1.0, 0.0, 0.0) })
+    assert near(at(r).x, 2.0)
+    assert r.game.walker.grounded
+}
+
+test "jumps as high as asked and lands again" {
+    let r = start(FLOOR)
+    hold(mut r, 1.0, skull.physics.Controls {})
+    let high = 0.0f32
+    for i in 0..60 {
+        r.world.step()
+        r.game.step(mut r.world, skull.physics.Controls { jump: i == 0, jump_held: true })
+        high = std.num.max(high, at(r).y)
+    }
+    assert high > 2.4 && high < 2.8
+    assert r.game.walker.grounded && near(at(r).y, 0.5)
+}
+
+test "collects pickups and restarts after a hazard" {
+    let r = start("${FLOOR}[[sphere]]\nat = [2, 0.5, 0]\nradius = 0.3\npickup = true\n[[box]]\nat = [5, 0.25, 0]\nsize = [1, 0.5, 4]\nhazard = true\n")
+    assert r.game.total == 1
+    hold(mut r, 0.5, skull.physics.Controls {})
+    hold(mut r, 0.6, skull.physics.Controls { walk: math.Vec3.new(1.0, 0.0, 0.0) })
+    assert r.game.collected == 1
+    assert r.game.falls == 0
+    hold(mut r, 0.4, skull.physics.Controls { walk: math.Vec3.new(1.0, 0.0, 0.0) })
+    assert r.game.falls == 1
+    assert at(r).x < 2.0
+    // The only pickup is also the last one, so taking it wins.
+    let sounds = r.world.sounds()
+    assert r.game.won && r.game.events.len() == 3
+    assert sounds[r.game.events[0].sound.to_u64() - 1] == "coin"
+    assert sounds[r.game.events[1].sound.to_u64() - 1] == "win"
+    assert sounds[r.game.events[2].sound.to_u64() - 1] == "hurt"
+}
+
+test "a moving platform carries the player" {
+    let r = start("[[box]]\nat = [0, 0, 0]\nsize = [2, 0.5, 2]\nmove = [6, 0, 0]\nperiod = 4\n[[box]]\nplayer = true\nat = [0, 1, 0]\n")
+    hold(mut r, 0.5, skull.physics.Controls {})
+    let landed = at(r).x
+    hold(mut r, 1.5, skull.physics.Controls {})
+    assert r.game.walker.grounded
+    // The platform travels from 6 * 0.146 to 6 in that time and takes the player along.
+    assert near(at(r).x - landed, 6.0 - 0.879)
+}
+
+test "climbs a low step in 3D" {
+    let r = start("${FLOOR}[[box]]\nat = [3, 0.15, 0]\nsize = [3, 0.3, 4]\n")
+    hold(mut r, 0.5, skull.physics.Controls {})
+    hold(mut r, 0.5, skull.physics.Controls { walk: math.Vec3.new(1.0, 0.0, 0.0) })
+    assert near(at(r).y, 0.8)
+}
+
+test "works in 2D, turned platforms included" {
+    let r = start("mode = \"2d\"\n[[rect]]\nat = [0, -1]\nsize = [10, 1]\nrotate = 20\n[[rect]]\nplayer = true\nat = [0, 3]\n")
+    hold(mut r, 1.5, skull.physics.Controls {})
+    assert r.game.walker.grounded
+    assert at(r).y > 0.0 && at(r).y < 0.7
+}
+
+fn pose(r: Run) -> skull.world.Pose {
+    r.world.poses.at(0)
+}
+
+test "the player's pose follows what they do" {
+    let r = start(FLOOR)
+    hold(mut r, 1.0, skull.physics.Controls {})
+    assert pose(r).action == skull.world.Action.Idle
+    hold(mut r, 0.3, skull.physics.Controls { walk: math.Vec3.new(1.0, 0.0, 0.0) })
+    assert pose(r).action == skull.world.Action.Walk
+    hold(mut r, 0.2, skull.physics.Controls { jump: true, jump_held: true })
+    assert pose(r).action == skull.world.Action.Jump
+}
+
+fn refusal(mut r: Run, command: str) -> str {
+    try {
+        r.game.drive(mut r.world, command)?
+        ""
+    } catch {
+        BadScript { why } => why.clone()
+    }
+}
+
+test "scripts drive the player and refuse unknown words" {
+    let r = start(FLOOR)
+    assert refusal(mut r, "wait 1") == ""
+    assert refusal(mut r, " right+jump 0.5 ") == ""
+    assert at(r).x > 2.0 && at(r).y > 0.6
+    assert refusal(mut r, "fly 1").contains("fly")
+    assert refusal(mut r, "right soon").contains("seconds")
+}
+
+test "touching a goal wins, whatever is left to collect" {
+    let r = start("${FLOOR}[[sphere]]\nat = [2, 0.5, 0]\nradius = 0.3\ngoal = true\n[[sphere]]\nat = [-3, 0.5, 0]\nradius = 0.3\npickup = true\n")
+    hold(mut r, 0.5, skull.physics.Controls {})
+    assert !r.game.won
+    hold(mut r, 0.6, skull.physics.Controls { walk: math.Vec3.new(1.0, 0.0, 0.0) })
+    assert r.game.won && r.game.collected == 0
+}
+
+test "a pressure plate holds a door open only while stood on" {
+    let r = start("${FLOOR}[[box]]\nat = [2, 0.05, 0]\nsize = [1, 0.1, 1]\nsends = \"gate\"\nhold = true\n[[box]]\nname = \"door\"\nat = [8, 1, 0]\nsize = [1, 2, 2]\non = \"gate\"\nslide = [0, 3, 0]\ntime = 0.2\n")
+    hold(mut r, 0.5, skull.physics.Controls {})
+    assert !r.game.signal("gate")
+    hold(mut r, 0.3, skull.physics.Controls { walk: math.Vec3.new(1.0, 0.0, 0.0) })
+    hold(mut r, 0.5, skull.physics.Controls {})
+    assert r.game.signal("gate") && door(r).y > 3.9
+    hold(mut r, 0.6, skull.physics.Controls { walk: math.Vec3.new(1.0, 0.0, 0.0) })
+    assert !r.game.signal("gate") && door(r).y < 3.0
+}
+
+fn door(r: Run) -> math.Vec3 {
+    let .Some(e) = r.world.find("door") else { return math.Vec3 {} }
+    let .Some(t) = r.world.transform(e) else { return math.Vec3 {} }
+    t.position
+}
+
+const ENEMY: str = "[[sphere]]\nat = [4, 0.4, 0]\nradius = 0.4\nhazard = true\nstomp = true\nchase = 10\nspeed = 3\nsends = \"clear\"\n"
+
+test "an enemy runs at the player, who loses on touching and wins by landing on it" {
+    let r = start("${FLOOR}${ENEMY}")
+    hold(mut r, 1.5, skull.physics.Controls {})
+    assert r.game.falls == 1 && r.game.defeated == 0
+
+    // Dropped onto it from above.
+    let above = start("[[box]]\nat = [0, -0.5, 0]\nsize = [20, 1, 20]\n[[box]]\nplayer = true\nat = [4, 4, 0]\n${ENEMY}")
+    hold(mut above, 0.8, skull.physics.Controls {})
+    assert above.game.defeated == 1 && above.game.falls == 0
+    assert above.game.signal("clear")
+}

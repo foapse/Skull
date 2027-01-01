@@ -114,6 +114,7 @@ pub struct Item {
     pub animation: str = ""
     /// Set if the texture is a sheet of animation frames.
     pub sheet: Option<Sheet> = .None
+    pub logic: Logic = Logic {}
 }
 
 pub struct Level {

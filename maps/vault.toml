@@ -1,0 +1,110 @@
+# Open the gate with the red plate, land on both guards, then take what appears.
+background = "#1c2233"
+
+[camera]
+position = [0, 9, 13]
+target = [0, 0.8, 2]
+fov = 50
+follow = true
+
+[sun]
+from = [-0.3, 0.8, 0.45]
+intensity = 0.7
+
+[[box]]
+at = [0, -0.5, -4]
+size = [16, 1, 20]
+texture = "textures/bricks.png"
+tile = 3
+color = "#8f96a8"
+
+[[box]]
+at = [-4.75, 1.25, -3]
+size = [6.5, 2.5, 0.5]
+texture = "textures/bricks.png"
+tile = 2.4
+
+[[box]]
+at = [4.75, 1.25, -3]
+size = [6.5, 2.5, 0.5]
+texture = "textures/bricks.png"
+tile = 2.4
+
+# The gate sinks into the floor.
+[[box]]
+at = [0, 1.25, -3]
+size = [3, 2.5, 0.4]
+texture = "textures/crate.png"
+on = "gate"
+slide = [0, -2.6, 0]
+time = 0.8
+
+[[box]]
+at = [-5, 0.05, 1]
+size = [1.4, 0.1, 1.4]
+color = "#d8453a"
+glow = 0.8
+sends = "gate"
+
+[[model]]
+file = "models/robot.glb"
+player = true
+at = [0, 0, 4]
+hitbox = [0.7, 1.55, 0.7]
+jump = 1.6
+
+# Walks up and down in front of the gate.
+[[sphere]]
+at = [-3, 0.45, -1]
+radius = 0.45
+color = "#b0402f"
+roughness = 0.35
+hazard = true
+stomp = true
+patrol = [[3, 0.45, -1]]
+speed = 2.5
+sends = "guards"
+
+# Waits behind it and comes running.
+[[sphere]]
+at = [4, 0.45, -9]
+radius = 0.45
+color = "#7a3fb0"
+roughness = 0.35
+glow = 0.4
+hazard = true
+stomp = true
+chase = 6
+speed = 3.5
+sends = "guards"
+
+[[sphere]]
+at = [0, 0.9, -12]
+radius = 0.35
+color = "#ffd24a"
+glow = 2.5
+goal = true
+on = "guards"
+appear = true
+move = [0, 0.4, 0]
+period = 2
+
+[[light]]
+at = [-5, 2.5, 1]
+color = "#ff6a4a"
+intensity = 3
+range = 6
+
+[[light]]
+at = [0, 3, -12]
+color = "#ffd27a"
+intensity = 4
+range = 9
+on = "guards"
+appear = true
+
+[[text]]
+text = "Open the gate and deal with the guards"
+anchor = "top"
+offset = [0, 20]
+scale = 2

@@ -5,8 +5,8 @@ For people and coding agents who change this repository.
 ## Find your way
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) lists every package with its folder and job. Start there and open only the packages your change touches.
-- `blood map engine/physics --sig` prints every signature in a package, so you need not read its files to use it.
-- `blood show skull.physics.Game.step --callers` prints one symbol and who calls it.
+- `blood map engine/rules --sig` prints every signature in a package, so you need not read its files to use it.
+- `blood show skull.rules.Game.step --callers` prints one symbol and who calls it.
 - `*_tests.blood` next to the code shows how each package is used.
 
 ## Check your work
@@ -27,6 +27,7 @@ Build with `blood build skull.app.main --opt 2 -o skull.exe` from PowerShell or 
 | a new key in maps | `skull.scene` (the data), `skull.map` (reading it), `skull.world` `load.blood` (turning it into components), the table in the README |
 | something the editor should do | `skull.edit`; it changes the map text and never keeps its own state of the level |
 | a new kind of component | a `Pool` in the package that owns the behaviour |
+| a new behaviour in games | `skull.scene` `logic.blood` (the data), `skull.map` `logic.blood` (the key), a list in `skull.rules` that runs each step |
 | another renderer or window | a new package under `backends/`, one line in `app/main.blood` |
 | a new subsystem | a new package under `engine/`, a row in the architecture document |
 

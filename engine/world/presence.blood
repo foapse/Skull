@@ -1,0 +1,30 @@
+namespace skull.world
+
+// Whether things are seen and whether they are there. Both are inherited from parents.
+
+pub fn World.set_invisible(mut w: World, e: Entity, on: bool) {
+    if on { w.invisible.set(e, true) } else { let _ = w.invisible.remove(e) }
+}
+
+pub fn World.set_absent(mut w: World, e: Entity, on: bool) {
+    if on { w.gone.set(e, true) } else { let _ = w.gone.remove(e) }
+}
+
+pub fn World.absent(w: World, e: Entity) -> bool { w.gone.len() > 0 && w.marked(w.gone, e) }
+
+pub fn World.shown(w: World, e: Entity) -> bool {
+    if w.absent(e) { return false }
+    w.invisible.len() == 0 || !w.marked(w.invisible, e)
+}
+
+// Whether `e` or anything it hangs on is in `pool`.
+fn World.marked(w: World, pool: Pool<bool>, e: Entity) -> bool {
+    let current = e
+    while true {
+        if pool.find(current) is .Some(_) { return true }
+        let .Some(n) = w.nodes.find(current) else { break }
+        let .Some(parent) = w.nodes.items[n].parent else { break }
+        current = parent
+    }
+    false
+}

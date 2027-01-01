@@ -11,7 +11,7 @@ pub struct Session {
     pub view_height: f32 = 720.0
     seen: skull.map.Stamp = skull.map.Stamp {}
     dirty: bool = true
-    pub game: Option<skull.physics.Game> = .None
+    pub game: Option<skull.rules.Game> = .None
     controls: skull.physics.Controls = skull.physics.Controls {}
     focus: math.Vec3 = math.Vec3 {}
     restart: bool = false
@@ -55,7 +55,8 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock } {
         let restart = s.restart
         s.restart = false
         if s.world is .Some(old) { if !restart { built.seek(old.tick()) } }
-        let game = skull.physics.Game.new(built)
+        // The editor shows the level as written, with nothing hidden by the rules.
+        let game = if s.editing { skull.rules.Game {} } else { skull.rules.Game.new(next, mut built) }
         if s.game is .Some(old_game) {
             if s.world is .Some(old) { if !restart { game.carry_over(mut built, old_game, old) } }
         }
@@ -74,7 +75,7 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock } {
         } else if fresh || restart || s.screen == skull.scene.Screen.Won || (s.screen == skull.scene.Screen.Title && !titled) {
             go(mut s, skull.scene.Screen.Play)
         }
-        s.game = if game.player is .Some(_) && !s.editing { .Some(move game) } else { .None }
+        s.game = if game.player is .Some(_) { .Some(move game) } else { .None }
         s.world = .Some(move built)
         s.error = ""
         .Loaded { objects, ms: timer.elapsed_ms() }

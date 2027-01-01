@@ -18,12 +18,17 @@ pub struct World {
     pub poses: Pool<Pose> = Pool<Pose> {}
     /// Clip names asked for by the map.
     pub clips_wanted: Pool<str> = Pool<str> {}
+    /// Not drawn, and not there at all: no light, no sound, nothing to touch.
+    pub invisible: Pool<bool> = Pool<bool> {}
+    pub gone: Pool<bool> = Pool<bool> {}
     /// The entity of each item of the level, in the level's order.
     pub items: Vec<Entity> = []
     /// Sound ids of the music, of falling out of the level and of winning, 0 for none.
     pub music: u32 = 0
     pub fall: u32 = 0
     pub win: u32 = 0
+    pub click: u32 = 0
+    pub stomp: u32 = 0
     priv clips: Vec<str> = []
     priv entities: Entities = Entities {}
     priv nodes: Pool<Node> = Pool<Node> {}
@@ -76,6 +81,8 @@ pub fn World.despawn(mut w: World, e: Entity) {
         let _ = w.noises.remove(other)
         let _ = w.poses.remove(other)
         let _ = w.clips_wanted.remove(other)
+        let _ = w.invisible.remove(other)
+        let _ = w.gone.remove(other)
         let _ = w.entities.despawn(other)
     }
 }

@@ -118,6 +118,44 @@ Give one object `player = true` and the level can be played: WASD or the arrows 
 
 `skull sim` takes commands separated by commas: `left`, `right`, `forward`, `back`, `jump` and `wait`, joined with `+`, each followed by seconds. A third argument saves a picture of where it ended up.
 
+## Doors, switches and enemies
+
+```toml
+[[box]]
+at = [-5, 0.05, 1]
+size = [1.4, 0.1, 1.4]
+sends = "gate"
+
+[[box]]
+at = [0, 1.25, -3]
+size = [3, 2.5, 0.4]
+on = "gate"
+slide = [0, -2.6, 0]
+
+[[sphere]]
+at = [-3, 0.45, -1]
+hazard = true
+stomp = true
+patrol = [[3, 0.45, -1]]
+speed = 2.5
+```
+
+Objects talk through signals with names you choose. A signal is on when everything that sends it is, so two plates with the same name both have to be pressed.
+
+| Key | Meaning |
+|---|---|
+| `sends` | the signal this object switches on: when touched, and for a pickup or stompable enemy when it is taken or defeated |
+| `hold`, `toggle` | on only while touched, or switched over by each touch; otherwise it stays on |
+| `on` | the signal this object waits for, together with one of the next three |
+| `slide`, `time` | moves by this offset while the signal is on, in `time` seconds (0.6) |
+| `appear`, `vanish` | is only there, or is gone, while the signal is on |
+| `hidden` | never drawn: trigger zones (with `solid = false`) and invisible walls |
+| `chase` | runs after the player who comes this close |
+| `patrol` | list of points to walk to, from `at` and back again |
+| `stomp` | a hazard that is defeated by landing on it |
+
+Anything with `chase` or `patrol` walks like the player, with `speed` and gravity, and needs a `hitbox` if it is a model. `maps/vault.toml` puts it together.
+
 ## Interface
 
 ```toml
@@ -149,7 +187,7 @@ A level with a button on the title screen starts there. A game gets a pause menu
 
 ## Sound
 
-Jumping, collecting and dying make a sound out of the box. Set `sound` on the player, a pickup or a hazard to change it: `jump`, `coin`, `hurt`, `land`, `win`, `none`, or a WAV file next to the map. On any other object the sound loops and is heard up to `range` units away, quieter with distance and from the side it is on. `music = "theme.wav"` at the top of a map loops a track, `volume` scales a sound, and M mutes.
+Jumping, collecting and dying make a sound out of the box. Set `sound` on the player, a pickup or a hazard to change it: `jump`, `coin`, `hurt`, `land`, `win`, `click`, `none`, or a WAV file next to the map. On any other object the sound loops and is heard up to `range` units away, quieter with distance and from the side it is on. `music = "theme.wav"` at the top of a map loops a track, `volume` scales a sound, and M mutes.
 
 ## Textures
 
