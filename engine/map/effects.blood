@@ -1,0 +1,29 @@
+namespace skull.map
+
+// `[[emitter]]`: a ready-made effect, with whatever of it the map wants different.
+
+const EMITTER_KEYS: [str; 13] = ["effect", "rate", "life", "speed", "spread", "direction", "area", "gravity", "drag", "size", "color", "fade_to", "alpha"]
+
+fn emitter(t: toml.Value, label: str, space: bool) -> skull.scene.Emitter fails { BadLevel } {
+    let named = word(t, "effect", label)?
+    let name = if named.is_empty() { "fire" } else { named.clone() }
+    let .Some(spec) = skull.scene.Emitter.preset(name) else {
+        fail BadLevel { why: "$label: there is no effect \"$name\"; try fire, smoke, sparks, magic, fountain, rain, snow or fireflies" }
+    }
+    spec.rate = within(t, "rate", spec.rate, 5000.0, label)?
+    spec.life = within(t, "life", spec.life, 60.0, label)?
+    spec.speed = within(t, "speed", spec.speed, 100.0, label)?
+    spec.spread = within(t, "spread", spec.spread, 180.0, label)?
+    spec.direction = if space { vector(t, "direction", spec.direction, label)? } else { point(t, "direction", spec.direction, label)? }
+    spec.area = if space { vector(t, "area", spec.area, label)? } else { point(t, "area", spec.area, label)? }
+    spec.gravity = scalar(t, "gravity", spec.gravity, label)?
+    spec.drag = within(t, "drag", spec.drag, 60.0, label)?
+    if numbers(t, "size", 2, label)? is .Some(pair) { spec.size = [pair[0], pair[1]] }
+    spec.color[0] = color(t, "color", spec.color[0], label)?
+    // One color given and no second one keeps that color all the way.
+    let end = if t.get("color") is .None { spec.color[1] } else { spec.color[0] }
+    spec.color[1] = color(t, "fade_to", end, label)?
+    spec.alpha = within(t, "alpha", spec.alpha, 1.0, label)?
+    spec.glow = within(t, "glow", spec.glow, 20.0, label)?
+    spec
+}

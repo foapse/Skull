@@ -1,0 +1,34 @@
+namespace skull.rules
+
+// What flies up when something happens, so that a game feels alive without asking for it.
+
+// Falling faster than this raises dust on landing.
+const HARD: f32 = 9.0
+
+// `count` particles of a ready-made effect at `at`, in `tint` if one is given.
+fn burst(mut world: skull.world.World, name: str, at: math.Vec3, tint: Option<skull.scene.Rgb>, count: u32) {
+    let .Some(spec) = skull.scene.Emitter.preset(name) else { return }
+    if tint is .Some(color) { spec.color = [color, color] }
+    world.burst(spec, at, count)
+}
+
+// In the color of the thing it happens to.
+fn burst_of(mut world: skull.world.World, name: str, e: skull.world.Entity, count: u32) {
+    let tint: Option<skull.scene.Rgb> = .None
+    if world.visuals.find(e) is .Some(i) { tint = .Some(world.visuals.at(i).color) }
+    let at = world.matrix_of(e, 1.0).transform_point3(math.Vec3 {})
+    burst(mut world, name, at, tint, count)
+}
+
+fn dust_on_landing(mut world: skull.world.World, moved: skull.physics.Moved, falling: f32) {
+    if falling > -HARD { return }
+    let feet = moved.center.sub(math.Vec3.new(0.0, moved.half.y - 0.05, 0.0))
+    burst(mut world, "dust", feet, .None, 14u32)
+}
+
+fn confetti(mut world: skull.world.World, above: math.Vec3) {
+    let at = above.add(math.Vec3.new(0.0, 0.6, 0.0))
+    for color in [skull.scene.Rgb { r: 255, g: 90, b: 110 }, skull.scene.Rgb { r: 255, g: 205, b: 70 }, skull.scene.Rgb { r: 90, g: 200, b: 255 }, skull.scene.Rgb { r: 130, g: 230, b: 110 }] {
+        burst(mut world, "confetti", at, .Some(color), 30u32)
+    }
+}

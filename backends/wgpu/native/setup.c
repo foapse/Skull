@@ -9,6 +9,8 @@ typedef struct {
     WGPUCullMode cull;
     int depth, depth_test, blend;
     float slope_bias;
+    /* The attributes advance per instance rather than per vertex. */
+    int per_instance;
 } Recipe;
 
 static WGPURenderPipeline new_pipeline(Recipe r) {
@@ -29,7 +31,7 @@ static WGPURenderPipeline new_pipeline(Recipe r) {
         attributes[location].shaderLocation = 3 + i;
     }
     WGPUVertexBufferLayout buffers[2] = {0};
-    buffers[0].stepMode = WGPUVertexStepMode_Vertex;
+    buffers[0].stepMode = r.per_instance ? WGPUVertexStepMode_Instance : WGPUVertexStepMode_Vertex;
     buffers[0].arrayStride = r.stride;
     buffers[0].attributeCount = r.attributes;
     buffers[0].attributes = attributes;
@@ -45,6 +47,10 @@ static WGPURenderPipeline new_pipeline(Recipe r) {
     if (r.blend == 2) {
         WGPUBlendComponent add = {WGPUBlendOperation_Add, WGPUBlendFactor_One, WGPUBlendFactor_One};
         over.color = over.alpha = add;
+    } else if (r.blend == 3) {
+        /* Colors that already carry their coverage: none of it adds light, all of it covers. */
+        WGPUBlendComponent carried = {WGPUBlendOperation_Add, WGPUBlendFactor_One, WGPUBlendFactor_OneMinusSrcAlpha};
+        over.color = over.alpha = carried;
     }
     WGPUColorTargetState target = {0};
     target.format = r.format;
@@ -58,7 +64,7 @@ static WGPURenderPipeline new_pipeline(Recipe r) {
 
     WGPUDepthStencilState depth = {0};
     depth.format = WGPUTextureFormat_Depth32Float;
-    depth.depthWriteEnabled = r.depth_test ? WGPUOptionalBool_True : WGPUOptionalBool_False;
+    depth.depthWriteEnabled = r.depth_test == 1 ? WGPUOptionalBool_True : WGPUOptionalBool_False;
     depth.depthCompare = r.depth_test ? WGPUCompareFunction_LessEqual : WGPUCompareFunction_Always;
     depth.stencilFront.compare = WGPUCompareFunction_Always;
     depth.stencilBack.compare = WGPUCompareFunction_Always;
@@ -228,6 +234,12 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     Recipe occlude = {"vs_full", "fs_occlude", gpu.occluding, OCCLUSION_FORMAT, 1, 0, 0, 0, {0}, WGPUCullMode_None, 0, 0, 0, 0};
     gpu.occlude = new_pipeline(occlude);
 
+    /* Particles are hidden by what is in front of them but hide nothing themselves. */
+    Recipe speck = {"vs_speck", "fs_speck", gpu.frame_only, SCENE_FORMAT, SAMPLES, SPECK_FLOATS * 4, 3, 0,
+                    {WGPUVertexFormat_Float32x4, WGPUVertexFormat_Float32x4, WGPUVertexFormat_Float32x4},
+                    WGPUCullMode_None, 1, 2, 3, 0, 1};
+    gpu.speck = new_pipeline(speck);
+
     gpu.uniforms = gpu_new_buffer(UNIFORM_FLOATS * sizeof(float), WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst);
     if (!gpu_new_target(&gpu.shadow_map, SHADOW_SIZE, SHADOW_SIZE, WGPUTextureFormat_Depth32Float, 1,
                     WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding)) return 0;
@@ -269,7 +281,7 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     gpu.shadow_group = gpu_new_group(gpu.layouts[1], shadow_bindings, 2);
     wgpuSamplerRelease(sampler);
 
-    return gpu.solid && gpu.shadow && gpu.solid_skinned && gpu.shadow_skinned && gpu.sky && gpu.bright && gpu.down && gpu.up && gpu.occlude && gpu.frame_group && gpu.shadow_group && !gpu.failed;
+    return gpu.solid && gpu.shadow && gpu.solid_skinned && gpu.shadow_skinned && gpu.sky && gpu.speck && gpu.bright && gpu.down && gpu.up && gpu.occlude && gpu.frame_group && gpu.shadow_group && !gpu.failed;
 }
 
 Output *gpu_output_for(WGPUTextureFormat format) {

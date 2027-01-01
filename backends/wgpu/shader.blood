@@ -254,6 +254,44 @@ fn shine(n: vec3f, v: vec3f, l: vec3f, diffuse: vec3f, f0: vec3f, roughness: f32
     return vec4f(c, 1.0);
 }
 
+struct SpeckIn {
+    @location(0) place: vec4f,
+    @location(1) color: vec4f,
+    @location(2) tail: vec4f,
+}
+
+struct SpeckOut {
+    @builtin(position) pos: vec4f,
+    @location(0) color: vec4f,
+    @location(1) corner: vec2f,
+}
+
+// A square that faces the camera, drawn out along its tail if it has one.
+@vertex fn vs_speck(@builtin(vertex_index) id: u32, s: SpeckIn) -> SpeckOut {
+    var corners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0),
+        vec2f(-1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, 1.0));
+    let corner = corners[id];
+    let m = frame.view_proj;
+    let right = normalize(vec3f(m[0].x, m[1].x, m[2].x));
+    let up = normalize(vec3f(m[0].y, m[1].y, m[2].y));
+    let half = s.place.w * 0.5;
+    var across = right * half;
+    var along = up * half;
+    let tail = vec2f(dot(s.tail.xyz, right), dot(s.tail.xyz, up));
+    let drawn = length(tail);
+    if (drawn > 1e-4) {
+        let way = tail / drawn;
+        along = (right * way.x + up * way.y) * (half + drawn * 0.5);
+        across = (right * way.y - up * way.x) * half;
+    }
+    let world = s.place.xyz + across * corner.x + along * corner.y;
+    return SpeckOut(m * vec4f(world, 1.0), s.color, corner);
+}
+
+@fragment fn fs_speck(i: SpeckOut) -> @location(0) vec4f {
+    return i.color * (1.0 - smoothstep(0.35, 1.0, length(i.corner)));
+}
+
 struct Back {
     @builtin(position) pos: vec4f,
     @location(0) uv: vec2f,

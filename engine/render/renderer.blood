@@ -31,6 +31,8 @@ pub struct Frame {
     pub overlay: Vec<f32> = []
     /// Sixteen floats per joint matrix, for skinned meshes.
     pub joints: Vec<f32> = []
+    /// `SPECK_FLOATS` per particle, farthest first.
+    pub specks: Vec<f32> = []
 }
 
 pub service Renderer {

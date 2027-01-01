@@ -73,3 +73,13 @@ anchor = "top"
 offset = [0, 18]
 scale = 3
 color = "#ffd24a"
+
+[[use]]
+prefab = "campfire"
+at = [3, 0, -2]
+
+[[emitter]]
+at = [0, 1.2, -1]
+effect = "fireflies"
+area = [18, 1.6, 12]
+rate = 7

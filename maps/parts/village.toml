@@ -92,3 +92,44 @@ glow = 2
 pickup = true
 on = "self.stepped"
 appear = true
+
+[prefab.campfire]
+[[prefab.campfire.cylinder]]
+at = [0, 0.06, 0]
+radius = 0.55
+height = 0.12
+color = "#3a3230"
+
+[[prefab.campfire.box]]
+at = [0, 0.2, 0]
+size = [0.8, 0.14, 0.16]
+rotate = 30
+color = "#5b3a22"
+
+[[prefab.campfire.box]]
+at = [0, 0.22, 0]
+size = [0.8, 0.14, 0.16]
+rotate = 110
+color = "#6a442a"
+
+[[prefab.campfire.emitter]]
+at = [0, 0.3, 0]
+effect = "fire"
+
+[[prefab.campfire.emitter]]
+at = [0, 0.5, 0]
+effect = "sparks"
+rate = 9
+speed = 2.2
+spread = 25
+gravity = 1.5
+
+[[prefab.campfire.emitter]]
+at = [0, 1.1, 0]
+effect = "smoke"
+
+[[prefab.campfire.light]]
+at = [0, 0.9, 0]
+color = "#ff8a30"
+intensity = 5
+range = 8

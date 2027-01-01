@@ -1,0 +1,52 @@
+namespace skull.scene
+
+/// Small soft dots that come out of something, which makes fire, smoke, rain and the like.
+@derive(Copy)
+pub struct Emitter {
+    /// How many a second.
+    pub rate: f32 = 20.0
+    /// Seconds each one lasts.
+    pub life: f32 = 1.0
+    pub speed: f32 = 1.0
+    /// Degrees they may stray from `direction`.
+    pub spread: f32 = 20.0
+    pub direction: math.Vec3 = math.Vec3.Y
+    /// Size of the box they start in.
+    pub area: math.Vec3 = math.Vec3 {}
+    /// Pull downwards; below zero they rise.
+    pub gravity: f32 = 0.0
+    /// Share of the speed lost each second.
+    pub drag: f32 = 0.0
+    /// Width at birth and at death.
+    pub size: [f32; 2] = [0.1, 0.1]
+    /// Color at birth and at death.
+    pub color: [Rgb; 2] = [Rgb { r: 255, g: 255, b: 255 }, Rgb { r: 255, g: 255, b: 255 }]
+    pub alpha: f32 = 1.0
+    /// 0 covers what is behind, more than 0 adds light.
+    pub glow: f32 = 0.0
+    /// Seconds of travel each one is drawn out over, for streaks.
+    pub streak: f32 = 0.0
+}
+
+fn rgb(r: u8, g: u8, b: u8) -> Rgb { Rgb { r, g, b } }
+
+/// The ready-made effects.
+pub fn Emitter.preset(name: str) -> Option<Emitter> {
+    let found = match name {
+        "fire" => Emitter { rate: 70.0, life: 0.8, speed: 1.2, spread: 12.0, area: math.Vec3.new(0.35, 0.0, 0.35), gravity: -1.2, size: [0.22, 0.03], color: [rgb(255, 190, 70), rgb(220, 45, 10)], alpha: 0.85, glow: 1.6 }
+        "smoke" => Emitter { rate: 14.0, life: 3.0, speed: 0.7, spread: 14.0, area: math.Vec3.new(0.2, 0.0, 0.2), gravity: -0.15, drag: 0.15, size: [0.2, 0.85], color: [rgb(85, 85, 90), rgb(150, 150, 158)], alpha: 0.32 }
+        "sparks" => Emitter { rate: 30.0, life: 0.9, speed: 3.5, spread: 55.0, gravity: 9.0, size: [0.03, 0.015], color: [rgb(255, 225, 150), rgb(255, 100, 20)], glow: 3.0, streak: 0.06 }
+        "magic" => Emitter { rate: 28.0, life: 1.6, speed: 0.5, spread: 180.0, area: math.Vec3.new(0.6, 0.6, 0.6), gravity: -0.35, drag: 0.6, size: [0.07, 0.01], color: [rgb(150, 220, 255), rgb(150, 90, 255)], glow: 2.5 }
+        "fountain" => Emitter { rate: 140.0, life: 1.1, speed: 5.0, spread: 9.0, gravity: 9.0, size: [0.06, 0.05], color: [rgb(190, 225, 255), rgb(120, 170, 230)], alpha: 0.75, streak: 0.03 }
+        "rain" => Emitter { rate: 700.0, life: 0.9, speed: 13.0, spread: 2.0, direction: math.Vec3.new(0.08, -1.0, 0.0), area: math.Vec3.new(24.0, 0.0, 24.0), size: [0.012, 0.012], color: [rgb(190, 210, 240), rgb(190, 210, 240)], alpha: 0.5, streak: 0.045 }
+        "snow" => Emitter { rate: 140.0, life: 6.0, speed: 1.1, spread: 25.0, direction: math.Vec3.NEG_Y, area: math.Vec3.new(22.0, 0.5, 22.0), size: [0.04, 0.04], color: [rgb(255, 255, 255), rgb(235, 240, 255)], alpha: 0.9 }
+        "fireflies" => Emitter { rate: 6.0, life: 4.0, speed: 0.25, spread: 180.0, area: math.Vec3.new(8.0, 1.5, 8.0), size: [0.045, 0.045], color: [rgb(220, 255, 120), rgb(160, 230, 80)], glow: 3.0 }
+        // The following are meant to happen once, as a burst.
+        "sparkle" => Emitter { life: 0.6, speed: 2.6, spread: 180.0, gravity: 2.0, drag: 2.0, size: [0.09, 0.01], color: [rgb(255, 240, 170), rgb(255, 190, 40)], glow: 2.5 }
+        "puff" => Emitter { life: 0.55, speed: 3.0, spread: 180.0, gravity: 4.0, drag: 3.0, size: [0.2, 0.05], color: [rgb(210, 210, 210), rgb(150, 150, 150)], alpha: 0.8 }
+        "dust" => Emitter { life: 0.45, speed: 1.6, spread: 85.0, drag: 4.0, size: [0.1, 0.26], color: [rgb(170, 160, 140), rgb(170, 160, 140)], alpha: 0.4 }
+        "confetti" => Emitter { life: 2.2, speed: 6.5, spread: 45.0, gravity: 7.0, drag: 1.4, size: [0.07, 0.07], color: [rgb(255, 90, 120), rgb(255, 90, 120)] }
+        _ => return .None
+    }
+    .Some(found)
+}

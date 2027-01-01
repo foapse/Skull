@@ -1,0 +1,44 @@
+namespace skull.render
+
+/// Per particle: position and width, then color and how much it covers, then the streak it is
+/// drawn out along and one unused value.
+pub const SPECK_FLOATS: u64 = 12
+
+/// The particles of `scene` that `seen` shows, farthest from `eye` first. `light` dims those
+/// that do not shine by themselves.
+pub fn specks(scene: skull.world.World, eye: math.Vec3, seen: Seen, alpha: f32, light: f32) -> Vec<f32> {
+    let behind = (1.0 - alpha) * skull.world.STEP.to_f32()
+    let order: Vec<(i64, u64)> = []
+    for i in 0..scene.specks.len() {
+        let s = scene.specks[i]
+        if !seen.holds(s.at, std.num.max(s.size[0], s.size[1]) + s.streak * s.velocity.length()) { continue }
+        order.push((-(s.at.distance(eye) * 64.0).to_i64(), i))
+    }
+    std.Vec.sort_by_key(mut order, { o => o.0 })
+    let out: Vec<f32> = []
+    for k in 0..order.len() {
+        let s = scene.specks[order[k].1]
+        let t = std.num.clamp(s.age / s.life, 0.0, 1.0)
+        let at = s.at.sub(s.velocity.scale(behind))
+        let size = s.size[0] + (s.size[1] - s.size[0]) * t
+        // Comes up quickly and fades out over the last third.
+        let a = s.alpha * std.num.min(t / 0.08, 1.0) * std.num.min((1.0 - t) / 0.35, 1.0)
+        let color = s.from.add(s.to.sub(s.from).scale(t))
+        let shines = s.glow > 0.0
+        let strength = if shines { a * (1.0 + s.glow) } else { a * light }
+        let tail = s.velocity.scale(s.streak)
+        out.push(at.x)
+        out.push(at.y)
+        out.push(at.z)
+        out.push(size)
+        out.push(color.x * strength)
+        out.push(color.y * strength)
+        out.push(color.z * strength)
+        out.push(if shines { 0.0 } else { a })
+        out.push(tail.x)
+        out.push(tail.y)
+        out.push(tail.z)
+        out.push(0.0)
+    }
+    out
+}

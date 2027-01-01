@@ -124,3 +124,12 @@ test "animated models play the clip that fits what they do" {
     let _ = world.joints(player, 1u32, mut out)
     assert out[12] == 2.0
 }
+
+test "an emitter is already at work when the level starts, and particles die" {
+    let w = build(skull.map.parse("[[emitter]]\nat = [0, 2, 0]\neffect = \"fire\"\n")?)
+    // About the rate times how long each one lasts.
+    assert w.specks.len() > 30 && w.specks.len() < 90
+    w.emitters = Pool<Spray> {}
+    for _ in 0..90u32 { w.step() }
+    assert w.specks.is_empty()
+}

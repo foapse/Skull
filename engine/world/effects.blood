@@ -1,0 +1,134 @@
+namespace skull.world
+
+// Particles. They only decorate: nothing bumps into them and no rule asks about them.
+
+const MOST_SPECKS: u64 = 20000
+// How far ahead a new world runs its emitters, so that fire is already burning.
+const WARMING: u32 = 150
+
+/// One particle. Colors are linear.
+@derive(Copy)
+pub struct Speck {
+    pub at: math.Vec3
+    pub velocity: math.Vec3
+    pub age: f32
+    pub life: f32
+    pub size: [f32; 2]
+    pub from: math.Vec3
+    pub to: math.Vec3
+    pub alpha: f32
+    pub glow: f32
+    pub streak: f32
+    gravity: f32
+    drag: f32
+}
+
+/// An emitter at work.
+@derive(Copy)
+pub struct Spray {
+    pub spec: skull.scene.Emitter
+    owed: f32 = 0.0
+}
+
+pub fn Spray.new(spec: skull.scene.Emitter) -> Spray { Spray { spec } }
+
+// A number from 0 up to 1.
+fn World.random(mut w: World) -> f32 {
+    w.seed = w.seed ^ (w.seed << 13)
+    w.seed = w.seed ^ (w.seed >> 7)
+    w.seed = w.seed ^ (w.seed << 17)
+    ((w.seed >> 40) & 0xffffu64).to_f32() / 65536.0
+}
+
+fn World.between(mut w: World, low: f32, high: f32) -> f32 { low + (high - low) * w.random() }
+
+fn linear_part(v: u8) -> f32 { std.f32.pow(v.to_f32() / 255.0, 2.2) }
+
+fn linear_rgb(c: skull.scene.Rgb) -> math.Vec3 { math.Vec3.new(linear_part(c.r), linear_part(c.g), linear_part(c.b)) }
+
+// One particle of `spec` from a thing placed by `place`.
+fn World.spray(mut w: World, spec: skull.scene.Emitter, place: math.Mat4) {
+    if w.specks.len() >= MOST_SPECKS { return }
+    let start = math.Vec3.new(
+        w.between(-0.5, 0.5) * spec.area.x,
+        w.between(-0.5, 0.5) * spec.area.y,
+        w.between(-0.5, 0.5) * spec.area.z,
+    )
+    let along = place.transform_vector3(spec.direction).normalize_or_zero()
+    let side = along.cross(if std.f32.abs(along.y) < 0.9 { math.Vec3.Y } else { math.Vec3.X }).normalize_or_zero()
+    let other = along.cross(side)
+    // Spread evenly over the cap of a ball that `spread` cuts out.
+    let widest = std.f32.cos(std.num.min(spec.spread, 180.0) * 0.01745329252)
+    let cos = 1.0 - w.random() * (1.0 - widest)
+    let sin = std.f32.sqrt(std.num.max(1.0 - cos * cos, 0.0))
+    let turn = w.random() * 6.2831853
+    let out = along.scale(cos).add(side.scale(sin * std.f32.cos(turn))).add(other.scale(sin * std.f32.sin(turn)))
+    let flat = w.mode == skull.scene.Mode.Flat
+    let at = place.transform_point3(start)
+    let velocity = out.scale(spec.speed * w.between(0.7, 1.3))
+    // In 2D everything stays in the plane, in front of the level.
+    if flat {
+        at.z = 2.0
+        velocity.z = 0.0
+    }
+    let life = spec.life * w.between(0.75, 1.25)
+    w.specks.push(Speck {
+        at
+        velocity
+        age: 0.0
+        life
+        size: spec.size
+        from: linear_rgb(spec.color[0])
+        to: linear_rgb(spec.color[1])
+        alpha: spec.alpha
+        glow: spec.glow
+        streak: spec.streak
+        gravity: spec.gravity
+        drag: spec.drag
+    })
+}
+
+/// Throws `count` particles of `spec` out of `at` at once.
+pub fn World.burst(mut w: World, spec: skull.scene.Emitter, at: math.Vec3, count: u32) {
+    let place = math.Mat4.from_translation(at)
+    for _ in 0..count { w.spray(spec, place) }
+}
+
+// Moves what is in the air and lets the emitters add to it.
+fn World.drift(mut w: World, dt: f32) {
+    let i = 0u64
+    while i < w.specks.len() {
+        let s = w.specks[i]
+        s.age += dt
+        if s.age >= s.life {
+            w.specks[i] = w.specks[w.specks.len() - 1]
+            w.specks.truncate(w.specks.len() - 1)
+            continue
+        }
+        s.velocity.y = s.velocity.y - s.gravity * dt
+        s.velocity = s.velocity.scale(std.num.max(1.0 - s.drag * dt, 0.0))
+        s.at = s.at.add(s.velocity.scale(dt))
+        w.specks[i] = s
+        i += 1
+    }
+    for k in 0..w.emitters.len() {
+        let e = w.emitters.owner(k)
+        if w.absent(e) { continue }
+        let spray = w.emitters.items[k]
+        spray.owed = spray.owed + spray.spec.rate * dt
+        if spray.owed >= 1.0 {
+            let place = w.matrix_of(e, 1.0)
+            while spray.owed >= 1.0 {
+                w.spray(spray.spec, place)
+                spray.owed = spray.owed - 1.0
+            }
+        }
+        w.emitters.set(e, spray)
+    }
+}
+
+// Runs the emitters for a while without moving anything else.
+fn World.warm(mut w: World) {
+    if w.emitters.len() == 0 { return }
+    for _ in 0..WARMING { w.drift(STEP.to_f32()) }
+}

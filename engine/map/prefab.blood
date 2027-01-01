@@ -261,6 +261,14 @@ fn put(mut item: skull.scene.Item, entry: Entry, flat: bool) {
             wider.range = light.range * s
             item.light = .Some(wider)
         }
+        if item.emitter is .Some(spec) {
+            let bigger = spec
+            bigger.speed = spec.speed * s
+            bigger.gravity = spec.gravity * s
+            bigger.area = spec.area.scale(s)
+            bigger.size = [spec.size[0] * s, spec.size[1] * s]
+            item.emitter = .Some(bigger)
+        }
         item.at = item.at.scale(s)
         item.travel = item.travel.scale(s)
         item.range = item.range * s

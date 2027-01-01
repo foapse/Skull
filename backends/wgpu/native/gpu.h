@@ -18,6 +18,7 @@
 #define MAX_TEXTURES 4096
 #define BATCH_WORDS 4
 #define OVERLAY_FLOATS 6
+#define SPECK_FLOATS 12
 #define RIGGED_FLOATS 16
 #define FIRST_JOINTS 256
 #define UNIFORM_FLOATS 572
@@ -63,14 +64,14 @@ typedef struct {
     WGPUShaderModule module;
     WGPUBindGroupLayout layouts[5];
     WGPUPipelineLayout frame_only, casting, lit, textured, occluding;
-    WGPURenderPipeline solid, shadow, solid_skinned, shadow_skinned, sky, bright, down, up, occlude;
+    WGPURenderPipeline solid, shadow, solid_skinned, shadow_skinned, sky, bright, down, up, occlude, speck;
     WGPUSampler smooth_sampler, wrap_sampler, block_sampler;
     Image images[MAX_TEXTURES];
     Output outputs[2];
     WGPUBuffer uniforms, joints;
     size_t joint_capacity;
     Mesh meshes[MAX_MESHES];
-    Stream instances, overlay;
+    Stream instances, overlay, specks;
     WGPUBindGroup frame_group, shadow_group, occlude_group, present_group, down_groups[BLOOM_LEVELS], up_groups[BLOOM_LEVELS];
     Target shadow_map, color, depth, resolved, picture, occlusion, bloom[BLOOM_LEVELS];
     WGPUBuffer readback;
@@ -97,6 +98,8 @@ typedef struct {
     size_t overlay_floats;
     const float *joints;
     size_t joint_floats;
+    const float *specks;
+    size_t speck_floats;
     uint32_t width, height;
 } Job;
 

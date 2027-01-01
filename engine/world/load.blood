@@ -37,6 +37,7 @@ pub fn build(level: skull.scene.Level) -> World {
             })
         }
         if item.light is .Some(light) { w.lights.set(e, light) }
+        if item.emitter is .Some(spec) { w.emitters.set(e, Spray.new(spec)) }
         if item.role == skull.scene.Role.Player || item.logic.walks() { w.poses.set(e, Pose {}) }
         if !item.animation.is_empty() { w.clips_wanted.set(e, item.animation.clone()) }
         if body(item) is .Some(found) { w.bodies.set(e, found) }
@@ -58,6 +59,16 @@ pub fn build(level: skull.scene.Level) -> World {
     for i in 0..level.items.len() {
         if level.items[i].parent is .Some(p) { let _ = w.attach(made[i], made[p]) }
     }
+    // What only appears later must not be in the air already.
+    let waiting: Vec<Entity> = []
+    for i in 0..level.items.len() {
+        if level.items[i].logic.effect == skull.scene.Effect.Appear && !(level.items[i].emitter is .None) {
+            waiting.push(made[i])
+            w.gone.set(made[i], true)
+        }
+    }
+    w.warm()
+    for i in 0..waiting.len() { let _ = w.gone.remove(waiting[i]) }
     w
 }
 

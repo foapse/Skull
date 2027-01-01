@@ -73,6 +73,10 @@ A new behaviour is a field in `skull.scene.Logic`, its key in `skull.map`, and a
 
 Building the frame for a level of 10,000 boxes takes 1.7 ms when most of it is out of view, of which 1 ms is computing the world matrices, which is still done for everything.
 
+## Effects
+
+An `Emitter` is plain data in `skull.scene`, with the ready-made ones as presets. The world runs them and holds the particles, the rules throw bursts into it when something happens, and the renderer sorts what is in view into `Frame.specks`. The scatter comes from a seed in the world, so a run looks the same every time. Moving 10,000 particles takes 0.03 ms a step (`blood bench`).
+
 ## Animation
 
 The world holds what each figure is doing and since when. From that the renderer asks the model's skeleton for one matrix per joint, and the graphics card moves the vertices. A sprite sheet works the same way, with a frame in place of the matrices.

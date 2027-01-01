@@ -34,6 +34,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         kinds.push("circle")
     }
     kinds.push("group")
+    kinds.push("emitter")
     let known: Vec<str> = ["mode", "background", "camera", "music", "next", "panel", "text", "button"]
     if mode == skull.scene.Mode.Space { known.push("sun") }
     let shared: Vec<str> = ["include", "prefab", "use"]
@@ -162,7 +163,8 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     let group = kind == "group"
     let lamp = kind == "light"
     let mesh = kind == "model"
-    let solid = !group && !lamp && !mesh
+    let spraying = kind == "emitter"
+    let solid = !group && !lamp && !mesh && !spraying
     let keys: Vec<str> = ["name", "parent", "at", "rotate", "spin", "move", "period"]
     if solid {
         keys.push("color")
@@ -182,6 +184,10 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         keys.push("color")
         keys.push("intensity")
         keys.push("range")
+    }
+    if spraying {
+        for i in 0..EMITTER_KEYS.len() { keys.push(EMITTER_KEYS[i].clone()) }
+        keys.push("glow")
     }
     if mesh {
         keys.push("file")
@@ -253,11 +259,12 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         name: word(t, "name", label)?
         shape
         at: if space { vector(t, "at", zero, label)? } else { point(t, "at", zero, label)? }
-        color: color(t, "color", skull.scene.Rgb { r: plain, g: plain, b: plain }, label)?
+        color: if spraying { skull.scene.Rgb { r: plain, g: plain, b: plain } } else { color(t, "color", skull.scene.Rgb { r: plain, g: plain, b: plain }, label)? }
         roughness: within(t, "roughness", 0.6, 1.0, label)?
         metallic: within(t, "metallic", 0.0, 1.0, label)?
-        glow: within(t, "glow", 0.0, 50.0, label)?
+        glow: if spraying { 0.0 } else { within(t, "glow", 0.0, 50.0, label)? }
         light
+        emitter: if spraying { .Some(emitter(t, label, space)?) } else { .None }
         tile: within(t, "tile", 0.0, 10000.0, label)?
         pixelated: flag(t, "pixelated", label)?
         texture
@@ -265,7 +272,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         role
         solid: if t.get("solid") is .None { true } else { flag(t, "solid", label)? }
         hitbox
-        speed: within(t, "speed", 6.0, 100.0, label)?
+        speed: if spraying { 6.0 } else { within(t, "speed", 6.0, 100.0, label)? }
         sound: word(t, "sound", label)?
         volume: within(t, "volume", 1.0, 4.0, label)?
         animation: word(t, "animation", label)?

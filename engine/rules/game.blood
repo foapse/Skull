@@ -97,17 +97,21 @@ pub fn Game.respawn(mut g: Game, mut world: skull.world.World) {
 pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: skull.physics.Controls) {
     let .Some(player) = g.player else { return }
     g.react(mut world)
+    let falling = if g.walker.grounded { 0.0 } else { g.walker.velocity.y }
     let .Some(moved) = g.walker.walk(mut world, g.space, player, controls) else { return }
     if moved.jumped { g.hear(world, player) }
+    if g.walker.grounded { dust_on_landing(mut world, moved, falling) }
     g.shove_crates(mut world, moved, controls.walk)
     g.roam(mut world)
     let lost = moved.center.y < g.floor
     if lost { g.add(Event { sound: world.fall, volume: 1.0 }) }
-    if g.touch(mut world, moved) || lost {
+    let killed = g.touch(mut world, moved)
+    if killed { burst_of(mut world, "puff", player, 30u32) }
+    if killed || lost {
         g.falls += 1
         g.respawn(mut world)
     }
-    if g.goals == 0 && g.total > 0 && g.collected == g.total { g.win(world, .None) }
+    if g.goals == 0 && g.total > 0 && g.collected == g.total { g.win(mut world, .None) }
 }
 
 // Collects, wins, switches and fights; true if the player did not survive.
@@ -121,7 +125,7 @@ fn Game.touch(mut g: Game, mut world: skull.world.World, moved: skull.physics.Mo
         if other.role == skull.scene.Role.Scenery { continue }
         if skull.physics.overlap(moved.center, moved.half, other) is .None { continue }
         if other.role == skull.scene.Role.Goal {
-            g.win(world, .Some(other.entity))
+            g.win(mut world, .Some(other.entity))
         } else if other.role == skull.scene.Role.Hazard {
             if g.stomps(moved, other) {
                 g.defeat(mut world, other.entity)
@@ -132,6 +136,7 @@ fn Game.touch(mut g: Game, mut world: skull.world.World, moved: skull.physics.Mo
         } else if world.alive(other.entity) {
             g.hear(world, other.entity)
             g.fired(other.entity)
+            burst_of(mut world, "sparkle", other.entity, 24u32)
             world.despawn(other.entity)
             g.collected += 1
         }
@@ -154,15 +159,17 @@ fn Game.defeat(mut g: Game, mut world: skull.world.World, enemy: skull.world.Ent
     if world.noises.find(enemy) is .Some(_) {
         g.add(Event { sound: world.stomp, volume: 1.0 })
     }
+    burst_of(mut world, "puff", enemy, 26u32)
     world.despawn(enemy)
     g.defeated += 1
     g.walker.bounce(STOMP_BOUNCE)
 }
 
 // Only the first time counts.
-fn Game.win(mut g: Game, world: skull.world.World, goal: Option<skull.world.Entity>) {
+fn Game.win(mut g: Game, mut world: skull.world.World, goal: Option<skull.world.Entity>) {
     if g.won { return }
     g.won = true
+    if g.position(world) is .Some(at) { confetti(mut world, at) }
     if goal is .Some(e) {
         if world.noises.find(e) is .Some(_) {
             g.hear(world, e)

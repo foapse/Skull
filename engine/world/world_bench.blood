@@ -26,3 +26,11 @@ pub fn bench_matrices_10k(mut b: std.perf.Bencher) -> u64 {
     while b.step() { total += w.matrices(0.5).len() }
     total
 }
+
+pub fn bench_specks_10k(mut b: std.perf.Bencher) -> u64 {
+    let w = World.new()
+    let spec = skull.scene.Emitter { life: 100000.0, speed: 1.0, spread: 180.0 }
+    w.burst(spec, math.Vec3 {}, 10000u32)
+    while b.step() { w.step() }
+    w.specks.len()
+}

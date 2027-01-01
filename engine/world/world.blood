@@ -13,6 +13,9 @@ pub struct World {
     pub sun: skull.scene.Sun = skull.scene.Sun.usual()
     pub visuals: Pool<Visual> = Pool<Visual> {}
     pub lights: Pool<skull.scene.Light> = Pool<skull.scene.Light> {}
+    pub emitters: Pool<Spray> = Pool<Spray> {}
+    /// The particles in the air.
+    pub specks: Vec<Speck> = []
     pub bodies: Pool<Body> = Pool<Body> {}
     pub noises: Pool<Noise> = Pool<Noise> {}
     pub poses: Pool<Pose> = Pool<Pose> {}
@@ -38,6 +41,8 @@ pub struct World {
     priv files: Vec<str> = []
     priv infos: Vec<ModelInfo> = []
     priv tick: u64 = 0
+    // For the scatter of particles; the same level sprays the same way every run.
+    priv seed: u64 = 0x2545f4914f6cdd1d
 }
 
 pub fn World.new() -> World { World {} }
@@ -76,6 +81,7 @@ pub fn World.despawn(mut w: World, e: Entity) {
         let _ = w.nodes.remove(other)
         let _ = w.visuals.remove(other)
         let _ = w.lights.remove(other)
+        let _ = w.emitters.remove(other)
         let _ = w.motions.remove(other)
         let _ = w.bodies.remove(other)
         let _ = w.noises.remove(other)
@@ -236,6 +242,7 @@ pub fn World.step(mut w: World) {
     for i in 0..w.nodes.len() { w.nodes.items[i].previous = w.nodes.items[i].local }
     w.tick += 1
     w.apply_motions()
+    w.drift(STEP.to_f32())
 }
 
 /// Jumps to a point in time. Only movement that is a function of time can do this.
