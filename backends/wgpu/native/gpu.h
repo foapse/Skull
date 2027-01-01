@@ -16,6 +16,8 @@
 /* Six faces for each lamp that throws shadows, and the spacing of their matrices in the buffer. */
 #define LAMP_FACES 36
 #define FACE_STRIDE 256
+/* The slot after the lamps' faces holds the wider view of the sun. */
+#define FAR_SLOT LAMP_FACES
 #define VERTEX_FLOATS 8
 #define INSTANCE_FLOATS 28
 #define MAX_MESHES 4096
@@ -25,7 +27,10 @@
 #define SPECK_FLOATS 12
 #define RIGGED_FLOATS 16
 #define FIRST_JOINTS 256
-#define UNIFORM_FLOATS 572
+#define UNIFORM_FLOATS 592
+/* Where the wider sun view and whether there is one sit in the uniforms. */
+#define FAR_MATRIX 572
+#define FAR_FLAG 588
 #define SAMPLES 4
 #define SCENE_FORMAT WGPUTextureFormat_RGBA16Float
 #define PICTURE_FORMAT WGPUTextureFormat_RGBA8Unorm
@@ -68,7 +73,7 @@ typedef struct {
     WGPUShaderModule module;
     WGPUBindGroupLayout layouts[6];
     WGPUPipelineLayout frame_only, casting, lamp_casting, lit, textured, occluding;
-    WGPURenderPipeline solid, shadow, solid_skinned, shadow_skinned, lamp, lamp_skinned, sky, bright, down, up, occlude, speck;
+    WGPURenderPipeline solid, shadow, solid_skinned, shadow_skinned, lamp, lamp_skinned, far_sun, far_sun_skinned, sky, bright, down, up, occlude, speck;
     WGPUSampler smooth_sampler, wrap_sampler, block_sampler;
     Image images[MAX_TEXTURES];
     Output outputs[2];
@@ -78,7 +83,7 @@ typedef struct {
     Stream instances, overlay, specks;
     WGPUBindGroup frame_group, shadow_group, occlude_group, present_group, down_groups[BLOOM_LEVELS], up_groups[BLOOM_LEVELS];
     Target shadow_map, color, depth, resolved, picture, occlusion, bloom[BLOOM_LEVELS];
-    Target lamp_maps;
+    Target lamp_maps, far_map;
     WGPUTextureView lamp_faces[LAMP_FACES];
     WGPUBuffer face_buffer;
     WGPUBindGroup face_group;

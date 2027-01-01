@@ -17,6 +17,9 @@ struct Frame {
     sun_color: vec4f,
     counts: vec4f,
     lamps: array<Lamp, 64>,
+    far_view_proj: mat4x4f,
+    // Whether there is a wider shadow map, and its bias.
+    far: vec4f,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -25,6 +28,7 @@ struct Frame {
 @group(2) @binding(0) var shadow_map: texture_depth_2d;
 @group(2) @binding(1) var shadow_sampler: sampler_comparison;
 @group(2) @binding(2) var lamp_maps: texture_depth_cube_array;
+@group(2) @binding(3) var far_map: texture_depth_2d;
 
 // The view being drawn from a lamp.
 @group(2) @binding(0) var<uniform> face: mat4x4f;
@@ -199,12 +203,33 @@ fn lamp_fraction(k: u32, lamp: Lamp, world: vec3f, n: vec3f) -> f32 {
     return sum / 8.0;
 }
 
-fn lit_fraction(world: vec3f, n: vec3f) -> f32 {
-    let p = frame.light_view_proj * vec4f(world + n * frame.options.y, 1.0);
+fn far_fraction(world: vec3f, n: vec3f) -> f32 {
+    if (frame.far.x < 0.5) {
+        return 1.0;
+    }
+    let p = frame.far_view_proj * vec4f(world + n * frame.far.y, 1.0);
     let uv = vec2f(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
     if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0)) || p.z > 1.0) {
         return 1.0;
     }
+    var sum = 0.0;
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            let at = uv + vec2f(f32(x), f32(y)) / 2048.0;
+            sum += textureSampleCompareLevel(far_map, shadow_sampler, at, p.z - 0.0006);
+        }
+    }
+    return sum / 9.0;
+}
+
+fn lit_fraction(world: vec3f, n: vec3f) -> f32 {
+    let p = frame.light_view_proj * vec4f(world + n * frame.options.y, 1.0);
+    // 1 well inside the near map, 0 outside it, so that one fades into the other.
+    let near = 1.0 - smoothstep(0.85, 0.98, max(abs(p.x), abs(p.y)));
+    if (near <= 0.0 || p.z > 1.0) {
+        return far_fraction(world, n);
+    }
+    let uv = vec2f(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
     var sum = 0.0;
     for (var y = -2; y <= 2; y++) {
         for (var x = -2; x <= 2; x++) {
@@ -212,7 +237,10 @@ fn lit_fraction(world: vec3f, n: vec3f) -> f32 {
             sum += textureSampleCompareLevel(shadow_map, shadow_sampler, at, p.z - 0.0008);
         }
     }
-    return sum / 25.0;
+    if (near >= 1.0) {
+        return sum / 25.0;
+    }
+    return mix(far_fraction(world, n), sum / 25.0, near);
 }
 
 fn sky_top() -> vec3f {
@@ -296,189 +324,5 @@ fn shine(n: vec3f, v: vec3f, l: vec3f, diffuse: vec3f, f0: vec3f, roughness: f32
     let fog = saturate((distance(frame.eye.xyz, i.world) - frame.options.z) * frame.options.w);
     c = mix(c, pow(frame.sky.rgb, vec3f(2.2)), fog);
     return vec4f(c, 1.0);
-}
-
-struct SpeckIn {
-    @location(0) place: vec4f,
-    @location(1) color: vec4f,
-    @location(2) tail: vec4f,
-}
-
-struct SpeckOut {
-    @builtin(position) pos: vec4f,
-    @location(0) color: vec4f,
-    @location(1) corner: vec2f,
-}
-
-// A square that faces the camera, drawn out along its tail if it has one.
-@vertex fn vs_speck(@builtin(vertex_index) id: u32, s: SpeckIn) -> SpeckOut {
-    var corners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0),
-        vec2f(-1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, 1.0));
-    let corner = corners[id];
-    let m = frame.view_proj;
-    let right = normalize(vec3f(m[0].x, m[1].x, m[2].x));
-    let up = normalize(vec3f(m[0].y, m[1].y, m[2].y));
-    let half = s.place.w * 0.5;
-    var across = right * half;
-    var along = up * half;
-    let tail = vec2f(dot(s.tail.xyz, right), dot(s.tail.xyz, up));
-    let drawn = length(tail);
-    if (drawn > 1e-4) {
-        let way = tail / drawn;
-        along = (right * way.x + up * way.y) * (half + drawn * 0.5);
-        across = (right * way.y - up * way.x) * half;
-    }
-    let world = s.place.xyz + across * corner.x + along * corner.y;
-    return SpeckOut(m * vec4f(world, 1.0), s.color, corner);
-}
-
-@fragment fn fs_speck(i: SpeckOut) -> @location(0) vec4f {
-    return i.color * (1.0 - smoothstep(0.35, 1.0, length(i.corner)));
-}
-
-struct Back {
-    @builtin(position) pos: vec4f,
-    @location(0) uv: vec2f,
-}
-
-@vertex fn vs_full(@builtin(vertex_index) id: u32) -> Back {
-    let uv = vec2f(f32(id & 2u), f32((id << 1u) & 2u));
-    return Back(vec4f(uv * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0), 0.0, 1.0), uv);
-}
-
-@fragment fn fs_sky(i: Back) -> @location(0) vec4f {
-    return vec4f(mix(sky_top(), sky_low(), saturate(i.uv.y * 1.25)), 1.0);
-}
-
-fn tap(uv: vec2f, offset: vec2f) -> vec3f {
-    return textureSampleLevel(source, smooth_sampler, uv + offset / vec2f(textureDimensions(source)), 0.0).rgb;
-}
-
-// Four overlapping 2x2 boxes around the centre, which keeps bright pixels from flickering.
-fn shrink(uv: vec2f) -> vec3f {
-    let inner = tap(uv, vec2f(-1.0, -1.0)) + tap(uv, vec2f(1.0, -1.0))
-        + tap(uv, vec2f(-1.0, 1.0)) + tap(uv, vec2f(1.0, 1.0));
-    return (inner + tap(uv, vec2f(0.0)) * 4.0) / 8.0;
-}
-
-// Only light brighter than white glows.
-@fragment fn fs_bright(i: Back) -> @location(0) vec4f {
-    let c = shrink(i.uv);
-    let peak = max(c.r, max(c.g, c.b));
-    return vec4f(c * (max(peak - 1.0, 0.0) / max(peak, 1e-4)), 1.0);
-}
-
-@fragment fn fs_down(i: Back) -> @location(0) vec4f {
-    return vec4f(shrink(i.uv), 1.0);
-}
-
-@fragment fn fs_up(i: Back) -> @location(0) vec4f {
-    var sum = tap(i.uv, vec2f(0.0)) * 4.0;
-    sum += (tap(i.uv, vec2f(-1.0, 0.0)) + tap(i.uv, vec2f(1.0, 0.0))
-        + tap(i.uv, vec2f(0.0, -1.0)) + tap(i.uv, vec2f(0.0, 1.0))) * 2.0;
-    sum += tap(i.uv, vec2f(-1.0, -1.0)) + tap(i.uv, vec2f(1.0, -1.0))
-        + tap(i.uv, vec2f(-1.0, 1.0)) + tap(i.uv, vec2f(1.0, 1.0));
-    return vec4f(sum / 16.0, 1.0);
-}
-
-// How far from the camera the middle of a pixel is, and where that is as seen from the camera.
-fn seen_at(pixel: vec2i) -> vec3f {
-    let size = vec2i(textureDimensions(scene_depth));
-    let p = clamp(pixel, vec2i(0), size - 1);
-    let depth = textureLoad(scene_depth, p, 0);
-    let near = frame.counts.y;
-    let stretch = frame.counts.z / (frame.counts.z - near);
-    let z = near * stretch / max(stretch - depth, 1e-7);
-    let ndc = (vec2f(p) + 0.5) / vec2f(size) * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0);
-    return vec3f(ndc * frame.screen.zw * z, z);
-}
-
-// Of the two neighbours on a line the one at the more similar distance, so edges do not bend it.
-fn slope(before: vec3f, here: vec3f, after: vec3f) -> vec3f {
-    if (abs(after.z - here.z) < abs(here.z - before.z)) {
-        return after - here;
-    }
-    return here - before;
-}
-
-// Ambient occlusion: how much of the surroundings of a point is covered by what stands around it.
-@fragment fn fs_occlude(i: Back) -> @location(0) vec4f {
-    let size = vec2f(textureDimensions(scene_depth));
-    // One in from the border, so there is a neighbour on both sides.
-    let pixel = clamp(vec2i(i.uv * size), vec2i(1), vec2i(size) - 2);
-    if (textureLoad(scene_depth, pixel, 0) >= 1.0) {
-        return vec4f(1.0);
-    }
-    let here = seen_at(pixel);
-    let across = slope(seen_at(pixel - vec2i(1, 0)), here, seen_at(pixel + vec2i(1, 0)));
-    let down = slope(seen_at(pixel - vec2i(0, 1)), here, seen_at(pixel + vec2i(0, 1)));
-    let normal = normalize(cross(across, down));
-    let reach = 1.0;
-    let pixels = clamp(reach / (here.z * frame.screen.w) * size.y * 0.5, 3.0, size.y * 0.1);
-    // A different turn for every pixel trades bands for grain, which the blur takes out.
-    let turn = fract(52.9829189 * fract(dot(i.pos.xy, vec2f(0.06711056, 0.00583715)))) * 6.2831853;
-    var covered = 0.0;
-    for (var k = 0; k < 16; k++) {
-        let out = sqrt((f32(k) + 0.5) / 16.0) * pixels;
-        let angle = f32(k) * 2.3999632 + turn;
-        let to = seen_at(pixel + vec2i(vec2f(cos(angle), sin(angle)) * out)) - here;
-        let square = dot(to, to);
-        let above = dot(normal, to) / sqrt(square + 1e-4);
-        covered += max(above - 0.1, 0.0) * saturate(1.0 - square / (reach * reach));
-    }
-    return vec4f(saturate(1.0 - covered / 16.0 * 3.6));
-}
-
-// Averaged over the neighbours, which hides the grain.
-fn open_sky(uv: vec2f) -> f32 {
-    let step = 1.0 / vec2f(textureDimensions(occlusion));
-    var sum = 0.0;
-    for (var y = 0; y < 4; y++) {
-        for (var x = 0; x < 4; x++) {
-            sum += textureSampleLevel(occlusion, smooth_sampler, uv + (vec2f(f32(x), f32(y)) - 1.5) * step, 0.0).r;
-        }
-    }
-    return sum / 16.0;
-}
-
-// Colors below the knee stay exactly as authored; only highlights are squeezed, drifting to white.
-fn tonemap(color: vec3f) -> vec3f {
-    let knee = 0.76;
-    let peak = max(color.r, max(color.g, color.b));
-    if (peak < knee) {
-        return color;
-    }
-    let room = 1.0 - knee;
-    let squeezed = 1.0 - room * room / (peak + room - knee);
-    let wash = 1.0 - 1.0 / (0.15 * (peak - squeezed) + 1.0);
-    return mix(color * (squeezed / peak), vec3f(squeezed), wash);
-}
-
-@fragment fn fs_present(i: Back) -> @location(0) vec4f {
-    var c = textureLoad(source, vec2i(i.pos.xy), 0).rgb;
-    if (frame.options.x < 0.5) {
-        return vec4f(c, 1.0);
-    }
-    // What shines by itself is not darkened.
-    let shining = saturate(max(c.r, max(c.g, c.b)) - 1.0);
-    c *= mix(open_sky(i.uv), 1.0, shining);
-    let glow = textureSampleLevel(bloom, smooth_sampler, i.uv, 0.0).rgb;
-    // Half a step of noise keeps slow gradients such as the sky from showing bands.
-    let grain = fract(52.9829189 * fract(dot(i.pos.xy, vec2f(0.00583715, 0.06711056)))) - 0.5;
-    return vec4f(pow(saturate(tonemap(c + glow * 0.35)), vec3f(1.0 / 2.2)) + grain / 255.0, 1.0);
-}
-
-struct Flat {
-    @builtin(position) pos: vec4f,
-    @location(0) color: vec4f,
-}
-
-@vertex fn vs_overlay(@location(0) at: vec2f, @location(1) color: vec4f) -> Flat {
-    let ndc = at / frame.screen.xy * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0);
-    return Flat(vec4f(ndc, 0.0, 1.0), color);
-}
-
-@fragment fn fs_overlay(i: Flat) -> @location(0) vec4f {
-    return i.color;
 }
 "#

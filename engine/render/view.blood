@@ -6,6 +6,8 @@ namespace skull.render
 const SHADOW_SIZE: f32 = 2048.0
 const NEAR: f32 = 0.1
 const FAR: f32 = 2000.0
+// How far from the camera shadows are still drawn at the least.
+const FAR_SHADOWS: f32 = 110.0
 
 /// Pictures `scene` from `camera`. `alpha` blends between the last two simulation steps.
 pub fn frame(scene: skull.world.World, camera: skull.scene.Camera, alpha: f32, width: u32, height: u32) -> Frame {
@@ -25,7 +27,10 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
     let reach = eye.sub(target).length()
     // A camera next to or inside the player looks far past what it is aimed at.
     if camera.view != skull.scene.View.Fixed { reach = std.num.max(reach, 18.0) }
-    if space && radius > reach {
+    // In a large level the shadows around the camera get a map of their own, and the rest a wider one.
+    let (whole, around) = (center, radius)
+    let clamped = space && radius > reach
+    if clamped {
         center = target
         radius = reach
     }
@@ -52,6 +57,14 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
         shown.lit_by(math.Vec3.new(lights[k * 8], lights[k * 8 + 1], lights[k * 8 + 2]), lights[k * 8 + 3])
     }
     let (placed, batches, joints) = instances(scene, matrices, shown)
+    let far: Option<[f32; 16]> = .None
+    let span = std.num.min(around, std.num.max(reach * 7.0, FAR_SHADOWS))
+    if clamped && scene.sun.intensity > 0.0 {
+        let ahead = target.sub(eye)
+        ahead.y = 0.0
+        let middle = if around <= span { whole } else { eye.add(ahead.normalize_or_zero().scale(span * 0.6)) }
+        far = .Some(sunward(snapped(middle, sun, span * 2.0 / SHADOW_SIZE), sun, span))
+    }
     let sunlight = linear(scene.sun.color).scale(scene.sun.intensity)
     // Smoke in a night scene must not look lit by day.
     let light: f32 = if space { std.num.clamp(0.35 + scene.sun.intensity * 0.6, 0.0, 1.0) } else { 1.0 }
@@ -61,10 +74,9 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
         joints
         specks: specks(scene, eye, seen, alpha, light)
         camera: view
-        light: multiply(
-            look_at(center.add(sun.scale(radius * 2.0)), center),
-            orthographic(radius * 2.0, radius * 2.0, 0.1, radius * 4.0),
-        )
+        light: sunward(center, sun, radius)
+        far_light: far
+        far_bias: span / SHADOW_SIZE * 3.5
         eye: [eye.x, eye.y, eye.z]
         sun: [sun.x, sun.y, sun.z]
         sun_color: [sunlight.x, sunlight.y, sunlight.z]
@@ -79,6 +91,11 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
         width
         height
     }
+}
+
+// What the sun sees of a ball around `center`.
+fn sunward(center: math.Vec3, sun: math.Vec3, radius: f32) -> [f32; 16] {
+    multiply(look_at(center.add(sun.scale(radius * 2.0)), center), orthographic(radius * 2.0, radius * 2.0, 0.1, radius * 4.0))
 }
 
 // Moves `center` across the view of the sun to the nearest whole texel.

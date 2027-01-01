@@ -160,7 +160,7 @@ static int new_lamp_maps(void) {
         gpu.lamp_faces[i] = wgpuTextureCreateView(gpu.lamp_maps.texture, &view);
         if (!gpu.lamp_faces[i]) return 0;
     }
-    gpu.face_buffer = gpu_new_buffer(LAMP_FACES * FACE_STRIDE, WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst);
+    gpu.face_buffer = gpu_new_buffer((LAMP_FACES + 1) * FACE_STRIDE, WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst);
     if (!gpu.face_buffer) return 0;
     WGPUBindGroupEntry entry = {0};
     entry.buffer = gpu.face_buffer;
@@ -185,7 +185,7 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     frame_entries[1].binding = 1;
     frame_entries[1].visibility = WGPUShaderStage_Vertex;
     frame_entries[1].buffer.type = WGPUBufferBindingType_ReadOnlyStorage;
-    WGPUBindGroupLayoutEntry shadow_entries[3] = {0};
+    WGPUBindGroupLayoutEntry shadow_entries[4] = {0};
     shadow_entries[0].visibility = WGPUShaderStage_Fragment;
     shadow_entries[0].texture.sampleType = WGPUTextureSampleType_Depth;
     shadow_entries[0].texture.viewDimension = WGPUTextureViewDimension_2D;
@@ -196,6 +196,8 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     shadow_entries[2].visibility = WGPUShaderStage_Fragment;
     shadow_entries[2].texture.sampleType = WGPUTextureSampleType_Depth;
     shadow_entries[2].texture.viewDimension = WGPUTextureViewDimension_CubeArray;
+    shadow_entries[3] = shadow_entries[0];
+    shadow_entries[3].binding = 3;
     WGPUBindGroupLayoutEntry face_entry = {0};
     face_entry.visibility = WGPUShaderStage_Vertex;
     face_entry.buffer.type = WGPUBufferBindingType_Uniform;
@@ -219,7 +221,7 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     depth_entry.texture.multisampled = 1;
 
     gpu.layouts[0] = new_layout(frame_entries, 2);
-    gpu.layouts[1] = new_layout(shadow_entries, 3);
+    gpu.layouts[1] = new_layout(shadow_entries, 4);
     gpu.layouts[5] = new_layout(&face_entry, 1);
     gpu.layouts[2] = new_layout(post_entries, 4);
     gpu.layouts[4] = new_layout(&depth_entry, 1);
@@ -278,6 +280,13 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     lamp.fragment = "fs_lamp";
     lamp.layout = gpu.lamp_casting;
     gpu.lamp_skinned = new_pipeline(lamp);
+    /* Seen from the sun like a face of a lamp, but what glows casts its shadow too. */
+    lamp.fragment = "fs_shadow";
+    gpu.far_sun_skinned = new_pipeline(lamp);
+    lamp = caster;
+    lamp.vertex = "vs_lamp";
+    lamp.layout = gpu.lamp_casting;
+    gpu.far_sun = new_pipeline(lamp);
     Recipe sky = {"vs_full", "fs_sky", gpu.frame_only, SCENE_FORMAT, SAMPLES, 0, 0, 0, {0},
                   WGPUCullMode_Back, 1, 0, 0, 0};
     gpu.sky = new_pipeline(sky);
@@ -332,17 +341,21 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     if (!gpu_fit_joints(FIRST_JOINTS * 16)) return 0;
 
     if (!new_lamp_maps()) return 0;
+    if (!gpu_new_target(&gpu.far_map, SHADOW_SIZE, SHADOW_SIZE, WGPUTextureFormat_Depth32Float, 1,
+                    WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding)) return 0;
 
-    WGPUBindGroupEntry shadow_bindings[3] = {0};
+    WGPUBindGroupEntry shadow_bindings[4] = {0};
     shadow_bindings[0].textureView = gpu.shadow_map.view;
     shadow_bindings[1].binding = 1;
     shadow_bindings[1].sampler = sampler;
     shadow_bindings[2].binding = 2;
     shadow_bindings[2].textureView = gpu.lamp_maps.view;
-    gpu.shadow_group = gpu_new_group(gpu.layouts[1], shadow_bindings, 3);
+    shadow_bindings[3].binding = 3;
+    shadow_bindings[3].textureView = gpu.far_map.view;
+    gpu.shadow_group = gpu_new_group(gpu.layouts[1], shadow_bindings, 4);
     wgpuSamplerRelease(sampler);
 
-    return gpu.solid && gpu.shadow && gpu.solid_skinned && gpu.shadow_skinned && gpu.lamp && gpu.lamp_skinned && gpu.sky && gpu.speck && gpu.bright && gpu.down && gpu.up && gpu.occlude && gpu.frame_group && gpu.shadow_group && !gpu.failed;
+    return gpu.solid && gpu.shadow && gpu.solid_skinned && gpu.shadow_skinned && gpu.lamp && gpu.lamp_skinned && gpu.far_sun && gpu.far_sun_skinned && gpu.sky && gpu.speck && gpu.bright && gpu.down && gpu.up && gpu.occlude && gpu.frame_group && gpu.shadow_group && !gpu.failed;
 }
 
 Output *gpu_output_for(WGPUTextureFormat format) {

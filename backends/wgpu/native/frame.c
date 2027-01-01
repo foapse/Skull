@@ -51,6 +51,22 @@ static void draw_batches(WGPURenderPassEncoder pass, const Job *job, WGPURenderP
     }
 }
 
+/* Depth as seen through the matrix in `slot`. */
+static void encode_view(WGPUCommandEncoder encoder, const Job *job, WGPUTextureView target, uint32_t slot,
+                        WGPURenderPipeline plain, WGPURenderPipeline skinned) {
+    WGPURenderPassDepthStencilAttachment depth = depth_attachment(target);
+    WGPURenderPassDescriptor descriptor = {0};
+    descriptor.depthStencilAttachment = &depth;
+    WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &descriptor);
+    if (job->batch_words) {
+        uint32_t offset = slot * FACE_STRIDE;
+        wgpuRenderPassEncoderSetBindGroup(pass, 0, gpu.frame_group, 0, NULL);
+        wgpuRenderPassEncoderSetBindGroup(pass, 2, gpu.face_group, 1, &offset);
+        draw_batches(pass, job, plain, skinned);
+    }
+    finish_pass(pass);
+}
+
 static void encode_scene(WGPUCommandEncoder encoder, const Job *job) {
     const float *u = job->uniforms;
     int space = u[44] > 0.5f;
@@ -65,17 +81,10 @@ static void encode_scene(WGPUCommandEncoder encoder, const Job *job) {
     }
     finish_pass(pass);
 
-    for (uint32_t face = 0; space && face < job->face_floats / 16; face++) {
-        depth = depth_attachment(gpu.lamp_faces[face]);
-        pass = wgpuCommandEncoderBeginRenderPass(encoder, &shadow_pass);
-        if (job->batch_words) {
-            uint32_t offset = face * FACE_STRIDE;
-            wgpuRenderPassEncoderSetBindGroup(pass, 0, gpu.frame_group, 0, NULL);
-            wgpuRenderPassEncoderSetBindGroup(pass, 2, gpu.face_group, 1, &offset);
-            draw_batches(pass, job, gpu.lamp, gpu.lamp_skinned);
-        }
-        finish_pass(pass);
-    }
+    if (space && u[FAR_FLAG] > 0.5f)
+        encode_view(encoder, job, gpu.far_map.view, FAR_SLOT, gpu.far_sun, gpu.far_sun_skinned);
+    for (uint32_t face = 0; space && face < job->face_floats / 16; face++)
+        encode_view(encoder, job, gpu.lamp_faces[face], face, gpu.lamp, gpu.lamp_skinned);
 
     WGPURenderPassColorAttachment color = color_attachment(gpu.color.view);
     color.resolveTarget = gpu.resolved.view;
@@ -185,6 +194,8 @@ static int prepare(const Job *job) {
     if (job->joint_floats)
         wgpuQueueWriteBuffer(gpu.queue, gpu.joints, 0, job->joints, job->joint_floats * sizeof(float));
     wgpuQueueWriteBuffer(gpu.queue, gpu.uniforms, 0, job->uniforms, UNIFORM_FLOATS * sizeof(float));
+    wgpuQueueWriteBuffer(gpu.queue, gpu.face_buffer, FAR_SLOT * FACE_STRIDE, job->uniforms + FAR_MATRIX,
+                         16 * sizeof(float));
     return 0;
 }
 

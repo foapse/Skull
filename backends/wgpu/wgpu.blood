@@ -10,28 +10,28 @@ pub extern service Native {
 
 pub layer Wgpu: skull.render.Renderer needs { Native } {
     fn mesh(id: u32, vertices: [f32]) -> i32 {
-        let shader = std.bytes.of_str(SHADER)
+        let shader = source()
         Native.mesh(shader.view_of(), id, vertices)
     }
 
     fn skinned(id: u32, vertices: [f32]) -> i32 {
-        let shader = std.bytes.of_str(SHADER)
+        let shader = source()
         Native.skinned(shader.view_of(), id, vertices)
     }
 
     fn texture(id: u32, width: u32, height: u32, pixels: [u8]) -> i32 {
-        let shader = std.bytes.of_str(SHADER)
+        let shader = source()
         Native.texture(shader.view_of(), id, width, height, pixels)
     }
 
     fn draw(frame: skull.render.Frame, mut pixels: [u8]) -> i32 {
-        let shader = std.bytes.of_str(SHADER)
+        let shader = source()
         let uniforms = pack(frame)
         Native.draw(shader.view_of(), frame.instances.view_of(), frame.batches.view_of(), uniforms, frame.overlay.view_of(), frame.joints.view_of(), frame.specks.view_of(), frame.faces.view_of(), frame.width, frame.height, mut pixels)
     }
 
     fn present(frame: skull.render.Frame, window: u64) -> i32 {
-        let shader = std.bytes.of_str(SHADER)
+        let shader = source()
         let uniforms = pack(frame)
         Native.present(window, shader.view_of(), frame.instances.view_of(), frame.batches.view_of(), uniforms, frame.overlay.view_of(), frame.joints.view_of(), frame.specks.view_of(), frame.faces.view_of(), frame.width, frame.height)
     }
@@ -39,9 +39,14 @@ pub layer Wgpu: skull.render.Renderer needs { Native } {
 
 pub layer Backend = { Native, Wgpu }
 
+// One module for the GPU, kept in two files.
+fn source() -> Vec<u8> {
+    std.bytes.of_str("$SHADER$SCREEN")
+}
+
 // Same order as the uniform block in the shader.
-fn pack(frame: skull.render.Frame) -> [f32; 572] {
-    let out: [f32; 572] = [0.0; 572]
+fn pack(frame: skull.render.Frame) -> [f32; 592] {
+    let out: [f32; 592] = [0.0; 592]
     for i in 0..16u64 {
         out[i] = frame.camera[i]
         out[16 + i] = frame.light[i]
@@ -66,5 +71,10 @@ fn pack(frame: skull.render.Frame) -> [f32; 572] {
     out[56] = (lamps / 8).to_f32()
     out[59] = (frame.faces.len() / (6 * 16)).to_f32()
     for i in 0..lamps { out[60 + i] = frame.lights[i] }
+    if frame.far_light is .Some(far) {
+        for i in 0..16u64 { out[572 + i] = far[i] }
+        out[588] = 1.0
+        out[589] = frame.far_bias
+    }
     out
 }

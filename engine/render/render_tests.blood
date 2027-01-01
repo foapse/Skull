@@ -132,3 +132,10 @@ test "what is out of view is left out, unless its shadow falls into it" {
     assert seen.shows(math.Vec3.new(0.0, 40.0, 10.0), 1.0)
     assert !seen.shows(math.Vec3.new(40.0, 0.0, 10.0), 1.0)
 }
+
+test "only a large level gets a second, wider shadow map" {
+    let small = skull.map.parse("[[box]]\nat = [0, -0.5, 0]\nsize = [4, 1, 4]\n")?
+    let large = skull.map.parse("[[box]]\nat = [0, -0.5, 0]\nsize = [400, 1, 400]\n")?
+    assert frame(skull.world.build(small), small.camera, 1.0, 100u32, 100u32).far_light is .None
+    assert frame(skull.world.build(large), large.camera, 1.0, 100u32, 100u32).far_light is .Some(_)
+}

@@ -76,7 +76,7 @@ A new behaviour is a field in `skull.scene.Logic`, its key in `skull.map`, and a
 
 ## Drawing
 
-`skull.render` turns a `World` and a camera into a `Frame`, and leaves out what the camera cannot see (`Seen`): objects outside the view whose shadow does not reach into it, and lamps that light nothing in it. The backend draws the sun's shadow map and six views from each lamp that throws shadows, then the scene, then darkens corners and contacts from the depth picture (ambient occlusion, worked out at half size), adds the glow and tone maps.
+`skull.render` turns a `World` and a camera into a `Frame`, and leaves out what the camera cannot see (`Seen`): objects outside the view whose shadow does not reach into it, and lamps that light nothing in it. The backend draws the sun's shadow map, a second and wider one when the level is larger than the first covers, and six views from each lamp that throws shadows, then the scene, then darkens corners and contacts from the depth picture (ambient occlusion, worked out at half size), adds the glow and tone maps.
 
 Building the frame for a level of 10,000 boxes takes 1.7 ms when most of it is out of view, of which 1 ms is computing the world matrices, which is still done for everything.
 
