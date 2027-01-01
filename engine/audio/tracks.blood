@@ -1,0 +1,198 @@
+namespace skull.audio
+
+// Longer sounds that loop: the air of a place, an engine and music. All are made from numbers
+// and come out the same every time.
+
+// Noise that is the same on every run.
+@derive(Copy)
+struct Hiss { state: u32 }
+
+fn Hiss.next(mut h: Hiss) -> f32 {
+    h.state = h.state ^ (h.state << 13u32)
+    h.state = h.state ^ (h.state >> 17u32)
+    h.state = h.state ^ (h.state << 5u32)
+    (h.state >> 8u32).to_f32() / 8388608.0 - 1.0
+}
+
+fn Hiss.between(mut h: Hiss, low: f32, high: f32) -> f32 { low + (high - low) * (h.next() * 0.5 + 0.5) }
+
+fn silence(seconds: f32) -> Vec<f32> {
+    let out: Vec<f32> = []
+    for _ in 0..(seconds * RATE.to_f32()).to_u64() { out.push(0.0) }
+    out
+}
+
+// Adds one note from `at` seconds on. What runs past the end comes back at the start, so that
+// the loop has no seam. `edge` is how much of a square is in the wave.
+fn note(mut out: Vec<f32>, at: f32, seconds: f32, pitch: f32, loud: f32, attack: f32, release: f32, edge: f32) {
+    let first = (at * RATE.to_f32()).to_u64()
+    let count = ((seconds + release) * RATE.to_f32()).to_u64()
+    let total = out.len()
+    for i in 0..count {
+        let t = i.to_f32() / RATE.to_f32()
+        let rise = std.num.min(t / attack, 1.0)
+        let fall = if t > seconds { 1.0 - (t - seconds) / release } else { 1.0 }
+        let turns = t * pitch
+        let round = std.f32.sin(turns * TAU) + std.f32.sin(turns * 2.0 * TAU) * 0.25
+        let square = if std.f32.fract(turns) < 0.5 { 0.7 } else { -0.7 }
+        let k = (first + i) % total
+        out[k] = out[k] + (round * (1.0 - edge) + square * edge) * loud * rise * fall
+    }
+}
+
+// A short dull knock, for a beat.
+fn drum(mut out: Vec<f32>, mut hiss: Hiss, at: f32, seconds: f32, pitch: f32, loud: f32, noise: f32) {
+    let first = (at * RATE.to_f32()).to_u64()
+    let count = (seconds * RATE.to_f32()).to_u64()
+    let total = out.len()
+    let phase = 0.0f32
+    for i in 0..count {
+        let t = i.to_f32() / count.to_f32()
+        phase += pitch * (1.0 - t * 0.6) / RATE.to_f32()
+        let wave = std.f32.sin(phase * TAU) * (1.0 - noise) + hiss.next() * noise
+        let k = (first + i) % total
+        out[k] = out[k] + wave * loud * (1.0 - t) * (1.0 - t)
+    }
+}
+
+// Noise with the highs taken off, swelling and dying down `waves` times over the loop. `open`
+// from 0 to 1 says how many highs stay.
+fn breeze(mut out: Vec<f32>, mut hiss: Hiss, loud: f32, open: f32, waves: f32) {
+    let total = out.len()
+    let fade = (0.5 * RATE.to_f32()).to_u64()
+    let (low, lower) = (0.0f32, 0.0f32)
+    for i in 0..total + fade {
+        let swell = std.f32.sin((i % total).to_f32() / total.to_f32() * TAU * waves) * 0.5 + 0.5
+        let keep = open * (0.5 + swell)
+        low += (hiss.next() - low) * keep
+        lower += (low - lower) * keep
+        let value = lower * loud * (0.45 + swell * 0.55) * 6.0
+        // The end is folded into the start.
+        if i < fade {
+            out[i] = out[i] + value * (i.to_f32() / fade.to_f32())
+        } else if i < total {
+            out[i] = out[i] + value
+        } else {
+            out[i - total] = out[i - total] + value * (1.0 - (i - total).to_f32() / fade.to_f32())
+        }
+    }
+}
+
+fn looped(move samples: Vec<f32>) -> Sound {
+    for i in 0..samples.len() { samples[i] = std.num.clamp(samples[i], -1.0, 1.0) }
+    Sound { samples, rate: RATE }
+}
+
+fn wind() -> Sound {
+    let out = silence(12.0)
+    let air = Hiss { state: 91u32 }
+    breeze(mut out, mut air, 0.22, 0.04, 3.0)
+    looped(move out)
+}
+
+fn birds() -> Sound {
+    let out = silence(16.0)
+    let hiss = Hiss { state: 4231u32 }
+    let air = Hiss { state: 17u32 }
+    breeze(mut out, mut air, 0.07, 0.03, 2.0)
+    for _ in 0..14u32 {
+        let at = hiss.between(0.0, 16.0)
+        let pitch = hiss.between(2300.0, 4200.0)
+        let far = hiss.between(0.03, 0.11)
+        let calls = 2u32 + (hiss.between(0.0, 3.0)).to_u64().to_u32()
+        let bend = hiss.between(-900.0, 900.0)
+        for c in 0..calls {
+            let start = at + c.to_f32() * 0.14
+            for step in 0..4u32 {
+                note(mut out, start + step.to_f32() * 0.018, 0.018, pitch + bend * step.to_f32() / 4.0, far, 0.006, 0.012, 0.0)
+            }
+        }
+    }
+    looped(move out)
+}
+
+fn night() -> Sound {
+    let out = silence(10.0)
+    let air = Hiss { state: 5u32 }
+    breeze(mut out, mut air, 0.06, 0.02, 2.0)
+    for voice in 0..3u32 {
+        let pitch = 4100.0 + voice.to_f32() * 270.0
+        let every = 0.9 + voice.to_f32() * 0.33
+        let at = voice.to_f32() * 0.37
+        while at < 10.0 {
+            for pulse in 0..6u32 { note(mut out, at + pulse.to_f32() * 0.033, 0.014, pitch, 0.035, 0.004, 0.008, 0.0) }
+            at += every
+        }
+    }
+    looped(move out)
+}
+
+fn stream() -> Sound {
+    let out = silence(8.0)
+    let hiss = Hiss { state: 811u32 }
+    let air = Hiss { state: 33u32 }
+    breeze(mut out, mut air, 0.09, 0.2, 5.0)
+    for _ in 0..90u32 {
+        let at = hiss.between(0.0, 8.0)
+        let pitch = hiss.between(320.0, 1000.0)
+        for step in 0..3u32 {
+            note(mut out, at + step.to_f32() * 0.012, 0.012, pitch * (1.0 + step.to_f32() * 0.16), 0.045, 0.004, 0.015, 0.0)
+        }
+    }
+    looped(move out)
+}
+
+// One second that holds a whole number of every wave in it.
+fn engine() -> Sound {
+    let out = silence(1.0)
+    let hiss = Hiss { state: 99u32 }
+    let low = 0.0f32
+    for i in 0..out.len() {
+        let t = i.to_f32() / RATE.to_f32()
+        let saw = std.f32.fract(t * 58.0) * 2.0 - 1.0
+        let deep = std.f32.sin(t * 29.0 * TAU)
+        let high = std.f32.fract(t * 116.0) * 2.0 - 1.0
+        low += (hiss.next() - low) * 0.08
+        let throb = 0.75 + 0.25 * std.f32.sin(t * 29.0 * TAU)
+        out[i] = (saw * 0.3 + deep * 0.3 + high * 0.1 + low * 0.5) * throb * 0.7
+    }
+    looped(move out)
+}
+
+// The pitch of a note so many half steps above the A below middle C.
+fn tone(half_steps: i32) -> f32 { 220.0 * std.f32.pow(2.0, half_steps.to_f32() / 12.0) }
+
+// Eight bars of four beats over four chords. Each chord is its root and third, counted in half
+// steps from A, and its fifth follows.
+fn song(beats_a_minute: f32, chords: [(i32, i32); 4], busy: f32, edge: f32, beat_loud: f32, seed: u32) -> Sound {
+    let beat = 60.0 / beats_a_minute
+    let out = silence(beat * 32.0)
+    let hiss = Hiss { state: seed }
+    let last = 2i32
+    for bar in 0..8u32 {
+        let (root, third) = chords[(bar % 4u32).to_u64()]
+        let start = bar.to_f32() * beat * 4.0
+        let parts: [i32; 3] = [root, third, root + 7i32]
+        for part in parts { note(mut out, start, beat * 3.6, tone(part), 0.055, beat * 0.8, beat, 0.0) }
+        for b in 0..4u32 {
+            let at = start + b.to_f32() * beat
+            note(mut out, at, beat * 0.7, tone(root - 12i32), 0.11, 0.01, beat * 0.25, edge * 0.5)
+            if beat_loud > 0.0 {
+                drum(mut out, mut hiss, at, 0.16, if b % 2u32 == 0u32 { 120.0 } else { 220.0 }, beat_loud, if b % 2u32 == 0u32 { 0.05 } else { 0.5 })
+                drum(mut out, mut hiss, at + beat * 0.5, 0.05, 900.0, beat_loud * 0.35, 1.0)
+            }
+        }
+        // A melody that walks up and down the notes of the chord, resting now and then.
+        let scale: [i32; 6] = [parts[0], parts[1], parts[2], parts[0] + 12i32, parts[1] + 12i32, parts[2] + 12i32]
+        for eighth in 0..8u32 {
+            if hiss.between(0.0, 1.0) > busy { continue }
+            let step = if hiss.next() > 0.0 { 1i32 } else { -1i32 }
+            last += step
+            if last < 0i32 { last = 1i32 }
+            if last > 5i32 { last = 4i32 }
+            let at = start + eighth.to_f32() * beat * 0.5
+            note(mut out, at, beat * 0.4, tone(scale[last.to_i64().to_u64()] + 12i32), 0.07, 0.008, beat * 0.9, edge * 0.35)
+        }
+    }
+    looped(move out)
+}

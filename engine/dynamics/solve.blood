@@ -31,6 +31,8 @@ struct Joint {
     pu: f32 = 0.0
     pv: f32 = 0.0
     target: f32 = 0.0
+    // How hard the two sides came together.
+    hit: f32 = 0.0
 }
 
 // How a body turns under a turning push, in world space.
@@ -61,6 +63,7 @@ fn Joint.prepare(mut j: Joint, bodies: [Body], dt: f32) {
     j.kv = if v > 0.0 { 1.0 / v } else { 0.0 }
     j.target = std.num.min(std.num.max(j.depth - SLOP, 0.0) * CORRECT / dt, FASTEST_OUT)
     let closing = j.speed(bodies).dot(j.normal)
+    j.hit = -closing
     if closing < -BOUNCES { j.target = std.num.max(j.target, -closing * j.bounce) }
 }
 

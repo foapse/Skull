@@ -74,6 +74,12 @@ pub fn build(level: skull.scene.Level) -> World {
         if !item.name.is_empty() { let _ = w.name(e, item.name) }
     }
     w.music = w.sound(level.music)
+    w.ambient = w.sound(level.ambient)
+    for i in 0..level.items.len() {
+        if level.items[i].logic.loose is .Some(_) && w.thud == 0u32 { w.thud = w.sound("thud") }
+        if level.items[i].logic.drive is .Some(_) && w.engine == 0u32 { w.engine = w.sound("engine") }
+        if level.items[i].role == skull.scene.Role.Water && w.splash == 0u32 { w.splash = w.sound("splash") }
+    }
     for i in 0..level.items.len() {
         if level.items[i].parent is .Some(p) { let _ = w.attach(made[i], made[p]) }
     }

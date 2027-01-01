@@ -12,6 +12,10 @@ struct Speaker {
     loops: Vec<Loop> = []
     music: str = ""
     playing: u32 = 0
+    ambient: str = ""
+    air: u32 = 0
+    // The motor of the car being driven.
+    motor: u32 = 0
     muted: bool = false
 }
 
@@ -27,6 +31,15 @@ fn Speaker.restart(mut s: Speaker, world: skull.world.World, fresh: bool) needs 
     }
     let music = ""
     if world.music != 0u32 { music = world.sounds()[world.music.to_u64() - 1].clone() }
+    let ambient = ""
+    if world.ambient != 0u32 { ambient = world.sounds()[world.ambient.to_u64() - 1].clone() }
+    if ambient != s.ambient || fresh {
+        if s.air != 0u32 { skull.audio.Audio.stop(s.air) }
+        s.ambient = ambient
+        s.air = if world.ambient == 0u32 { 0u32 } else { skull.audio.Audio.play(world.ambient, 0.6, 0.6, 1.0, true) }
+    }
+    if s.motor != 0u32 { skull.audio.Audio.stop(s.motor) }
+    s.motor = 0
     if music == s.music && !fresh { return }
     if s.playing != 0u32 { skull.audio.Audio.stop(s.playing) }
     s.music = music
@@ -44,6 +57,7 @@ fn Speaker.update(mut s: Speaker, mut session: skull.session.Session) needs { sk
         game.events.clear()
         session.game = .Some(move game)
     }
+    s.drive(session)
     let .Some((at, right)) = skull.session.listener(session) else { return }
     if session.world is .Some(world) {
         for i in 0..s.loops.len() {
@@ -59,6 +73,33 @@ fn Speaker.update(mut s: Speaker, mut session: skull.session.Session) needs { sk
             skull.audio.Audio.adjust(loop_.voice, left, ahead)
         }
     }
+}
+
+// The motor runs while someone drives, higher the faster.
+fn Speaker.drive(mut s: Speaker, session: skull.session.Session) needs { skull.audio.Audio } {
+    let speed: Option<f32> = .None
+    if session.screen == skull.scene.Screen.Play {
+        if session.game is .Some(game) {
+            if game.driving() is .Some((_, found)) { speed = .Some(std.f32.abs(found)) }
+        }
+    }
+    let .Some(pace) = speed else {
+        if s.motor != 0u32 { skull.audio.Audio.stop(s.motor) }
+        s.motor = 0
+        return
+    }
+    if s.motor == 0u32 {
+        if session.world is .Some(world) {
+            if world.engine != 0u32 { s.motor = skull.audio.Audio.play(world.engine, 0.3, 0.3, 0.8, true) }
+        }
+    }
+    // Falls back a little at each gear.
+    let gear = std.num.min(pace / 9.0, 2.99)
+    let within = gear - std.f32.floor(gear)
+    let pitch = 0.75 + gear * 0.22 + within * 0.55
+    let loud = 0.28 + std.num.min(pace / 60.0, 0.22)
+    skull.audio.Audio.bend(s.motor, pitch)
+    skull.audio.Audio.adjust(s.motor, loud, loud)
 }
 
 fn Speaker.mute(mut s: Speaker) needs { skull.audio.Audio } {

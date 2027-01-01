@@ -5,6 +5,8 @@ namespace skull.app
 const START_MAP: str = r##"# Change this while `skull run main.toml` is open, and watch.
 # Move with WASD, jump with space, collect the coins and stay away from the red guard.
 background = "#9cc3e0"
+music = "happy"
+ambient = "birds"
 
 [sky]
 clouds = 0.45

@@ -17,6 +17,7 @@ pub fn Pile.step(mut p: Pile, mut world: skull.world.World, space: skull.physics
     let around: Vec<Around> = []
     for i in 0..p.bodies.len() { around.push(p.surroundings(world, space, i)) }
     let pairs = p.pairs(world)
+    p.hardest = 0.0
     for _ in 0..SUBSTEPS {
         for i in 0..p.bodies.len() { p.pull(world, around[i], i, dt) }
         p.suspend(around.view_of(), dt)
@@ -24,6 +25,10 @@ pub fn Pile.step(mut p: Pile, mut world: skull.world.World, space: skull.physics
         for i in 0..joints.len() {
             let joint = joints[i]
             joint.prepare(p.bodies.view_of(), dt)
+            if joint.hit > p.hardest {
+                p.hardest = joint.hit
+                p.struck = p.bodies[joint.a].shape.at
+            }
             joints[i] = joint
         }
         warm(mut joints, p.old.view_of(), mut p.bodies)

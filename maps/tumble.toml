@@ -1,5 +1,6 @@
 # Free bodies: walk into them, jump on them, shoot them (F). The red button drops more.
 background = "#a9cbe8"
+ambient = "wind"
 
 [camera]
 position = [8, 8, 14]

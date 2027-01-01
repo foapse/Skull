@@ -529,7 +529,14 @@ A level with a button on the title screen starts there. A game gets a pause menu
 
 ## Sound
 
-Jumping, collecting and dying make a sound out of the box. Set `sound` on the player, a pickup or a hazard to change it: `jump`, `coin`, `hurt`, `land`, `win`, `click`, `none`, or a WAV file next to the map. On any other object the sound loops and is heard up to `range` units away, quieter with distance and from the side it is on. `music = "theme.wav"` at the top of a map loops a track, `volume` scales a sound, and M mutes.
+Jumping, collecting and dying make a sound out of the box, and so do falling bodies, water and cars, whose motor rises with their speed. All of it is made by the engine, music included, so a game sounds like something before it has a single file:
+
+```toml
+music = "happy"     # or calm, tense, or a WAV file next to the map
+ambient = "birds"   # or wind, night, stream
+```
+
+Set `sound` on the player, a pickup or a hazard to change what it is heard as: `jump`, `coin`, `hurt`, `land`, `win`, `click`, `shot`, `splash`, `thud`, `boom`, `step`, `door`, `powerup`, `pop`, `laser`, `none`, or a WAV file. On any other object the sound loops and is heard up to `range` units away, quieter with distance and from the side it is on. `volume` scales a sound, and M mutes.
 
 ## Textures
 

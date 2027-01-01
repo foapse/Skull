@@ -1,5 +1,7 @@
 # Landscape made from a few blocks: hills, woods, stones and grass, all generated.
 background = "#b4cde6"
+ambient = "birds"
+music = "calm"
 
 [camera]
 view = "third"

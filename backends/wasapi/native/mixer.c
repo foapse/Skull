@@ -121,6 +121,14 @@ void skull_audio_adjust(uint32_t handle, float left, float right) {
     LeaveCriticalSection(&mix.lock);
 }
 
+void skull_audio_bend(uint32_t handle, float pitch) {
+    mixer_init();
+    EnterCriticalSection(&mix.lock);
+    for (int i = 0; handle && pitch > 0.0f && i < MAX_VOICES; i++)
+        if (mix.voices[i].handle == handle) mix.voices[i].pitch = pitch;
+    LeaveCriticalSection(&mix.lock);
+}
+
 void skull_audio_stop(uint32_t handle) {
     mixer_init();
     EnterCriticalSection(&mix.lock);

@@ -15,6 +15,8 @@ pub service Audio {
     fn load(id: u32, samples: [f32], channels: u32, rate: u32) -> i32;
     fn play(id: u32, left: f32, right: f32, pitch: f32, looping: bool) -> u32;
     fn adjust(voice: u32, left: f32, right: f32);
+    /// Changes how fast a voice plays, and with it how high it sounds.
+    fn bend(voice: u32, pitch: f32);
     /// Stops one voice, or all of them for 0.
     fn stop(voice: u32);
     fn volume(level: f32);
@@ -26,6 +28,7 @@ pub layer Audio.Silent: Audio {
     fn load(id: u32, samples: [f32], channels: u32, rate: u32) -> i32 { 0i32 }
     fn play(id: u32, left: f32, right: f32, pitch: f32, looping: bool) -> u32 { 0u32 }
     fn adjust(voice: u32, left: f32, right: f32) {}
+    fn bend(voice: u32, pitch: f32) {}
     fn stop(voice: u32) {}
     fn volume(level: f32) {}
 }

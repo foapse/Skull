@@ -48,6 +48,8 @@ pub struct Game {
     crates: Vec<Crate> = []
     pile: skull.dynamics.Pile = skull.dynamics.Pile {}
     rides: Vec<Ride> = []
+    // Seconds until the next knock may be heard.
+    quiet: f32 = 0.0
     // The car the player sits in.
     seat: Option<u64> = .None
     space: skull.physics.Space = skull.physics.Space.empty()
@@ -180,7 +182,10 @@ pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: skull.phys
         moved = walked
         walk = controls.walk
         if moved.jumped { g.hear(world, player) }
-        if moved.splashed { splash(mut world, moved) }
+        if moved.splashed {
+            splash(mut world, moved)
+            g.add(Event { sound: world.splash, volume: 0.9 })
+        }
         if g.walker.grounded { dust_on_landing(mut world, moved, falling) }
     }
     g.shove_crates(mut world, moved, walk)

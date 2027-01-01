@@ -39,7 +39,13 @@ pub struct Pile {
     // One flag per entity slot: whether it is one of these.
     own: Vec<bool> = []
     cars: Vec<Car> = []
+    // The hardest knock of the last step, and where.
+    hardest: f32 = 0.0
+    struck: math.Vec3 = math.Vec3 {}
 }
+
+/// How hard the hardest knock of the last step was, as a speed, and where it happened.
+pub fn Pile.knock(p: Pile) -> (f32, math.Vec3) { (p.hardest, p.struck) }
 
 pub fn Pile.count(p: Pile) -> u64 { p.bodies.len() }
 

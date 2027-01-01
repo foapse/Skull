@@ -129,7 +129,7 @@ fn read_sound(path: str, name: str) -> skull.audio.Sound needs { std.sys.Fs } fa
     let what = "sound \"$name\""
     if !name.contains(".") {
         let .Some(sound) = skull.audio.builtin(name) else {
-            fail Broken { why: "$what: not built in; built in are jump, coin, hurt and land" }
+            fail Broken { why: "$what: not built in; see the list of sounds in the README" }
         }
         return sound
     }

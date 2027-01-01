@@ -29,6 +29,11 @@ pub struct World {
     pub items: Vec<Entity> = []
     /// Sound ids of the music, of falling out of the level and of winning, 0 for none.
     pub music: u32 = 0
+    /// The loop of the place, and what falling bodies, water and cars sound like.
+    pub ambient: u32 = 0
+    pub thud: u32 = 0
+    pub splash: u32 = 0
+    pub engine: u32 = 0
     pub fall: u32 = 0
     pub win: u32 = 0
     pub click: u32 = 0

@@ -168,6 +168,8 @@ pub struct Level {
     pub sky: Sky = Sky {}
     /// A WAV file that loops while the level runs.
     pub music: str = ""
+    /// A second loop under the music: the sound of the place.
+    pub ambient: str = ""
     pub items: Vec<Item>
     /// Names for the main map's `[[use]]` blocks, in source order.
     pub prefab_labels: Vec<str> = []

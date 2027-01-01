@@ -3,7 +3,9 @@ namespace skull.audio
 const RATE: u32 = 44100
 const TAU: f32 = 6.2831853
 
-/// A built-in effect by name: jump, coin, hurt, land, win, click or shot. Games have sound before any file exists.
+/// A built-in sound by name. Games have sound before any file exists. Effects: jump, coin, hurt,
+/// land, win, click, shot, splash, thud, boom, step, door, powerup, pop and laser. Loops: wind,
+/// birds, night, stream and engine. Music: calm, happy and tense.
 pub fn builtin(name: str) -> Option<Sound> {
     match name {
         "jump" => .Some(sweep(0.16, 260.0, 620.0, 0.5, 0.0))
@@ -13,6 +15,22 @@ pub fn builtin(name: str) -> Option<Sound> {
         "win" => .Some(fanfare())
         "click" => .Some(sweep(0.05, 900.0, 520.0, 0.4, 0.15))
         "shot" => .Some(sweep(0.13, 1300.0, 140.0, 0.45, 0.4))
+        "splash" => .Some(sweep(0.55, 240.0, 90.0, 0.5, 0.9))
+        "thud" => .Some(sweep(0.16, 130.0, 48.0, 0.8, 0.22))
+        "boom" => .Some(sweep(0.9, 110.0, 26.0, 0.85, 0.55))
+        "step" => .Some(sweep(0.06, 210.0, 90.0, 0.25, 0.75))
+        "door" => .Some(sweep(0.5, 180.0, 110.0, 0.35, 0.25))
+        "powerup" => .Some(sweep(0.5, 320.0, 1400.0, 0.4, 0.0))
+        "pop" => .Some(sweep(0.06, 380.0, 950.0, 0.45, 0.0))
+        "laser" => .Some(sweep(0.22, 1900.0, 260.0, 0.35, 0.05))
+        "wind" => .Some(wind())
+        "birds" => .Some(birds())
+        "night" => .Some(night())
+        "stream" => .Some(stream())
+        "engine" => .Some(engine())
+        "calm" => .Some(song(72.0, [(3, 7), (0, 3), (-4, 0), (-2, 2)], 0.35, 0.0, 0.0, 7u32))
+        "happy" => .Some(song(118.0, [(3, 7), (-2, 2), (0, 3), (-4, 0)], 0.7, 0.35, 0.16, 12u32))
+        "tense" => .Some(song(104.0, [(0, 3), (0, 3), (-4, 0), (-5, -1)], 0.45, 0.6, 0.2, 31u32))
         _ => .None
     }
 }
