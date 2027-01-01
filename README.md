@@ -318,6 +318,25 @@ bounce = 0.6
 
 3D only, and not together with anything else that moves the object, such as `move`, `spin`, `parent` or `chase`. Stacks placed in a map should sit flush. `maps/tumble.toml` has a pyramid, a wall, balls and logs in a pool.
 
+`pin` holds points of a free body, counted from its `at`. Bodies that name the same place hang on each other; a place only one body names stays where it is.
+
+```toml
+[[sphere]]
+at = [0, 2, 0]
+radius = 0.8
+dynamic = true
+pin = [[0, 4, 0]]
+```
+
+| What | Pins |
+|---|---|
+| pendulum, hanging lamp | one above the body; straight above or below shows a rod |
+| door, swinging sign | two along one edge, which makes a hinge |
+| chain | each link its two ends, which are the ends of its neighbours |
+| rope bridge | planks with two pins at each end, shared with the next |
+
+The player's weight presses on what they stand on. Very heavy things on very light links stretch a chain; give the links some `mass`. `maps/pins.toml` shows all of these.
+
 ## Health and shooting
 
 ```toml

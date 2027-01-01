@@ -2,6 +2,8 @@ namespace skull.rules
 
 // Free bodies in the game: what starts them, how the player shoves them, one step of all.
 
+// What a player standing on something weighs.
+const WEIGHT: f32 = 60.0
 // How much of its own speed the player can give a body of this mass in a step.
 const SHOVE_MASS: f32 = 6.0
 // Bodies coming together slower than this make no noise.
@@ -17,7 +19,9 @@ fn Game.gather(mut g: Game, level: skull.scene.Level, world: skull.world.World) 
             .Model { scale: _ } => if level.items[i].hitbox is .Some(size) { g.pile.add(world, world.items[i], false, size.scale(0.5), matter) }
             _ => {}
         }
+        for k in 0..level.items[i].logic.pins.len() { g.pile.pin(world, world.items[i], level.items[i].logic.pins[k]) }
     }
+    g.pile.tie()
 }
 
 // Hard knocks are heard, fainter the farther off.
@@ -35,11 +39,30 @@ fn Game.crash(mut g: Game, world: skull.world.World, ear: math.Vec3) {
 fn Game.tumble(mut g: Game, mut world: skull.world.World, turns: [Turn]) {
     if g.pile.count() == 0 { return }
     for k in 0..turns.len() {
-        if turns[k].there { g.barge(world, g.pilots[k].player, turns[k].moved, turns[k].walk) }
+        if !turns[k].there { continue }
+        g.barge(world, g.pilots[k].player, turns[k].moved, turns[k].walk)
+        g.stand(world, g.pilots[k].player, turns[k].moved)
     }
     g.pile.step(mut world, g.space, g.floor)
     g.roll_wheels(mut world)
     g.crash(world, turns[g.local].moved.center)
+}
+
+// Whatever the player stands on is pressed down, so bridges sag and seesaws tip.
+fn Game.stand(mut g: Game, world: skull.world.World, player: skull.world.Entity, moved: skull.physics.Moved) {
+    let feet = moved.center.y - moved.half.y
+    let under = math.Vec3.new(moved.center.x, feet - 0.05, moved.center.z)
+    let sole = math.Vec3.new(moved.half.x * 0.7, 0.07, moved.half.z * 0.7)
+    let nearby = g.space.near(world, player, under, 1.0)
+    for i in 0..nearby.len() {
+        let other = nearby[i]
+        if !other.solid || skull.physics.overlap(under, sole, other) is .None { continue }
+        let .Some((_, _, mass)) = g.pile.weigh(other.entity) else { continue }
+        // Something light gives way only so much, or it would be shot into the ground.
+        let weight = std.num.min(WEIGHT, mass * 3.0) * skull.physics.GRAVITY * skull.world.STEP.to_f32()
+        g.pile.strike(other.entity, math.Vec3.new(0.0, -weight, 0.0), math.Vec3.new(under.x, feet, under.z))
+        return
+    }
 }
 
 fn Game.barge(mut g: Game, world: skull.world.World, player: skull.world.Entity, moved: skull.physics.Moved, walk: math.Vec3) {

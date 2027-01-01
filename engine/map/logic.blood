@@ -65,10 +65,11 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         hidden: flag(t, "hidden", label)?
         chase: within(t, "chase", 0.0, 1000.0, label)?
         leap: if role == skull.scene.Role.Player || t.get("jump") is .None { 0.0 } else { within(t, "jump", 0.0, 100.0, label)? }
-        patrol: route(t, space, label)?
+        patrol: points(t, "patrol", if space { 3 } else { 2 }, label)?
         stomp
         push: flag(t, "push", label)?
         loose: loose(t, label)?
+        pins: points(t, "pin", 3, label)?
         health
         harm
         blast
@@ -131,13 +132,12 @@ fn gun(t: toml.Value, label: str) -> Option<skull.scene.Gun> fails { BadLevel } 
     .Some(out)
 }
 
-// `patrol = [[x, y, z], ...]`, two numbers each in 2D.
-fn route(t: toml.Value, space: bool, label: str) -> Vec<math.Vec3> fails { BadLevel } {
+// A list of points such as `patrol = [[x, y, z], ...]`, two numbers each in 2D.
+fn points(t: toml.Value, key: str, width: u64, label: str) -> Vec<math.Vec3> fails { BadLevel } {
     let out: Vec<math.Vec3> = []
-    if t.get("patrol") is .None { return out }
-    let list = t.get_array("patrol") ?? []
-    let width: u64 = if space { 3 } else { 2 }
-    let bad = BadLevel { why: "$label: patrol must be a list of points with $width numbers each" }
+    if t.get(key) is .None { return out }
+    let list = t.get_array(key) ?? []
+    let bad = BadLevel { why: "$label: $key must be a list of points with $width numbers each" }
     for i in 0..list.len() {
         let entry = list[i].clone()
         let .Array { items } = entry else { fail bad }
@@ -194,6 +194,7 @@ fn walker_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLe
 
 // The physics moves a free body, so nothing else may.
 fn loose_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLevel } {
+    if item.logic.loose is .None && !item.logic.pins.is_empty() { fail BadLevel { why: "$label: pin belongs to dynamic" } }
     // A car is checked where it is read.
     if item.logic.loose is .None || item.logic.drive is .Some(_) { return }
     if item.role != skull.scene.Role.Scenery && item.role != skull.scene.Role.Hazard {

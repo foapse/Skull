@@ -333,6 +333,7 @@ fn put(mut item: skull.scene.Item, entry: Entry, flat: bool) {
         item.logic.slide = item.logic.slide.scale(s)
         item.logic.chase = item.logic.chase * s
         for i in 0..item.logic.patrol.len() { item.logic.patrol[i] = item.logic.patrol[i].scale(s) }
+        for i in 0..item.logic.pins.len() { item.logic.pins[i] = item.logic.pins[i].scale(s) }
     }
     if entry.hung { return }
     item.at = entry.at.add(turned(item.at, entry.turn, flat))

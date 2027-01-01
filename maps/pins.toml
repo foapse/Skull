@@ -1,0 +1,196 @@
+# Things held by pins: a pendulum, a wrecking ball, a swinging sign, a chain and a rope bridge.
+# Walk onto the bridge to see it sag, and shove the rest around.
+background = "#b4cde6"
+
+[camera]
+view = "third"
+position = [0, 4, 9]
+target = [0, 1, 0]
+
+[sun]
+from = [0.5, 0.6, 0.35]
+color = "#ffefd6"
+
+[[box]]
+at = [0, -0.5, 0]
+size = [50, 1, 40]
+color = "#7a9a62"
+
+[[figure]]
+player = true
+at = [0, 0.9, 8]
+rotate = 180
+
+# A ball on a rod, let go from the side.
+[[sphere]]
+at = [-8, 2.5, 0]
+radius = 0.9
+color = "#3c3f46"
+metallic = 0.7
+dynamic = true
+mass = 150
+pin = [[3.5, 3.5, 0]]
+
+[[box]]
+at = [-4.5, 0.6, 0]
+size = [1.2, 1.2, 1.2]
+color = "#c98a4b"
+dynamic = true
+
+# A sign held at its two top corners, which makes a hinge.
+[[box]]
+at = [6, 2.2, 2]
+size = [2.4, 1.2, 0.2]
+color = "#d8574a"
+dynamic = true
+pin = [[-1.1, 0.8, 0], [1.1, 0.8, 0]]
+
+# A chain: each link names the point its neighbour names.
+[[box]]
+at = [9, 5, -3]
+size = [0.25, 0.8, 0.25]
+color = "#9aa0aa"
+dynamic = true
+mass = 3
+pin = [[0, 0.5, 0], [0, -0.5, 0]]
+
+[[box]]
+at = [9, 4, -3]
+size = [0.25, 0.8, 0.25]
+color = "#9aa0aa"
+dynamic = true
+mass = 3
+pin = [[0, 0.5, 0], [0, -0.5, 0]]
+
+[[box]]
+at = [9, 3, -3]
+size = [0.25, 0.8, 0.25]
+color = "#9aa0aa"
+dynamic = true
+mass = 3
+pin = [[0, 0.5, 0], [0, -0.5, 0]]
+
+[[sphere]]
+at = [9, 2, -3]
+radius = 0.5
+color = "#e0b23c"
+dynamic = true
+mass = 15
+pin = [[0, 0.5, 0]]
+
+# The bridge: planks pinned to each other, the ends to the world. Two stairs lead onto it.
+[[box]]
+at = [-6.75, 0.5, -8]
+size = [1.5, 1, 3]
+color = "#8d857a"
+
+[[box]]
+at = [6.75, 0.5, -8]
+size = [1.5, 1, 3]
+color = "#8d857a"
+
+[[box]]
+at = [-7.8, 0.17, -8]
+size = [0.6, 0.34, 3]
+color = "#8d857a"
+
+[[box]]
+at = [-8.4, 0, -8]
+size = [0.6, 0.34, 3]
+color = "#8d857a"
+
+[[box]]
+at = [-5.5, 0.94, -8]
+size = [0.92, 0.12, 2.4]
+color = "#b0814f"
+dynamic = true
+mass = 12
+pin = [[-0.5, 0, -1.1], [-0.5, 0, 1.1], [0.5, 0, -1.1], [0.5, 0, 1.1]]
+
+[[box]]
+at = [-4.5, 0.94, -8]
+size = [0.92, 0.12, 2.4]
+color = "#b0814f"
+dynamic = true
+mass = 12
+pin = [[-0.5, 0, -1.1], [-0.5, 0, 1.1], [0.5, 0, -1.1], [0.5, 0, 1.1]]
+
+[[box]]
+at = [-3.5, 0.94, -8]
+size = [0.92, 0.12, 2.4]
+color = "#b0814f"
+dynamic = true
+mass = 12
+pin = [[-0.5, 0, -1.1], [-0.5, 0, 1.1], [0.5, 0, -1.1], [0.5, 0, 1.1]]
+
+[[box]]
+at = [-2.5, 0.94, -8]
+size = [0.92, 0.12, 2.4]
+color = "#b0814f"
+dynamic = true
+mass = 12
+pin = [[-0.5, 0, -1.1], [-0.5, 0, 1.1], [0.5, 0, -1.1], [0.5, 0, 1.1]]
+
+[[box]]
+at = [-1.5, 0.94, -8]
+size = [0.92, 0.12, 2.4]
+color = "#b0814f"
+dynamic = true
+mass = 12
+pin = [[-0.5, 0, -1.1], [-0.5, 0, 1.1], [0.5, 0, -1.1], [0.5, 0, 1.1]]
+
+[[box]]
+at = [-0.5, 0.94, -8]
+size = [0.92, 0.12, 2.4]
+color = "#b0814f"
+dynamic = true
+mass = 12
+pin = [[-0.5, 0, -1.1], [-0.5, 0, 1.1], [0.5, 0, -1.1], [0.5, 0, 1.1]]
+
+[[box]]
+at = [0.5, 0.94, -8]
+size = [0.92, 0.12, 2.4]
+color = "#b0814f"
+dynamic = true
+mass = 12
+pin = [[-0.5, 0, -1.1], [-0.5, 0, 1.1], [0.5, 0, -1.1], [0.5, 0, 1.1]]
+
+[[box]]
+at = [1.5, 0.94, -8]
+size = [0.92, 0.12, 2.4]
+color = "#b0814f"
+dynamic = true
+mass = 12
+pin = [[-0.5, 0, -1.1], [-0.5, 0, 1.1], [0.5, 0, -1.1], [0.5, 0, 1.1]]
+
+[[box]]
+at = [2.5, 0.94, -8]
+size = [0.92, 0.12, 2.4]
+color = "#b0814f"
+dynamic = true
+mass = 12
+pin = [[-0.5, 0, -1.1], [-0.5, 0, 1.1], [0.5, 0, -1.1], [0.5, 0, 1.1]]
+
+[[box]]
+at = [3.5, 0.94, -8]
+size = [0.92, 0.12, 2.4]
+color = "#b0814f"
+dynamic = true
+mass = 12
+pin = [[-0.5, 0, -1.1], [-0.5, 0, 1.1], [0.5, 0, -1.1], [0.5, 0, 1.1]]
+
+[[box]]
+at = [4.5, 0.94, -8]
+size = [0.92, 0.12, 2.4]
+color = "#b0814f"
+dynamic = true
+mass = 12
+pin = [[-0.5, 0, -1.1], [-0.5, 0, 1.1], [0.5, 0, -1.1], [0.5, 0, 1.1]]
+
+[[box]]
+at = [5.5, 0.94, -8]
+size = [0.92, 0.12, 2.4]
+color = "#b0814f"
+dynamic = true
+mass = 12
+pin = [[-0.5, 0, -1.1], [-0.5, 0, 1.1], [0.5, 0, -1.1], [0.5, 0, 1.1]]

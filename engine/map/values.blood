@@ -1,0 +1,101 @@
+namespace skull.map
+
+// Reading single values of a table.
+
+fn number(v: toml.Value) -> Option<f32> {
+    if v is .Int { v: i } { return .Some(i.to_f32()) }
+    if v is .Float { v: f } { return .Some(f.to_f32()) }
+    .None
+}
+
+fn scalar(t: toml.Value, key: str, fallback: f32, label: str) -> f32 fails { BadLevel } {
+    let .Some(v) = t.get(key) else { return fallback }
+    let .Some(n) = number(v) else { fail BadLevel { why: "$label: $key must be a number" } }
+    n
+}
+
+fn numbers(t: toml.Value, key: str, count: u64, label: str) -> Option<Vec<f32>> fails { BadLevel } {
+    if t.get(key) is .None { return .None }
+    let list = t.get_array(key) ?? []
+    let out: Vec<f32> = []
+    for i in 0..list.len() {
+        let v = list[i].clone()
+        if number(v) is .Some(n) { out.push(n) }
+    }
+    if out.len() != count || list.len() != count {
+        fail BadLevel { why: "$label: $key must be a list of $count numbers" }
+    }
+    .Some(move out)
+}
+
+fn vector(t: toml.Value, key: str, fallback: math.Vec3, label: str) -> math.Vec3 fails { BadLevel } {
+    let .Some(n) = numbers(t, key, 3, label)? else { return fallback }
+    math.Vec3.new(n[0], n[1], n[2])
+}
+
+fn point(t: toml.Value, key: str, fallback: math.Vec3, label: str) -> math.Vec3 fails { BadLevel } {
+    let .Some(n) = numbers(t, key, 2, label)? else { return fallback }
+    math.Vec3.new(n[0], n[1], 0.0)
+}
+
+fn color(t: toml.Value, key: str, fallback: skull.scene.Rgb, label: str) -> skull.scene.Rgb fails { BadLevel } {
+    if t.get(key) is .None { return fallback }
+    let text = t.get_str(key) ?? ""
+    let bad = BadLevel { why: "$label: $key must look like \"#aabbcc\"" }
+    if text.len() != 7 || !text.starts_with("#") { fail bad }
+    let digits: Vec<u8> = []
+    for i in 1..7u64 {
+        let c = text.byte(i)
+        if c >= 48u8 && c <= 57u8 {
+            digits.push(c - 48u8)
+        } else if c >= 97u8 && c <= 102u8 {
+            digits.push(c - 87u8)
+        } else if c >= 65u8 && c <= 70u8 {
+            digits.push(c - 55u8)
+        } else {
+            fail bad
+        }
+    }
+    skull.scene.Rgb {
+        r: digits[0] * 16u8 + digits[1]
+        g: digits[2] * 16u8 + digits[3]
+        b: digits[4] * 16u8 + digits[5]
+    }
+}
+
+fn sheet(t: toml.Value, label: str) -> Option<skull.scene.Sheet> fails { BadLevel } {
+    let .Some(grid) = numbers(t, "frames", 2, label)? else {
+        if !(t.get("fps") is .None && t.get("clips") is .None) {
+            fail BadLevel { why: "$label: fps and clips need frames = [columns, rows]" }
+        }
+        return .None
+    }
+    if t.get("texture") is .None || !(t.get("tile") is .None) {
+        fail BadLevel { why: "$label: frames need a texture and no tile" }
+    }
+    if !(grid[0] >= 1.0 && grid[0] <= 256.0 && grid[1] >= 1.0 && grid[1] <= 256.0) {
+        fail BadLevel { why: "$label: frames must be 1 to 256 columns and rows" }
+    }
+    let columns = grid[0].to_u32()
+    let rows = grid[1].to_u32()
+    let all = (0u32, columns * rows - 1u32)
+    let idle = (0u32, 0u32)
+    let walk = all
+    let jump = (0u32, 0u32)
+    if t.get_table("clips") is .Some(clips) {
+        let within = "$label: clips"
+        only(clips, ["idle", "walk", "jump"], within)?
+        idle = clip(clips, "idle", idle, all.1, within)?
+        walk = clip(clips, "walk", walk, all.1, within)?
+        jump = clip(clips, "jump", idle, all.1, within)?
+    }
+    .Some(skull.scene.Sheet { columns, rows, fps: within(t, "fps", 8.0, 120.0, label)?, idle, walk, jump })
+}
+
+fn clip(t: toml.Value, key: str, fallback: (u32, u32), last: u32, label: str) -> (u32, u32) fails { BadLevel } {
+    let .Some(pair) = numbers(t, key, 2, label)? else { return fallback }
+    if !(pair[0] >= 0.0 && pair[0] <= pair[1] && pair[1] <= last.to_f32()) {
+        fail BadLevel { why: "$label: $key must be [first, last] within the sheet" }
+    }
+    (pair[0].to_u32(), pair[1].to_u32())
+}

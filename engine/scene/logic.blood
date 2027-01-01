@@ -61,6 +61,9 @@ pub struct Logic {
     pub push: bool = false
     /// Falls, tumbles, rolls and floats freely.
     pub loose: Option<Loose> = .None
+    /// Points, from where it starts, at which a free body is held. Bodies naming the same point
+    /// hang on each other, a point of only one body is fixed in the world.
+    pub pins: Vec<math.Vec3> = []
     /// A car the player can get into.
     pub drive: Option<Drive> = .None
     /// Damage it takes to destroy it, or to defeat the player; 0 if it cannot be damaged.

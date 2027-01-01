@@ -39,6 +39,9 @@ pub struct Pile {
     // One flag per entity slot: whether it is one of these.
     own: Vec<bool> = []
     cars: Vec<Car> = []
+    pins: Vec<Pin> = []
+    // What is still to be pinned: the body and the point in the world.
+    wanted: Vec<(u64, math.Vec3)> = []
     // The hardest knock of the last step, and where.
     hardest: f32 = 0.0
     struck: math.Vec3 = math.Vec3 {}
@@ -138,6 +141,7 @@ pub fn Pile.put(mut p: Pile, mut world: skull.world.World, e: skull.world.Entity
 pub fn Pile.reset(mut p: Pile, mut world: skull.world.World) {
     for i in 0..p.bodies.len() { p.rest(mut world, i) }
     p.old.clear()
+    for i in 0..p.pins.len() { p.pins[i].impulse = math.Vec3 {} }
 }
 
 fn Pile.rest(mut p: Pile, mut world: skull.world.World, i: u64) {

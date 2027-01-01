@@ -16,6 +16,7 @@ pub fn Pile.step(mut p: Pile, mut world: skull.world.World, space: skull.physics
     let dt = skull.world.STEP.to_f32() / SUBSTEPS.to_f32()
     let around: Vec<Around> = []
     for i in 0..p.bodies.len() { around.push(p.surroundings(world, space, i)) }
+    p.rouse()
     let pairs = p.pairs(world)
     p.hardest = 0.0
     for _ in 0..SUBSTEPS {
@@ -32,7 +33,9 @@ pub fn Pile.step(mut p: Pile, mut world: skull.world.World, space: skull.physics
             joints[i] = joint
         }
         warm(mut joints, p.old.view_of(), mut p.bodies)
+        p.prepare_pins(dt)
         for _ in 0..ROUNDS {
+            p.solve_pins()
             for i in 0..joints.len() {
                 let joint = joints[i]
                 joint.solve(mut p.bodies)
@@ -90,7 +93,7 @@ fn Pile.pairs(p: Pile, world: skull.world.World) -> Vec<(u64, u64)> {
             let j = order[m].1
             let b = p.bodies[j]
             if a.asleep && b.asleep { continue }
-            if a.shape.at.distance(b.shape.at) > bound(a) + bound(b) { continue }
+            if a.shape.at.distance(b.shape.at) > bound(a) + bound(b) || p.tied(i, j) { continue }
             out.push(if i < j { (i, j) } else { (j, i) })
         }
     }

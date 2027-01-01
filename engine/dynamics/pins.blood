@@ -1,0 +1,162 @@
+namespace skull.dynamics
+
+// Pins hold a point of a body to a point of another, or to a point of the world. The body turns
+// about it freely; two pins make a hinge.
+
+// Pins this close to each other are the same place.
+const SAME: f32 = 0.15
+const PULL: f32 = 0.2
+const HARDEST: f32 = 6.0
+
+@derive(Copy)
+struct Pin {
+    a: u64
+    b: Option<u64>
+    // Where it holds each, in that body's own frame; in the world if there is no second.
+    ta: math.Vec3
+    tb: math.Vec3
+    impulse: math.Vec3 = math.Vec3 {}
+    // Worked out for each step: the levers, the speed that closes the gap, and what turns a
+    // lacking speed into a push.
+    ra: math.Vec3 = math.Vec3 {}
+    rb: math.Vec3 = math.Vec3 {}
+    bias: math.Vec3 = math.Vec3 {}
+    x: math.Vec3 = math.Vec3 {}
+    y: math.Vec3 = math.Vec3 {}
+    z: math.Vec3 = math.Vec3 {}
+}
+
+/// Holds the body of `e` at `point`, given from where it is. Takes effect with `tie`.
+pub fn Pile.pin(mut p: Pile, world: skull.world.World, e: skull.world.Entity, point: math.Vec3) {
+    let .Some(i) = p.index(e) else { return }
+    let .Some(t) = world.transform(e) else { return }
+    p.wanted.push((i, t.position.add(t.rotation.mul_vec3(point))))
+}
+
+fn local(b: Body, point: math.Vec3) -> math.Vec3 { b.shape.turn.conjugate().mul_vec3(point.sub(b.shape.at)) }
+
+/// Joins the pins asked for: bodies that named the same place hang on each other, and a place
+/// only one body named is fixed.
+pub fn Pile.tie(mut p: Pile) {
+    for i in 0..p.wanted.len() {
+        let (a, point) = p.wanted[i]
+        let first: Option<u64> = .None
+        let shared = false
+        for k in 0..p.wanted.len() {
+            let (other, there) = p.wanted[k]
+            if k == i || other == a || there.distance(point) > SAME { continue }
+            shared = true
+            if k < i && first is .None { first = .Some(other) }
+        }
+        if first is .Some(b) {
+            p.pins.push(Pin { a, b: .Some(b), ta: local(p.bodies[a], point), tb: local(p.bodies[b], point) })
+        } else if !shared {
+            p.pins.push(Pin { a, b: .None, ta: local(p.bodies[a], point), tb: point })
+        }
+    }
+    p.wanted.clear()
+}
+
+// Whether two bodies hang on each other, and so are not to be pushed apart.
+fn Pile.tied(p: Pile, i: u64, j: u64) -> bool {
+    for k in 0..p.pins.len() {
+        let pin = p.pins[k]
+        let .Some(b) = pin.b else { continue }
+        if (pin.a == i && b == j) || (pin.a == j && b == i) { return true }
+    }
+    false
+}
+
+// What hangs on something moving moves along.
+fn Pile.rouse(mut p: Pile) {
+    for k in 0..p.pins.len() {
+        let pin = p.pins[k]
+        let .Some(b) = pin.b else { continue }
+        if p.bodies[pin.a].asleep == p.bodies[b].asleep { continue }
+        let awake = if p.bodies[pin.a].asleep { b } else { pin.a }
+        if p.bodies[awake].velocity.length() < SLOW { continue }
+        p.bodies[pin.a].asleep = false
+        p.bodies[b].asleep = false
+    }
+}
+
+fn Pile.resting(p: Pile, pin: Pin) -> bool {
+    p.bodies[pin.a].asleep && (match pin.b {
+        .Some(b) => p.bodies[b].asleep
+        .None => true
+    })
+}
+
+// How much a push along `way` at the end of `r` changes the speed there.
+fn yielding(b: Body, r: math.Vec3, way: math.Vec3) -> math.Vec3 {
+    way.scale(b.inv_mass).add(turned(b, r.cross(way)).cross(r))
+}
+
+fn Pin.apply(j: Pin, mut bodies: Vec<Body>, impulse: math.Vec3) {
+    let a = bodies[j.a]
+    if !a.asleep {
+        bodies[j.a].velocity = a.velocity.add(impulse.scale(a.inv_mass))
+        bodies[j.a].spin = a.spin.add(turned(a, j.ra.cross(impulse)))
+    }
+    if j.b is .Some(k) {
+        let b = bodies[k]
+        if !b.asleep {
+            bodies[k].velocity = b.velocity.sub(impulse.scale(b.inv_mass))
+            bodies[k].spin = b.spin.sub(turned(b, j.rb.cross(impulse)))
+        }
+    }
+}
+
+fn Pile.prepare_pins(mut p: Pile, dt: f32) {
+    for k in 0..p.pins.len() {
+        let pin = p.pins[k]
+        if p.resting(pin) { continue }
+        let a = p.bodies[pin.a]
+        pin.ra = a.shape.turn.mul_vec3(pin.ta)
+        let there = pin.tb
+        let x = yielding(a, pin.ra, math.Vec3.X)
+        let y = yielding(a, pin.ra, math.Vec3.Y)
+        let z = yielding(a, pin.ra, math.Vec3.Z)
+        if pin.b is .Some(n) {
+            let b = p.bodies[n]
+            pin.rb = b.shape.turn.mul_vec3(pin.tb)
+            there = b.shape.at.add(pin.rb)
+            x = x.add(yielding(b, pin.rb, math.Vec3.X))
+            y = y.add(yielding(b, pin.rb, math.Vec3.Y))
+            z = z.add(yielding(b, pin.rb, math.Vec3.Z))
+        }
+        let bias = there.sub(a.shape.at.add(pin.ra)).scale(PULL / dt)
+        let fast = bias.length()
+        pin.bias = if fast > HARDEST { bias.scale(HARDEST / fast) } else { bias }
+        // The inverse of the matrix with these columns, which is symmetric.
+        let det = x.dot(y.cross(z))
+        if std.f32.abs(det) < 0.0000001 { continue }
+        pin.x = y.cross(z).scale(1.0 / det)
+        pin.y = z.cross(x).scale(1.0 / det)
+        pin.z = x.cross(y).scale(1.0 / det)
+        pin.apply(mut p.bodies, pin.impulse)
+        p.pins[k] = pin
+    }
+}
+
+// Down the list and back up it, so that the pull of a long chain is felt at both ends in one
+// round.
+fn Pile.solve_pins(mut p: Pile) {
+    let count = p.pins.len()
+    for n in 0..count * 2 {
+        let k = if n < count { n } else { count * 2 - 1 - n }
+        let pin = p.pins[k]
+        if p.resting(pin) { continue }
+        let a = p.bodies[pin.a]
+        let speed = a.velocity.add(a.spin.cross(pin.ra))
+        if pin.b is .Some(n) {
+            let b = p.bodies[n]
+            speed = speed.sub(b.velocity.add(b.spin.cross(pin.rb)))
+        }
+        let lacking = pin.bias.sub(speed)
+        let push = math.Vec3.new(pin.x.dot(lacking), pin.y.dot(lacking), pin.z.dot(lacking))
+        pin.impulse = pin.impulse.add(push)
+        pin.apply(mut p.bodies, push)
+        p.pins[k] = pin
+    }
+}
