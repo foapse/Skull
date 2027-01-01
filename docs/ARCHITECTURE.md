@@ -23,6 +23,7 @@
 | `skull.win32` | `backends/win32` | `Window` on Win32 with XInput | its C library |
 | `skull.wgpu` | `backends/wgpu` | `Renderer` on wgpu, shaders | its C library |
 | `skull.wasapi` | `backends/wasapi` | `Audio` on WASAPI with its own mixer | its C library |
+| `skull.pack` | `engine/pack` | a finished game as a folder of its own | Fs |
 | `skull.app` | `app` | command line, picks the backends | all |
 
 ```

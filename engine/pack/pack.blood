@@ -1,0 +1,161 @@
+namespace skull.pack
+
+// Puts a game into a folder of its own: the program, and every file its maps lead to.
+
+const DATA: str = "data"
+const START: str = "start.txt"
+const MOST_MAPS: u64 = 1000
+
+@derive(Show)
+pub struct CannotPack { pub why: str }
+
+/// What ended up in the folder.
+@derive(Copy)
+pub struct Packed {
+    pub maps: u64
+    pub files: u64
+}
+
+fn join(folder: str, name: str) -> str { std.path.join_in(std.path.host_flavor(), folder, name) }
+
+fn folder_of(path: str) -> str { std.path.parent_in(std.path.host_flavor(), path) ?? "." }
+
+fn name_of(path: str) -> str { std.path.file_name_in(std.path.host_flavor(), path) ?? "game" }
+
+/// Writes the game that starts with the map at `start` into `folder`, with a copy of `program`
+/// to play it. Every file has to be in the folder of that map or below.
+pub fn pack(start: str, folder: str, program: str) -> Packed needs { std.sys.Fs } fails { CannotPack } {
+    let root = folder_of(start)
+    let maps: Vec<str> = [start.clone()]
+    let files: Vec<str> = []
+    let at = 0u64
+    while at < maps.len() && at < MOST_MAPS {
+        let map = maps[at].clone()
+        at += 1
+        take(map, mut maps, mut files)?
+    }
+    let data = join(folder, DATA)
+    for i in 0..maps.len() { copy(root, maps[i], data)? }
+    for i in 0..files.len() { copy(root, files[i], data)? }
+    let first = std.bytes.of_str(name_of(start))
+    write(join(data, START), move first)?
+    let title = name_of(folder)
+    let suffix = std.os.EXE_SUFFIX
+    write_program(program, join(folder, "$title$suffix"))?
+    Packed { maps: maps.len(), files: files.len() }
+}
+
+/// What a packed game is called: its program's name without the ending.
+pub fn title(program: str) -> str {
+    let name = name_of(program)
+    let suffix = std.os.EXE_SUFFIX
+    if !suffix.is_empty() && name.ends_with(suffix) { return name[0..name.len() - suffix.len()].clone() }
+    name
+}
+
+/// The map to start with in a folder written by `pack`, if `program` lies in one.
+pub fn packed_start(program: str) -> Option<str> needs { std.sys.Fs } {
+    let data = join(folder_of(program), DATA)
+    let name = try { std.sys.Fs.read_text(join(data, START))? } catch {
+        std.sys.IoError { .. } => return .None
+        std.Malformed { .. } => return .None
+    }
+    .Some(join(data, name.trim()))
+}
+
+fn add(mut list: Vec<str>, path: str) {
+    for i in 0..list.len() {
+        if list[i] == path { return }
+    }
+    list.push(path.clone())
+}
+
+// Notes the maps `path` leads to and the files it names.
+fn take(path: str, mut maps: Vec<str>, mut files: Vec<str>) needs { std.sys.Fs } fails { CannotPack } {
+    let level = try { skull.map.load(path)? } catch {
+        skull.map.BadLevel { why } => fail CannotPack { why: "$path: $why" }
+    }
+    let beside = folder_of(path)
+    if !level.next.is_empty() { add(mut maps, join(beside, level.next)) }
+    for i in 0..level.widgets.len() {
+        if level.widgets[i].action.ends_with(".toml") { add(mut maps, join(beside, level.widgets[i].action)) }
+    }
+    let included = skull.map.included(path)
+    for i in 0..included.len() { add(mut files, included[i]) }
+    let world = skull.world.build(level)
+    let textures = world.textures()
+    for i in 0..textures.len() { add(mut files, join(beside, textures[i])) }
+    let models = world.models()
+    for i in 0..models.len() { add(mut files, join(beside, models[i])) }
+    // Sounds without a dot are built in.
+    let sounds = world.sounds()
+    for i in 0..sounds.len() {
+        if sounds[i].contains(".") { add(mut files, join(beside, sounds[i])) }
+    }
+}
+
+// Copies `path` to where it lies below `data` as it lies below `root`.
+fn copy(root: str, path: str, data: str) needs { std.sys.Fs } fails { CannotPack } {
+    let flavor = std.path.host_flavor()
+    let inside = std.path.relative_in(flavor, std.path.normalize_in(flavor, root), std.path.normalize_in(flavor, path))
+    if inside.is_empty() || inside.starts_with("..") || std.path.is_abs_in(flavor, inside) {
+        fail CannotPack { why: "$path is outside the folder of the first map, $root" }
+    }
+    let to = join(data, inside)
+    make_folders(folder_of(to))?
+    try { let _ = std.sys.Fs.copy_file(path, to)? } catch {
+        std.sys.IoError { .. } => fail CannotPack { why: "cannot copy $path to $to" }
+    }
+}
+
+// Creates `folder` and those above it.
+fn make_folders(folder: str) needs { std.sys.Fs } fails { CannotPack } {
+    for i in 1..folder.len() + 1 {
+        if i < folder.len() && folder.byte(i) != 47u8 && folder.byte(i) != 92u8 { continue }
+        let part = folder[0..i].clone()
+        // A drive such as "C:" is not a folder to be made.
+        if part.ends_with(":") || there(part) { continue }
+        try { std.sys.Fs.create_dir(part)? } catch {
+            std.sys.IoError { .. } => fail CannotPack { why: "cannot create the folder $part" }
+        }
+    }
+}
+
+fn there(path: str) -> bool needs { std.sys.Fs } {
+    try {
+        let _ = std.sys.Fs.lstat(path)?
+        true
+    } catch {
+        std.sys.IoError { .. } => false
+    }
+}
+
+fn write(path: str, move bytes: Vec<u8>) needs { std.sys.Fs } fails { CannotPack } {
+    make_folders(folder_of(path))?
+    try { std.sys.Fs.write(path, bytes)? } catch {
+        std.sys.IoError { .. } => fail CannotPack { why: "cannot write $path" }
+    }
+}
+
+// A copy of the program that opens without a console window.
+fn write_program(program: str, to: str) needs { std.sys.Fs } fails { CannotPack } {
+    let suffix = std.os.EXE_SUFFIX
+    let bytes = try { std.sys.Fs.read(program)? } catch {
+        std.sys.IoError { .. } => try { std.sys.Fs.read("$program$suffix")? } catch {
+            std.sys.IoError { .. } => fail CannotPack { why: "cannot read the program itself at $program; run it with its full path" }
+        }
+    }
+    windowed(mut bytes)
+    write(to, move bytes)?
+}
+
+// Marks a Windows program as one with windows only, so that double clicking it opens no console.
+// Anything else is left as it is.
+fn windowed(mut bytes: Vec<u8>) {
+    if bytes.len() < 64 || bytes[0] != 77u8 || bytes[1] != 90u8 { return }
+    let header = bytes[60].to_u64() + bytes[61].to_u64() * 256 + bytes[62].to_u64() * 65536
+    // The subsystem field, 68 bytes into the optional header that follows 24 bytes of the other.
+    let field = header + 92
+    if field + 2 > bytes.len() || bytes[header] != 80u8 || bytes[header + 1] != 69u8 { return }
+    if bytes[field] == 3u8 { bytes[field] = 2u8 }
+}

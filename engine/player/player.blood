@@ -22,9 +22,9 @@ pub fn watch(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock }
     0u8
 }
 
-/// Opens a window and plays the level until it is closed.
-pub fn play(path: str, overlay: bool) -> u8 needs { skull.window.Window, skull.render.Renderer, skull.audio.Audio, std.sys.Fs, std.sys.Stdio, std.sys.Clock } {
-    let handle = skull.window.Window.open("Skull", 1280u32, 720u32)
+/// Opens a window called `title` and plays the level until it is closed.
+pub fn play(path: str, title: str, overlay: bool) -> u8 needs { skull.window.Window, skull.render.Renderer, skull.audio.Audio, std.sys.Fs, std.sys.Stdio, std.sys.Clock } {
+    let handle = skull.window.Window.open(title, 1280u32, 720u32)
     if handle == 0u64 {
         say("error: cannot open a window")
         return 1u8

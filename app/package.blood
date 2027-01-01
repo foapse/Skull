@@ -4,6 +4,7 @@ Package {
     deps: [
         Dep { name: "skull.assets", caps: [.Fs] }
         Dep { name: "skull.map", caps: [.Fs] }
+        Dep { name: "skull.pack", caps: [.Fs] }
         Dep { name: "skull.physics" }
         Dep { name: "skull.rules" }
         Dep { name: "math", source: .Blood }

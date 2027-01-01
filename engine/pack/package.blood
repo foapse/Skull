@@ -1,0 +1,9 @@
+Package {
+    name: "skull.pack"
+    caps: [.Fs]
+    deps: [
+        Dep { name: "skull.map", caps: [.Fs] }
+        Dep { name: "skull.scene" }
+        Dep { name: "skull.world" }
+    ]
+}

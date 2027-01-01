@@ -24,11 +24,14 @@ skull run maps/courtyard.toml --headless   no window, just load and report
 skull shot maps/courtyard.toml out.png 2   render the frame at 2 seconds to a PNG
 skull shot maps/trail.toml out.png 0 title the same with the title, pause or won screen
 skull check maps/courtyard.toml            validate a map
+skull pack maps/arena.toml out/Arena       put a game into a folder of its own
 skull sim maps/hop.toml "right 1, right+jump 0.5"
                                            play without a window, report where the player is
 ```
 
 In the window, drag with the left button to look around, use the wheel to zoom, press R to start over, H to hide the overlay and Esc to pause a game or close anything else.
+
+`skull pack` copies the program, named after the folder, together with the first map and everything it leads to: further maps, included files, textures, models and sounds. Starting that program plays the game, without a console or the overlay. The files have to lie in the folder of the first map or below.
 
 ## Editor
 
