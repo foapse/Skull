@@ -17,7 +17,7 @@ Run the first build from PowerShell or cmd. In Git Bash the download fails to un
 ## Use
 
 ```
-skull new mygame                           a small game to start from
+skull new mygame                           a small game to start from, with GUIDE.md for you or an AI
 skull run maps/courtyard.toml              open a window, reload on save
 skull edit maps/courtyard.toml             change the map with the mouse
 skull run maps/courtyard.toml --no-ui      same, without the overlay

@@ -76,7 +76,23 @@ pub fn guard(mut me: Me) {
 }
 "#
 
-fn create(folder: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+const START_NOTES: str = r##"# This game
+
+Made with Skull. The level is `main.toml`, behaviour is in `scripts`. `GUIDE.md` describes everything a map can hold.
+
+Check your work without opening a window:
+
+| Command | Tells you |
+|---|---|
+| `skull check main.toml` | what is wrong in the map or the scripts |
+| `skull shot main.toml out.png 2` | what it looks like after two seconds; look at the picture |
+| `skull sim main.toml "right 1, forward+jump 0.5" out.png` | where the player ends up |
+| `skull perf main.toml` | what a step and a frame cost |
+
+While `skull run main.toml` is open, saving a file reloads it.
+"##
+
+fn create(folder: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
     let flavor = std.path.host_flavor()
     let map = std.path.join_in(flavor, folder, "main.toml")
     let scripts = std.path.join_in(flavor, folder, "scripts")
@@ -92,6 +108,13 @@ fn create(folder: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
         std.sys.Fs.make_dir_all(scripts)?
         std.sys.Fs.write(map, std.bytes.of_str(START_MAP))?
         std.sys.Fs.write(std.path.join_in(flavor, scripts, "main.blood"), std.bytes.of_str(START_SCRIPT))?
+        std.sys.Fs.write(std.path.join_in(flavor, folder, "AGENTS.md"), std.bytes.of_str(START_NOTES))?
+        // The reference comes along if it lies next to the program.
+        let guide = std.path.join_in(flavor, std.path.parent_in(flavor, program()) ?? ".", "README.md")
+        try { std.sys.Fs.write(std.path.join_in(flavor, folder, "GUIDE.md"), std.bytes.of_str(std.sys.Fs.read_text(guide)?))? } catch {
+            std.sys.IoError { .. } => skull.player.say("no README.md next to skull, so no GUIDE.md")
+            std.Malformed { .. } => skull.player.say("README.md next to skull cannot be read, so no GUIDE.md")
+        }
         skull.player.say("ok: made $map, play it with: skull run $map")
         0u8
     } catch { std.sys.IoError => { skull.player.say("error: cannot write into $folder"); 1u8 } }
