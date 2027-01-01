@@ -48,6 +48,7 @@ pub struct Game {
     crates: Vec<Crate> = []
     pile: skull.dynamics.Pile = skull.dynamics.Pile {}
     rides: Vec<Ride> = []
+    routes: Vec<Route> = []
     // Seconds until the next knock may be heard.
     quiet: f32 = 0.0
     // The car the player sits in.
@@ -165,6 +166,7 @@ pub fn Game.respawn(mut g: Game, mut world: skull.world.World) {
     g.age = 0.0
     g.seat = .None
     g.send_home(mut world)
+    g.restart_routes()
     g.pile.reset(mut world)
     for i in 0..g.crates.len() { g.put_back(mut world, i) }
     g.recover(mut world)

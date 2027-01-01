@@ -49,10 +49,10 @@ fn looks(t: toml.Value, label: str) -> skull.scene.Looks fails { BadLevel } {
 
 // A car is a free body with wheels.
 fn car_logic(t: toml.Value, mut item: skull.scene.Item, label: str) fails { BadLevel } {
-    if item.role != skull.scene.Role.Scenery || item.logic.walks() || !item.logic.script.is_empty() || item.logic.push {
+    if item.role != skull.scene.Role.Scenery || !item.logic.script.is_empty() || item.logic.push {
         fail BadLevel { why: "$label: a car is only a car" }
     }
-    for key in ["move", "spin", "parent", "slide", "hitbox", "scale"] {
+    for key in ["move", "spin", "parent", "slide", "hitbox", "scale", "chase", "jump"] {
         if !(t.get(key) is .None) { fail BadLevel { why: "$label: a car cannot use $key" } }
     }
     let usual = skull.scene.Drive {}

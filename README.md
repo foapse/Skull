@@ -264,9 +264,12 @@ color = "#d04838"
 
 A `[[car]]` stands on four sprung wheels. Walk up to it and press E to get in, E again to get out; W and S give gas and brake or reverse, A and D steer and space pulls the handbrake. It drives over hills, jumps off edges, shoves free bodies, runs over enemies when it is fast and gets back on its wheels if it lands on its roof. In third person the view follows where it goes.
 
+A car with a `patrol` drives it by itself while nobody sits in it: it finds its way round the scenery, waits for whoever stands in front of it and backs out when it gets caught.
+
 | Key | Meaning |
 |---|---|
 | `color` | the paint |
+| `patrol` | points to drive round, `[[18, 0, 22], [18, 0, -18]]` |
 | `speed` | top speed, units per second (22) |
 | `power` | how fast it gets there (12) |
 | `grip` | how much the tyres hold, low values drift (1.8) |
