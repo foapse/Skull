@@ -1,198 +1,202 @@
 namespace skull
 
-/// Screen position plus depth; a larger `depth` is closer to the viewer.
-@derive(Copy)
-pub struct Vert { x: f32, y: f32, depth: f32 }
+const TAU: f32 = 6.2831853
 
 @derive(Copy)
-pub struct Tri { a: Vert, b: Vert, c: Vert, color: Rgb }
+struct Pose { at: math.Vec3, sin: f32, cos: f32, upright: bool, color: Rgb }
 
-@derive(Copy)
-struct View {
-    mode: Mode
-    eye: math.Vec3
-    right: math.Vec3
-    up: math.Vec3
-    forward: math.Vec3
-    scale: f32
-    half_w: f32
-    half_h: f32
+pub fn animated(level: Level) -> bool {
+    for i in 0..level.items.len() {
+        if level.items[i].spin != 0.0 || level.items[i].period > 0.0 { return true }
+    }
+    false
 }
 
-const NEAR: f32 = 0.1
-
-pub fn triangles(level: Level, w: u32, h: u32) -> Vec<Tri> {
-    let view = view_of(level, w, h)
-    let out: Vec<Tri> = []
+/// Center and radius of everything the map can reach, used to fit the shadow map.
+pub fn bounds(level: Level) -> (math.Vec3, f32) {
+    if level.items.is_empty() { return (math.Vec3 {}, 1.0) }
+    let lo = math.Vec3.new(1000000.0, 1000000.0, 1000000.0)
+    let hi = math.Vec3.new(-1000000.0, -1000000.0, -1000000.0)
     for i in 0..level.items.len() {
         let it = level.items[i]
-        let layer = (i + 1).to_f32()
+        let own = match it.shape {
+            .Box { size } => size.length() * 0.5
+            .Ball { radius } => radius
+            .Pillar { radius, height } => std.f32.sqrt(radius * radius + height * height * 0.25)
+        }
+        let reach = own + it.travel.length()
+        lo.x = std.num.min(lo.x, it.at.x - reach)
+        lo.y = std.num.min(lo.y, it.at.y - reach)
+        lo.z = std.num.min(lo.z, it.at.z - reach)
+        hi.x = std.num.max(hi.x, it.at.x + reach)
+        hi.y = std.num.max(hi.y, it.at.y + reach)
+        hi.z = std.num.max(hi.z, it.at.z + reach)
+    }
+    (lo.add(hi).scale(0.5), hi.sub(lo).length() * 0.5)
+}
+
+/// Triangle list with position, normal and color for every vertex.
+pub fn mesh(level: Level, time: f32) -> Vec<f32> {
+    let out: Vec<f32> = []
+    let count = level.items.len()
+    let space = level.mode == Mode.Space
+    for i in 0..count {
+        let it = level.items[i]
+        let pose = pose_of(level.mode, it, time, (i + 1).to_f32() / count.to_f32())
         match it.shape {
             .Box { size } => {
-                if level.mode == Mode.Space {
-                    cuboid(view, it.at, size, it.color, mut out)
-                } else {
-                    rect(view, it.at, size, it.color, layer, mut out)
-                }
+                if space { cuboid(pose, size, mut out) } else { rect(pose, size, mut out) }
             }
             .Ball { radius } => {
-                if level.mode == Mode.Space {
-                    sphere(view, it.at, radius, it.color, mut out)
-                } else {
-                    disc(view, it.at, radius, it.color, layer, mut out)
-                }
+                if space { sphere(pose, radius, mut out) } else { disc(pose, radius, mut out) }
             }
+            .Pillar { radius, height } => cylinder(pose, radius, height, mut out)
         }
     }
     out
 }
 
-fn view_of(level: Level, w: u32, h: u32) -> View {
-    let cam = level.camera
-    let forward = cam.target.sub(cam.at).normalize_or_zero()
-    let right = forward.cross(math.Vec3.new(0.0, 1.0, 0.0)).normalize_or_zero()
-    if right.length() == 0.0 { right = math.Vec3.new(1.0, 0.0, 0.0) }
-    let scale = if level.mode == Mode.Space {
-        h.to_f32() * 0.5 / std.f32.tan(cam.fov * 0.00872665)
+fn pose_of(mode: Mode, it: Item, time: f32, layer: f32) -> Pose {
+    let at = it.at
+    if it.period > 0.0 {
+        let phase = 0.5 - 0.5 * std.f32.cos(time / it.period * TAU)
+        at = at.add(it.travel.scale(phase))
+    }
+    if mode == Mode.Flat { at.z = layer }
+    let angle = (it.rotate + it.spin * time) * (TAU / 360.0)
+    Pose { at, sin: std.f32.sin(angle), cos: std.f32.cos(angle), upright: mode == Mode.Space, color: it.color }
+}
+
+fn turn(pose: Pose, p: math.Vec3) -> math.Vec3 {
+    if pose.upright {
+        math.Vec3.new(p.x * pose.cos + p.z * pose.sin, p.y, p.z * pose.cos - p.x * pose.sin)
     } else {
-        h.to_f32() / cam.height
-    }
-    View {
-        mode: level.mode
-        eye: cam.at
-        right
-        up: right.cross(forward)
-        forward
-        scale
-        half_w: w.to_f32() * 0.5
-        half_h: h.to_f32() * 0.5
+        math.Vec3.new(p.x * pose.cos - p.y * pose.sin, p.x * pose.sin + p.y * pose.cos, p.z)
     }
 }
 
-fn flat(view: View, x: f32, y: f32, layer: f32) -> Vert {
-    Vert {
-        x: view.half_w + (x - view.eye.x) * view.scale
-        y: view.half_h - (y - view.eye.y) * view.scale
-        depth: layer
+fn vertex(pose: Pose, p: math.Vec3, normal: math.Vec3, mut out: Vec<f32>) {
+    let w = turn(pose, p).add(pose.at)
+    let n = turn(pose, normal)
+    out.push(w.x)
+    out.push(w.y)
+    out.push(w.z)
+    out.push(n.x)
+    out.push(n.y)
+    out.push(n.z)
+    out.push(pose.color.r.to_f32() / 255.0)
+    out.push(pose.color.g.to_f32() / 255.0)
+    out.push(pose.color.b.to_f32() / 255.0)
+}
+
+// Every triangle is wound counter-clockwise around its normal so the GPU can drop back faces.
+fn smooth(pose: Pose, a: math.Vec3, b: math.Vec3, c: math.Vec3, na: math.Vec3, nb: math.Vec3, nc: math.Vec3, mut out: Vec<f32>) {
+    vertex(pose, a, na, mut out)
+    if b.sub(a).cross(c.sub(a)).dot(na.add(nb).add(nc)) >= 0.0 {
+        vertex(pose, b, nb, mut out)
+        vertex(pose, c, nc, mut out)
+    } else {
+        vertex(pose, c, nc, mut out)
+        vertex(pose, b, nb, mut out)
     }
 }
 
-fn rect(view: View, at: math.Vec3, size: math.Vec3, color: Rgb, layer: f32, mut out: Vec<Tri>) {
-    let x0 = at.x - size.x * 0.5
-    let x1 = at.x + size.x * 0.5
-    let y0 = at.y - size.y * 0.5
-    let y1 = at.y + size.y * 0.5
-    let a = flat(view, x0, y0, layer)
-    let b = flat(view, x1, y0, layer)
-    let c = flat(view, x1, y1, layer)
-    let d = flat(view, x0, y1, layer)
-    out.push(Tri { a, b, c, color })
-    out.push(Tri { a, b: c, c: d, color })
+fn triangle(pose: Pose, a: math.Vec3, b: math.Vec3, c: math.Vec3, n: math.Vec3, mut out: Vec<f32>) {
+    smooth(pose, a, b, c, n, n, n, mut out)
 }
 
-fn disc(view: View, at: math.Vec3, radius: f32, color: Rgb, layer: f32, mut out: Vec<Tri>) {
-    let center = flat(view, at.x, at.y, layer)
-    let steps = 48u32
-    for i in 0..steps {
-        let t0 = i.to_f32() / steps.to_f32() * 6.2831853
-        let t1 = (i + 1u32).to_f32() / steps.to_f32() * 6.2831853
-        let b = flat(view, at.x + radius * std.f32.cos(t0), at.y + radius * std.f32.sin(t0), layer)
-        let c = flat(view, at.x + radius * std.f32.cos(t1), at.y + radius * std.f32.sin(t1), layer)
-        out.push(Tri { a: center, b, c, color })
-    }
-}
-
-fn cuboid(view: View, at: math.Vec3, size: math.Vec3, color: Rgb, mut out: Vec<Tri>) {
-    let h = size.scale(0.5)
-    let x = math.Vec3.new(h.x, 0.0, 0.0)
-    let y = math.Vec3.new(0.0, h.y, 0.0)
-    let z = math.Vec3.new(0.0, 0.0, h.z)
-    let zero = math.Vec3.new(0.0, 0.0, 0.0)
-    face(view, at.add(x), y, z, math.Vec3.new(1.0, 0.0, 0.0), color, mut out)
-    face(view, at.sub(x), y, z, math.Vec3.new(-1.0, 0.0, 0.0), color, mut out)
-    face(view, at.add(y), x, z, math.Vec3.new(0.0, 1.0, 0.0), color, mut out)
-    face(view, at.sub(y), x, z, zero.sub(math.Vec3.new(0.0, 1.0, 0.0)), color, mut out)
-    face(view, at.add(z), x, y, math.Vec3.new(0.0, 0.0, 1.0), color, mut out)
-    face(view, at.sub(z), x, y, math.Vec3.new(0.0, 0.0, -1.0), color, mut out)
-}
-
-fn face(view: View, center: math.Vec3, u: math.Vec3, v: math.Vec3, normal: math.Vec3, color: Rgb, mut out: Vec<Tri>) {
+fn face(pose: Pose, center: math.Vec3, u: math.Vec3, v: math.Vec3, n: math.Vec3, mut out: Vec<f32>) {
     let a = center.sub(u).sub(v)
     let b = center.add(u).sub(v)
     let c = center.add(u).add(v)
     let d = center.sub(u).add(v)
-    let lit = shade(color, normal)
-    solid(view, a, b, c, lit, mut out)
-    solid(view, a, c, d, lit, mut out)
+    triangle(pose, a, b, c, n, mut out)
+    triangle(pose, a, c, d, n, mut out)
 }
 
-fn sphere(view: View, at: math.Vec3, radius: f32, color: Rgb, mut out: Vec<Tri>) {
-    let rings = 16u32
-    let sides = 24u32
-    for i in 0..rings {
-        for j in 0..sides {
-            let a = on_sphere(i, j, rings, sides)
-            let b = on_sphere(i + 1u32, j, rings, sides)
-            let c = on_sphere(i + 1u32, j + 1u32, rings, sides)
-            let d = on_sphere(i, j + 1u32, rings, sides)
-            let lit = shade(color, a.add(b).add(c).add(d).normalize_or_zero())
-            let pa = at.add(a.scale(radius))
-            let pb = at.add(b.scale(radius))
-            let pc = at.add(c.scale(radius))
-            let pd = at.add(d.scale(radius))
-            solid(view, pa, pb, pc, lit, mut out)
-            solid(view, pa, pc, pd, lit, mut out)
+fn rect(pose: Pose, size: math.Vec3, mut out: Vec<f32>) {
+    let x = math.Vec3.new(size.x * 0.5, 0.0, 0.0)
+    let y = math.Vec3.new(0.0, size.y * 0.5, 0.0)
+    face(pose, math.Vec3 {}, x, y, math.Vec3.new(0.0, 0.0, 1.0), mut out)
+}
+
+fn cuboid(pose: Pose, size: math.Vec3, mut out: Vec<f32>) {
+    let h = size.scale(0.5)
+    let x = math.Vec3.new(h.x, 0.0, 0.0)
+    let y = math.Vec3.new(0.0, h.y, 0.0)
+    let z = math.Vec3.new(0.0, 0.0, h.z)
+    let zero = math.Vec3 {}
+    face(pose, x, y, z, math.Vec3.new(1.0, 0.0, 0.0), mut out)
+    face(pose, zero.sub(x), y, z, math.Vec3.new(-1.0, 0.0, 0.0), mut out)
+    face(pose, y, x, z, math.Vec3.new(0.0, 1.0, 0.0), mut out)
+    face(pose, zero.sub(y), x, z, math.Vec3.new(0.0, -1.0, 0.0), mut out)
+    face(pose, z, x, y, math.Vec3.new(0.0, 0.0, 1.0), mut out)
+    face(pose, zero.sub(z), x, y, math.Vec3.new(0.0, 0.0, -1.0), mut out)
+}
+
+// Neighbouring triangles must reuse bit-identical points, or hairline gaps show up between them.
+fn ring(steps: u32) -> Vec<math.Vec3> {
+    let out: Vec<math.Vec3> = []
+    for i in 0..steps {
+        let angle = i.to_f32() / steps.to_f32() * TAU
+        out.push(math.Vec3.new(std.f32.cos(angle), 0.0, std.f32.sin(angle)))
+    }
+    let first = out[0]
+    out.push(first)
+    out
+}
+
+fn disc(pose: Pose, radius: f32, mut out: Vec<f32>) {
+    let n = math.Vec3.new(0.0, 0.0, 1.0)
+    let points = ring(64u32)
+    for i in 0..64u64 {
+        let a = points[i]
+        let b = points[i + 1]
+        let p = math.Vec3.new(a.x * radius, a.z * radius, 0.0)
+        let q = math.Vec3.new(b.x * radius, b.z * radius, 0.0)
+        triangle(pose, math.Vec3 {}, p, q, n, mut out)
+    }
+}
+
+fn sphere(pose: Pose, radius: f32, mut out: Vec<f32>) {
+    let around = ring(40u32)
+    let rings = 24u32
+    let profile: Vec<math.Vec3> = []
+    for i in 0..=rings {
+        let pitch = i.to_f32() / rings.to_f32() * (TAU * 0.5)
+        let width = if i == 0u32 || i == rings { 0.0 } else { std.f32.sin(pitch) }
+        profile.push(math.Vec3.new(width, std.f32.cos(pitch), 0.0))
+    }
+    for i in 0..24u64 {
+        for j in 0..40u64 {
+            let a = on_sphere(profile[i], around[j])
+            let b = on_sphere(profile[i + 1], around[j])
+            let c = on_sphere(profile[i + 1], around[j + 1])
+            let d = on_sphere(profile[i], around[j + 1])
+            smooth(pose, a.scale(radius), b.scale(radius), c.scale(radius), a, b, c, mut out)
+            smooth(pose, a.scale(radius), c.scale(radius), d.scale(radius), a, c, d, mut out)
         }
     }
 }
 
-fn on_sphere(ring: u32, side: u32, rings: u32, sides: u32) -> math.Vec3 {
-    let pitch = ring.to_f32() / rings.to_f32() * 3.1415927
-    let yaw = side.to_f32() / sides.to_f32() * 6.2831853
-    let s = std.f32.sin(pitch)
-    math.Vec3.new(s * std.f32.cos(yaw), std.f32.cos(pitch), s * std.f32.sin(yaw))
+fn on_sphere(level: math.Vec3, turned: math.Vec3) -> math.Vec3 {
+    math.Vec3.new(turned.x * level.x, level.y, turned.z * level.x)
 }
 
-fn shade(color: Rgb, normal: math.Vec3) -> Rgb {
-    let sun = math.Vec3.new(0.35, 0.85, 0.4).normalize_or_zero()
-    let k = 0.35 + 0.65 * std.num.max(normal.dot(sun), 0.0)
-    Rgb {
-        r: (color.r.to_f32() * k).to_u8()
-        g: (color.g.to_f32() * k).to_u8()
-        b: (color.b.to_f32() * k).to_u8()
-    }
-}
-
-fn into_view(view: View, p: math.Vec3) -> math.Vec3 {
-    let d = p.sub(view.eye)
-    math.Vec3.new(d.dot(view.right), d.dot(view.up), d.dot(view.forward))
-}
-
-fn project(view: View, p: math.Vec3) -> Vert {
-    let inv = 1.0 / p.z
-    Vert {
-        x: view.half_w + p.x * view.scale * inv
-        y: view.half_h - p.y * view.scale * inv
-        depth: inv
-    }
-}
-
-// Clips against the near plane so geometry behind the camera never projects.
-fn solid(view: View, a: math.Vec3, b: math.Vec3, c: math.Vec3, color: Rgb, mut out: Vec<Tri>) {
-    let corners = [into_view(view, a), into_view(view, b), into_view(view, c)]
-    let kept: Vec<math.Vec3> = []
-    for i in 0..3u64 {
-        let p = corners[i]
-        let q = corners[(i + 1) % 3]
-        if p.z >= NEAR { kept.push(p) }
-        if (p.z >= NEAR) != (q.z >= NEAR) {
-            let t = (NEAR - p.z) / (q.z - p.z)
-            kept.push(p.add(q.sub(p).scale(t)))
-        }
-    }
-    if kept.len() < 3 { return }
-    let first = project(view, kept[0])
-    for i in 1..kept.len() - 1 {
-        out.push(Tri { a: first, b: project(view, kept[i]), c: project(view, kept[i + 1]), color })
+fn cylinder(pose: Pose, radius: f32, height: f32, mut out: Vec<f32>) {
+    let up = math.Vec3.new(0.0, height * 0.5, 0.0)
+    let down = math.Vec3.new(0.0, -height * 0.5, 0.0)
+    let points = ring(48u32)
+    for i in 0..48u64 {
+        let a = points[i]
+        let b = points[i + 1]
+        let low_a = a.scale(radius).add(down)
+        let low_b = b.scale(radius).add(down)
+        let high_a = a.scale(radius).add(up)
+        let high_b = b.scale(radius).add(up)
+        smooth(pose, low_a, low_b, high_b, a, b, b, mut out)
+        smooth(pose, low_a, high_b, high_a, a, b, a, mut out)
+        triangle(pose, up, high_a, high_b, math.Vec3.new(0.0, 1.0, 0.0), mut out)
+        triangle(pose, down, low_a, low_b, math.Vec3.new(0.0, -1.0, 0.0), mut out)
     }
 }

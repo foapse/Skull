@@ -9,4 +9,11 @@ Package {
         Dep { name: "math", source: .Blood }
         Dep { name: "toml", source: .Blood }
     ]
+    ffi: .Some { value: Ffi {
+        symbols: ["skull_gpu_*"]
+        windows: Link {
+            c_sources: ["native/gpu_win.c"]
+            libs: ["d3d11", "d3dcompiler", "dxguid"]
+        }
+    } }
 }

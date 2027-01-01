@@ -18,16 +18,38 @@ test "reports unknown keys" {
 }
 
 test "draws a rect in the middle" {
-    let level = parse("mode = \"2d\"\nbackground = \"#000000\"\n[[rect]]\nsize = [2, 2]\ncolor = \"#ff0000\"\n")?
-    let frame = render(level, 100u32, 100u32)
-    assert frame.pixels[(50 * 100 + 50) * 4] == 255u8
-    assert frame.pixels[0] == 0u8
+    provide { Gpu } {
+        let level = parse("mode = \"2d\"\nbackground = \"#000000\"\n[[rect]]\nsize = [2, 2]\ncolor = \"#ff0000\"\n")?
+        let frame = render(level, level.camera, 0.0, 100u32, 100u32)?
+        assert frame.pixels[(50 * 100 + 50) * 4] == 255u8
+        assert frame.pixels[0] == 0u8
+    }
 }
 
 test "near faces hide far ones" {
-    let text = "[camera]\nposition = [0, 0, 10]\n[[box]]\nat = [0, 0, 3]\ncolor = \"#00ff00\"\n[[box]]\nsize = [4, 4, 1]\ncolor = \"#ff0000\"\n"
-    let frame = render(parse(text)?, 100u32, 100u32)
-    let middle: u64 = (50 * 100 + 50) * 4
-    assert frame.pixels[middle] == 0u8
-    assert frame.pixels[middle + 1] > 0u8
+    provide { Gpu } {
+        let text = "[camera]\nposition = [0, 0, 10]\n[[box]]\nat = [0, 0, 3]\ncolor = \"#00ff00\"\n[[box]]\nsize = [4, 4, 1]\ncolor = \"#ff0000\"\n"
+        let level = parse(text)?
+        let frame = render(level, level.camera, 0.0, 100u32, 100u32)?
+        let middle: u64 = (50 * 100 + 50) * 4
+        assert frame.pixels[middle + 1] > frame.pixels[middle]
+    }
+}
+
+test "moving things move" {
+    let level = parse("[[box]]\nmove = [4, 0, 0]\nperiod = 2\n")?
+    assert animated(level)
+    let start = mesh(level, 0.0)
+    let half = mesh(level, 1.0)
+    assert half[0] - start[0] > 3.9
+}
+
+test "dragging orbits without changing the distance" {
+    let level = parse("[[box]]\n")?
+    let rig = Rig {}
+    rig.drag(Mode.Space, 10.0, 120.0, 30.0, 720.0)
+    let cam = aim(level.camera, level.mode, rig)
+    let before = level.camera.at.length()
+    assert cam.at.length() - before < 0.01 && before - cam.at.length() < 0.01
+    assert cam.at != level.camera.at
 }

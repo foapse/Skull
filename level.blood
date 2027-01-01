@@ -18,10 +18,19 @@ pub struct Camera {
 pub enum Shape {
     Box { size: math.Vec3 }
     Ball { radius: f32 }
+    Pillar { radius: f32, height: f32 }
 }
 
 @derive(Copy)
-pub struct Item { shape: Shape, at: math.Vec3, color: Rgb }
+pub struct Item {
+    shape: Shape
+    at: math.Vec3
+    color: Rgb
+    rotate: f32 = 0.0
+    spin: f32 = 0.0
+    travel: math.Vec3 = math.Vec3 {}
+    period: f32 = 0.0
+}
 
 pub struct Level {
     mode: Mode
@@ -42,10 +51,18 @@ pub fn parse(text: str) -> Level fails { BadLevel } {
         "3d" => Mode.Space
         other => fail BadLevel { why: "mode must be \"2d\" or \"3d\", not \"$other\"" }
     }
-    let space = mode == Mode.Space
-    let block = if space { "box" } else { "rect" }
-    let ball = if space { "sphere" } else { "circle" }
-    only(doc, ["mode", "background", "camera", block.clone(), ball.clone()], "the map")?
+    let kinds: Vec<str> = []
+    if mode == Mode.Space {
+        kinds.push("box")
+        kinds.push("sphere")
+        kinds.push("cylinder")
+    } else {
+        kinds.push("rect")
+        kinds.push("circle")
+    }
+    let known: Vec<str> = ["mode", "background", "camera"]
+    for i in 0..kinds.len() { known.push(kinds[i].clone()) }
+    only(doc, known.view_of(), "the map")?
 
     let level = Level {
         mode
@@ -54,11 +71,12 @@ pub fn parse(text: str) -> Level fails { BadLevel } {
         items: []
     }
 
-    for name in [block, ball] {
+    for k in 0..kinds.len() {
+        let name = kinds[k].clone()
         let list = doc.get_array(name) ?? []
         for i in 0..list.len() {
             let entry = list[i].clone()
-            level.items.push(item(entry, name, "$name #${i + 1}")?)
+            level.items.push(item(entry, name, "$name #${i + 1}", mode)?)
         }
     }
     level
@@ -87,37 +105,35 @@ fn camera(doc: toml.Value, mode: Mode) -> Camera fails { BadLevel } {
     cam
 }
 
-fn item(t: toml.Value, kind: str, label: str) -> Item fails { BadLevel } {
-    let white = Rgb { r: 220, g: 220, b: 220 }
-    let origin = math.Vec3.new(0.0, 0.0, 0.0)
+fn item(t: toml.Value, kind: str, label: str, mode: Mode) -> Item fails { BadLevel } {
+    let space = mode == Mode.Space
+    let zero = math.Vec3 {}
     let one = math.Vec3.new(1.0, 1.0, 1.0)
-    match kind {
-        "box" => {
-            only(t, ["at", "size", "color"], label)?
-            Item {
-                shape: Shape.Box { size: vector(t, "size", one, label)? }
-                at: vector(t, "at", origin, label)?
-                color: color(t, "color", white, label)?
-            }
-        }
-        "rect" => {
-            only(t, ["at", "size", "color"], label)?
-            Item {
-                shape: Shape.Box { size: point(t, "size", one, label)? }
-                at: point(t, "at", origin, label)?
-                color: color(t, "color", white, label)?
-            }
-        }
-        _ => {
-            only(t, ["at", "radius", "color"], label)?
-            let at = if kind == "sphere" { vector(t, "at", origin, label)? } else { point(t, "at", origin, label)? }
-            Item {
-                shape: Shape.Ball { radius: scalar(t, "radius", 0.5, label)? }
-                at
-                color: color(t, "color", white, label)?
-            }
-        }
+    let sized = kind == "box" || kind == "rect"
+    let keys: Vec<str> = ["at", "color", "rotate", "spin", "move", "period"]
+    if sized { keys.push("size") } else { keys.push("radius") }
+    if kind == "cylinder" { keys.push("height") }
+    only(t, keys.view_of(), label)?
+
+    let shape = if sized {
+        let size = if space { vector(t, "size", one, label)? } else { point(t, "size", one, label)? }
+        Shape.Box { size }
+    } else if kind == "cylinder" {
+        Shape.Pillar { radius: scalar(t, "radius", 0.5, label)?, height: scalar(t, "height", 1.0, label)? }
+    } else {
+        Shape.Ball { radius: scalar(t, "radius", 0.5, label)? }
     }
+    let travel = if space { vector(t, "move", zero, label)? } else { point(t, "move", zero, label)? }
+    let item = Item {
+        shape
+        at: if space { vector(t, "at", zero, label)? } else { point(t, "at", zero, label)? }
+        color: color(t, "color", Rgb { r: 220, g: 220, b: 220 }, label)?
+        rotate: scalar(t, "rotate", 0.0, label)?
+        spin: scalar(t, "spin", 0.0, label)?
+        travel
+        period: scalar(t, "period", if t.get("move") is .None { 0.0 } else { 4.0 }, label)?
+    }
+    item
 }
 
 fn only(t: toml.Value, keys: [str], label: str) fails { BadLevel } {
