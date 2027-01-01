@@ -47,6 +47,9 @@ pub struct Game {
     footing: f32 = 0.0
     crates: Vec<Crate> = []
     pile: skull.dynamics.Pile = skull.dynamics.Pile {}
+    rides: Vec<Ride> = []
+    // The car the player sits in.
+    seat: Option<u64> = .None
     space: skull.physics.Space = skull.physics.Space.empty()
     stompable: Vec<skull.world.Entity> = []
     /// What is left of the player's health, and how much there was.
@@ -115,6 +118,7 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
     }
     game.space = skull.physics.Space.new(world, movers.view_of())
     game.gather(level, world)
+    game.park(level, world)
     let (center, radius) = world.bounds()
     game.floor = std.num.min(center.y - radius, game.spawn.y) - 12.0
     game
@@ -144,6 +148,7 @@ pub fn Game.respawn(mut g: Game, mut world: skull.world.World) {
     let .Some(e) = g.player else { return }
     g.walker = skull.physics.Walker.new()
     g.age = 0.0
+    g.seat = .None
     g.send_home(mut world)
     g.pile.reset(mut world)
     for i in 0..g.crates.len() { g.put_back(mut world, i) }
@@ -162,20 +167,34 @@ pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: skull.phys
     g.hatch(mut world)
     g.react(mut world)
     g.space.refresh(world)
-    let falling = if g.walker.grounded { 0.0 } else { g.walker.velocity.y }
-    let .Some(moved) = g.walker.walk(mut world, g.space, player, controls) else { return }
-    if moved.jumped { g.hear(world, player) }
-    if moved.splashed { splash(mut world, moved) }
-    if g.walker.grounded { dust_on_landing(mut world, moved, falling) }
-    g.shove_crates(mut world, moved, controls.walk)
-    g.tumble(mut world, player, moved, controls.walk)
+    if controls.act { g.get_in_or_out(mut world, player) }
+    let moved = skull.physics.Moved { jumped: false, splashed: false, center: math.Vec3 {}, half: math.Vec3 {} }
+    let walk = math.Vec3 {}
+    let asked = controls
+    if g.seat is .Some(n) {
+        moved = g.ride(mut world, player, n, controls)
+        asked.fire = false
+    } else {
+        let falling = if g.walker.grounded { 0.0 } else { g.walker.velocity.y }
+        let .Some(walked) = g.walker.walk(mut world, g.space, player, controls) else { return }
+        moved = walked
+        walk = controls.walk
+        if moved.jumped { g.hear(world, player) }
+        if moved.splashed { splash(mut world, moved) }
+        if g.walker.grounded { dust_on_landing(mut world, moved, falling) }
+    }
+    g.shove_crates(mut world, moved, walk)
+    g.tumble(mut world, player, moved, walk)
+    g.offer(world)
     g.chart(world, moved)
     g.roam(mut world)
     g.act(mut world)
     let lost = moved.center.y < g.floor
     if lost { g.add(Event { sound: world.fall, volume: 1.0 }) }
     g.touch(mut world, moved)
-    g.fight(mut world, moved, controls)
+    g.fight(mut world, moved, asked)
+    // Being hurt blinks, which must not show who sits in a car.
+    if g.seat is .Some(_) { world.set_invisible(player, true) }
     g.judge(mut world)
     let killed = g.health == 0u32
     if killed { burst_of(mut world, "puff", player, 30u32) }
@@ -206,6 +225,8 @@ fn Game.touch(mut g: Game, mut world: skull.world.World, moved: skull.physics.Mo
         } else if other.role == skull.scene.Role.Hazard {
             if g.stomps(moved, other) {
                 g.stomp(mut world, other.entity)
+            } else if g.runs_over() {
+                g.destroy(mut world, other.entity)
             } else {
                 g.run_into(mut world, other.entity)
             }

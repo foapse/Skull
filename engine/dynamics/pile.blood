@@ -25,7 +25,11 @@ struct Body {
     asleep: bool = false
     home: math.Vec3
     home_turn: math.Quat
+    // From the entity's origin up to the middle of the shape.
+    lift: f32
 }
+
+fn raised(turn: math.Quat, lift: f32) -> math.Vec3 { turn.mul_vec3(math.Vec3.new(0.0, lift, 0.0)) }
 
 /// Every free body of a level.
 pub struct Pile {
@@ -34,6 +38,7 @@ pub struct Pile {
     old: Vec<Joint> = []
     // One flag per entity slot: whether it is one of these.
     own: Vec<bool> = []
+    cars: Vec<Car> = []
 }
 
 pub fn Pile.count(p: Pile) -> u64 { p.bodies.len() }
@@ -52,9 +57,13 @@ pub fn Pile.add(mut p: Pile, world: skull.world.World, e: skull.world.Entity, ba
     }
     while p.own.len() <= e.slot() { p.own.push(false) }
     p.own[e.slot()] = true
+    let lift = match world.bodies.find(e) {
+        .Some(i) => world.bodies.at(i).lift
+        .None => 0.0
+    }
     p.bodies.push(Body {
         entity: e
-        shape: Shape { at: t.position, turn: t.rotation, half, ball }
+        shape: Shape { at: t.position.add(raised(t.rotation, lift)), turn: t.rotation, half, ball }
         inv_mass: 1.0 / mass
         inv_inertia: math.Vec3.new(1.0 / inertia.x, 1.0 / inertia.y, 1.0 / inertia.z)
         mass
@@ -63,6 +72,7 @@ pub fn Pile.add(mut p: Pile, world: skull.world.World, e: skull.world.Entity, ba
         // What the map stacks stays as it is until something moves it or it finds nothing below.
         home: t.position
         home_turn: t.rotation
+        lift
     })
 }
 
@@ -85,14 +95,15 @@ pub fn Pile.weigh(p: Pile, e: skull.world.Entity) -> Option<(math.Vec3, math.Vec
 /// Where the body of `e` is and how it is turned.
 pub fn Pile.pose(p: Pile, e: skull.world.Entity) -> Option<(math.Vec3, math.Quat)> {
     let .Some(i) = p.index(e) else { return .None }
-    .Some((p.bodies[i].shape.at, p.bodies[i].shape.turn))
+    let b = p.bodies[i]
+    .Some((b.shape.at.sub(raised(b.shape.turn, b.lift)), b.shape.turn))
 }
 
 /// Puts `e` where it was at some earlier time.
 pub fn Pile.lay(mut p: Pile, mut world: skull.world.World, e: skull.world.Entity, at: math.Vec3, turn: math.Quat) {
     let .Some(i) = p.index(e) else { return }
-    p.bodies[i].shape.at = at
     p.bodies[i].shape.turn = turn.normalize_or_identity()
+    p.bodies[i].shape.at = at.add(raised(p.bodies[i].shape.turn, p.bodies[i].lift))
     p.bodies[i].asleep = false
     p.bodies[i].still = 0.0
     world.shift(e, at)
@@ -125,7 +136,7 @@ pub fn Pile.reset(mut p: Pile, mut world: skull.world.World) {
 
 fn Pile.rest(mut p: Pile, mut world: skull.world.World, i: u64) {
     let b = p.bodies[i]
-    p.bodies[i].shape.at = b.home
+    p.bodies[i].shape.at = b.home.add(raised(b.home_turn, b.lift))
     p.bodies[i].shape.turn = b.home_turn
     p.bodies[i].velocity = math.Vec3 {}
     p.bodies[i].spin = math.Vec3 {}

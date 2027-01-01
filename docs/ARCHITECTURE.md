@@ -8,7 +8,7 @@
 | `skull.world` | `engine/world` | the running state: entities, parents, components, fixed time step | none |
 | `skull.model` | `engine/model` | reads glTF models into vertex data, skeletons and clips | none |
 | `skull.physics` | `engine/physics` | collisions and walking, for the player and everyone else | none |
-| `skull.dynamics` | `engine/dynamics` | free boxes and balls: contacts, the solver, sleeping, floating | none |
+| `skull.dynamics` | `engine/dynamics` | free boxes and balls: contacts, the solver, sleeping, floating, cars | none |
 | `skull.nav` | `engine/nav` | the way around obstacles to one goal, for those who chase | none |
 | `skull.script` | `engine/script` | what a script senses and may order, and running a built library of them | loads libraries |
 | `skull.compiler` | `engine/compiler` | building the Blood files next to a map into that library | files, processes |
@@ -67,6 +67,8 @@ A `Space` is how a walker finds what is near. Bodies are filed in a grid of 4 un
 One step of one walker in a level with 10,000 still solids takes 2 µs (`blood bench`). Ten seconds of play with 400 enemies chasing the player take 1.1 s, and with about 2000, 3 s, finding their way included; with 100 scripted enemies 1.3 s and with 500, 5 s (`skull sim`). Crates are walkers the rules steer: they go where the player presses them and do not push each other.
 
 Free bodies are the other kind, in `skull.dynamics`: boxes and balls with mass that turn as they are pushed. Contacts between boxes come from testing the axes of both and cutting one face by the other, and are solved one after another with impulses, twice per step and starting from what was needed last time, which is what lets a stack stand. A body that has barely moved for a while sleeps and costs next to nothing until something moving touches it. They collide with the still things of the level, with land and with each other; walkers collide with them, a tipped box as the upright box around it, and push them. Things that move without being free, such as doors and enemies, do not push them yet.
+
+A car is a free box on four springs (`car.blood`): each wheel looks down for the ground, pushes up by how far it is in and drives, brakes and holds sideways through friction bounded by that push. Land and still boxes carry wheels, other free bodies do not yet. While the player drives, the rules move their unseen body along, so that the camera, chasers and pickups need no notion of a car.
 
 300 crates and balls falling into one heap take 1 ms a step on average and 4.4 ms at worst, 600 take 3.6 ms and 16 ms (`skull perf`).
 

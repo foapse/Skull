@@ -1,5 +1,8 @@
 namespace skull.world
 
+// How high the middle of a car's body is above the ground it stands on.
+const CAR_RIDES: f32 = 0.85
+
 /// Builds the starting state described by a level. Item order is draw order in 2D.
 pub fn build(level: skull.scene.Level) -> World {
     let w = World { mode: level.mode, background: level.background, sun: level.sun, sky: level.sky }
@@ -122,6 +125,8 @@ fn body(item: skull.scene.Item) -> Option<Body> {
         // A model's origin is at its feet.
         if item.shape is .Model { scale: _ } { lift = half.y }
     }
+    // A car hangs above its wheels.
+    if item.logic.drive is .Some(_) { lift = CAR_RIDES }
     // Crates give way slower than anyone walks, and never jump.
     let speed: f32 = if item.logic.push && item.speed == 6.0 { 2.5 } else { item.speed }
     let jump: f32 = if item.logic.push { 0.0 } else { item.jump }

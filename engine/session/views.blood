@@ -114,6 +114,18 @@ fn unblocked(s: Session, view: skull.scene.Camera) -> skull.scene.Camera {
     out
 }
 
+/// The turn of the view that looks the way something points at `yaw`.
+pub fn behind(camera: skull.scene.Camera, yaw: f32) -> f32 { yaw - heading(camera).0 }
+
+// While driving, the view swings round to look where the car goes.
+fn chase(mut s: Session, yaw: f32, speed: f32, seconds: f64) {
+    let .Some(camera) = s.camera else { return }
+    if camera.view == skull.scene.View.Fixed || std.f32.abs(speed) < 1.5 { return }
+    let off = behind(camera, yaw) - s.rig.yaw
+    off = std.f32.atan2(std.f32.sin(off), std.f32.cos(off))
+    s.rig.yaw = s.rig.yaw + off * std.num.min(2.5 * seconds.to_f32(), 1.0)
+}
+
 // Yaw and pitch of the way the map's camera looks.
 fn heading(camera: skull.scene.Camera) -> (f32, f32) {
     let way = camera.target.sub(camera.at).normalize_or_zero()

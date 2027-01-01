@@ -1,0 +1,224 @@
+namespace skull.dynamics
+
+// A car is a free body on four springs. Each wheel looks straight down from where it is
+// mounted, holds the body up by how far it is pushed in, and through friction drives, brakes
+// and keeps from sliding sideways.
+
+const RADIUS: f32 = 0.38
+// From the middle of the body: where the wheels are mounted, and how far below that their
+// middles sit when the car stands still.
+const HALF_TRACK: f32 = 0.82
+const HALF_BASE: f32 = 1.25
+const MOUNT: f32 = -0.12
+const HANG: f32 = 0.35
+const SAG: f32 = 0.14
+const MIDDLE: f32 = 0.85
+const STEER: f32 = 0.6
+// Seconds a car lies on its side or roof before it is set upright.
+const FALLEN: f32 = 1.5
+
+@derive(Copy)
+struct Car {
+    body: u64
+    drive: skull.scene.Drive
+    throttle: f32 = 0.0
+    steer: f32 = 0.0
+    brake: bool = true
+    // Of the front wheels, and how far all have rolled, both in radians.
+    angle: f32 = 0.0
+    rolled: f32 = 0.0
+    // How far from its mount down to the ground under each wheel.
+    reach: [f32; 4]
+    fallen: f32 = 0.0
+}
+
+/// Gives the body of `e`, added before, the wheels of a car.
+pub fn Pile.wheels(mut p: Pile, e: skull.world.Entity, drive: skull.scene.Drive) {
+    let .Some(i) = p.index(e) else { return }
+    let rest = HANG + RADIUS
+    p.cars.push(Car { body: i, drive, reach: [rest, rest, rest, rest] })
+}
+
+fn Pile.car(p: Pile, e: skull.world.Entity) -> Option<u64> {
+    for k in 0..p.cars.len() {
+        if p.bodies[p.cars[k].body].entity == e { return .Some(k) }
+    }
+    .None
+}
+
+/// What the driver of `e` does: `throttle` from -1, back, to 1, `steer` from -1, left, to 1.
+/// A car nobody drives holds its brake.
+pub fn Pile.control(mut p: Pile, e: skull.world.Entity, throttle: f32, steer: f32, brake: bool) {
+    let .Some(k) = p.car(e) else { return }
+    p.cars[k].throttle = std.num.clamp(throttle, -1.0, 1.0)
+    p.cars[k].steer = std.num.clamp(steer, -1.0, 1.0)
+    p.cars[k].brake = brake
+    let i = p.cars[k].body
+    if throttle != 0.0 || steer != 0.0 {
+        p.bodies[i].asleep = false
+        p.bodies[i].still = 0.0
+    }
+}
+
+/// Where the four wheels of `e` are and how they are turned, as seen from the car: front left,
+/// front right, rear left, rear right.
+pub fn Pile.rolling(p: Pile, e: skull.world.Entity) -> Option<[(math.Vec3, math.Quat); 4]> {
+    let .Some(k) = p.car(e) else { return .None }
+    let c = p.cars[k]
+    let roll = math.Quat.from_axis_angle(math.Vec3.X, c.rolled)
+    let front = math.Quat.from_axis_angle(math.Vec3.Y, c.angle).mul(roll)
+    let y: [f32; 4] = [0.0, 0.0, 0.0, 0.0]
+    for w in 0..4u64 { y[w] = MIDDLE + MOUNT - (c.reach[w] - RADIUS) }
+    .Some([
+        (math.Vec3.new(HALF_TRACK, y[0], HALF_BASE), front),
+        (math.Vec3.new(-HALF_TRACK, y[1], HALF_BASE), front),
+        (math.Vec3.new(HALF_TRACK, y[2], -HALF_BASE), roll),
+        (math.Vec3.new(-HALF_TRACK, y[3], -HALF_BASE), roll),
+    ])
+}
+
+/// The way `e` points, as an angle about the upright axis, and how fast it goes that way.
+pub fn Pile.heading(p: Pile, e: skull.world.Entity) -> Option<(f32, f32)> {
+    let .Some(i) = p.index(e) else { return .None }
+    let ahead = p.bodies[i].shape.turn.mul_vec3(math.Vec3.Z)
+    .Some((std.f32.atan2(ahead.x, ahead.z), p.bodies[i].velocity.dot(ahead)))
+}
+
+// The springs and tyres of every car, through one substep.
+fn Pile.suspend(mut p: Pile, around: [Around], dt: f32) {
+    for k in 0..p.cars.len() {
+        let c = p.cars[k]
+        let i = c.body
+        let b = p.bodies[i]
+        if b.asleep { continue }
+        let turn = b.shape.turn
+        let up = turn.mul_vec3(math.Vec3.Y)
+        let ahead = turn.mul_vec3(math.Vec3.Z)
+        let speed = b.velocity.dot(ahead)
+        let want = -c.steer * STEER / (1.0 + std.f32.abs(speed) * 0.07)
+        c.angle += std.num.clamp(want - c.angle, -2.5 * dt, 2.5 * dt)
+        c.rolled += speed / RADIUS * dt
+
+        let quarter = b.mass * 0.25
+        let stiff = quarter * skull.physics.GRAVITY / SAG
+        let damping = 2.0 * std.f32.sqrt(stiff * quarter) * 0.5
+        let long = HANG + SAG + RADIUS
+        // All four are worked out from the same motion and applied after, or the first wheel
+        // would leave the last one less to do and the car would pull to a side.
+        let pushes: [(math.Vec3, math.Vec3); 8] = [(math.Vec3 {}, math.Vec3 {}); 8]
+        for w in 0..4u64 {
+            let front = w < 2
+            let x = if w % 2 == 0 { HALF_TRACK } else { -HALF_TRACK }
+            let mount = b.shape.at.add(turn.mul_vec3(math.Vec3.new(x, MOUNT, if front { HALF_BASE } else { -HALF_BASE })))
+            let found: Option<(f32, math.Vec3)> = .None
+            if up.y > 0.2 { found = under(around[i], mount, up.neg(), long) }
+            let .Some((far, normal)) = found else {
+                c.reach[w] = HANG + SAG + RADIUS
+                continue
+            }
+            c.reach[w] = far
+            let point = mount.sub(up.scale(far))
+            let r = point.sub(b.shape.at)
+            let moving = b.velocity.add(b.spin.cross(r))
+            let load = std.num.max(stiff * (long - far) - damping * moving.dot(normal), 0.0)
+            pushes[w * 2] = (normal.scale(load * dt), r)
+
+            let way = if front { turn.mul_vec3(math.Quat.from_axis_angle(math.Vec3.Y, c.angle).mul_vec3(math.Vec3.Z)) } else { ahead }
+            let forward = way.sub(normal.scale(way.dot(normal))).normalize_or_zero()
+            let side = normal.cross(forward)
+            let (along, across) = (moving.dot(forward), moving.dot(side))
+            // A held brake on the back wheels lets the tail slide out.
+            let hold = if c.brake && !front && c.throttle != 0.0 { 0.25 } else { 0.6 }
+            let slip = -across * quarter * hold
+            let drive = if c.brake {
+                -std.num.clamp(along, -c.drive.power * 1.5 * dt, c.drive.power * 1.5 * dt) * quarter
+            } else if c.throttle * along < -0.5 {
+                // Against the way it rolls: braking.
+                -std.num.clamp(along, -c.drive.power * 2.5 * dt, c.drive.power * 2.5 * dt) * quarter
+            } else if c.throttle != 0.0 {
+                let top = if c.throttle > 0.0 { c.drive.speed } else { c.drive.speed * 0.4 }
+                if std.f32.abs(along) < top { c.throttle * c.drive.power * quarter * dt } else { 0.0 }
+            } else {
+                -along * quarter * 0.5 * dt
+            }
+            let grip = side.scale(slip).add(forward.scale(drive))
+            let most = c.drive.grip * load * dt
+            let size = grip.length()
+            if size > most && size > 0.0 { grip = grip.scale(most / size) }
+            // Taken hold of near the height of the middle, so that curves do not roll it over.
+            pushes[w * 2 + 1] = (grip, r.sub(up.scale(r.dot(up) * 0.75)))
+        }
+        for (impulse, r) in pushes { p.push(i, impulse, r) }
+
+        c.fallen = if up.y < 0.35 && b.velocity.length() < 2.0 { c.fallen + dt } else { 0.0 }
+        if c.fallen > FALLEN {
+            c.fallen = 0.0
+            let yaw = std.f32.atan2(ahead.x, ahead.z)
+            p.bodies[i].shape.turn = math.Quat.from_axis_angle(math.Vec3.Y, yaw)
+            p.bodies[i].shape.at = b.shape.at.add(math.Vec3.new(0.0, 0.8, 0.0))
+            p.bodies[i].spin = math.Vec3 {}
+        }
+        p.cars[k] = c
+    }
+}
+
+// An impulse at `r` from the middle of the body.
+fn Pile.push(mut p: Pile, i: u64, impulse: math.Vec3, r: math.Vec3) {
+    let b = p.bodies[i]
+    p.bodies[i].velocity = b.velocity.add(impulse.scale(b.inv_mass))
+    p.bodies[i].spin = b.spin.add(turned(b, r.cross(impulse)))
+}
+
+// How far it is from `from` along `way` to something that never moves, at most `long`, and the
+// way its surface faces there.
+fn under(around: Around, from: math.Vec3, way: math.Vec3, long: f32) -> Option<(f32, math.Vec3)> {
+    let best = long
+    let normal = math.Vec3 {}
+    for k in 0..around.solid.len() {
+        let s = around.solid[k]
+        if s.ball { continue }
+        let local = s.turn.conjugate().mul_vec3(from.sub(s.at))
+        let run = s.turn.conjugate().mul_vec3(way)
+        // Where the ray is inside all three pairs of faces.
+        let (near, far) = (0.0f32, best)
+        let face = 0u64
+        let missed = false
+        for a in 0..3u64 {
+            let (o, d, h) = (part(local, a), part(run, a), part(s.half, a))
+            if std.f32.abs(d) < 0.00001 {
+                if std.f32.abs(o) > h { missed = true }
+                continue
+            }
+            let t0 = (-h - o) / d
+            let t1 = (h - o) / d
+            let enter = std.num.min(t0, t1)
+            if enter > near {
+                near = enter
+                face = a
+            }
+            far = std.num.min(far, std.num.max(t0, t1))
+        }
+        if missed || near > far || near <= 0.0 || near >= best { continue }
+        let axis = if face == 0 { math.Vec3.X } else if face == 1 { math.Vec3.Y } else { math.Vec3.Z }
+        best = near
+        normal = s.turn.mul_vec3(axis.scale(-sign(part(run, face))))
+    }
+    for k in 0..around.land.len() {
+        let land = around.land[k]
+        let .Land { ground } = land.hull else { continue }
+        let end = from.add(way.scale(best))
+        if under_land(ground, land.center, end) is .None { continue }
+        // The ground is gentle over the length of a spring, so a few halvings find it.
+        let (low, high) = (0.0f32, best)
+        for _ in 0..8u32 {
+            let middle = (low + high) * 0.5
+            if under_land(ground, land.center, from.add(way.scale(middle))) is .None { low = middle } else { high = middle }
+        }
+        if under_land(ground, land.center, from.add(way.scale(high))) is .Some(hit) {
+            best = low
+            normal = hit.normal
+        }
+    }
+    if best >= long { return .None }
+    .Some((best, normal))
+}

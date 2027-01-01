@@ -99,7 +99,17 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         parents.push(word(entries[i].table, "parent", label)?)
         labels.push(label.clone())
         rests.push(rest(entries[i], next)?)
+        let driven = next.logic.drive is .Some(_)
+        let (placed, spawned) = (next.placed, next.spawned)
         level.items.push(move next)
+        if !driven { continue }
+        let car = level.items.len() - 1
+        for which in 0..4u32 {
+            parents.push("")
+            labels.push(label.clone())
+            rests.push(.None)
+            level.items.push(wheel(car, which, placed, spawned))
+        }
     }
     settle(mut level, rests.view_of(), labels.view_of())?
     link(mut level, parents.view_of(), labels.view_of(), named)?
@@ -326,6 +336,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         period: scalar(t, "period", if t.get("move") is .None { 0.0 } else { 4.0 }, label)?
         logic: move logic
     }
+    if kind == "car" { car_logic(t, mut made, label)? }
     walker_rules(t, made, label)?
     made
 }

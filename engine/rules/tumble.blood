@@ -12,6 +12,7 @@ fn Game.gather(mut g: Game, level: skull.scene.Level, world: skull.world.World) 
         match level.items[i].shape {
             .Box { size } => g.pile.add(world, world.items[i], false, size.scale(0.5), matter)
             .Ball { radius } => g.pile.add(world, world.items[i], true, math.Vec3.splat(radius), matter)
+            .Model { scale: _ } => if level.items[i].hitbox is .Some(size) { g.pile.add(world, world.items[i], false, size.scale(0.5), matter) }
             _ => {}
         }
     }
@@ -42,4 +43,5 @@ fn Game.tumble(mut g: Game, mut world: skull.world.World, player: skull.world.En
         }
     }
     g.pile.step(mut world, g.space, g.floor)
+    g.roll_wheels(mut world)
 }

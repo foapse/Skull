@@ -184,7 +184,7 @@ fn steer(mut s: Session, input: skull.input.Input) {
     }
     // Presses wait here until a simulation step has seen them.
     let jump = s.controls.jump || pressed || (held && !s.controls.jump_held)
-    s.controls = skull.physics.Controls { walk, jump, jump_held: held, fire: fire || s.controls.fire, aim }
+    s.controls = skull.physics.Controls { walk, jump, jump_held: held, fire: fire || s.controls.fire, aim, drive: actions.walk, act: actions.act || s.controls.act }
 }
 
 fn mode_of(s: Session) -> Option<skull.scene.Mode> {
@@ -297,6 +297,8 @@ pub fn advance(mut s: Session, seconds: f64) needs { skull.script.Library } {
             step(mut playing, mut world, controls)
             controls.jump = false
             s.controls.jump = false
+            controls.act = false
+            s.controls.act = false
             s.controls.fire = false
             if playing_now && !playing.won { s.seconds = s.seconds + skull.world.STEP }
             game = .Some(move playing)
@@ -306,6 +308,7 @@ pub fn advance(mut s: Session, seconds: f64) needs { skull.script.Library } {
         if playing.player is .Some(e) {
             track(mut s, world, e, seconds)
         }
+        if playing.driving() is .Some((yaw, speed)) { chase(mut s, yaw, speed, seconds) }
         if playing_now && playing.won { go(mut s, skull.scene.Screen.Won) }
     }
     s.game = move game

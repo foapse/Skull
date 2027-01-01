@@ -209,6 +209,8 @@ fn read_image(path: str, name: str) -> image.Image needs { std.sys.Fs } fails { 
 fn read_model(path: str, name: str) -> skull.model.Model needs { std.sys.Fs } fails { Broken } {
     if skull.scene.Looks.read(name) is .Some(looks) { return skull.model.person(looks) }
     if skull.scene.Plant.read(name) is .Some(plant) { return skull.model.grow(plant) }
+    if skull.scene.car_paint(name) is .Some(paint) { return skull.model.car(paint) }
+    if name == skull.scene.WHEEL_MODEL { return skull.model.wheel() }
     let what = "model \"$name\""
     let bytes = read_file(path, what)?
     try { skull.model.parse(bytes.view_of())? } catch {

@@ -61,6 +61,8 @@ pub struct Logic {
     pub push: bool = false
     /// Falls, tumbles, rolls and floats freely.
     pub loose: Option<Loose> = .None
+    /// A car the player can get into.
+    pub drive: Option<Drive> = .None
     /// Damage it takes to destroy it, or to defeat the player; 0 if it cannot be damaged.
     pub health: u32 = 0
     /// Health its touch takes from the player. A hazard without it takes everything.

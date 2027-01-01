@@ -2,14 +2,18 @@ namespace skull.map
 
 // Objects the engine makes itself, standing on `at`: `[[figure]]`, and plants and stones.
 
-const MADE_KINDS: [str; 7] = ["figure", "tree", "pine", "bush", "rock", "grass", "flower"]
+const MADE_KINDS: [str; 8] = ["figure", "car", "tree", "pine", "bush", "rock", "grass", "flower"]
 
-fn is_made(kind: str) -> bool { kind == "figure" || skull.scene.Growth.named(kind) is .Some(_) }
+fn is_made(kind: str) -> bool { kind == "figure" || kind == "car" || skull.scene.Growth.named(kind) is .Some(_) }
 
 // The keys that say how it looks.
 fn made_keys(kind: str, mut keys: Vec<str>) {
     if kind == "figure" {
         for key in ["pants", "skin", "hair"] { keys.push(key.clone()) }
+        return
+    }
+    if kind == "car" {
+        for key in ["speed", "power", "grip", "mass"] { keys.push(key.clone()) }
         return
     }
     keys.push("variant")
@@ -18,6 +22,7 @@ fn made_keys(kind: str, mut keys: Vec<str>) {
 
 // The model name that stands for it.
 fn made_model(t: toml.Value, kind: str, label: str) -> str fails { BadLevel } {
+    if kind == "car" { return skull.scene.car_file(color(t, "color", skull.scene.Rgb { r: 214, g: 66, b: 52 }, label)?) }
     let .Some(growth) = skull.scene.Growth.named(kind) else { return looks(t, label)?.file() }
     // Without a number of its own, where it stands picks the shape.
     let at = vector(t, "at", math.Vec3 {}, label)?
@@ -42,6 +47,41 @@ fn looks(t: toml.Value, label: str) -> skull.scene.Looks fails { BadLevel } {
     }
 }
 
+// A car is a free body with wheels.
+fn car_logic(t: toml.Value, mut item: skull.scene.Item, label: str) fails { BadLevel } {
+    if item.role != skull.scene.Role.Scenery || item.logic.walks() || !item.logic.script.is_empty() || item.logic.push {
+        fail BadLevel { why: "$label: a car is only a car" }
+    }
+    for key in ["move", "spin", "parent", "slide", "hitbox", "scale"] {
+        if !(t.get(key) is .None) { fail BadLevel { why: "$label: a car cannot use $key" } }
+    }
+    let usual = skull.scene.Drive {}
+    let drive = skull.scene.Drive {
+        speed: within(t, "speed", usual.speed, 100.0, label)?
+        power: within(t, "power", usual.power, 100.0, label)?
+        grip: within(t, "grip", usual.grip, 5.0, label)?
+    }
+    item.logic.drive = .Some(drive)
+    item.logic.loose = .Some(skull.scene.Loose { mass: within(t, "mass", 60.0, 100000.0, label)?, bounce: 0.1, friction: 0.4 })
+}
+
+// One of the four wheels, which hang on the car at `at` in the level.
+fn wheel(car: u64, which: u32, placed: Option<skull.scene.Placed>, spawned: Option<skull.scene.Spawned>) -> skull.scene.Item {
+    let x = if which % 2u32 == 0u32 { 0.82f32 } else { -0.82 }
+    let z = if which < 2u32 { 1.25f32 } else { -1.25 }
+    skull.scene.Item {
+        table: "car"
+        placed
+        spawned
+        parent: .Some(car)
+        shape: skull.scene.Shape.Model { scale: 1.0 }
+        at: math.Vec3.new(x, 0.38, z)
+        color: skull.scene.Rgb { r: 255, g: 255, b: 255 }
+        model: skull.scene.WHEEL_MODEL.clone()
+        solid: false
+    }
+}
+
 // What it bumps into, if the map does not say. Leaves and blades let everything through.
 fn made_box(t: toml.Value, kind: str, label: str) -> Option<math.Vec3> fails { BadLevel } {
     let size = match kind {
@@ -49,6 +89,7 @@ fn made_box(t: toml.Value, kind: str, label: str) -> Option<math.Vec3> fails { B
         "tree" => math.Vec3.new(0.45, 2.2, 0.45)
         "pine" => math.Vec3.new(0.5, 2.0, 0.5)
         "rock" => math.Vec3.new(1.15, 0.7, 0.95)
+        "car" => math.Vec3.new(1.8, 0.9, 3.8)
         _ => return .None
     }
     .Some(size.scale(within(t, "scale", 1.0, 100.0, label)?))

@@ -13,7 +13,8 @@ pub struct Command {
 }
 
 /// Reads a command for a run without a window, such as "right 1.5" or "right+jump 0.4". The words are
-/// left, right, forward, back, jump, fire and wait; directions are the world's axes.
+/// left, right, forward, back, jump, fire, use and wait; directions are the world's axes, and at
+/// the wheel of a car they steer and give gas.
 pub fn plan(command: str) -> Command fails { BadScript } {
     let trimmed = command.trim()
     let words = trimmed.split(" ")
@@ -23,10 +24,23 @@ pub fn plan(command: str) -> Command fails { BadScript } {
     let controls = skull.physics.Controls {}
     for word in words[0].split("+") {
         match word {
-            "left" => controls.walk.x = -1.0
-            "right" => controls.walk.x = 1.0
-            "forward" => controls.walk.z = -1.0
-            "back" => controls.walk.z = 1.0
+            "left" => {
+                controls.walk.x = -1.0
+                controls.drive.x = -1.0
+            }
+            "right" => {
+                controls.walk.x = 1.0
+                controls.drive.x = 1.0
+            }
+            "forward" => {
+                controls.walk.z = -1.0
+                controls.drive.y = 1.0
+            }
+            "back" => {
+                controls.walk.z = 1.0
+                controls.drive.y = -1.0
+            }
+            "use" => controls.act = true
             "jump" => {
                 controls.jump = true
                 controls.jump_held = true
@@ -35,7 +49,7 @@ pub fn plan(command: str) -> Command fails { BadScript } {
             "wait" => {}
             _ => {
                 let unknown = word.clone()
-                fail BadScript { why: "\"$unknown\" is not one of left, right, forward, back, jump, fire, wait" }
+                fail BadScript { why: "\"$unknown\" is not one of left, right, forward, back, jump, fire, use, wait" }
             }
         }
     }
@@ -49,6 +63,7 @@ pub fn Game.drive(mut g: Game, mut world: skull.world.World, command: str) fails
         world.step()
         let now = asked.controls
         now.jump = asked.controls.jump && i == 0
+        now.act = asked.controls.act && i == 0
         g.step(mut world, now)
     }
 }

@@ -191,7 +191,8 @@ fn walker_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLe
 
 // The physics moves a free body, so nothing else may.
 fn loose_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLevel } {
-    if item.logic.loose is .None { return }
+    // A car is checked where it is read.
+    if item.logic.loose is .None || item.logic.drive is .Some(_) { return }
     if item.role != skull.scene.Role.Scenery && item.role != skull.scene.Role.Hazard {
         fail BadLevel { why: "$label: only scenery and hazards can be dynamic" }
     }
@@ -202,7 +203,7 @@ fn loose_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLev
     }
     if !fits { fail BadLevel { why: "$label: dynamic is for boxes and spheres in 3D" } }
     if item.logic.walks() || item.logic.push || !item.logic.script.is_empty() { fail BadLevel { why: "$label: something dynamic cannot walk or be pushed" } }
-    for key in ["move", "spin", "rotate", "parent", "slide", "hitbox"] {
+    for key in ["move", "spin", "parent", "slide", "hitbox"] {
         if !(t.get(key) is .None) { fail BadLevel { why: "$label: something dynamic cannot also use $key" } }
     }
 }

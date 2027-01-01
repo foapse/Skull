@@ -72,3 +72,9 @@ seed = 6
 text = "WASD to walk, space to jump, mouse to look"
 anchor = "top"
 offset = [0, 20]
+
+# Press E next to it to drive.
+[[car]]
+at = [4, 0, 6]
+ground = true
+rotate = 180

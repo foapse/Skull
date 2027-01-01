@@ -164,7 +164,7 @@ Give one object `player = true` and the level can be played: WASD or the arrows 
 
 `follow = true` under `[camera]` keeps the player in view. Saving the map while playing keeps the player where they are, unless their start was moved.
 
-`skull sim` walks along the world's axes, whatever the view. It takes commands separated by commas: `left`, `right`, `forward`, `back`, `jump`, `fire` and `wait`, joined with `+`, each followed by seconds. A third argument saves a picture of where it ended up.
+`skull sim` walks along the world's axes, whatever the view. It takes commands separated by commas: `left`, `right`, `forward`, `back`, `jump`, `fire`, `use` and `wait`, joined with `+`, each followed by seconds. A third argument saves a picture of where it ended up.
 
 ## Views
 
@@ -236,6 +236,24 @@ count = 200
 | `scale` | a number, or `[smallest, largest]` |
 | `ground` | stand on the land, by default if the map has some |
 | `steep` | `true` to put them on steep ground too |
+
+## Cars
+
+```toml
+[[car]]
+at = [4, 0, 6]
+color = "#d04838"
+```
+
+A `[[car]]` stands on four sprung wheels. Walk up to it and press E to get in, E again to get out; W and S give gas and brake or reverse, A and D steer and space pulls the handbrake. It drives over hills, jumps off edges, shoves free bodies, runs over enemies when it is fast and gets back on its wheels if it lands on its roof. In third person the view follows where it goes.
+
+| Key | Meaning |
+|---|---|
+| `color` | the paint |
+| `speed` | top speed, units per second (22) |
+| `power` | how fast it gets there (12) |
+| `grip` | how much the tyres hold, low values drift (1.8) |
+| `mass` | what it weighs against other bodies (60) |
 
 ## Figures
 

@@ -21,6 +21,10 @@ pub struct Controls {
     pub fire: bool = false
     /// Where to fire; straight ahead if zero.
     pub aim: math.Vec3 = math.Vec3 {}
+    /// The same keys as `walk`, as a driver means them: x steers right, y gives gas.
+    pub drive: math.Vec2 = math.Vec2 {}
+    /// The use key went down: get into a car, or out of it.
+    pub act: bool = false
 }
 
 /// The motion of one figure that walks, falls and jumps: a player or anything else.

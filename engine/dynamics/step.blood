@@ -19,6 +19,7 @@ pub fn Pile.step(mut p: Pile, mut world: skull.world.World, space: skull.physics
     let pairs = p.pairs(world)
     for _ in 0..SUBSTEPS {
         for i in 0..p.bodies.len() { p.pull(world, around[i], i, dt) }
+        p.suspend(around.view_of(), dt)
         let joints = p.touching(world, around.view_of(), pairs.view_of())
         for i in 0..joints.len() {
             let joint = joints[i]
@@ -245,7 +246,7 @@ fn Pile.show(mut p: Pile, mut world: skull.world.World, i: u64, floor: f32) {
         p.rest(mut world, i)
         return
     }
-    world.place(b.entity, skull.world.Transform { position: b.shape.at, rotation: b.shape.turn })
+    world.place(b.entity, skull.world.Transform { position: b.shape.at.sub(raised(b.shape.turn, b.lift)), rotation: b.shape.turn })
     spread(mut world, b)
 }
 

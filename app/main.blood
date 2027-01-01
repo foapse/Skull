@@ -156,6 +156,7 @@ fn sim(path: str, script: str, out: str) -> u8 needs { std.sys.Fs, std.sys.Stdio
             for i in 0..asked.steps {
                 let now = asked.controls
                 now.jump = asked.controls.jump && i == 0
+                now.act = asked.controls.act && i == 0
                 skull.session.step(mut game, mut world, now)
             }
             played += (world.tick() - before).to_f64() * skull.world.STEP
@@ -202,7 +203,11 @@ fn eyes(level: skull.scene.Level, game: skull.rules.Game, world: skull.world.Wor
             hidden = .Some(e)
             if world.bodies.find(e) is .Some(i) { focus.y = focus.y + world.bodies.at(i).lift + world.bodies.at(i).half.y - 0.18 }
         }
-        view = skull.session.viewed(level.camera, world.mode, skull.render.Rig {}, focus)
+        let rig = skull.render.Rig {}
+        if game.driving() is .Some((yaw, _)) {
+            if view.view != skull.scene.View.Fixed { rig.yaw = skull.session.behind(level.camera, yaw) }
+        }
+        view = skull.session.viewed(level.camera, world.mode, rig, focus)
     }
     (view, hidden)
 }
