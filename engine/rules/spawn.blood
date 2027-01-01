@@ -168,6 +168,7 @@ fn Game.renew(mut g: Game, mut world: skull.world.World, e: skull.world.Entity, 
         if g.walkers[i].entity != e { continue }
         g.walkers[i].walker = skull.physics.Walker.new()
         g.walkers[i].next = 0
+        g.walkers[i].keen = false
     }
     for i in 0..g.crates.len() {
         if g.crates[i].entity == e { g.crates[i].walker = skull.physics.Walker.new() }

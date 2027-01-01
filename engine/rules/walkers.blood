@@ -4,6 +4,11 @@ namespace skull.rules
 
 // A patrol point counts as reached within this distance.
 const NEAR: f32 = 0.25
+// A chaser keeps after the player up to this many times the distance that woke it.
+const GIVES_UP: f32 = 1.5
+// Seconds for which a way that was worked out is good enough, and the farthest it reaches.
+const CHART_LASTS: f32 = 0.5
+const CHART_REACH: f32 = 45.0
 
 struct Npc {
     entity: skull.world.Entity
@@ -12,6 +17,8 @@ struct Npc {
     route: Vec<math.Vec3>
     next: u64 = 0
     chase: f32
+    // Whether it is after the player at the moment.
+    keen: bool = false
 }
 
 fn npc(level: skull.scene.Level, i: u64, e: skull.world.Entity) -> Npc {
@@ -29,13 +36,17 @@ fn towards(at: math.Vec3, goal: math.Vec3, flat: bool) -> math.Vec3 {
 }
 
 // Runs after the player if near, else follows the route, which for a pure chaser is just home.
-fn Npc.decide(mut n: Npc, world: skull.world.World, prey: math.Vec3) -> skull.physics.Controls {
+fn Npc.decide(mut n: Npc, world: skull.world.World, prey: math.Vec3, field: skull.nav.Field) -> skull.physics.Controls {
     let flat = world.mode == skull.scene.Mode.Flat
     let .Some(t) = world.transform(n.entity) else { return skull.physics.Controls {} }
     if n.chase > 0.0 {
         let way = towards(t.position, prey, flat)
-        if way.length() < n.chase && std.f32.abs(prey.y - t.position.y) < n.chase {
-            return skull.physics.Controls { walk: way.normalize_or_zero() }
+        // Going round something leads farther away, which must not make it give up.
+        let limit = if n.keen { n.chase * GIVES_UP } else { n.chase }
+        n.keen = way.length() < limit && std.f32.abs(prey.y - t.position.y) < n.chase
+        if n.keen {
+            let round: Option<math.Vec3> = if flat { .None } else { field.way(t.position) }
+            return skull.physics.Controls { walk: round ?? way.normalize_or_zero() }
         }
     }
     let way = towards(t.position, n.route[n.next], flat)
@@ -51,7 +62,7 @@ fn Game.roam(mut g: Game, mut world: skull.world.World) {
     for i in 0..g.walkers.len() {
         let e = g.walkers[i].entity
         if !world.alive(e) || world.absent(e) { continue }
-        let controls = g.walkers[i].decide(world, prey)
+        let controls = g.walkers[i].decide(world, prey, g.field)
         let walker = g.walkers[i].walker
         if walker.walk(mut world, g.space, e, controls) is .Some(moved) {
             if moved.center.y < g.floor { g.remove(mut world, e) }
@@ -60,11 +71,39 @@ fn Game.roam(mut g: Game, mut world: skull.world.World) {
     }
 }
 
+// Works out the ways to the player, once for all who are after it.
+fn Game.chart(mut g: Game, world: skull.world.World, moved: skull.physics.Moved) {
+    let .Some(player) = g.player else { return }
+    if world.mode == skull.scene.Mode.Flat { return }
+    // The floor last stood on, so that a jump does not lift the ground away.
+    if g.walker.grounded { g.footing = moved.center.y - moved.half.y }
+    g.chart_age += skull.world.STEP.to_f32()
+    let reach = 0.0f32
+    for i in 0..g.walkers.len() {
+        let chase = g.walkers[i].chase
+        if chase <= 0.0 { continue }
+        let .Some(t) = world.transform(g.walkers[i].entity) else { continue }
+        if towards(t.position, moved.center, false).length() < chase * GIVES_UP { reach = std.num.max(reach, chase * GIVES_UP) }
+    }
+    if reach == 0.0 { return }
+    if g.chart_age < CHART_LASTS && towards(g.charted, moved.center, false).length() < 1.0 { return }
+    g.chart_age = 0.0
+    g.charted = moved.center
+    reach = std.num.min(reach, CHART_REACH)
+    let solids: Vec<skull.physics.Collider> = []
+    let nearby = g.space.near(world, player, moved.center, reach * 1.5)
+    for i in 0..nearby.len() {
+        if nearby[i].solid { solids.push(nearby[i]) }
+    }
+    g.field.build(solids.view_of(), moved.center, g.footing, reach, 0.4)
+}
+
 // After the player lost, everyone starts over where they began.
 fn Game.send_home(mut g: Game, mut world: skull.world.World) {
     for i in 0..g.walkers.len() {
         g.walkers[i].walker = skull.physics.Walker.new()
         g.walkers[i].next = 0
+        g.walkers[i].keen = false
         let e = g.walkers[i].entity
         if world.transform(e) is .Some(t) {
             let moved = t

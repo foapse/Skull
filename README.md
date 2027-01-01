@@ -163,7 +163,7 @@ Objects talk through signals with names you choose. A signal is on when everythi
 | `patrol` | list of points to walk to, from `at` and back again |
 | `stomp` | a hazard that is defeated by landing on it |
 
-Anything with `chase` or `patrol` walks like the player, with `speed` and gravity, and needs a `hitbox` if it is a model. With `on` and `appear` it joins only once a signal comes, which makes waves: a `[[rule]]` can send one after a time or a score. Dying puts enemies and crates back where they began. `maps/vault.toml` puts it together.
+Chasers find their way around walls, doors and crates, and keep off drops. Anything with `chase` or `patrol` walks like the player, with `speed` and gravity, and needs a `hitbox` if it is a model. With `on` and `appear` it joins only once a signal comes, which makes waves: a `[[rule]]` can send one after a time or a score. Dying puts enemies and crates back where they began. `maps/vault.toml` puts it together.
 
 ## Health and shooting
 

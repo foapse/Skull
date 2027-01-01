@@ -36,6 +36,11 @@ pub struct Game {
     senders: Vec<Sender> = []
     receivers: Vec<Receiver> = []
     walkers: Vec<Npc> = []
+    // The ways to the player for those who chase, and where and how long ago they led.
+    field: skull.nav.Field = skull.nav.Field {}
+    charted: math.Vec3 = math.Vec3 {}
+    chart_age: f32 = 100.0
+    footing: f32 = 0.0
     crates: Vec<Crate> = []
     space: skull.physics.Space = skull.physics.Space.empty()
     stompable: Vec<skull.world.Entity> = []
@@ -145,6 +150,7 @@ pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: skull.phys
     if moved.jumped { g.hear(world, player) }
     if g.walker.grounded { dust_on_landing(mut world, moved, falling) }
     g.shove_crates(mut world, moved, controls.walk)
+    g.chart(world, moved)
     g.roam(mut world)
     let lost = moved.center.y < g.floor
     if lost { g.add(Event { sound: world.fall, volume: 1.0 }) }

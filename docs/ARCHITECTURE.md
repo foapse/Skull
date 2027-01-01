@@ -8,6 +8,7 @@
 | `skull.world` | `engine/world` | the running state: entities, parents, components, fixed time step | none |
 | `skull.model` | `engine/model` | reads glTF models into vertex data, skeletons and clips | none |
 | `skull.physics` | `engine/physics` | collisions and walking, for the player and everyone else | none |
+| `skull.nav` | `engine/nav` | the way around obstacles to one goal, for those who chase | none |
 | `skull.rules` | `engine/rules` | the game: score, signals, doors, enemies, health, shooting, winning, scripted play | none |
 | `skull.map` | `engine/map` | TOML maps, loading, change detection | files |
 | `skull.input` | `engine/input` | keys, mouse and gamepad as plain data | none |
@@ -60,7 +61,7 @@ Solids are boxes, balls, upright cylinders and hilly land, which is a function f
 
 A `Space` is how a walker finds what is near. Bodies are filed in a grid of 4 unit cells: those that never move once, moving ones again at every `refresh`, which the game calls once a step. Wide ones such as floors are looked at each time. So the cost of a step follows what is close by, not the size of the level. What moves more than a unit between two refreshes can be missed until the next.
 
-One step of one walker in a level with 10,000 still solids takes 2 µs (`blood bench`). Ten seconds of play with 400 enemies chasing the player take 1.3 s, and with about 2000, 1.7 s (`skull sim`). Crates are walkers the rules steer: they go where the player presses them and do not push each other.
+One step of one walker in a level with 10,000 still solids takes 2 µs (`blood bench`). Ten seconds of play with 400 enemies chasing the player take 1.1 s, and with about 2000, 3 s, finding their way included (`skull sim`). Crates are walkers the rules steer: they go where the player presses them and do not push each other.
 
 ## Rules
 
@@ -75,6 +76,8 @@ Shots are points the rules move and test against what the `Space` finds near the
 A `[[spawn]]` creates nothing at run time. `skull.map` unfolds the prefab as many times as can be there at once, `skull.rules` keeps those copies absent, and sending one means resetting it to its start. So a broken prefab fails at load time, memory has a fixed bound and collision needs no updates. The price is that the number alive at once is limited (500 per block).
 
 A checkpoint keeps only what play changed, by item position in the level (`skull.rules` `save.blood`). Restoring builds the level fresh and applies that, so the map stays the only description of the world and a save is a few hundred bytes. It does not keep things in motion: shots, enemy positions and timers start as the map has them.
+
+Chasers do not search one by one. `skull.nav.Field` is a grid of half units around the player, which holds for every cell how far it is to walk from there; each chaser heads for a lower cell, or straight at the player when nothing is in between. It is built from the same colliders walkers bump into, only while someone is near enough to care, at most twice a second or when the player has moved. It knows one floor, the one the player stands on, and does not plan jumps.
 
 A new behaviour is a field in `skull.scene.Logic`, its key in `skull.map`, and a list in `skull.rules` that runs each step.
 

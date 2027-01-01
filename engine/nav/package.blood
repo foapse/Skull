@@ -1,0 +1,10 @@
+Package {
+    name: "skull.nav"
+    caps: []
+    deps: [
+        Dep { name: "skull.physics" }
+        Dep { name: "skull.scene" }
+        Dep { name: "skull.world" }
+        Dep { name: "math", source: .Blood }
+    ]
+}

@@ -1,0 +1,212 @@
+namespace skull.nav
+
+// The way around obstacles for any number of followers at once: a grid around one goal that
+// holds for every cell how far it is to walk from there.
+
+const CELL: f32 = 0.5
+const MOST_SIDE: u64 = 192
+// What can be stepped over, and how much room a walker needs above the floor.
+const STEP: f32 = 0.35
+const TALL: f32 = 1.5
+// The deepest drop that still counts as floor.
+const DROP: f32 = 1.5
+const NEVER: u32 = 4294967295
+// Steps looked ahead along the field for the farthest one in plain sight.
+const AHEAD: u32 = 8
+
+/// Empty until `build` is called.
+pub struct Field {
+    // The corner of cell 0.
+    low_x: f32 = 0.0
+    low_z: f32 = 0.0
+    side: u64 = 0
+    open: Vec<bool> = []
+    // Ten for a straight step, fourteen for a diagonal one.
+    far: Vec<u32> = []
+    goal: math.Vec3 = math.Vec3 {}
+}
+
+/// Works out the ways to `goal`, whose feet are at height `feet`, for walkers of `radius`
+/// that are no farther than `reach` from it. `solids` is what is in the way and underfoot.
+pub fn Field.build(mut f: Field, solids: [skull.physics.Collider], goal: math.Vec3, feet: f32, reach: f32, radius: f32) {
+    f.side = std.num.clamp(std.f32.ceil(reach * 2.0 / CELL).to_u64(), 1, MOST_SIDE)
+    let half = f.side.to_f32() * CELL * 0.5
+    f.low_x = std.f32.floor((goal.x - half) / CELL) * CELL
+    f.low_z = std.f32.floor((goal.z - half) / CELL) * CELL
+    f.goal = goal
+    let cells = f.side * f.side
+    let floor: Vec<f32> = []
+    let solid_below: Vec<bool> = []
+    f.open.clear()
+    for _ in 0..cells {
+        floor.push(feet)
+        solid_below.push(false)
+        f.open.push(true)
+    }
+    // First what can be stood on, which on hills also says how high each cell is.
+    for i in 0..solids.len() {
+        let body = solids[i]
+        let (a0, a1, b0, b1) = f.covered(body, 0.0)
+        for b in b0..b1 {
+            for a in a0..a1 {
+                let at = b * f.side + a
+                let spot = f.middle(a, b)
+                if body.hull is .Land { ground } {
+                    let (x, z) = (spot.x - body.center.x, spot.z - body.center.z)
+                    if std.f32.abs(x) > ground.width * 0.5 || std.f32.abs(z) > ground.depth * 0.5 { continue }
+                    floor[at] = body.center.y + ground.height(x, z)
+                    solid_below[at] = true
+                } else {
+                    let probe = math.Vec3.new(spot.x, feet + (STEP - DROP) * 0.5, spot.z)
+                    let size = math.Vec3.new(0.01, (STEP + DROP) * 0.5, 0.01)
+                    if skull.physics.overlap(probe, size, body) is .Some(_) { solid_below[at] = true }
+                }
+            }
+        }
+    }
+    for at in 0..cells {
+        if !solid_below[at] { f.open[at] = false }
+    }
+    let size = math.Vec3.new(radius, (TALL - STEP) * 0.5, radius)
+    for i in 0..solids.len() {
+        let body = solids[i]
+        if body.hull is .Land { ground: _ } { continue }
+        let (a0, a1, b0, b1) = f.covered(body, radius)
+        for b in b0..b1 {
+            for a in a0..a1 {
+                let at = b * f.side + a
+                let spot = f.middle(a, b)
+                let probe = math.Vec3.new(spot.x, floor[at] + (STEP + TALL) * 0.5, spot.z)
+                if skull.physics.overlap(probe, size, body) is .Some(_) { f.open[at] = false }
+            }
+        }
+    }
+    f.spread()
+}
+
+// The cells a body may reach into, as column and row ranges.
+fn Field.covered(f: Field, body: skull.physics.Collider, margin: f32) -> (u64, u64, u64, u64) {
+    let reach = margin + match body.hull {
+        .Ball => body.half.x
+        .Pillar => body.half.x
+        .Box => std.f32.sqrt(body.half.x * body.half.x + body.half.z * body.half.z)
+        .Land { ground } => std.num.max(ground.width, ground.depth) * 0.5
+    }
+    let last = f.side.to_f32()
+    let a0 = std.num.clamp((body.center.x - reach - f.low_x) / CELL, 0.0, last).to_u64()
+    let a1 = std.num.clamp((body.center.x + reach - f.low_x) / CELL + 1.0, 0.0, last).to_u64()
+    let b0 = std.num.clamp((body.center.z - reach - f.low_z) / CELL, 0.0, last).to_u64()
+    let b1 = std.num.clamp((body.center.z + reach - f.low_z) / CELL + 1.0, 0.0, last).to_u64()
+    (a0, a1, b0, b1)
+}
+
+fn Field.middle(f: Field, a: u64, b: u64) -> math.Vec3 {
+    math.Vec3.new(f.low_x + (a.to_f32() + 0.5) * CELL, 0.0, f.low_z + (b.to_f32() + 0.5) * CELL)
+}
+
+fn Field.cell_of(f: Field, at: math.Vec3) -> Option<u64> {
+    let x = (at.x - f.low_x) / CELL
+    let z = (at.z - f.low_z) / CELL
+    if !(x >= 0.0 && z >= 0.0 && x < f.side.to_f32() && z < f.side.to_f32()) { return .None }
+    .Some(z.to_u64() * f.side + x.to_u64())
+}
+
+// The cell one step from `at`, if that step can be taken; diagonals do not cut corners.
+fn Field.beside(f: Field, at: u64, k: u32) -> Option<u64> {
+    let (dx, dz): (i64, i64) = match k {
+        0 => (1, 0)
+        1 => (-1, 0)
+        2 => (0, 1)
+        3 => (0, -1)
+        4 => (1, 1)
+        5 => (-1, 1)
+        6 => (1, -1)
+        _ => (-1, -1)
+    }
+    let side = f.side.to_i64()
+    let a = (at % f.side).to_i64() + dx
+    let b = (at / f.side).to_i64() + dz
+    if a < 0 || b < 0 || a >= side || b >= side { return .None }
+    let to = (b * side + a).to_u64()
+    if !f.open[to] { return .None }
+    if k >= 4u32 && (!f.open[(b * side + a - dx).to_u64()] || !f.open[((b - dz) * side + a).to_u64()]) { return .None }
+    .Some(to)
+}
+
+// Dijkstra with one queue per remainder, which the two step costs make enough.
+fn Field.spread(mut f: Field) {
+    f.far.clear()
+    for _ in 0..f.side * f.side { f.far.push(NEVER) }
+    let .Some(start) = f.cell_of(f.goal) else { return }
+    // The goal counts even if it leans against a wall.
+    f.open[start] = true
+    f.far[start] = 0u32
+    let waiting: Vec<Vec<u64>> = []
+    for _ in 0..15u32 { waiting.push([]) }
+    waiting[0].push(start)
+    let left = 1u64
+    let reached = 0u32
+    while left > 0 {
+        let turn = (reached % 15u32).to_u64()
+        let i = 0u64
+        while i < waiting[turn].len() {
+            let at = waiting[turn][i]
+            i += 1
+            left -= 1
+            if f.far[at] != reached { continue }
+            for k in 0..8u32 {
+                let .Some(to) = f.beside(at, k) else { continue }
+                let cost = reached + if k < 4u32 { 10u32 } else { 14u32 }
+                if cost >= f.far[to] { continue }
+                f.far[to] = cost
+                waiting[(cost % 15u32).to_u64()].push(to)
+                left += 1
+            }
+        }
+        waiting[turn].clear()
+        reached += 1
+    }
+}
+
+// Whether the straight line between two places crosses nothing that is in the way.
+fn Field.clear(f: Field, from: math.Vec3, to: math.Vec3) -> bool {
+    let way = to.sub(from)
+    way.y = 0.0
+    let steps = (way.length() / (CELL * 0.5)).to_u64() + 1
+    for i in 1..steps + 1 {
+        if f.cell_of(from.add(way.scale(i.to_f32() / steps.to_f32()))) is .Some(at) {
+            if !f.open[at] { return false }
+        }
+    }
+    true
+}
+
+/// Which way to head from `from` to get around what is in between. None if walking straight at
+/// the goal is right, or if no way is known.
+pub fn Field.way(f: Field, from: math.Vec3) -> Option<math.Vec3> {
+    let .Some(at) = f.cell_of(from) else { return .None }
+    if f.clear(from, f.goal) { return .None }
+    let current = at
+    let aim: Option<math.Vec3> = .None
+    for _ in 0..AHEAD {
+        let best = current
+        let nearest = f.far[current]
+        for k in 0..8u32 {
+            let .Some(to) = f.beside(current, k) else { continue }
+            if f.far[to] < nearest {
+                best = to
+                nearest = f.far[to]
+            }
+        }
+        if best == current { break }
+        current = best
+        let spot = f.middle(current % f.side, current / f.side)
+        // The first step is taken even if a corner is in the way of seeing it.
+        if !(aim is .None) && !f.clear(from, spot) { break }
+        aim = .Some(spot)
+    }
+    let .Some(spot) = aim else { return .None }
+    let way = spot.sub(from)
+    way.y = 0.0
+    .Some(way.normalize_or_zero())
+}

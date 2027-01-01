@@ -1,0 +1,30 @@
+namespace skull.nav
+
+fn solid(mut world: skull.world.World, at: math.Vec3, size: math.Vec3) -> Option<skull.physics.Collider> {
+    let e = world.spawn(skull.world.Transform { position: at })
+    world.bodies.set(e, skull.world.Body { role: skull.scene.Role.Scenery, hull: skull.world.Hull.Box, half: size.scale(0.5) })
+    skull.physics.collider(world, e)
+}
+
+test "leads around a wall and says nothing where the way is straight" {
+    let world = skull.world.World.new()
+    let solids: Vec<skull.physics.Collider> = []
+    if solid(mut world, math.Vec3.new(0.0, -0.5, 0.0), math.Vec3.new(20.0, 1.0, 20.0)) is .Some(floor) { solids.push(floor) }
+    if solid(mut world, math.Vec3.new(0.0, 1.0, 0.0), math.Vec3.new(1.0, 2.0, 6.0)) is .Some(wall) { solids.push(wall) }
+    let goal = math.Vec3.new(3.0, 0.5, 0.0)
+    let field = Field {}
+    field.build(solids.view_of(), goal, 0.0, 12.0, 0.4)
+    assert field.way(math.Vec3.new(4.0, 0.5, 4.0)) is .None
+
+    let at = math.Vec3.new(-3.0, 0.5, 0.0)
+    let widest = 0.0f32
+    for _ in 0..400 {
+        let way = field.way(at) ?? goal.sub(at).normalize_or_zero()
+        at = at.add(way.scale(0.05))
+        // Never into the wall.
+        assert std.f32.abs(at.x) > 0.5 || std.f32.abs(at.z) > 3.0
+        widest = std.num.max(widest, std.f32.abs(at.z))
+        if goal.sub(at).length() < 0.3 { break }
+    }
+    assert goal.sub(at).length() < 0.3 && widest > 3.0
+}
