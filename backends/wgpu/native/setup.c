@@ -1,0 +1,288 @@
+#include "gpu.h"
+
+typedef struct {
+    const char *vertex, *fragment;
+    WGPUPipelineLayout layout;
+    WGPUTextureFormat format;
+    uint32_t samples, stride, attributes, instanced;
+    WGPUVertexFormat formats[3];
+    WGPUCullMode cull;
+    int depth, depth_test, blend;
+    float slope_bias;
+} Recipe;
+
+static WGPURenderPipeline new_pipeline(Recipe r) {
+    WGPUVertexAttribute attributes[9] = {0};
+    uint64_t offset = 0;
+    uint32_t location = 0;
+    for (; location < r.attributes; location++) {
+        attributes[location].format = r.formats[location];
+        attributes[location].offset = offset;
+        attributes[location].shaderLocation = location;
+        offset += r.formats[location] == WGPUVertexFormat_Float32x2 ? 8
+                : r.formats[location] == WGPUVertexFormat_Float32x3 ? 12 : 16;
+    }
+    for (uint32_t i = 0; r.instanced && i < INSTANCE_FLOATS / 4; i++, location++) {
+        attributes[location].format = WGPUVertexFormat_Float32x4;
+        attributes[location].offset = (uint64_t)i * 16;
+        attributes[location].shaderLocation = location;
+    }
+    WGPUVertexBufferLayout buffers[2] = {0};
+    buffers[0].stepMode = WGPUVertexStepMode_Vertex;
+    buffers[0].arrayStride = r.stride;
+    buffers[0].attributeCount = r.attributes;
+    buffers[0].attributes = attributes;
+    buffers[1].stepMode = WGPUVertexStepMode_Instance;
+    buffers[1].arrayStride = INSTANCE_FLOATS * 4;
+    buffers[1].attributeCount = location - r.attributes;
+    buffers[1].attributes = attributes + r.attributes;
+
+    WGPUBlendState over = {
+        {WGPUBlendOperation_Add, WGPUBlendFactor_SrcAlpha, WGPUBlendFactor_OneMinusSrcAlpha},
+        {WGPUBlendOperation_Add, WGPUBlendFactor_One, WGPUBlendFactor_OneMinusSrcAlpha},
+    };
+    if (r.blend == 2) {
+        WGPUBlendComponent add = {WGPUBlendOperation_Add, WGPUBlendFactor_One, WGPUBlendFactor_One};
+        over.color = over.alpha = add;
+    }
+    WGPUColorTargetState target = {0};
+    target.format = r.format;
+    target.writeMask = WGPUColorWriteMask_All;
+    target.blend = r.blend ? &over : NULL;
+    WGPUFragmentState pixels = {0};
+    pixels.module = gpu.module;
+    pixels.entryPoint = gpu_text(r.fragment);
+    pixels.targetCount = 1;
+    pixels.targets = &target;
+
+    WGPUDepthStencilState depth = {0};
+    depth.format = WGPUTextureFormat_Depth32Float;
+    depth.depthWriteEnabled = r.depth_test ? WGPUOptionalBool_True : WGPUOptionalBool_False;
+    depth.depthCompare = r.depth_test ? WGPUCompareFunction_LessEqual : WGPUCompareFunction_Always;
+    depth.stencilFront.compare = WGPUCompareFunction_Always;
+    depth.stencilBack.compare = WGPUCompareFunction_Always;
+    depth.depthBiasSlopeScale = r.slope_bias;
+
+    WGPURenderPipelineDescriptor descriptor = {0};
+    descriptor.layout = r.layout;
+    descriptor.vertex.module = gpu.module;
+    descriptor.vertex.entryPoint = gpu_text(r.vertex);
+    descriptor.vertex.bufferCount = r.instanced ? 2 : r.attributes ? 1 : 0;
+    descriptor.vertex.buffers = r.attributes ? buffers : NULL;
+    descriptor.primitive.topology = WGPUPrimitiveTopology_TriangleList;
+    descriptor.primitive.frontFace = WGPUFrontFace_CCW;
+    descriptor.primitive.cullMode = r.cull;
+    descriptor.depthStencil = r.depth ? &depth : NULL;
+    descriptor.multisample.count = r.samples;
+    descriptor.multisample.mask = 0xFFFFFFFFu;
+    if (r.format == WGPUTextureFormat_Undefined) pixels.targetCount = 0;
+    descriptor.fragment = r.fragment ? &pixels : NULL;
+    return wgpuDeviceCreateRenderPipeline(gpu.device, &descriptor);
+}
+
+WGPUBindGroup gpu_new_group(WGPUBindGroupLayout layout, const WGPUBindGroupEntry *entries, size_t count) {
+    WGPUBindGroupDescriptor descriptor = {0};
+    descriptor.layout = layout;
+    descriptor.entryCount = count;
+    descriptor.entries = entries;
+    return wgpuDeviceCreateBindGroup(gpu.device, &descriptor);
+}
+
+static WGPUBindGroupLayout new_layout(const WGPUBindGroupLayoutEntry *entries, size_t count) {
+    WGPUBindGroupLayoutDescriptor descriptor = {0};
+    descriptor.entryCount = count;
+    descriptor.entries = entries;
+    return wgpuDeviceCreateBindGroupLayout(gpu.device, &descriptor);
+}
+
+static WGPUPipelineLayout new_pipeline_layout(WGPUBindGroupLayout first, WGPUBindGroupLayout second,
+                                              WGPUBindGroupLayout third) {
+    WGPUBindGroupLayout all[3] = {first, second, third};
+    WGPUPipelineLayoutDescriptor descriptor = {0};
+    descriptor.bindGroupLayouts = all;
+    descriptor.bindGroupLayoutCount = third ? 3 : second ? 2 : 1;
+    return wgpuDeviceCreatePipelineLayout(gpu.device, &descriptor);
+}
+
+int gpu_setup(const uint8_t *shader, size_t shader_len) {
+    WGPUShaderSourceWGSL source = {0};
+    source.chain.sType = WGPUSType_ShaderSourceWGSL;
+    source.code.data = (const char *)shader;
+    source.code.length = shader_len;
+    WGPUShaderModuleDescriptor module_descriptor = {0};
+    module_descriptor.nextInChain = &source.chain;
+    gpu.module = wgpuDeviceCreateShaderModule(gpu.device, &module_descriptor);
+    if (!gpu.module || gpu.failed) return 0;
+
+    WGPUBindGroupLayoutEntry frame_entry = {0};
+    frame_entry.visibility = WGPUShaderStage_Vertex | WGPUShaderStage_Fragment;
+    frame_entry.buffer.type = WGPUBufferBindingType_Uniform;
+    WGPUBindGroupLayoutEntry shadow_entries[2] = {0};
+    shadow_entries[0].visibility = WGPUShaderStage_Fragment;
+    shadow_entries[0].texture.sampleType = WGPUTextureSampleType_Depth;
+    shadow_entries[0].texture.viewDimension = WGPUTextureViewDimension_2D;
+    shadow_entries[1].binding = 1;
+    shadow_entries[1].visibility = WGPUShaderStage_Fragment;
+    shadow_entries[1].sampler.type = WGPUSamplerBindingType_Comparison;
+    WGPUBindGroupLayoutEntry post_entries[3] = {0};
+    for (int i = 0; i < 3; i++) {
+        post_entries[i].binding = (uint32_t)i;
+        post_entries[i].visibility = WGPUShaderStage_Fragment;
+    }
+    post_entries[0].texture.sampleType = WGPUTextureSampleType_Float;
+    post_entries[0].texture.viewDimension = WGPUTextureViewDimension_2D;
+    post_entries[1].sampler.type = WGPUSamplerBindingType_Filtering;
+    post_entries[2].texture.sampleType = WGPUTextureSampleType_Float;
+    post_entries[2].texture.viewDimension = WGPUTextureViewDimension_2D;
+
+    gpu.layouts[0] = new_layout(&frame_entry, 1);
+    gpu.layouts[1] = new_layout(shadow_entries, 2);
+    gpu.layouts[2] = new_layout(post_entries, 3);
+    WGPUBindGroupLayoutEntry image_entries[3] = {0};
+    for (int i = 0; i < 3; i++) {
+        image_entries[i].binding = (uint32_t)i;
+        image_entries[i].visibility = WGPUShaderStage_Fragment;
+    }
+    image_entries[0].texture.sampleType = WGPUTextureSampleType_Float;
+    image_entries[0].texture.viewDimension = WGPUTextureViewDimension_2D;
+    image_entries[1].sampler.type = WGPUSamplerBindingType_Filtering;
+    image_entries[2].sampler.type = WGPUSamplerBindingType_Filtering;
+    gpu.layouts[3] = new_layout(image_entries, 3);
+
+    gpu.frame_only = new_pipeline_layout(gpu.layouts[0], NULL, NULL);
+    gpu.casting = new_pipeline_layout(gpu.layouts[0], gpu.layouts[3], NULL);
+    gpu.lit = new_pipeline_layout(gpu.layouts[0], gpu.layouts[3], gpu.layouts[1]);
+    gpu.textured = new_pipeline_layout(gpu.layouts[0], gpu.layouts[2], NULL);
+
+    Recipe mesh = {"vs_main", "fs_main", gpu.lit, SCENE_FORMAT, SAMPLES, VERTEX_FLOATS * 4, 3, 1,
+                   {WGPUVertexFormat_Float32x3, WGPUVertexFormat_Float32x3, WGPUVertexFormat_Float32x2},
+                   WGPUCullMode_Back, 1, 1, 0, 0};
+    gpu.solid = new_pipeline(mesh);
+    Recipe caster = mesh;
+    caster.vertex = "vs_shadow";
+    caster.fragment = "fs_shadow";
+    caster.layout = gpu.casting;
+    caster.format = WGPUTextureFormat_Undefined;
+    caster.samples = 1;
+    caster.cull = WGPUCullMode_None;
+    caster.slope_bias = 2.0f;
+    gpu.shadow = new_pipeline(caster);
+    Recipe sky = {"vs_full", "fs_sky", gpu.frame_only, SCENE_FORMAT, SAMPLES, 0, 0, 0, {0},
+                  WGPUCullMode_Back, 1, 0, 0, 0};
+    gpu.sky = new_pipeline(sky);
+    Recipe post = {"vs_full", "fs_bright", gpu.textured, SCENE_FORMAT, 1, 0, 0, 0, {0}, WGPUCullMode_None, 0, 0, 0, 0};
+    gpu.bright = new_pipeline(post);
+    post.fragment = "fs_down";
+    gpu.down = new_pipeline(post);
+    post.fragment = "fs_up";
+    post.blend = 2;
+    gpu.up = new_pipeline(post);
+
+    gpu.uniforms = gpu_new_buffer(UNIFORM_FLOATS * sizeof(float), WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst);
+    if (!gpu_new_target(&gpu.shadow_map, SHADOW_SIZE, SHADOW_SIZE, WGPUTextureFormat_Depth32Float, 1,
+                    WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding)) return 0;
+
+    WGPUSamplerDescriptor sampler_descriptor = {0};
+    sampler_descriptor.addressModeU = WGPUAddressMode_ClampToEdge;
+    sampler_descriptor.addressModeV = WGPUAddressMode_ClampToEdge;
+    sampler_descriptor.addressModeW = WGPUAddressMode_ClampToEdge;
+    sampler_descriptor.magFilter = WGPUFilterMode_Linear;
+    sampler_descriptor.minFilter = WGPUFilterMode_Linear;
+    sampler_descriptor.mipmapFilter = WGPUMipmapFilterMode_Nearest;
+    sampler_descriptor.lodMaxClamp = 32.0f;
+    sampler_descriptor.compare = WGPUCompareFunction_LessEqual;
+    sampler_descriptor.maxAnisotropy = 1;
+    WGPUSampler sampler = wgpuDeviceCreateSampler(gpu.device, &sampler_descriptor);
+    WGPUSamplerDescriptor smooth = sampler_descriptor;
+    smooth.compare = WGPUCompareFunction_Undefined;
+    gpu.smooth_sampler = wgpuDeviceCreateSampler(gpu.device, &smooth);
+    WGPUSamplerDescriptor wrap = smooth;
+    wrap.addressModeU = wrap.addressModeV = WGPUAddressMode_Repeat;
+    wrap.mipmapFilter = WGPUMipmapFilterMode_Linear;
+    wrap.maxAnisotropy = 8;
+    gpu.wrap_sampler = wgpuDeviceCreateSampler(gpu.device, &wrap);
+    WGPUSamplerDescriptor block = wrap;
+    block.magFilter = block.minFilter = WGPUFilterMode_Nearest;
+    block.mipmapFilter = WGPUMipmapFilterMode_Nearest;
+    block.maxAnisotropy = 1;
+    gpu.block_sampler = wgpuDeviceCreateSampler(gpu.device, &block);
+    const uint8_t white[4] = {255, 255, 255, 255};
+    if (!gpu_store_image(0, 1, 1, white)) return 0;
+
+    WGPUBindGroupEntry uniform_entry = {0};
+    uniform_entry.buffer = gpu.uniforms;
+    uniform_entry.size = UNIFORM_FLOATS * sizeof(float);
+    gpu.frame_group = gpu_new_group(gpu.layouts[0], &uniform_entry, 1);
+
+    WGPUBindGroupEntry shadow_bindings[2] = {0};
+    shadow_bindings[0].textureView = gpu.shadow_map.view;
+    shadow_bindings[1].binding = 1;
+    shadow_bindings[1].sampler = sampler;
+    gpu.shadow_group = gpu_new_group(gpu.layouts[1], shadow_bindings, 2);
+    wgpuSamplerRelease(sampler);
+
+    return gpu.solid && gpu.shadow && gpu.sky && gpu.bright && gpu.down && gpu.up && gpu.frame_group && gpu.shadow_group && !gpu.failed;
+}
+
+Output *gpu_output_for(WGPUTextureFormat format) {
+    for (int i = 0; i < 2; i++) {
+        Output *out = &gpu.outputs[i];
+        if (out->present && out->format == format) return out;
+        if (out->present) continue;
+        Recipe present = {"vs_full", "fs_present", gpu.textured, format, 1, 0, 0, 0, {0}, WGPUCullMode_None, 0, 0, 0, 0};
+        Recipe overlay = {"vs_overlay", "fs_overlay", gpu.frame_only, format, 1, OVERLAY_FLOATS * 4, 2, 0,
+                          {WGPUVertexFormat_Float32x2, WGPUVertexFormat_Float32x4},
+                          WGPUCullMode_None, 0, 0, 1, 0};
+        out->format = format;
+        out->present = new_pipeline(present);
+        out->overlay = new_pipeline(overlay);
+        return out->present && out->overlay ? out : NULL;
+    }
+    return NULL;
+}
+
+static WGPUBindGroup post_group(WGPUTextureView first, WGPUTextureView second) {
+    WGPUBindGroupEntry entries[3] = {0};
+    entries[0].textureView = first;
+    entries[1].binding = 1;
+    entries[1].sampler = gpu.smooth_sampler;
+    entries[2].binding = 2;
+    entries[2].textureView = second;
+    return gpu_new_group(gpu.layouts[2], entries, 3);
+}
+
+int gpu_resize(uint32_t w, uint32_t h) {
+    if (gpu.width == w && gpu.height == h) return 1;
+    gpu_drop_target(&gpu.color);
+    gpu_drop_target(&gpu.depth);
+    gpu_drop_target(&gpu.resolved);
+    gpu_drop_target(&gpu.picture);
+    RELEASE(BindGroup, gpu.present_group);
+    for (int i = 0; i < BLOOM_LEVELS; i++) {
+        gpu_drop_target(&gpu.bloom[i]);
+        RELEASE(BindGroup, gpu.down_groups[i]);
+        RELEASE(BindGroup, gpu.up_groups[i]);
+    }
+    RELEASE(Buffer, gpu.readback);
+    gpu.width = gpu.height = 0;
+
+    WGPUTextureUsage sampled = WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding;
+    if (!gpu_new_target(&gpu.color, w, h, SCENE_FORMAT, SAMPLES, WGPUTextureUsage_RenderAttachment)) return 0;
+    if (!gpu_new_target(&gpu.depth, w, h, WGPUTextureFormat_Depth32Float, SAMPLES,
+                    WGPUTextureUsage_RenderAttachment)) return 0;
+    if (!gpu_new_target(&gpu.resolved, w, h, SCENE_FORMAT, 1, sampled)) return 0;
+    for (int i = 0; i < BLOOM_LEVELS; i++) {
+        uint32_t bw = w >> (i + 1), bh = h >> (i + 1);
+        if (!gpu_new_target(&gpu.bloom[i], bw ? bw : 1, bh ? bh : 1, SCENE_FORMAT, 1, sampled)) return 0;
+    }
+    /* A pass may not read the texture it writes, so the unused second slot takes the scene. */
+    for (int i = 0; i < BLOOM_LEVELS; i++) {
+        gpu.down_groups[i] = post_group(i ? gpu.bloom[i - 1].view : gpu.resolved.view, gpu.resolved.view);
+        if (i + 1 < BLOOM_LEVELS) gpu.up_groups[i] = post_group(gpu.bloom[i + 1].view, gpu.resolved.view);
+    }
+    gpu.present_group = post_group(gpu.resolved.view, gpu.bloom[0].view);
+    if (!gpu.present_group || gpu.failed) return 0;
+    gpu.width = w;
+    gpu.height = h;
+    return 1;
+}

@@ -1,0 +1,37 @@
+# Working on Skull
+
+For people and coding agents who change this repository.
+
+## Find your way
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) lists every package with its folder and job. Start there and open only the packages your change touches.
+- `blood map engine/physics --sig` prints every signature in a package, so you need not read its files to use it.
+- `blood show skull.physics.Game.step --callers` prints one symbol and who calls it.
+- `*_tests.blood` next to the code shows how each package is used.
+
+## Check your work
+
+| Command | When |
+|---|---|
+| `blood check` | after every edit, it takes a fraction of a second |
+| `blood test` and `blood lint` | before a commit |
+| `skull shot <map> out.png` | for anything visible, then look at the picture |
+| `skull sim <map> "right 1, right+jump 0.5"` | for anything that moves or collides |
+
+Build with `blood build skull.app.main --opt 2 -o skull.exe` from PowerShell or cmd. `blood guide` explains the language.
+
+## Where a change goes
+
+| Change | Places |
+|---|---|
+| a new key in maps | `skull.scene` (the data), `skull.map` (reading it), `skull.world` `load.blood` (turning it into components), the table in the README |
+| a new kind of component | a `Pool` in the package that owns the behaviour |
+| another renderer or window | a new package under `backends/`, one line in `app/main.blood` |
+| a new subsystem | a new package under `engine/`, a row in the architecture document |
+
+## Rules
+
+- Dependencies only point down. Engine packages never depend on a backend.
+- C is there to talk to libraries. Math and decisions stay in Blood.
+- Comments are rare, in English, and say why rather than what.
+- A source file has at most 500 lines. A test checks this and that every package is listed in the architecture document.

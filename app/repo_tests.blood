@@ -1,0 +1,50 @@
+namespace skull.app
+
+// Keeps the project easy to find one's way around in, however large it gets.
+
+const LONGEST_FILE: u64 = 500
+
+fn names(folder: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out: Vec<str> = []
+    let entries = std.sys.Fs.list(folder)?
+    for i in 0..entries.len() { out.push(entries[i].name.clone()) }
+    out
+}
+
+// Each test compares the list of offenders with nothing, so a failure prints their names.
+
+test "the architecture document names every package" {
+    provide { std.sys.Host } {
+        let document = std.sys.Fs.read_text("docs/ARCHITECTURE.md")?
+        let missing = ""
+        for layer in ["engine", "backends"] {
+            let packages = names(layer)?
+            for i in 0..packages.len() {
+                let folder = "`$layer/${packages[i]}`"
+                if !document.contains(folder) { missing = "$missing $folder" }
+            }
+        }
+        assert missing == ""
+    }
+}
+
+test "source files stay short enough to read in one go" {
+    provide { std.sys.Host } {
+        let folders: Vec<str> = ["app", "backends/wgpu/native", "backends/win32/native"]
+        for layer in ["engine", "backends"] {
+            let packages = names(layer)?
+            for i in 0..packages.len() { folders.push("$layer/${packages[i]}") }
+        }
+        let too_long = ""
+        for f in 0..folders.len() {
+            let files = names(folders[f])?
+            for i in 0..files.len() {
+                if !(files[i].ends_with(".blood") || files[i].ends_with(".c") || files[i].ends_with(".h")) { continue }
+                let path = "${folders[f]}/${files[i]}"
+                let lines = std.sys.Fs.read_text(path)?.split("\n").len()
+                if lines > LONGEST_FILE { too_long = "$too_long $path has $lines lines;" }
+            }
+        }
+        assert too_long == ""
+    }
+}

@@ -136,7 +136,7 @@ Unknown keys are errors, so a typo never fails silently.
 
 ## Code
 
-The engine is split into packages, and the renderer and window can be replaced without touching the rest. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The engine is split into packages, and the renderer and window can be replaced without touching the rest. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [AGENTS.md](AGENTS.md) before changing something.
 
 ## Tests
 

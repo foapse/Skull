@@ -1,0 +1,325 @@
+#include "gpu.h"
+
+static int upload(Stream *stream, const float *data, size_t floats) {
+    uint64_t bytes = (uint64_t)floats * sizeof(float);
+    if (!bytes) return 1;
+    if (bytes > stream->capacity) {
+        RELEASE(Buffer, stream->buffer);
+        stream->capacity = (bytes + bytes / 2 + 3) & ~(uint64_t)3;
+        stream->buffer = gpu_new_buffer(stream->capacity, WGPUBufferUsage_Vertex | WGPUBufferUsage_CopyDst);
+        if (!stream->buffer || gpu.failed) { stream->capacity = 0; return 0; }
+    }
+    wgpuQueueWriteBuffer(gpu.queue, stream->buffer, 0, data, bytes);
+    return 1;
+}
+
+static WGPURenderPassDepthStencilAttachment depth_attachment(WGPUTextureView view) {
+    WGPURenderPassDepthStencilAttachment depth = {0};
+    depth.view = view;
+    depth.depthLoadOp = WGPULoadOp_Clear;
+    depth.depthStoreOp = WGPUStoreOp_Store;
+    depth.depthClearValue = 1.0f;
+    return depth;
+}
+
+static WGPURenderPassColorAttachment color_attachment(WGPUTextureView view) {
+    WGPURenderPassColorAttachment color = {0};
+    color.view = view;
+    color.depthSlice = WGPU_DEPTH_SLICE_UNDEFINED;
+    color.loadOp = WGPULoadOp_Clear;
+    color.storeOp = WGPUStoreOp_Store;
+    color.clearValue.a = 1.0;
+    return color;
+}
+
+static void finish_pass(WGPURenderPassEncoder pass) {
+    wgpuRenderPassEncoderEnd(pass);
+    wgpuRenderPassEncoderRelease(pass);
+}
+
+static void draw_batches(WGPURenderPassEncoder pass, const Job *job) {
+    wgpuRenderPassEncoderSetVertexBuffer(pass, 1, gpu.instances.buffer, 0, WGPU_WHOLE_SIZE);
+    for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS) {
+        const Mesh *mesh = &gpu.meshes[job->batches[i]];
+        uint32_t id = job->batches[i + 1];
+        WGPUBindGroup image = id < MAX_TEXTURES && gpu.images[id].group ? gpu.images[id].group : gpu.images[0].group;
+        wgpuRenderPassEncoderSetBindGroup(pass, 1, image, 0, NULL);
+        wgpuRenderPassEncoderSetVertexBuffer(pass, 0, mesh->buffer, 0, WGPU_WHOLE_SIZE);
+        wgpuRenderPassEncoderDraw(pass, mesh->count, job->batches[i + 3], 0, job->batches[i + 2]);
+    }
+}
+
+static void encode_scene(WGPUCommandEncoder encoder, const Job *job) {
+    const float *u = job->uniforms;
+    int space = u[44] > 0.5f;
+
+    WGPURenderPassDepthStencilAttachment depth = depth_attachment(gpu.shadow_map.view);
+    WGPURenderPassDescriptor shadow_pass = {0};
+    shadow_pass.depthStencilAttachment = &depth;
+    WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &shadow_pass);
+    if (space && job->batch_words) {
+        wgpuRenderPassEncoderSetPipeline(pass, gpu.shadow);
+        wgpuRenderPassEncoderSetBindGroup(pass, 0, gpu.frame_group, 0, NULL);
+        draw_batches(pass, job);
+    }
+    finish_pass(pass);
+
+    WGPURenderPassColorAttachment color = color_attachment(gpu.color.view);
+    color.resolveTarget = gpu.resolved.view;
+    color.storeOp = WGPUStoreOp_Discard;
+    color.clearValue.r = u[40];
+    color.clearValue.g = u[41];
+    color.clearValue.b = u[42];
+    depth = depth_attachment(gpu.depth.view);
+    WGPURenderPassDescriptor main_pass = {0};
+    main_pass.colorAttachmentCount = 1;
+    main_pass.colorAttachments = &color;
+    main_pass.depthStencilAttachment = &depth;
+    pass = wgpuCommandEncoderBeginRenderPass(encoder, &main_pass);
+    wgpuRenderPassEncoderSetBindGroup(pass, 0, gpu.frame_group, 0, NULL);
+    if (space) {
+        wgpuRenderPassEncoderSetPipeline(pass, gpu.sky);
+        wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
+    }
+    if (job->batch_words) {
+        wgpuRenderPassEncoderSetPipeline(pass, gpu.solid);
+        wgpuRenderPassEncoderSetBindGroup(pass, 2, gpu.shadow_group, 0, NULL);
+        draw_batches(pass, job);
+    }
+    finish_pass(pass);
+}
+
+static void post_pass(WGPUCommandEncoder encoder, WGPURenderPipeline pipeline, WGPUBindGroup group,
+                      WGPUTextureView target, WGPULoadOp load) {
+    WGPURenderPassColorAttachment color = color_attachment(target);
+    color.loadOp = load;
+    WGPURenderPassDescriptor descriptor = {0};
+    descriptor.colorAttachmentCount = 1;
+    descriptor.colorAttachments = &color;
+    WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &descriptor);
+    wgpuRenderPassEncoderSetPipeline(pass, pipeline);
+    wgpuRenderPassEncoderSetBindGroup(pass, 0, gpu.frame_group, 0, NULL);
+    wgpuRenderPassEncoderSetBindGroup(pass, 1, group, 0, NULL);
+    wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
+    finish_pass(pass);
+}
+
+/* Shrinks the bright parts level by level, then adds them back up into the largest one. */
+static void encode_bloom(WGPUCommandEncoder encoder, const Job *job) {
+    if (job->uniforms[44] <= 0.5f) return;
+    for (int i = 0; i < BLOOM_LEVELS; i++)
+        post_pass(encoder, i ? gpu.down : gpu.bright, gpu.down_groups[i], gpu.bloom[i].view, WGPULoadOp_Clear);
+    for (int i = BLOOM_LEVELS - 2; i >= 0; i--)
+        post_pass(encoder, gpu.up, gpu.up_groups[i], gpu.bloom[i].view, WGPULoadOp_Load);
+}
+
+static void encode_output(WGPUCommandEncoder encoder, const Job *job, const Output *out, WGPUTextureView view) {
+    WGPURenderPassColorAttachment color = color_attachment(view);
+    WGPURenderPassDescriptor descriptor = {0};
+    descriptor.colorAttachmentCount = 1;
+    descriptor.colorAttachments = &color;
+    WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &descriptor);
+    wgpuRenderPassEncoderSetBindGroup(pass, 0, gpu.frame_group, 0, NULL);
+    wgpuRenderPassEncoderSetPipeline(pass, out->present);
+    wgpuRenderPassEncoderSetBindGroup(pass, 1, gpu.present_group, 0, NULL);
+    wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
+    uint32_t count = (uint32_t)(job->overlay_floats / OVERLAY_FLOATS);
+    if (count) {
+        wgpuRenderPassEncoderSetPipeline(pass, out->overlay);
+        wgpuRenderPassEncoderSetVertexBuffer(pass, 0, gpu.overlay.buffer, 0, WGPU_WHOLE_SIZE);
+        wgpuRenderPassEncoderDraw(pass, count, 1, 0, 0);
+    }
+    finish_pass(pass);
+}
+
+static int ensure_ready(const uint8_t *shader, size_t shader_len) {
+    if (gpu.ready) return 0;
+    if (!gpu.device && !gpu_request_device()) return 2;
+    if (!gpu_setup(shader, shader_len)) return 3;
+    gpu.ready = 1;
+    return 0;
+}
+
+static int prepare(const Job *job) {
+    if (job->uniform_len != UNIFORM_FLOATS || !job->width || !job->height ||
+        job->width > 8192 || job->height > 8192) return 1;
+    int code = ensure_ready(job->shader, job->shader_len);
+    if (code) return code;
+    size_t count = job->instance_floats / INSTANCE_FLOATS;
+    for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS) {
+        if (job->batches[i] >= MAX_MESHES || !gpu.meshes[job->batches[i]].buffer) return 9;
+        if ((uint64_t)job->batches[i + 2] + job->batches[i + 3] > count) return 1;
+    }
+    gpu.failed = 0;
+    if (!gpu_resize(job->width, job->height)) return 4;
+    if (!upload(&gpu.instances, job->instances, job->instance_floats)) return 5;
+    if (!upload(&gpu.overlay, job->overlay, job->overlay_floats)) return 5;
+    wgpuQueueWriteBuffer(gpu.queue, gpu.uniforms, 0, job->uniforms, UNIFORM_FLOATS * sizeof(float));
+    return 0;
+}
+
+int32_t skull_wgpu_mesh(const uint8_t *shader, size_t shader_len, uint32_t id, const float *verts, size_t floats) {
+    if (id >= MAX_MESHES || !floats || floats % VERTEX_FLOATS) return 1;
+    int code = ensure_ready(shader, shader_len);
+    if (code) return code;
+    Mesh *mesh = &gpu.meshes[id];
+    RELEASE(Buffer, mesh->buffer);
+    mesh->buffer = gpu_new_buffer((uint64_t)floats * sizeof(float), WGPUBufferUsage_Vertex | WGPUBufferUsage_CopyDst);
+    if (!mesh->buffer) return 5;
+    wgpuQueueWriteBuffer(gpu.queue, mesh->buffer, 0, verts, floats * sizeof(float));
+    mesh->count = (uint32_t)(floats / VERTEX_FLOATS);
+    return 0;
+}
+
+int32_t skull_wgpu_texture(const uint8_t *shader, size_t shader_len, uint32_t id, uint32_t w, uint32_t h,
+                           const uint8_t *pixels, size_t pixels_len) {
+    if (!id || id >= MAX_TEXTURES || !w || !h || w > 8192 || h > 8192 || pixels_len < (size_t)w * h * 4)
+        return 1;
+    int code = ensure_ready(shader, shader_len);
+    if (code) return code;
+    gpu.failed = 0;
+    if (!gpu_store_image(id, w, h, pixels)) return 5;
+    return gpu.failed ? 7 : 0;
+}
+
+static void submit(WGPUCommandEncoder encoder) {
+    WGPUCommandBuffer commands = wgpuCommandEncoderFinish(encoder, NULL);
+    wgpuQueueSubmit(gpu.queue, 1, &commands);
+    wgpuCommandBufferRelease(commands);
+    wgpuCommandEncoderRelease(encoder);
+}
+
+static int read_back(uint8_t *out) {
+    int state = 0;
+    size_t bytes = (size_t)gpu.row_bytes * gpu.height;
+    WGPUBufferMapCallbackInfo info = {0};
+    info.mode = WGPUCallbackMode_AllowProcessEvents;
+    info.callback = gpu_on_map;
+    info.userdata1 = &state;
+    wgpuBufferMapAsync(gpu.readback, WGPUMapMode_Read, 0, bytes, info);
+    wgpuDevicePoll(gpu.device, 1, NULL);
+    wgpuInstanceProcessEvents(gpu.instance);
+    if (state != 1) return 0;
+    const uint8_t *data = wgpuBufferGetConstMappedRange(gpu.readback, 0, bytes);
+    if (!data) return 0;
+    size_t row = (size_t)gpu.width * 4;
+    for (uint32_t y = 0; y < gpu.height; y++)
+        memcpy(out + y * row, data + (size_t)y * gpu.row_bytes, row);
+    wgpuBufferUnmap(gpu.readback);
+    return 1;
+}
+
+int32_t skull_wgpu_draw(const uint8_t *shader, size_t shader_len, const float *instances, size_t instance_floats,
+                        const uint32_t *batches, size_t batch_words, const float *uniforms, size_t uniform_len,
+                        const float *overlay, size_t overlay_floats, uint32_t w, uint32_t h,
+                        uint8_t *pixels, size_t pixels_len) {
+    Job job = {shader, shader_len, instances, instance_floats, batches, batch_words,
+               uniforms, uniform_len, overlay, overlay_floats, w, h};
+    if (pixels_len < (size_t)w * h * 4) return 1;
+    int code = prepare(&job);
+    if (code) return code;
+    Output *out = gpu_output_for(PICTURE_FORMAT);
+    if (!out) return 3;
+    if (!gpu.picture.view) {
+        if (!gpu_new_target(&gpu.picture, w, h, PICTURE_FORMAT, 1,
+                        WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_CopySrc)) return 4;
+        gpu.row_bytes = (w * 4 + 255) & ~255u;
+        gpu.readback = gpu_new_buffer((uint64_t)gpu.row_bytes * h, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
+        if (!gpu.readback) return 4;
+    }
+
+    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(gpu.device, NULL);
+    encode_scene(encoder, &job);
+    encode_bloom(encoder, &job);
+    encode_output(encoder, &job, out, gpu.picture.view);
+    WGPUTexelCopyTextureInfo from = {0};
+    from.texture = gpu.picture.texture;
+    from.aspect = WGPUTextureAspect_All;
+    WGPUTexelCopyBufferInfo to = {0};
+    to.buffer = gpu.readback;
+    to.layout.bytesPerRow = gpu.row_bytes;
+    to.layout.rowsPerImage = h;
+    WGPUExtent3D size = {w, h, 1};
+    wgpuCommandEncoderCopyTextureToBuffer(encoder, &from, &to, &size);
+    submit(encoder);
+
+    if (!read_back(pixels)) return 6;
+    return gpu.failed ? 7 : 0;
+}
+
+static int attach_window(uint64_t window) {
+    if (gpu.surface && gpu.window == window) return 1;
+    RELEASE(Surface, gpu.surface);
+    WGPUSurfaceSourceWindowsHWND source = {0};
+    source.chain.sType = WGPUSType_SurfaceSourceWindowsHWND;
+    source.hinstance = GetModuleHandleW(NULL);
+    source.hwnd = (void *)(uintptr_t)window;
+    WGPUSurfaceDescriptor descriptor = {0};
+    descriptor.nextInChain = &source.chain;
+    gpu.surface = wgpuInstanceCreateSurface(gpu.instance, &descriptor);
+    if (!gpu.surface) return 0;
+    gpu.window = window;
+    gpu.surface_width = gpu.surface_height = 0;
+
+    WGPUSurfaceCapabilities can = {0};
+    if (wgpuSurfaceGetCapabilities(gpu.surface, gpu.adapter, &can) != WGPUStatus_Success || !can.formatCount)
+        return 0;
+    /* The shaders already write display values, so an sRGB surface would brighten them twice. */
+    gpu.surface_format = can.formats[0];
+    for (size_t i = 0; i < can.formatCount; i++) {
+        if (can.formats[i] == WGPUTextureFormat_BGRA8Unorm || can.formats[i] == WGPUTextureFormat_RGBA8Unorm) {
+            gpu.surface_format = can.formats[i];
+            break;
+        }
+    }
+    wgpuSurfaceCapabilitiesFreeMembers(can);
+    return 1;
+}
+
+static void configure(uint32_t w, uint32_t h) {
+    WGPUSurfaceConfiguration config = {0};
+    config.device = gpu.device;
+    config.format = gpu.surface_format;
+    config.usage = WGPUTextureUsage_RenderAttachment;
+    config.width = w;
+    config.height = h;
+    config.alphaMode = WGPUCompositeAlphaMode_Auto;
+    config.presentMode = WGPUPresentMode_Fifo;
+    wgpuSurfaceConfigure(gpu.surface, &config);
+    gpu.surface_width = w;
+    gpu.surface_height = h;
+}
+
+int32_t skull_wgpu_present(uint64_t window, const uint8_t *shader, size_t shader_len, const float *instances,
+                           size_t instance_floats, const uint32_t *batches, size_t batch_words,
+                           const float *uniforms, size_t uniform_len, const float *overlay,
+                           size_t overlay_floats, uint32_t w, uint32_t h) {
+    Job job = {shader, shader_len, instances, instance_floats, batches, batch_words,
+               uniforms, uniform_len, overlay, overlay_floats, w, h};
+    int code = prepare(&job);
+    if (code) return code;
+    if (!attach_window(window)) return 8;
+    Output *out = gpu_output_for(gpu.surface_format);
+    if (!out) return 3;
+    if (gpu.surface_width != w || gpu.surface_height != h) configure(w, h);
+
+    WGPUSurfaceTexture next = {0};
+    wgpuSurfaceGetCurrentTexture(gpu.surface, &next);
+    if (next.status != WGPUSurfaceGetCurrentTextureStatus_SuccessOptimal &&
+        next.status != WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal) {
+        /* Resizing or minimizing can invalidate the surface for a frame. */
+        if (next.texture) wgpuTextureRelease(next.texture);
+        configure(w, h);
+        return 0;
+    }
+    WGPUTextureView view = wgpuTextureCreateView(next.texture, NULL);
+    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(gpu.device, NULL);
+    encode_scene(encoder, &job);
+    encode_bloom(encoder, &job);
+    encode_output(encoder, &job, out, view);
+    submit(encoder);
+    wgpuSurfacePresent(gpu.surface);
+    wgpuTextureViewRelease(view);
+    wgpuTextureRelease(next.texture);
+    return gpu.failed ? 7 : 0;
+}

@@ -1,0 +1,109 @@
+#ifndef SKULL_GPU_H
+#define SKULL_GPU_H
+
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <webgpu/webgpu.h>
+#include <webgpu/wgpu.h>
+
+#define SHADOW_SIZE 2048
+#define VERTEX_FLOATS 8
+#define INSTANCE_FLOATS 24
+#define MAX_MESHES 4096
+#define MAX_TEXTURES 4096
+#define BATCH_WORDS 4
+#define OVERLAY_FLOATS 6
+#define UNIFORM_FLOATS 572
+#define SAMPLES 4
+#define SCENE_FORMAT WGPUTextureFormat_RGBA16Float
+#define PICTURE_FORMAT WGPUTextureFormat_RGBA8Unorm
+#define BLOOM_LEVELS 5
+#define RELEASE(kind, x) do { if (x) { wgpu##kind##Release(x); (x) = NULL; } } while (0)
+
+typedef struct {
+    WGPUTexture texture;
+    WGPUTextureView view;
+} Target;
+
+typedef struct {
+    WGPUBuffer buffer;
+    uint64_t capacity;
+} Stream;
+
+typedef struct {
+    WGPUBuffer buffer;
+    uint32_t count;
+} Mesh;
+
+typedef struct {
+    Target target;
+    WGPUBindGroup group;
+} Image;
+
+/* The last pass writes to a window or to a readback texture, which may differ in format. */
+typedef struct {
+    WGPUTextureFormat format;
+    WGPURenderPipeline present, overlay;
+} Output;
+
+typedef struct {
+    WGPUInstance instance;
+    WGPUAdapter adapter;
+    WGPUDevice device;
+    WGPUQueue queue;
+    WGPUShaderModule module;
+    WGPUBindGroupLayout layouts[4];
+    WGPUPipelineLayout frame_only, casting, lit, textured;
+    WGPURenderPipeline solid, shadow, sky, bright, down, up;
+    WGPUSampler smooth_sampler, wrap_sampler, block_sampler;
+    Image images[MAX_TEXTURES];
+    Output outputs[2];
+    WGPUBuffer uniforms;
+    Mesh meshes[MAX_MESHES];
+    Stream instances, overlay;
+    WGPUBindGroup frame_group, shadow_group, present_group, down_groups[BLOOM_LEVELS], up_groups[BLOOM_LEVELS];
+    Target shadow_map, color, depth, resolved, picture, bloom[BLOOM_LEVELS];
+    WGPUBuffer readback;
+    uint32_t width, height, row_bytes;
+    WGPUSurface surface;
+    uint64_t window;
+    WGPUTextureFormat surface_format;
+    uint32_t surface_width, surface_height;
+    int ready, failed;
+} Gpu;
+
+extern Gpu gpu;
+
+typedef struct {
+    const uint8_t *shader;
+    size_t shader_len;
+    const float *instances;
+    size_t instance_floats;
+    const uint32_t *batches;
+    size_t batch_words;
+    const float *uniforms;
+    size_t uniform_len;
+    const float *overlay;
+    size_t overlay_floats;
+    uint32_t width, height;
+} Job;
+
+WGPUStringView gpu_text(const char *s);
+void gpu_on_map(WGPUMapAsyncStatus status, WGPUStringView message, void *userdata1, void *userdata2);
+int gpu_request_device(void);
+WGPUBuffer gpu_new_buffer(uint64_t size, WGPUBufferUsage usage);
+int gpu_new_target(Target *target, uint32_t w, uint32_t h, WGPUTextureFormat format,
+                      uint32_t samples, WGPUTextureUsage usage);
+void gpu_drop_target(Target *target);
+WGPUBindGroup gpu_new_group(WGPUBindGroupLayout layout, const WGPUBindGroupEntry *entries, size_t count);
+int gpu_setup(const uint8_t *shader, size_t shader_len);
+Output *gpu_output_for(WGPUTextureFormat format);
+int gpu_resize(uint32_t w, uint32_t h);
+int gpu_store_image(uint32_t id, uint32_t w, uint32_t h, const uint8_t *pixels);
+
+#endif
