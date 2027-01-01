@@ -166,6 +166,19 @@ Give one object `player = true` and the level can be played: WASD or the arrows 
 
 `skull sim` walks along the world's axes, whatever the view. It takes commands separated by commas: `left`, `right`, `forward`, `back`, `jump`, `fire`, `use` and `wait`, joined with `+`, each followed by seconds. A third argument saves a picture of where it ended up.
 
+## Together
+
+Up to eight can play a level over the network. One hosts, the others join; each needs the same map files.
+
+```
+skull host maps/valley.toml --players 3
+skull join maps/valley.toml 192.168.0.4
+```
+
+The host listens on port 27315 (`--port` changes it); over the internet that port has to be forwarded. Everyone gets their own color and health, and whoever loses starts again without setting the others back. Nothing in a map has to be written for it.
+
+Only key presses travel: each machine computes the whole game. With `--script "right 1, jump 0.2"` both commands run without a window and print where everyone ended up, which is how to test it. Saving, restarting and reloading a changed map are off while playing together.
+
 ## Views
 
 By default a map is seen by its own camera, which can be dragged around and with `follow = true` keeps the player in view. `view = "third"` under `[camera]` looks over the player's shoulder and `view = "first"` through their eyes. In both the mouse turns the view, walking goes where you look, and Esc gives the mouse back. `position` and `target` set the first direction, and in third person the distance, where the camera comes closer rather than going through walls. `maps/village.toml` and `maps/halls.toml` show them.

@@ -21,11 +21,18 @@ fn shove(world: skull.world.World, crate: skull.world.Entity, moved: skull.physi
     .Some(into)
 }
 
-fn Game.shove_crates(mut g: Game, mut world: skull.world.World, moved: skull.physics.Moved, walk: math.Vec3) {
+fn Game.shove_crates(mut g: Game, mut world: skull.world.World, turns: [Turn]) {
     for i in 0..g.crates.len() {
         let e = g.crates[i].entity
         if !world.alive(e) || world.absent(e) { continue }
-        let way = shove(world, e, moved, walk) ?? math.Vec3 {}
+        let way = math.Vec3 {}
+        for k in 0..turns.len() {
+            if !turns[k].there { continue }
+            if shove(world, e, turns[k].moved, turns[k].walk) is .Some(into) {
+                way = into
+                break
+            }
+        }
         let walker = g.crates[i].walker
         if walker.walk(mut world, g.space, e, skull.physics.Controls { walk: way, sliding: true }) is .Some(now) {
             g.crates[i].walker = walker

@@ -14,6 +14,9 @@ pub struct Session {
     included: Vec<str> = []
     dirty: bool = true
     pub game: Option<skull.rules.Game> = .None
+    /// How many share the level, and which of them is played here.
+    pub players: u64 = 1
+    pub local: u64 = 0
     controls: skull.physics.Controls = skull.physics.Controls {}
     focus: math.Vec3 = math.Vec3 {}
     // The right stick, which turns the view while time passes.
@@ -75,7 +78,7 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock, std.s
     for i in 0..scripts.len() { s.included.push(scripts[i].clone()) }
     s.seen = skull.map.stamp_all(s.path, s.included.view_of())
     try {
-        let next = skull.map.load(s.path)?
+        let next = skull.map.load_for(s.path, s.players)?
         let objects = next.items.len()
         let built = skull.world.build(next)
         // Keep the clock, so that saving a map does not restart every movement.
@@ -96,7 +99,8 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock, std.s
             }
             s.pending = ""
         }
-        if s.game is .None || restart { s.focus = game.spawn }
+        game.play_as(s.local)
+        if s.game is .None || restart { s.focus = game.position(built) ?? game.spawn }
         let camera = next.camera
         if s.editing {
             camera.follow = false
@@ -134,7 +138,8 @@ pub fn control(mut s: Session, input: skull.input.Input) {
         s.controls = skull.physics.Controls { jump_held: true }
         return
     }
-    if input.pressed(skull.input.KEY_R) {
+    // Starting over alone would leave the others behind.
+    if input.pressed(skull.input.KEY_R) && s.players == 1 {
         s.rig = skull.render.Rig {}
         s.restart = true
         s.dirty = true
@@ -281,38 +286,62 @@ pub fn take_dirty(mut s: Session) -> bool {
 /// Runs as many fixed steps as the elapsed time asks for.
 pub fn advance(mut s: Session, seconds: f64) needs { skull.script.Library } {
     if s.screen == skull.scene.Screen.Pause || s.editing { return }
-    let playing_now = s.screen == skull.scene.Screen.Play
-    if playing_now && (s.stick.x != 0.0 || s.stick.y != 0.0) {
+    for _ in 0..due(mut s, seconds) {
+        let all: Vec<skull.physics.Controls> = [intent(mut s)]
+        simulate(mut s, all.view_of())
+    }
+    settle(mut s, seconds)
+}
+
+/// How many steps the elapsed time asks for.
+pub fn due(mut s: Session, seconds: f64) -> u32 { s.ticker.advance(seconds) }
+
+/// What is pressed for the next step. A press of a key counts for one step only.
+pub fn intent(mut s: Session) -> skull.physics.Controls {
+    if s.screen != skull.scene.Screen.Play { return skull.physics.Controls {} }
+    let controls = s.controls
+    s.controls.jump = false
+    s.controls.act = false
+    s.controls.fire = false
+    controls
+}
+
+/// One step with what each player does.
+pub fn simulate(mut s: Session, controls: [skull.physics.Controls]) needs { skull.script.Library } {
+    let .Some(world) = s.world.take() else { return }
+    if s.game.take() is .Some(playing) {
+        step(mut playing, mut world, controls)
+        if s.screen == skull.scene.Screen.Play && !playing.won { s.seconds = s.seconds + skull.world.STEP }
+        s.game = .Some(move playing)
+    } else {
+        world.step()
+    }
+    s.world = .Some(move world)
+}
+
+/// Moves the camera along after the steps of `seconds`, and shows that the game was won.
+pub fn settle(mut s: Session, seconds: f64) {
+    if s.screen == skull.scene.Screen.Play && (s.stick.x != 0.0 || s.stick.y != 0.0) {
         let by = STICK * seconds.to_f32()
         turn(mut s, s.stick.x * by, -s.stick.y * by)
     }
-    let controls = if playing_now { s.controls } else { skull.physics.Controls {} }
-    let steps = s.ticker.advance(seconds)
     let .Some(world) = s.world.take() else { return }
-    let game = s.game.take()
-    for _ in 0..steps {
-        if game is .None { world.step() }
-        if game is .Some(_) {
-            let .Some(playing) = game.take() else { break }
-            step(mut playing, mut world, controls)
-            controls.jump = false
-            s.controls.jump = false
-            controls.act = false
-            s.controls.act = false
-            s.controls.fire = false
-            if playing_now && !playing.won { s.seconds = s.seconds + skull.world.STEP }
-            game = .Some(move playing)
-        }
-    }
-    if game is .Some(playing) {
-        if playing.player is .Some(e) {
-            track(mut s, world, e, seconds)
-        }
+    if s.game.take() is .Some(playing) {
+        if playing.player is .Some(e) { track(mut s, world, e, seconds) }
         if playing.driving() is .Some((yaw, speed)) { chase(mut s, yaw, speed, seconds) }
-        if playing_now && playing.won { go(mut s, skull.scene.Screen.Won) }
+        if s.screen == skull.scene.Screen.Play && playing.won { go(mut s, skull.scene.Screen.Won) }
+        s.game = .Some(move playing)
     }
-    s.game = move game
     s.world = .Some(move world)
+}
+
+/// The game's mark, equal on all machines that compute the same.
+pub fn mark(s: Session) -> u32 {
+    let .Some(world) = s.world else { return 0u32 }
+    match s.game {
+        .Some(game) => game.mark(world)
+        .None => 0u32
+    }
 }
 
 /// Where sounds are heard from and which way is right: at the followed player, else the camera.

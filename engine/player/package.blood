@@ -1,11 +1,13 @@
 Package {
     name: "skull.player"
-    caps: [.Fs, .Stdio, .Clock, .Process]
+    caps: [.Fs, .Stdio, .Clock, .Process, .Net]
     deps: [
         Dep { name: "skull.assets", caps: [.Fs] }
         Dep { name: "skull.audio" }
         Dep { name: "skull.edit", caps: [.Fs], allow_ffi: true }
         Dep { name: "skull.input" }
+        Dep { name: "skull.net", caps: [.Net] }
+        Dep { name: "skull.physics" }
         Dep { name: "skull.rules", allow_ffi: true }
         Dep { name: "skull.script", allow_ffi: true }
         Dep { name: "skull.map", caps: [.Fs] }

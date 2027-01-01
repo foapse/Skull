@@ -35,7 +35,12 @@ fn Game.get_in_or_out(mut g: Game, mut world: skull.world.World, player: skull.w
         g.leave(mut world, player, n)
         return
     }
-    g.seat = g.nearest_car(world)
+    let found = g.nearest_car(world)
+    // Nobody is pulled from behind the wheel.
+    for i in 0..g.pilots.len() {
+        if i != g.taken && found is .Some(n) && g.pilots[i].seat == .Some(n) { return }
+    }
+    g.seat = found
     if g.seat is .Some(_) { world.set_invisible(player, true) }
 }
 

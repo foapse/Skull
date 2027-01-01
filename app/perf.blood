@@ -20,7 +20,7 @@ fn perf(path: str, frames: u64) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys
         let drawn = 0u32
         for i in 0..WARMUP + frames {
             let clock = std.time.Timer.start()
-            skull.session.step(mut game, mut world, skull.physics.Controls {})
+            skull.session.step(mut game, mut world, [skull.physics.Controls {}])
             let stepped = clock.elapsed_ns()
             let (view, hidden) = eyes(level, game, world)
             let frame = skull.render.frame_without(world, view, 1.0, 1280u32, 720u32, hidden)

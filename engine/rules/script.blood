@@ -67,3 +67,18 @@ pub fn Game.drive(mut g: Game, mut world: skull.world.World, command: str) fails
         g.step(mut world, now)
     }
 }
+
+/// What is pressed in each step of commands separated by commas, such as "right 1, jump 0.2".
+pub fn inputs(script: str) -> Vec<skull.physics.Controls> fails { BadScript } {
+    let out: Vec<skull.physics.Controls> = []
+    for part in script.split(",") {
+        let asked = plan(part)?
+        for i in 0..asked.steps {
+            let now = asked.controls
+            now.jump = asked.controls.jump && i == 0
+            now.act = asked.controls.act && i == 0
+            out.push(now)
+        }
+    }
+    out
+}

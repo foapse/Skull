@@ -25,10 +25,20 @@ pub fn load_scripts(game: skull.rules.Game, folder: str) -> str needs { std.sys.
 }
 
 /// One step of the world and the game, scripts included.
-pub fn step(mut game: skull.rules.Game, mut world: skull.world.World, controls: skull.physics.Controls) needs { skull.script.Library } {
+pub fn step(mut game: skull.rules.Game, mut world: skull.world.World, controls: [skull.physics.Controls]) needs { skull.script.Library } {
     world.step()
     think(mut game, world)
-    game.step(mut world, controls)
+    game.step_all(mut world, controls)
+}
+
+/// The files a level is made of: the map, what it includes and its scripts.
+pub fn level_files(path: str) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = [path.clone()]
+    let included = skull.map.included(path)
+    for i in 0..included.len() { out.push(included[i].clone()) }
+    let scripts = skull.compiler.sources(folder_of(path))
+    for i in 0..scripts.len() { out.push(scripts[i].clone()) }
+    out
 }
 
 fn think(mut game: skull.rules.Game, world: skull.world.World) needs { skull.script.Library } {

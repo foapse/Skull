@@ -1,0 +1,8 @@
+Package {
+    name: "skull.net"
+    caps: [.Net]
+    deps: [
+        Dep { name: "skull.physics" }
+        Dep { name: "math", source: .Blood }
+    ]
+}

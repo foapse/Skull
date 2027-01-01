@@ -52,6 +52,12 @@ pub struct Game {
     quiet: f32 = 0.0
     // The car the player sits in.
     seat: Option<u64> = .None
+    pilots: Vec<Pilot> = []
+    // Whose fields are in the game, and who plays on this machine.
+    taken: u64 = 0
+    local: u64 = 0
+    // A rule has just taken all health.
+    doomed: bool = false
     space: skull.physics.Space = skull.physics.Space.empty()
     stompable: Vec<skull.world.Entity> = []
     /// What is left of the player's health, and how much there was.
@@ -92,20 +98,25 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
         let body = world.bodies.at(i)
         if body.role == skull.scene.Role.Pickup { game.total += 1 }
         if body.role == skull.scene.Role.Goal { game.goals += 1 }
-        if body.role == skull.scene.Role.Player {
-            let e = world.bodies.owner(i)
-            game.player = .Some(e)
-            if world.transform(e) is .Some(t) { game.spawn = t.position }
-            game.start = game.spawn
-        }
+    }
+    let players: Vec<skull.world.Entity> = []
+    for i in 0..std.num.min(level.items.len(), world.items.len()) {
+        if level.items[i].role != skull.scene.Role.Player || world.bodies.find(world.items[i]) is .None { continue }
+        players.push(world.items[i])
+    }
+    if !players.is_empty() {
+        game.player = .Some(players[0])
+        if world.transform(players[0]) is .Some(t) { game.spawn = t.position }
+        game.start = game.spawn
     }
     for i in 0..std.num.min(level.items.len(), world.items.len()) {
         game.wire(level, i, mut world)
     }
     game.learn(level)
     game.breed(level, mut world)
+    game.seat_players(world, players.view_of())
     let movers: Vec<skull.world.Entity> = []
-    if game.player is .Some(e) { movers.push(e) }
+    for i in 0..players.len() { movers.push(players[i]) }
     for i in 0..game.walkers.len() { movers.push(game.walkers[i].entity) }
     for i in 0..game.minds.len() { movers.push(game.minds[i].entity) }
     for i in 0..game.crates.len() { movers.push(game.crates[i].entity) }
@@ -163,62 +174,14 @@ pub fn Game.respawn(mut g: Game, mut world: skull.world.World) {
     world.place(e, moved)
 }
 
-/// Runs one step of `skull.world.STEP` seconds. Call after `World.step`.
+/// Runs one step of a game for one player. Call after `World.step`.
 pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: skull.physics.Controls) {
-    let .Some(player) = g.player else { return }
-    g.hatch(mut world)
-    g.react(mut world)
-    g.space.refresh(world)
-    if controls.act { g.get_in_or_out(mut world, player) }
-    let moved = skull.physics.Moved { jumped: false, splashed: false, center: math.Vec3 {}, half: math.Vec3 {} }
-    let walk = math.Vec3 {}
-    let asked = controls
-    if g.seat is .Some(n) {
-        moved = g.ride(mut world, player, n, controls)
-        asked.fire = false
-    } else {
-        let falling = if g.walker.grounded { 0.0 } else { g.walker.velocity.y }
-        let .Some(walked) = g.walker.walk(mut world, g.space, player, controls) else { return }
-        moved = walked
-        walk = controls.walk
-        if moved.jumped { g.hear(world, player) }
-        if moved.splashed {
-            splash(mut world, moved)
-            g.add(Event { sound: world.splash, volume: 0.9 })
-        }
-        if g.walker.grounded { dust_on_landing(mut world, moved, falling) }
-    }
-    g.shove_crates(mut world, moved, walk)
-    g.tumble(mut world, player, moved, walk)
-    g.offer(world)
-    g.chart(world, moved)
-    g.roam(mut world)
-    g.act(mut world)
-    let lost = moved.center.y < g.floor
-    if lost { g.add(Event { sound: world.fall, volume: 1.0 }) }
-    g.touch(mut world, moved)
-    g.fight(mut world, moved, asked)
-    // Being hurt blinks, which must not show who sits in a car.
-    if g.seat is .Some(_) { world.set_invisible(player, true) }
-    g.judge(mut world)
-    let killed = g.health == 0u32
-    if killed { burst_of(mut world, "puff", player, 30u32) }
-    if killed || lost {
-        g.falls += 1
-        g.respawn(mut world)
-    }
-    // Not in mid-air, where starting over would mean falling.
-    if g.save_asked && g.walker.grounded {
-        g.save_asked = false
-        g.spawn = g.position(world) ?? g.spawn
-        g.wants_save = true
-    }
-    if g.goals == 0 && g.total > 0 && g.collected == g.total { g.win(mut world, .None) }
+    let all: Vec<skull.physics.Controls> = [controls]
+    g.step_all(mut world, all.view_of())
 }
 
-// Collects, wins, switches and runs into hazards.
+// Collects, wins and runs into hazards.
 fn Game.touch(mut g: Game, mut world: skull.world.World, moved: skull.physics.Moved) {
-    g.switch(mut world, moved)
     let .Some(player) = g.player else { return }
     let nearby = g.space.near(world, player, moved.center, moved.half.length() + 1.0)
     for i in 0..nearby.len() {

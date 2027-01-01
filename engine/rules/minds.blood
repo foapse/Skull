@@ -68,12 +68,13 @@ pub fn Game.heard(g: Game) -> str {
 pub fn Game.ask(mut g: Game, world: skull.world.World, i: u64) -> Option<Ask> {
     let e = g.minds[i].entity
     if g.minds[i].broken || !world.alive(e) || world.absent(e) { return .None }
-    let .Some(prey) = g.position(world) else { return .None }
+    g.take(0)
     let .Some(t) = world.transform(e) else { return .None }
     let center = match skull.physics.collider(world, e) {
         .Some(body) => body.center
         .None => world.matrix_of(e, 1.0).transform_point3(math.Vec3 {})
     }
+    let .Some((who, prey)) = g.quarry(world, center) else { return .None }
     let distance = prey.sub(center).length()
     let health = 0u32
     for k in 0..g.targets.len() {
@@ -96,7 +97,7 @@ pub fn Game.ask(mut g: Game, world: skull.world.World, i: u64) -> Option<Ask> {
         sees: g.minds[i].saw
         health: health.to_f32()
         hurt
-        player_health: g.health.to_f32()
+        player_health: g.health_of(who).to_f32()
         time: g.minds[i].age
         dt
         at: t.position.sub(g.minds[i].home)
@@ -108,9 +109,12 @@ pub fn Game.ask(mut g: Game, world: skull.world.World, i: u64) -> Option<Ask> {
 
 // Whether the player is against it, with the margin that switches use.
 fn Game.touched(g: Game, world: skull.world.World, e: skull.world.Entity) -> bool {
-    let .Some(player) = g.player else { return false }
-    let (.Some(body), .Some(other)) = (skull.physics.collider(world, player), skull.physics.collider(world, e)) else { return false }
-    skull.physics.overlap(body.center, body.half.add(math.Vec3.splat(REACH)), other) is .Some(_)
+    let .Some(other) = skull.physics.collider(world, e) else { return false }
+    for i in 0..g.pilots.len() {
+        let .Some(body) = skull.physics.collider(world, g.pilots[i].player) else { continue }
+        if skull.physics.overlap(body.center, body.half.add(math.Vec3.splat(REACH)), other) is .Some(_) { return true }
+    }
+    false
 }
 
 /// What came of running the script of object `i`.
@@ -158,6 +162,7 @@ fn Game.act(mut g: Game, mut world: skull.world.World) {
             continue
         }
         g.reposition(mut world, i)
+        if world.transform(e) is .Some(t) && g.quarry(world, t.position) is .Some((_, at)) { prey = at }
         g.stride(mut world, i, prey)
         g.aim_and_fire(mut world, i, prey)
     }

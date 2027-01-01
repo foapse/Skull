@@ -1,0 +1,284 @@
+namespace skull.net
+
+// Lockstep: every machine runs the whole game and only what the players press is sent. A tick
+// is run once what all did in it is known. The host gathers that and tells everyone.
+
+pub const PORT: u16 = 27315
+/// Ticks between pressing a key and it taking effect: the time the others have to hear of it.
+pub const DELAY: u64 = 4
+pub const MOST_PLAYERS: u64 = 8
+
+const MAGIC: str = "SKL1"
+// Seconds without a word after which the others count as gone.
+const PATIENCE: f64 = 10.0
+
+pub struct NoLink { pub why: str }
+
+struct Peer {
+    fd: std.os.Fd
+    inbox: std.bytes.Bytes
+}
+
+/// A place in a game shared over the network.
+pub struct Link {
+    /// Which player this machine is; the host is 0.
+    pub me: u64
+    pub players: u64
+    // The host holds everyone else, the others only the host.
+    peers: Vec<Peer>
+    // With the host, what came from each player and waits for the rest.
+    waiting: Vec<Vec<Frame>> = []
+    // Ticks of which all is known.
+    ready: Vec<Vec<skull.physics.Controls>> = []
+    /// Ticks handed in and ticks handed out.
+    pub sent: u64 = 0
+    pub run: u64 = 0
+    /// Why the game cannot go on, empty while it can.
+    pub lost: str = ""
+    /// The machines no longer compute the same.
+    pub split: bool = false
+    quiet: Option<std.time.Timer> = .None
+}
+
+fn failed(why: str) -> NoLink { NoLink { why: why.clone() } }
+
+// Reads until `into` holds `want` bytes.
+fn fill(fd: std.os.Fd, mut into: std.bytes.Bytes, want: u64) -> bool needs { std.sys.Net } {
+    while into.len() < want {
+        let got = try { std.sys.Net.recv_upto(fd, mut into, want - into.len())? } catch { std.sys.IoError { .. } => 0u64 }
+        if got == 0 { return false }
+    }
+    true
+}
+
+fn tell(fd: std.os.Fd, bytes: std.bytes.Bytes) -> bool needs { std.sys.Net } {
+    try { std.sys.Net.send(fd, bytes.view_of())? } catch { std.sys.IoError { .. } => return false }
+    true
+}
+
+// From here on reading never waits.
+fn hurry(fd: std.os.Fd) needs { std.sys.Net } {
+    try { std.sys.Net.set_nonblocking(fd, true)? } catch { std.sys.IoError { .. } => {} }
+}
+
+// What has arrived on `fd` goes into `into`. False once the other side has closed.
+fn take(fd: std.os.Fd, mut into: std.bytes.Bytes) -> bool needs { std.sys.Net } {
+    try { std.sys.Net.recv_upto(fd, mut into, 4096)? > 0 } catch {
+        std.sys.IoError { kind, .. } => kind == std.sys.IoKind.WouldBlock
+    }
+}
+
+fn close(move fd: std.os.Fd) needs { std.sys.Net } {
+    try { std.sys.Net.close(move fd)? } catch { std.sys.IoError { .. } => {} }
+}
+
+/// Waits on `port` until `players - 1` others with the same level have joined.
+pub fn host(port: u16, players: u64, level: u64) -> Link needs { std.sys.Net } fails { NoLink } {
+    let count = std.num.clamp(players, 1, MOST_PLAYERS)
+    let door = try { std.sys.Net.listen(std.sys.SocketAddr.unspecified(port), std.sys.ListenOptions {})? } catch {
+        std.sys.IoError { .. } => fail failed("cannot listen on port $port")
+    }
+    let peers: Vec<Peer> = Vec.new_linear()
+    while peers.len() + 1 < count {
+        let fd = try { std.sys.Net.accept(door)? } catch { std.sys.IoError { .. } => continue }
+        let hello = std.bytes.Bytes.new()
+        if !fill(fd, mut hello, 12) {
+            close(move fd)
+            continue
+        }
+        let theirs = word(hello, 4).to_u64() | (word(hello, 8).to_u64() << 32u32)
+        let same = word(hello, 0) == greeting() && theirs == level
+        let answer = std.bytes.Bytes.new()
+        answer.push_u32_le(greeting())
+        answer.push_byte(if same { 0u8 } else { 1u8 })
+        answer.push_byte((peers.len() + 1).to_u8())
+        answer.push_byte(count.to_u8())
+        if !tell(fd, answer) || !same {
+            close(move fd)
+            continue
+        }
+        peers.push_linear(Peer { fd, inbox: std.bytes.Bytes.new() })
+    }
+    close(move door)
+    let go = std.bytes.Bytes.new()
+    go.push_byte(1u8)
+    for i in 0..peers.len() {
+        let _ = tell(peers[i].fd, go)
+        hurry(peers[i].fd)
+    }
+    let link = Link { me: 0, players: count, peers: move peers }
+    for _ in 0..count { link.waiting.push([]) }
+    link.prime()
+    link
+}
+
+fn greeting() -> u32 {
+    let out = 0u32
+    for i in 0..4u64 { out = out | (MAGIC.byte(i).to_u32() << (i * 8).to_u32()) }
+    out
+}
+
+/// Joins the game at `address`, such as `192.168.0.4` or `192.168.0.4:27315`.
+pub fn join(address: str, level: u64) -> Link needs { std.sys.Net } fails { NoLink } {
+    let text = if address == "localhost" { "127.0.0.1" } else { address.clone() }
+    let to = try {
+        if text.split(":").len() > 1 { std.sys.SocketAddr.parse(text)? } else { std.sys.SocketAddr.parse_ip(text, PORT)? }
+    } catch {
+        std.Malformed { .. } => fail failed("\"$address\" is not an address")
+    }
+    let fd = try { std.sys.Net.connect(to, .Some(std.os.Timespec { sec: 5, nsec: 0 }))? } catch {
+        std.sys.IoError { .. } => fail failed("nobody answers at $address")
+    }
+    let hello = std.bytes.Bytes.new()
+    hello.push_u32_le(greeting())
+    hello.push_u64_le(level)
+    let answer = std.bytes.Bytes.new()
+    if !tell(fd, hello) || !fill(fd, mut answer, 7) || word(answer, 0) != greeting() {
+        close(move fd)
+        fail failed("$address is not a Skull game")
+    }
+    if answer.byte(4) != 0u8 {
+        close(move fd)
+        fail failed("the host has another version of the level")
+    }
+    let (me, players) = (answer.byte(5).to_u64(), answer.byte(6).to_u64())
+    let go = std.bytes.Bytes.new()
+    if !fill(fd, mut go, 1) {
+        close(move fd)
+        fail failed("the host went away")
+    }
+    hurry(fd)
+    let peers: Vec<Peer> = Vec.new_linear()
+    peers.push_linear(Peer { fd, inbox: std.bytes.Bytes.new() })
+    let link = Link { me, players, peers: move peers }
+    link.prime()
+    link
+}
+
+// Nothing is pressed in the ticks before the first key can arrive.
+fn Link.prime(mut l: Link) needs { std.sys.Net } {
+    for _ in 0..DELAY { l.push(Frame {}) }
+}
+
+/// Hands in what the own player does in the next tick not yet spoken for.
+pub fn Link.push(mut l: Link, frame: Frame) needs { std.sys.Net } {
+    l.sent += 1
+    if l.me == 0 {
+        l.waiting[0].push(frame)
+        return
+    }
+    let out = std.bytes.Bytes.new()
+    write(mut out, frame)
+    if !tell(l.peers[0].fd, out) { l.lost = "the host is gone" }
+}
+
+// Whatever has arrived, without waiting.
+fn Link.listen(mut l: Link) needs { std.sys.Net, std.sys.Clock } {
+    if l.quiet is .None { l.quiet = .Some(std.time.Timer.start()) }
+    for i in 0..l.peers.len() {
+        let more = std.bytes.Bytes.new()
+        if !take(l.peers[i].fd, mut more) { l.lost = if l.me == 0 { "a player has left" } else { "the host has left" } }
+        if more.len() == 0 { continue }
+        l.peers[i].inbox.push_bytes(more.view_of())
+        l.quiet = .Some(std.time.Timer.start())
+    }
+}
+
+/// Takes in what arrived and passes it on.
+pub fn Link.poll(mut l: Link) needs { std.sys.Net, std.sys.Clock } {
+    if !l.lost.is_empty() { return }
+    l.listen()
+    // Also when someone has just left, as what came before still counts.
+    if l.me == 0 { l.gather() } else { l.receive() }
+    if !l.ready.is_empty() || !l.lost.is_empty() { return }
+    if l.quiet is .Some(since) {
+        if since.elapsed_ms().to_f64() > PATIENCE * 1000.0 { l.lost = "nothing heard from the others" }
+    }
+}
+
+/// No further tick will come.
+pub fn Link.over(l: Link) -> bool { !l.lost.is_empty() && l.ready.is_empty() }
+
+// The host: once every player's frame of a tick is there, all are told.
+fn Link.gather(mut l: Link) needs { std.sys.Net } {
+    for i in 0..l.peers.len() {
+        while l.peers[i].inbox.len() >= FRAME {
+            let frame = read(l.peers[i].inbox, 0)
+            l.peers[i].inbox.consume(FRAME)
+            l.waiting[i + 1].push(frame)
+        }
+    }
+    while true {
+        for p in 0..l.waiting.len() {
+            if l.waiting[p].is_empty() { return }
+        }
+        let all: Vec<skull.physics.Controls> = []
+        let out = std.bytes.Bytes.new()
+        let mark = l.waiting[0][0].mark
+        for p in 0..l.waiting.len() {
+            let frame = l.waiting[p][0]
+            l.waiting[p] = rest(l.waiting[p])
+            if frame.mark != mark { l.split = true }
+            write(mut out, frame)
+            all.push(frame.controls)
+        }
+        out.push_byte(if l.split { 1u8 } else { 0u8 })
+        for i in 0..l.peers.len() {
+            if !tell(l.peers[i].fd, out) { l.lost = "a player is gone" }
+        }
+        l.ready.push(move all)
+    }
+}
+
+fn Link.receive(mut l: Link) {
+    let size = l.players * FRAME + 1
+    while l.peers[0].inbox.len() >= size {
+        let all: Vec<skull.physics.Controls> = []
+        for p in 0..l.players { all.push(read(l.peers[0].inbox, p * FRAME).controls) }
+        if l.peers[0].inbox.byte(size - 1) != 0u8 { l.split = true }
+        l.peers[0].inbox.consume(size)
+        l.ready.push(move all)
+    }
+}
+
+fn rest(frames: Vec<Frame>) -> Vec<Frame> {
+    let out: Vec<Frame> = []
+    for i in 1..frames.len() { out.push(frames[i]) }
+    out
+}
+
+/// What everyone does in the next tick to run, none until all of it is here.
+pub fn Link.next(mut l: Link) -> Option<Vec<skull.physics.Controls>> {
+    if l.ready.is_empty() { return .None }
+    let first: Vec<skull.physics.Controls> = []
+    for i in 0..l.ready[0].len() { first.push(l.ready[0][i]) }
+    let later: Vec<Vec<skull.physics.Controls>> = []
+    for n in 1..l.ready.len() {
+        let all: Vec<skull.physics.Controls> = []
+        for i in 0..l.ready[n].len() { all.push(l.ready[n][i]) }
+        later.push(move all)
+    }
+    l.ready = move later
+    l.run += 1
+    .Some(move first)
+}
+
+pub fn Link.leave(move l: Link) needs { std.sys.Net, std.sys.Clock } {
+    let Link { peers, .. } = move l
+    for peer in move peers {
+        let Peer { fd, .. } = move peer
+        farewell(fd)
+        close(move fd)
+    }
+}
+
+// Closing with something unread would throw away what is still on its way to the other side.
+fn farewell(fd: std.os.Fd) needs { std.sys.Net, std.sys.Clock } {
+    try { std.sys.Net.shutdown_write(fd)? } catch { std.sys.IoError { .. } => return }
+    let timer = std.time.Timer.start()
+    let left = std.bytes.Bytes.new()
+    while timer.elapsed_ms() < 300 && take(fd, mut left) {
+        left.clear()
+        std.time.sleep(std.time.millis(2))
+    }
+}

@@ -25,10 +25,15 @@ pub fn watch(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock, 
 }
 
 /// Opens a window called `title` and plays the level until it is closed.
-pub fn play(path: str, title: str, overlay: bool) -> u8 needs { skull.window.Window, skull.render.Renderer, skull.audio.Audio, std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.sys.Process, skull.script.Library } {
+pub fn play(path: str, title: str, overlay: bool) -> u8 needs { skull.window.Window, skull.render.Renderer, skull.audio.Audio, std.sys.Net, std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.sys.Process, skull.script.Library } {
+    play_with(path, title, overlay, Company {})
+}
+
+fn play_with(path: str, title: str, overlay: bool, move company: Company) -> u8 needs { skull.window.Window, skull.render.Renderer, skull.audio.Audio, std.sys.Net, std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.sys.Process, skull.script.Library } {
     let handle = skull.window.Window.open(title, 1280u32, 720u32)
     if handle == 0u64 {
         say("error: cannot open a window")
+        company.leave()
         return 1u8
     }
     try {
@@ -37,12 +42,14 @@ pub fn play(path: str, title: str, overlay: bool) -> u8 needs { skull.window.Win
         skull.render.NoFrame { code } => {
             say("error: graphics error $code")
             skull.window.Window.close(handle)
+            company.leave()
             return 1u8
         }
     }
     let input = skull.input.Input {}
     let library = skull.assets.Library.new()
-    let exit = play_window(path, handle, mut input, mut library, .Game { overlay })
+    let exit = play_window(path, handle, mut input, mut library, mut company, .Game { overlay })
+    company.leave()
     skull.window.Window.close(handle)
     if exit is .GraphicsError { 1u8 } else { 0u8 }
 }
@@ -54,10 +61,14 @@ enum PlayMode { Game { overlay: bool }, Preview }
 enum PlayExit { Return, Closed, GraphicsError }
 
 // Shares the window and GPU resource ids with the editor during a playtest.
-fn play_window(path: str, handle: u64, mut input: skull.input.Input, mut library: skull.assets.Library, mode: PlayMode) -> PlayExit needs { skull.window.Window, skull.render.Renderer, skull.audio.Audio, std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.sys.Process, skull.script.Library } {
+fn play_window(path: str, handle: u64, mut input: skull.input.Input, mut library: skull.assets.Library, mut company: Company, mode: PlayMode) -> PlayExit needs { skull.window.Window, skull.render.Renderer, skull.audio.Audio, std.sys.Net, std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.sys.Process, skull.script.Library } {
     let preview = mode is .Preview
     let session = if preview { skull.session.preview(path) } else { skull.session.open(path) }
     let panel = if mode is .Game { overlay } { overlay } else { false }
+    for i in 0..company.links.len() {
+        session.players = company.links[i].players
+        session.local = company.links[i].me
+    }
     let wait_for_click = input.button(skull.input.MOUSE_LEFT)
     let clock = std.time.Timer.start()
     let last = 0u64
@@ -76,8 +87,12 @@ fn play_window(path: str, handle: u64, mut input: skull.input.Input, mut library
             wait_for_click = input.button(skull.input.MOUSE_LEFT)
             input.buttons = input.buttons & (255u8 ^ skull.input.MOUSE_LEFT)
         }
-        let change = skull.session.reload(mut session)
-        report(change, session.path)
+        // In company a saved map is not taken up, as the others would not have it.
+        let change = skull.session.Change.Same
+        if session.players == 1 || session.world is .None {
+            change = skull.session.reload(mut session)
+            report(change, session.path)
+        }
         let now = clock.elapsed_ms()
         // Image files are checked a few times a second, and at once after the map changed.
         if change is .Loaded { objects: _, ms: _ } || now - checked >= 250 {
@@ -91,7 +106,7 @@ fn play_window(path: str, handle: u64, mut input: skull.input.Input, mut library
                 if !library.problem().is_empty() { say("error: ${library.problem()}") }
             }
         }
-        skull.session.advance(mut session, (now - last).to_f64() / 1000.0)
+        advance(mut session, mut company, (now - last).to_f64() / 1000.0)
         skull.session.persist(mut session)
         last = now
         if window.width == 0u32 || window.height == 0u32 {

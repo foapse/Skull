@@ -40,6 +40,8 @@ fn focused(s: Session) -> Option<u64> {
 
 /// Presses the button that does `action`.
 pub fn activate(mut s: Session, action: str) {
+    // In company only this machine's menus may be used.
+    if s.players > 1 && action != "start" && action != "resume" && action != "quit" { return }
     match action {
         "start" => go(mut s, skull.scene.Screen.Play)
         "resume" => go(mut s, skull.scene.Screen.Play)

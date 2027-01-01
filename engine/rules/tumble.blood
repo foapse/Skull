@@ -32,30 +32,36 @@ fn Game.crash(mut g: Game, world: skull.world.World, ear: math.Vec3) {
 }
 
 // Walking into a body pushes it along, the lighter the faster; then all of them move.
-fn Game.tumble(mut g: Game, mut world: skull.world.World, player: skull.world.Entity, moved: skull.physics.Moved, walk: math.Vec3) {
+fn Game.tumble(mut g: Game, mut world: skull.world.World, turns: [Turn]) {
     if g.pile.count() == 0 { return }
-    let way = math.Vec3.new(walk.x, 0.0, walk.z)
-    if way.length() > 0.1 && world.bodies.find(player) is .Some(at) {
-        let pace = world.bodies.at(at).speed
-        let reach = moved.half.add(math.Vec3.new(0.08, -0.06, 0.08))
-        let ahead = moved.center.add(way.normalize_or_zero().scale(0.08))
-        let nearby = g.space.near(world, player, moved.center, moved.half.length() + 1.0)
-        for i in 0..nearby.len() {
-            let other = nearby[i]
-            if skull.physics.overlap(ahead, reach, other) is .None { continue }
-            let .Some((at, velocity, mass)) = g.pile.weigh(other.entity) else { continue }
-            // Standing on it is not pushing it.
-            if other.center.y + other.half.y < moved.center.y - moved.half.y + 0.12 { continue }
-            let toward = way.normalize_or_zero()
-            let lacking = pace * 0.8 - velocity.dot(toward)
-            if lacking <= 0.0 { continue }
-            let give = std.num.min(lacking, pace * 0.25 * SHOVE_MASS / std.num.max(mass, SHOVE_MASS))
-            // Below its middle, so that it slides more than it tips.
-            let point = at.sub(toward.scale(other.half.x)).sub(math.Vec3.new(0.0, other.half.y * 0.2, 0.0))
-            g.pile.strike(other.entity, toward.scale(give * mass), point)
-        }
+    for k in 0..turns.len() {
+        if turns[k].there { g.barge(world, g.pilots[k].player, turns[k].moved, turns[k].walk) }
     }
     g.pile.step(mut world, g.space, g.floor)
     g.roll_wheels(mut world)
-    g.crash(world, moved.center)
+    g.crash(world, turns[g.local].moved.center)
+}
+
+fn Game.barge(mut g: Game, world: skull.world.World, player: skull.world.Entity, moved: skull.physics.Moved, walk: math.Vec3) {
+    let way = math.Vec3.new(walk.x, 0.0, walk.z)
+    if !(way.length() > 0.1) { return }
+    let .Some(at) = world.bodies.find(player) else { return }
+    let pace = world.bodies.at(at).speed
+    let reach = moved.half.add(math.Vec3.new(0.08, -0.06, 0.08))
+    let ahead = moved.center.add(way.normalize_or_zero().scale(0.08))
+    let nearby = g.space.near(world, player, moved.center, moved.half.length() + 1.0)
+    for i in 0..nearby.len() {
+        let other = nearby[i]
+        if skull.physics.overlap(ahead, reach, other) is .None { continue }
+        let .Some((at, velocity, mass)) = g.pile.weigh(other.entity) else { continue }
+        // Standing on it is not pushing it.
+        if other.center.y + other.half.y < moved.center.y - moved.half.y + 0.12 { continue }
+        let toward = way.normalize_or_zero()
+        let lacking = pace * 0.8 - velocity.dot(toward)
+        if lacking <= 0.0 { continue }
+        let give = std.num.min(lacking, pace * 0.25 * SHOVE_MASS / std.num.max(mass, SHOVE_MASS))
+        // Below its middle, so that it slides more than it tips.
+        let point = at.sub(toward.scale(other.half.x)).sub(math.Vec3.new(0.0, other.half.y * 0.2, 0.0))
+        g.pile.strike(other.entity, toward.scale(give * mass), point)
+    }
 }

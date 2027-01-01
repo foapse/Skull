@@ -14,6 +14,7 @@
 | `skull.compiler` | `engine/compiler` | building the Blood files next to a map into that library | files, processes |
 | `skull.rules` | `engine/rules` | the game: score, signals, doors, enemies, health, shooting, winning, scripted play | none |
 | `skull.map` | `engine/map` | TOML maps, loading, change detection | files |
+| `skull.net` | `engine/net` | games shared over the network: handshake and lockstep over TCP | network |
 | `skull.input` | `engine/input` | keys, mouse and gamepad as plain data | none |
 | `skull.window` | `engine/window` | the `Window` service | none |
 | `skull.render` | `engine/render` | meshes, camera math, lighting setup, the `Renderer` service | none |
@@ -44,6 +45,12 @@ app  ->  backends  ->  engine
 - A new subsystem gets its own package instead of growing an existing one.
 - Tests live next to the code they test.
 - Source files have at most 500 lines. `app/repo_tests.blood` checks that, and that the table above is complete.
+
+## Several players
+
+`skull.map.load_for` puts more players into a level, and `Game.step_all` takes what each of them presses. The fields of `Game` that belong to one player are those of the one taken up; the others wait as `Pilot`s. Whatever is shared is settled with the first taken up.
+
+Over the network every machine runs the whole game (`skull.net`): only the keys are sent, and a tick runs once the keys of all are there. This works because a step depends on nothing but the state and the keys, so keep it that way: no clock, no unordered containers and no machine-local choice may reach the rules. `Game.mark` is compared between machines to notice when it does.
 
 ## World
 

@@ -168,14 +168,18 @@ fn Game.tick(mut g: Game, mut world: skull.world.World, i: u64, dt: f32) {
     g.clocks[i] = clock
 }
 
-// Sets the senders the player is touching.
-fn Game.switch(mut g: Game, mut world: skull.world.World, moved: skull.physics.Moved) {
-    let reach = moved.half.add(math.Vec3.splat(REACH))
+// Sets the senders the players are touching.
+fn Game.switch(mut g: Game, mut world: skull.world.World, turns: [Turn]) {
     for i in 0..g.senders.len() {
         if g.senders[i].consumed { continue }
         let touching = false
         if skull.physics.collider(world, g.senders[i].entity) is .Some(other) {
-            touching = skull.physics.overlap(moved.center, reach, other) is .Some(_) || g.weighed(world, other)
+            touching = g.weighed(world, other)
+            for k in 0..turns.len() {
+                if !turns[k].there { continue }
+                let reach = turns[k].moved.half.add(math.Vec3.splat(REACH))
+                if skull.physics.overlap(turns[k].moved.center, reach, other) is .Some(_) { touching = true }
+            }
         }
         let began = touching && !g.senders[i].touched
         let before = g.senders[i].on

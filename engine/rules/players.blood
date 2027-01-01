@@ -1,0 +1,236 @@
+namespace skull.rules
+
+// Several players on one level. What `Game` holds about a player is about the one taken up;
+// the others wait in `pilots`. Everything shared is settled with the first one taken up, so that
+// all machines of a game over the network work it out alike.
+
+@derive(Copy)
+struct Pilot {
+    player: skull.world.Entity
+    walker: skull.physics.Walker
+    health: u32
+    grace: f32
+    cooling: f32
+    facing: math.Vec3
+    seat: Option<u64>
+    // Where this one starts, counted from the spawn point.
+    beside: math.Vec3
+}
+
+// What one player did in a step, for what is settled once all have moved.
+@derive(Copy)
+struct Turn {
+    // Whether there was a body to move.
+    there: bool
+    moved: skull.physics.Moved
+    walk: math.Vec3
+    asked: skull.physics.Controls
+}
+
+fn nobody() -> skull.physics.Moved {
+    skull.physics.Moved { jumped: false, splashed: false, center: math.Vec3 {}, half: math.Vec3 {} }
+}
+
+pub fn Game.players(g: Game) -> u64 { g.pilots.len() }
+
+/// The player this machine shows and listens for; the first one is 0.
+pub fn Game.play_as(mut g: Game, i: u64) {
+    if i >= g.pilots.len() { return }
+    g.local = i
+    g.take(i)
+}
+
+fn Game.take(mut g: Game, i: u64) {
+    if i == g.taken || i >= g.pilots.len() { return }
+    let .Some(player) = g.player else { return }
+    g.pilots[g.taken] = Pilot {
+        player
+        walker: g.walker
+        health: g.health
+        grace: g.grace
+        cooling: g.cooling
+        facing: g.facing
+        seat: g.seat
+        beside: g.pilots[g.taken].beside
+    }
+    let next = g.pilots[i]
+    g.player = .Some(next.player)
+    g.walker = next.walker
+    g.health = next.health
+    g.grace = next.grace
+    g.cooling = next.cooling
+    g.facing = next.facing
+    g.seat = next.seat
+    g.taken = i
+}
+
+// Everyone the map has as a player, in the order written.
+fn Game.seat_players(mut g: Game, world: skull.world.World, players: [skull.world.Entity]) {
+    for i in 0..players.len() {
+        let beside = math.Vec3 {}
+        if world.transform(players[i]) is .Some(t) { beside = t.position.sub(g.start) }
+        g.pilots.push(Pilot { player: players[i], walker: skull.physics.Walker.new(), health: g.health, grace: 0.0, cooling: 0.0, facing: g.facing, seat: .None, beside })
+    }
+}
+
+// Which player is nearest to `from`, and where.
+fn Game.quarry(g: Game, world: skull.world.World, from: math.Vec3) -> Option<(u64, math.Vec3)> {
+    let best: Option<(u64, math.Vec3)> = .None
+    let far = 0.0f32
+    for i in 0..g.pilots.len() {
+        let .Some(t) = world.transform(g.pilots[i].player) else { continue }
+        let d = t.position.distance(from)
+        if best is .None || d < far {
+            far = d
+            best = .Some((i, t.position))
+        }
+    }
+    best
+}
+
+fn Game.health_of(g: Game, i: u64) -> u32 {
+    if i == g.taken { g.health } else { g.pilots[i].health }
+}
+
+// Which player `e` is, if one.
+fn Game.pilot_of(g: Game, e: skull.world.Entity) -> Option<u64> {
+    for i in 0..g.pilots.len() {
+        if g.pilots[i].player == e { return .Some(i) }
+    }
+    .None
+}
+
+// Moves the player taken up: into or out of a car, driving or walking.
+fn Game.advance(mut g: Game, mut world: skull.world.World, controls: skull.physics.Controls) -> Turn {
+    let turn = Turn { there: false, moved: nobody(), walk: math.Vec3 {}, asked: controls }
+    let .Some(player) = g.player else { return turn }
+    if controls.act { g.get_in_or_out(mut world, player) }
+    if g.seat is .Some(n) {
+        turn.moved = g.ride(mut world, player, n, controls)
+        turn.asked.fire = false
+    } else {
+        let falling = if g.walker.grounded { 0.0 } else { g.walker.velocity.y }
+        let .Some(walked) = g.walker.walk(mut world, g.space, player, controls) else { return turn }
+        turn.moved = walked
+        turn.walk = controls.walk
+        if walked.jumped { g.hear(world, player) }
+        if walked.splashed {
+            splash(mut world, walked)
+            g.add(Event { sound: world.splash, volume: 0.9 })
+        }
+        if g.walker.grounded { dust_on_landing(mut world, walked, falling) }
+    }
+    turn.there = true
+    turn
+}
+
+/// Runs one step of `skull.world.STEP` seconds with what each player asks for, in their order.
+/// Call after `World.step`.
+pub fn Game.step_all(mut g: Game, mut world: skull.world.World, controls: [skull.physics.Controls]) {
+    if g.pilots.is_empty() { return }
+    g.take(0)
+    g.hatch(mut world)
+    g.react(mut world)
+    g.space.refresh(world)
+    let turns: Vec<Turn> = []
+    for i in 0..g.pilots.len() {
+        g.take(i)
+        let asked = if i < controls.len() { controls[i] } else { skull.physics.Controls {} }
+        turns.push(g.advance(mut world, asked))
+    }
+    g.take(0)
+    g.shove_crates(mut world, turns.view_of())
+    g.tumble(mut world, turns.view_of())
+    g.take(g.local)
+    g.offer(world)
+    g.take(0)
+    g.chart(world, turns[0].moved)
+    g.roam(mut world)
+    g.act(mut world)
+    g.switch(mut world, turns.view_of())
+    for i in 0..g.pilots.len() {
+        if !turns[i].there { continue }
+        g.take(i)
+        g.touch(mut world, turns[i].moved)
+        g.fight(mut world, turns[i].moved, turns[i].asked)
+    }
+    g.take(0)
+    g.volley(mut world)
+    for i in 0..g.pilots.len() {
+        g.take(i)
+        g.blink(mut world)
+    }
+    g.take(0)
+    g.judge(mut world)
+    // A rule that takes all health takes it from everyone.
+    if g.doomed {
+        g.doomed = false
+        for i in 1..g.pilots.len() { g.pilots[i].health = 0u32 }
+    }
+    for i in 0..g.pilots.len() {
+        if !turns[i].there { continue }
+        g.take(i)
+        g.mourn(mut world, turns[i].moved)
+    }
+    g.take(0)
+    // Not in mid-air, where starting over would mean falling.
+    if g.save_asked && g.walker.grounded {
+        g.save_asked = false
+        g.spawn = g.position(world) ?? g.spawn
+        g.wants_save = true
+    }
+    if g.goals == 0 && g.total > 0 && g.collected == g.total { g.win(mut world, .None) }
+    g.take(g.local)
+}
+
+// Dead or fallen out of the level.
+fn Game.mourn(mut g: Game, mut world: skull.world.World, moved: skull.physics.Moved) {
+    let .Some(player) = g.player else { return }
+    let lost = moved.center.y < g.floor
+    if lost { g.add(Event { sound: world.fall, volume: 1.0 }) }
+    let killed = g.health == 0u32
+    if killed { burst_of(mut world, "puff", player, 30u32) }
+    if !killed && !lost { return }
+    g.falls += 1
+    // Alone the level starts over; in company only the one who lost does.
+    if g.pilots.len() > 1 { g.revive(mut world) } else { g.respawn(mut world) }
+}
+
+// Puts the player taken up back to where they start, unhurt.
+fn Game.revive(mut g: Game, mut world: skull.world.World) {
+    let .Some(e) = g.player else { return }
+    g.walker = skull.physics.Walker.new()
+    g.seat = .None
+    g.health = g.full_health
+    g.grace = 0.0
+    g.cooling = 0.0
+    world.set_invisible(e, false)
+    let .Some(t) = world.transform(e) else { return }
+    let moved = t
+    moved.position = g.spawn.add(g.pilots[g.taken].beside)
+    world.place(e, moved)
+}
+
+/// Where player `i` is.
+pub fn Game.position_of(g: Game, world: skull.world.World, i: u64) -> Option<math.Vec3> {
+    if i >= g.pilots.len() { return .None }
+    let .Some(t) = world.transform(g.pilots[i].player) else { return .None }
+    .Some(t.position)
+}
+
+/// A number that differs as soon as two machines no longer compute the same game.
+@overflow(wrap)
+pub fn Game.mark(g: Game, world: skull.world.World) -> u32 {
+    let movers: Vec<skull.world.Entity> = []
+    for i in 0..g.pilots.len() { movers.push(g.pilots[i].player) }
+    for i in 0..g.walkers.len() { movers.push(g.walkers[i].entity) }
+    for i in 0..g.minds.len() { movers.push(g.minds[i].entity) }
+    for i in 0..g.crates.len() { movers.push(g.crates[i].entity) }
+    for i in 0..g.rides.len() { movers.push(g.rides[i].entity) }
+    let out = 2166136261u32 ^ (g.collected + g.falls * 31 + g.defeated * 977).to_u32()
+    for i in 0..movers.len() {
+        let .Some(t) = world.transform(movers[i]) else { continue }
+        for x in [t.position.x, t.position.y, t.position.z] { out = (out ^ std.f32.to_bits(x)) * 16777619u32 }
+    }
+    out
+}

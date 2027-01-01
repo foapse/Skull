@@ -1,6 +1,6 @@
 namespace skull.app
 
-const USAGE: str = "usage:\n  skull new <folder>\n  skull run <map> [--headless | --no-ui]\n  skull edit <map>\n  skull shot <map> [out.png] [seconds] [title | play | pause | won]\n  skull sim <map> \"right 1, right+jump 0.5\" [out.png]\n  skull perf <map> [frames]\n  skull check <map>\n  skull pack <map> <folder>"
+const USAGE: str = "usage:\n  skull new <folder>\n  skull run <map> [--headless | --no-ui]\n  skull edit <map>\n  skull shot <map> [out.png] [seconds] [title | play | pause | won]\n  skull sim <map> \"right 1, right+jump 0.5\" [out.png]\n  skull perf <map> [frames]\n  skull check <map>\n  skull pack <map> <folder>\n  skull host <map> [--players n] [--port p] [--script \"right 1\"]\n  skull join <map> [address] [--script \"left 1\"]"
 
 pub fn main() -> u8 {
     provide { std.sys.Host, skull.win32.Backend, skull.wgpu.Backend, skull.wasapi.Backend, skull.script.Library } {
@@ -40,6 +40,15 @@ pub fn main() -> u8 {
                 perf(path, frames)
             }
             "check" => check(path)
+            "host" => {
+                let players = std.num.parse_u64(option(args, "--players")) ?? 2u64
+                let port = std.num.parse_u64(option(args, "--port")) ?? skull.net.PORT.to_u64()
+                skull.player.host(path, players, port.to_u16(), option(args, "--script"))
+            }
+            "join" => {
+                let address = if args.len() > 2 && !args[2].starts_with("--") { args[2].clone() } else { "localhost" }
+                skull.player.join(path, address, option(args, "--script"))
+            }
             "pack" => {
                 if args.len() < 3 { skull.player.say(USAGE); return 2u8 }
                 pack(path, args[2])
@@ -53,6 +62,14 @@ pub fn main() -> u8 {
             _ => { skull.player.say(USAGE); 2u8 }
         }
     }
+}
+
+// The word after `name`, empty if it was not given.
+fn option(args: Vec<str>, name: str) -> str {
+    for i in 0..args.len() {
+        if args[i] == name && i + 1 < args.len() { return args[i + 1].clone() }
+    }
+    ""
 }
 
 // The path this program was started as.
@@ -129,7 +146,7 @@ fn shot(path: str, out: str, seconds: f32, screen: skull.scene.Screen) -> u8 nee
         if !scripts_ready(game, path) { return 1u8 }
         let steps = (std.num.max(seconds, 0.0).to_f64() / skull.world.STEP + 0.5).to_u64()
         for _ in 0..steps {
-            skull.session.step(mut game, mut world, skull.physics.Controls {})
+            skull.session.step(mut game, mut world, [skull.physics.Controls {}])
         }
         let values = skull.session.values_of(game, steps.to_f64() * skull.world.STEP)
         picture(mut world, level, game, path, out, screen, values)
@@ -157,7 +174,7 @@ fn sim(path: str, script: str, out: str) -> u8 needs { std.sys.Fs, std.sys.Stdio
                 let now = asked.controls
                 now.jump = asked.controls.jump && i == 0
                 now.act = asked.controls.act && i == 0
-                skull.session.step(mut game, mut world, now)
+                skull.session.step(mut game, mut world, [now])
             }
             played += (world.tick() - before).to_f64() * skull.world.STEP
             let heard = ""

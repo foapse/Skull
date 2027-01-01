@@ -1,7 +1,7 @@
 namespace skull.player
 
 /// Opens a window to change the level by clicking; every change is saved to the map.
-pub fn edit(path: str) -> u8 needs { skull.window.Window, skull.render.Renderer, skull.audio.Audio, std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.sys.Process, skull.script.Library } {
+pub fn edit(path: str) -> u8 needs { skull.window.Window, skull.render.Renderer, skull.audio.Audio, std.sys.Net, std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.sys.Process, skull.script.Library } {
     let handle = skull.window.Window.open("Skull editor", 1280u32, 720u32)
     if handle == 0u64 {
         say("error: cannot open a window")
@@ -103,7 +103,9 @@ pub fn edit(path: str) -> u8 needs { skull.window.Window, skull.render.Renderer,
                 skull.session.touch(mut session)
             }
             .Play => {
-                let exit = play_window(path, handle, mut input, mut library, .Preview)
+                let company = Company {}
+                let exit = play_window(path, handle, mut input, mut library, mut company, .Preview)
+                company.leave()
                 if exit is .Closed { break }
                 if exit is .GraphicsError { status = 1u8; break }
                 editor.return_from_play(input)

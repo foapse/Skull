@@ -1,0 +1,149 @@
+namespace skull.player
+
+// A game shared over the network, in a window or without one.
+
+// Steps that may pile up while waiting for the others, and are then caught up.
+const MOST_OWED: u64 = 30
+
+// The link, if the game is shared: a list of none or one.
+struct Company {
+    links: Vec<skull.net.Link> = Vec.new_linear()
+    owed: u64 = 0
+}
+
+fn company_of(move link: skull.net.Link) -> Company {
+    let company = Company {}
+    company.links.push_linear(move link)
+    company
+}
+
+fn Company.leave(move c: Company) needs { std.sys.Net, std.sys.Clock } {
+    let Company { links, .. } = move c
+    for link in move links { link.leave() }
+}
+
+// What all machines of a game must agree on: the text of every file of the level.
+fn level_mark(path: str) -> u64 needs { std.sys.Fs } {
+    let files = skull.session.level_files(path)
+    let out = 0u64
+    for i in 0..files.len() {
+        let text = try { std.sys.Fs.read_text(files[i])? } catch {
+            // The load that follows says what is wrong with it.
+            std.sys.IoError { .. } => continue
+            std.Malformed { .. } => continue
+        }
+        // Line endings differ from one checkout to the next.
+        out = skull.net.fingerprint(out, text.replace("\r", ""))
+    }
+    out
+}
+
+/// Waits for `players - 1` others, then plays; with a script it runs without a window.
+pub fn host(path: str, players: u64, port: u16, script: str) -> u8 needs { skull.window.Window, skull.render.Renderer, skull.audio.Audio, std.sys.Net, std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.sys.Process, skull.script.Library } {
+    try {
+        say("waiting for ${std.num.clamp(players, 1, skull.net.MOST_PLAYERS) - 1} others on port $port")
+        let link = skull.net.host(port, players, level_mark(path))?
+        enter(path, move link, script)
+    } catch {
+        skull.net.NoLink { why } => { say("error: $why"); 1u8 }
+    }
+}
+
+/// Joins the game at `address`; the level must be the same files as the host's.
+pub fn join(path: str, address: str, script: str) -> u8 needs { skull.window.Window, skull.render.Renderer, skull.audio.Audio, std.sys.Net, std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.sys.Process, skull.script.Library } {
+    try {
+        let link = skull.net.join(address, level_mark(path))?
+        enter(path, move link, script)
+    } catch {
+        skull.net.NoLink { why } => { say("error: $why"); 1u8 }
+    }
+}
+
+fn enter(path: str, move link: skull.net.Link, script: str) -> u8 needs { skull.window.Window, skull.render.Renderer, skull.audio.Audio, std.sys.Net, std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.sys.Process, skull.script.Library } {
+    say("player ${link.me} of ${link.players}")
+    if !script.is_empty() { return rehearse(path, move link, script) }
+    let title = "Skull, player ${link.me}"
+    play_with(path, title, true, company_of(move link))
+}
+
+// Plays the script without a window and says where everyone ended up. All machines of the game
+// must be given scripts of the same length.
+fn rehearse(path: str, move link: skull.net.Link, script: str) -> u8 needs { std.sys.Net, std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.sys.Process, skull.script.Library } {
+    let session = skull.session.open(path)
+    session.players = link.players
+    session.local = link.me
+    report(skull.session.reload(mut session), path)
+    let wanted: Vec<skull.physics.Controls> = []
+    try { wanted = skull.rules.inputs(script)? } catch {
+        skull.rules.BadScript { why } => {
+            say("error: $why")
+            link.leave()
+            return 2u8
+        }
+    }
+    let given = 0u64
+    let ran = 0u64
+    // What is pressed takes effect a little later.
+    while ran < wanted.len() + skull.net.DELAY && !link.over() && session.game is .Some(_) {
+        if link.lost.is_empty() && link.sent - link.run <= skull.net.DELAY {
+            let controls = if given < wanted.len() { wanted[given] } else { skull.physics.Controls {} }
+            link.push(skull.net.Frame { controls, mark: skull.session.mark(session) })
+            given += 1
+        }
+        link.poll()
+        if link.next() is .Some(all) {
+            skull.session.simulate(mut session, all.view_of())
+            ran += 1
+        } else {
+            std.time.sleep(std.time.millis(1))
+        }
+    }
+    let exit = 0u8
+    if ran < wanted.len() + skull.net.DELAY {
+        say("error: ${link.lost}")
+        exit = 1u8
+    }
+    if link.split {
+        say("error: the games have drifted apart")
+        exit = 1u8
+    }
+    if session.game is .Some(game) {
+        if session.world is .Some(world) {
+            for i in 0..game.players() {
+                if game.position_of(world, i) is .Some(at) { say("player $i at ${at.x} ${at.y} ${at.z}") }
+            }
+        }
+    }
+    say("ran $ran steps, mark ${skull.session.mark(session)}")
+    link.leave()
+    exit
+}
+
+// One frame's worth of the game: alone by the clock, in company only as far as all have spoken.
+fn advance(mut session: skull.session.Session, mut company: Company, seconds: f64) needs { std.sys.Net, std.sys.Clock, skull.script.Library } {
+    if company.links.is_empty() {
+        skull.session.advance(mut session, seconds)
+        return
+    }
+    let owed = company.owed + skull.session.due(mut session, seconds).to_u64()
+    company.owed = keep_up(mut session, mut company.links[0], std.num.min(owed, MOST_OWED))
+    skull.session.settle(mut session, seconds)
+}
+
+// Runs what is owed, and says how much still is.
+fn keep_up(mut session: skull.session.Session, mut link: skull.net.Link, steps: u64) -> u64 needs { std.sys.Net, std.sys.Clock, skull.script.Library } {
+    let owed = steps
+    while owed > 0 && !link.over() {
+        if link.lost.is_empty() && link.sent - link.run <= skull.net.DELAY {
+            let controls = skull.session.intent(mut session)
+            link.push(skull.net.Frame { controls, mark: skull.session.mark(session) })
+        }
+        link.poll()
+        let .Some(all) = link.next() else { break }
+        skull.session.simulate(mut session, all.view_of())
+        owed -= 1
+    }
+    if !link.lost.is_empty() { session.error = link.lost.clone() }
+    if link.split { session.error = "the games have drifted apart" }
+    owed
+}

@@ -9,7 +9,8 @@ Package {
         Dep { name: "skull.rules", allow_ffi: true }
         Dep { name: "skull.script", allow_ffi: true }
         Dep { name: "math", source: .Blood }
-        Dep { name: "skull.player", caps: [.Fs, .Stdio, .Clock, .Process], allow_ffi: true }
+        Dep { name: "skull.net", caps: [.Net] }
+        Dep { name: "skull.player", caps: [.Fs, .Stdio, .Clock, .Process, .Net], allow_ffi: true }
         Dep { name: "skull.render" }
         Dep { name: "skull.scene" }
         Dep { name: "skull.session", caps: [.Fs, .Clock, .Process], allow_ffi: true }
