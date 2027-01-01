@@ -69,6 +69,8 @@ pub struct Game {
     cooling: f32 = 0.0
     facing: math.Vec3 = math.Vec3 {}
     targets: Vec<Target> = []
+    charges: Vec<Charge> = []
+    fuses: Vec<Fuse> = []
     stings: Vec<Sting> = []
     gunners: Vec<Gunner> = []
     shots: Vec<Shot> = []
@@ -224,6 +226,7 @@ fn Game.stomp(mut g: Game, mut world: skull.world.World, enemy: skull.world.Enti
 }
 
 fn Game.destroy(mut g: Game, mut world: skull.world.World, e: skull.world.Entity) {
+    g.light(world, e)
     g.fired(mut world, e)
     g.add(Event { sound: world.stomp, volume: 1.0 })
     burst_of(mut world, "puff", e, 26u32)

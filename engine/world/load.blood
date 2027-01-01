@@ -79,6 +79,7 @@ pub fn build(level: skull.scene.Level) -> World {
     w.ambient = w.sound(if level.ambient.is_empty() && level.sky.rain > 0.0 { "rain" } else { level.ambient })
     for i in 0..level.items.len() {
         if level.items[i].logic.loose is .Some(_) && w.thud == 0u32 { w.thud = w.sound("thud") }
+        if level.items[i].logic.blast > 0.0 && w.boom == 0u32 { w.boom = w.sound("boom") }
         if level.items[i].logic.drive is .Some(_) && w.engine == 0u32 { w.engine = w.sound("engine") }
         if level.items[i].role == skull.scene.Role.Water && w.splash == 0u32 { w.splash = w.sound("splash") }
     }

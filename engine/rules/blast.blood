@@ -1,0 +1,81 @@
+namespace skull.rules
+
+// Things that blow up when they are destroyed. The blast throws free bodies about, takes
+// health from everyone near and sets off what else can blow up.
+
+// Seconds until it goes off, so that one after the other can be seen.
+const FUSE: f32 = 0.12
+// Health it takes from things, and from a player.
+const BREAKS: u32 = 3
+const HURTS: u32 = 2
+// The speed given to what is at the middle of it.
+const THROWS: f32 = 11.0
+
+@derive(Copy)
+struct Charge {
+    entity: skull.world.Entity
+    radius: f32
+}
+
+@derive(Copy)
+struct Fuse {
+    entity: skull.world.Entity
+    at: math.Vec3
+    radius: f32
+    left: f32
+}
+
+// Called as `e` is destroyed.
+fn Game.light(mut g: Game, world: skull.world.World, e: skull.world.Entity) {
+    for i in 0..g.charges.len() {
+        if g.charges[i].entity != e { continue }
+        let at = world.matrix_of(e, 1.0).transform_point3(math.Vec3 {})
+        g.fuses.push(Fuse { entity: e, at, radius: g.charges[i].radius, left: FUSE })
+    }
+}
+
+fn Game.burn(mut g: Game, mut world: skull.world.World) {
+    let i = 0u64
+    while i < g.fuses.len() {
+        g.fuses[i].left -= skull.world.STEP.to_f32()
+        if g.fuses[i].left > 0.0 {
+            i += 1
+            continue
+        }
+        let fuse = g.fuses[i]
+        g.fuses[i] = g.fuses[g.fuses.len() - 1]
+        g.fuses.truncate(g.fuses.len() - 1)
+        g.blow(mut world, fuse)
+    }
+}
+
+fn Game.blow(mut g: Game, mut world: skull.world.World, fuse: Fuse) {
+    g.add(Event { sound: world.boom, volume: 1.0 })
+    burst(mut world, "blast", fuse.at, .None, 70u32)
+    burst(mut world, "smoke", fuse.at, .None, 24u32)
+    let nearby = g.space.near(world, fuse.entity, fuse.at, fuse.radius)
+    for i in 0..nearby.len() {
+        let other = nearby[i]
+        let far = other.center.distance(fuse.at)
+        if far >= fuse.radius { continue }
+        let .Some((_, _, mass)) = g.pile.weigh(other.entity) else { continue }
+        let away = other.center.sub(fuse.at).normalize_or_zero().add(math.Vec3.new(0.0, 0.7, 0.0)).normalize_or_zero()
+        let speed = THROWS * (1.0 - far / fuse.radius * 0.7)
+        // Below its middle, so that it turns over as it flies.
+        g.pile.strike(other.entity, away.scale(speed * mass), other.center.sub(away.scale(0.25)))
+    }
+    for i in 0..g.targets.len() {
+        let e = g.targets[i].entity
+        if e == fuse.entity || !world.alive(e) || world.absent(e) { continue }
+        let .Some(t) = world.transform(e) else { continue }
+        if t.position.distance(fuse.at) < fuse.radius { g.hit(mut world, e, BREAKS) }
+    }
+    let taken = g.taken
+    for i in 0..g.pilots.len() {
+        let .Some(t) = world.transform(g.pilots[i].player) else { continue }
+        if t.position.distance(fuse.at) >= fuse.radius { continue }
+        g.take(i)
+        if g.wound(mut world, HURTS) { g.add(Event { sound: world.fall, volume: 0.8 }) }
+    }
+    g.take(taken)
+}

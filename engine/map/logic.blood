@@ -47,6 +47,8 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
     let taken = role == skull.scene.Role.Pickup || role == skull.scene.Role.Goal
     if health > 0u32 && taken { fail BadLevel { why: "$label: a pickup or goal cannot have health" } }
     if harm > 0u32 && (taken || role == skull.scene.Role.Player) { fail BadLevel { why: "$label: harm belongs to hazards and scenery" } }
+    let blast = within(t, "blast", 0.0, 100.0, label)?
+    if blast > 0.0 && health == 0u32 { fail BadLevel { why: "$label: blast needs health, as it goes off when that is gone" } }
     let after = within(t, "after", 0.0, 3600.0, label)?
     let every = within(t, "every", 0.0, 3600.0, label)?
     if after > 0.0 || every > 0.0 {
@@ -69,6 +71,7 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         loose: loose(t, label)?
         health
         harm
+        blast
         gun: gun(t, label)?
         after
         every

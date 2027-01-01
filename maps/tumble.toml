@@ -1,4 +1,5 @@
-# Free bodies: walk into them, jump on them, shoot them (F). The red button drops more.
+# Free bodies: walk into them, jump on them, shoot them (F). The red button drops more, and the
+# red barrels blow up.
 background = "#a9cbe8"
 ambient = "wind"
 
@@ -258,3 +259,30 @@ on = "more"
 every = 0.6
 most = 8
 lasts = 20
+
+[[box]]
+at = [-9, 0.6, -5]
+size = [0.8, 1.2, 0.8]
+color = "#c8402c"
+dynamic = true
+mass = 20
+health = 2
+blast = 4
+
+[[box]]
+at = [-8, 0.6, -6.2]
+size = [0.8, 1.2, 0.8]
+color = "#c8402c"
+dynamic = true
+mass = 20
+health = 2
+blast = 4
+
+[[box]]
+at = [-10.4, 0.6, -6.4]
+size = [0.8, 1.2, 0.8]
+color = "#c8402c"
+dynamic = true
+mass = 20
+health = 2
+blast = 4

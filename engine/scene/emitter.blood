@@ -42,6 +42,7 @@ pub fn Emitter.preset(name: str) -> Option<Emitter> {
         "snow" => Emitter { rate: 140.0, life: 6.0, speed: 1.1, spread: 25.0, direction: math.Vec3.NEG_Y, area: math.Vec3.new(22.0, 0.5, 22.0), size: [0.04, 0.04], color: [rgb(255, 255, 255), rgb(235, 240, 255)], alpha: 0.9 }
         "fireflies" => Emitter { rate: 6.0, life: 4.0, speed: 0.25, spread: 180.0, area: math.Vec3.new(8.0, 1.5, 8.0), size: [0.045, 0.045], color: [rgb(220, 255, 120), rgb(160, 230, 80)], glow: 3.0 }
         // The following are meant to happen once, as a burst.
+        "blast" => Emitter { life: 0.55, speed: 9.0, spread: 180.0, gravity: -1.0, drag: 5.0, size: [0.55, 0.12], color: [rgb(255, 220, 110), rgb(200, 50, 10)], alpha: 0.9, glow: 2.2 }
         "sparkle" => Emitter { life: 0.6, speed: 2.6, spread: 180.0, gravity: 2.0, drag: 2.0, size: [0.09, 0.01], color: [rgb(255, 240, 170), rgb(255, 190, 40)], glow: 2.5 }
         "puff" => Emitter { life: 0.55, speed: 3.0, spread: 180.0, gravity: 4.0, drag: 3.0, size: [0.2, 0.05], color: [rgb(210, 210, 210), rgb(150, 150, 150)], alpha: 0.8 }
         "dust" => Emitter { life: 0.45, speed: 1.6, spread: 85.0, drag: 4.0, size: [0.1, 0.26], color: [rgb(170, 160, 140), rgb(170, 160, 140)], alpha: 0.4 }

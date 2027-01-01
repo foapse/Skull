@@ -7,8 +7,10 @@ const GRACE: f32 = 1.0
 const MOST_SHOTS: u64 = 400
 // The impulse a shot gives a free body, for each point of damage.
 const KICK: f32 = 0.18
-// A gun's muzzle sits this far below the top of whoever holds it.
+// A gun's muzzle sits this far below the top of whoever holds it, and never higher above
+// their middle than a chest is, so that low things can be hit.
 const BELOW_TOP: f32 = 0.3
+const CHEST: f32 = 0.25
 
 // Something that can be damaged.
 @derive(Copy)
@@ -57,6 +59,7 @@ fn Game.arm(mut g: Game, level: skull.scene.Level, i: u64, e: skull.world.Entity
         return
     }
     if health > 0u32 { g.targets.push(Target { entity: e, full: health, left: health }) }
+    if level.items[i].logic.blast > 0.0 { g.charges.push(Charge { entity: e, radius: level.items[i].logic.blast }) }
     if harm > 0u32 { g.stings.push(Sting { entity: e, harm, hazard: level.items[i].role == skull.scene.Role.Hazard }) }
     // A script decides itself when to fire.
     if !level.items[i].logic.script.is_empty() { return }
@@ -69,6 +72,7 @@ fn Game.recover(mut g: Game, mut world: skull.world.World) {
     g.grace = 0.0
     g.cooling = 0.0
     g.shots.clear()
+    g.fuses.clear()
     for i in 0..g.targets.len() { g.targets[i].left = g.targets[i].full }
     for i in 0..g.gunners.len() { g.gunners[i].cooling = g.gunners[i].gun.wait }
     if g.player is .Some(player) { world.set_invisible(player, false) }
@@ -171,7 +175,7 @@ fn Game.fire(mut g: Game, mut world: skull.world.World, player: skull.world.Enti
     }
     let aim = if controls.aim.length() > 0.5 { controls.aim.normalize_or_zero() } else { g.facing }
     let from = moved.center
-    if !flat { from.y = from.y + std.num.max(moved.half.y - BELOW_TOP, 0.0) }
+    if !flat { from.y = from.y + std.num.clamp(moved.half.y - BELOW_TOP, 0.0, CHEST) }
     g.shoot(mut world, Shot { at: from, velocity: aim.scale(gun.speed), far: gun.range, by: player, gun, friendly: true })
     g.cooling = gun.wait
 }

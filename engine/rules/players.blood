@@ -156,6 +156,7 @@ pub fn Game.step_all(mut g: Game, mut world: skull.world.World, controls: [skull
     }
     g.take(0)
     g.volley(mut world)
+    g.burn(mut world)
     for i in 0..g.pilots.len() {
         g.take(i)
         g.blink(mut world)

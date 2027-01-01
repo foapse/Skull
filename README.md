@@ -336,6 +336,7 @@ sends = "guards"
 | `health` | damage it takes before it is destroyed, or before the player starts over (1); destroyed things switch their `sends` signal on |
 | `harm` | what touching it takes from the player; without it a `hazard` takes everything |
 | `shoot` | `true`, or a table with `damage` (1), `speed` (24), `wait` between shots (0.3), `range` (30), `size` and `color` |
+| `blast` | how far it blows up around itself when destroyed: free bodies fly, things and players lose health, and other such things go off in turn; needs `health` |
 
 The player shoots with the left mouse button in first and third person, with F or Ctrl, or the right trigger: where the view points, or with the map's own camera the way they last walked. Everything else that can shoot fires at the player when in range and in sight. After being hurt the player cannot be hurt for a second. `maps/arena.toml` puts it together.
 
