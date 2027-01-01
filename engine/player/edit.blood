@@ -1,0 +1,120 @@
+namespace skull.player
+
+/// Opens a window to change the level by clicking; every change is saved to the map.
+pub fn edit(path: str) -> u8 needs { skull.window.Window, skull.render.Renderer, std.sys.Fs, std.sys.Stdio, std.sys.Clock } {
+    let handle = skull.window.Window.open("Skull editor", 1280u32, 720u32)
+    if handle == 0u64 {
+        say("error: cannot open a window")
+        return 1u8
+    }
+    try {
+        skull.render.load_shapes()?
+    } catch {
+        skull.render.NoFrame { code } => {
+            say("error: graphics error $code")
+            return 1u8
+        }
+    }
+    let session = skull.session.open(path)
+    session.editing = true
+    let editor = skull.edit.Editor.new()
+    let input = skull.input.Input {}
+    let library = skull.assets.Library.new()
+    let clock = std.time.Timer.start()
+    let last = 0u64
+    let checked = 0u64
+    let size = (0u32, 0u32)
+    // Clicks are measured against the picture that is on screen.
+    let camera: [f32; 16] = [0.0; 16]
+    let status = 0u8
+
+    while true {
+        let window = skull.window.Window.poll(handle, mut input)
+        if !window.open { break }
+        let change = skull.session.reload(mut session)
+        report(change, path)
+        let reloaded = !(change is .Same)
+        if reloaded {
+            try {
+                let text = std.sys.Fs.read_text(path)?
+                editor.load(text)
+            } catch {
+                std.sys.IoError { .. } => say("error: cannot read $path")
+                std.Malformed { .. } => say("error: $path is not UTF-8 text")
+            }
+        }
+        let now = clock.elapsed_ms()
+        let seconds = (now - last).to_f64() / 1000.0
+        last = now
+        if reloaded || now - checked >= 250 {
+            checked = now
+            if load_pictures(mut session, mut library) {
+                skull.session.touch(mut session)
+                if !library.problem().is_empty() { say("error: ${library.problem()}") }
+            }
+        }
+        if window.width == 0u32 || window.height == 0u32 {
+            std.time.sleep(std.time.millis(30))
+            continue
+        }
+        session.view_width = window.width.to_f32()
+        session.view_height = window.height.to_f32()
+
+        let view = skull.edit.View { camera, width: window.width, height: window.height }
+        let step = skull.edit.Step.Idle
+        if session.world is .Some(_) {
+            let .Some(world) = session.world.take() else { continue }
+            step = editor.update(input, mut world, view)
+            session.world = .Some(move world)
+        } else if input.pressed(skull.input.KEY_ESCAPE) {
+            break
+        }
+        match step {
+            .Write => {
+                try {
+                    std.sys.Fs.write(path, std.bytes.of_str(editor.text))?
+                } catch {
+                    std.sys.IoError { .. } => say("error: cannot write $path")
+                }
+                skull.session.refresh(mut session)
+            }
+            .Redraw => skull.session.touch(mut session)
+            .Quit => break
+            .Idle => {}
+        }
+        let dragging = editor.looking || input.button(skull.input.MOUSE_RIGHT)
+        skull.session.look(mut session, input, dragging, seconds)
+
+        let redraw = skull.session.take_dirty(mut session)
+        if size.0 != window.width || size.1 != window.height { redraw = true }
+        if !redraw {
+            std.time.sleep(std.time.millis(8))
+            continue
+        }
+        size = (window.width, window.height)
+        let shot = match skull.session.frame(session, window.width, window.height) {
+            .Some(frame) => frame
+            .None => nothing(window.width, window.height)
+        }
+        camera = shot.camera
+        let shown = skull.edit.View { camera, width: window.width, height: window.height }
+        if session.world is .Some(world) { editor.draw(world, shown, session.path, mut shot.overlay) }
+        let code = skull.render.Renderer.present(shot, handle)
+        if code != 0i32 {
+            say("error: graphics error $code")
+            status = 1u8
+            break
+        }
+    }
+    skull.window.Window.close(handle)
+    status
+}
+
+// The editor is silent, so only pictures and models are read.
+fn load_pictures(mut session: skull.session.Session, mut library: skull.assets.Library) -> bool needs { std.sys.Fs, skull.render.Renderer } {
+    let folder = skull.session.folder(session)
+    let .Some(world) = session.world.take() else { return false }
+    let changed = skull.assets.sync(mut library, mut world, folder)
+    session.world = .Some(move world)
+    changed
+}

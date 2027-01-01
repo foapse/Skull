@@ -25,6 +25,7 @@ Build with `blood build skull.app.main --opt 2 -o skull.exe` from PowerShell or 
 | Change | Places |
 |---|---|
 | a new key in maps | `skull.scene` (the data), `skull.map` (reading it), `skull.world` `load.blood` (turning it into components), the table in the README |
+| something the editor should do | `skull.edit`; it changes the map text and never keeps its own state of the level |
 | a new kind of component | a `Pool` in the package that owns the behaviour |
 | another renderer or window | a new package under `backends/`, one line in `app/main.blood` |
 | a new subsystem | a new package under `engine/`, a row in the architecture document |

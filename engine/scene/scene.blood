@@ -72,6 +72,8 @@ pub enum Shape {
 }
 
 pub struct Item {
+    /// The `[[table]]` of the map it came from.
+    pub table: str = ""
     pub name: str = ""
     /// Index of the item this one is attached to; `at`, `rotate` and `move` are then relative to it.
     pub parent: Option<u64> = .None

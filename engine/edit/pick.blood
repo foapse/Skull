@@ -1,0 +1,125 @@
+namespace skull.edit
+
+// Between the mouse on the screen and the objects in the world.
+
+/// The camera matrix and size of the picture the mouse is pointing at.
+@derive(Copy)
+pub struct View {
+    pub camera: [f32; 16]
+    pub width: u32
+    pub height: u32
+}
+
+@derive(Copy)
+struct Ray {
+    from: math.Vec3
+    towards: math.Vec3
+}
+
+// A box around an object, in the object's own space.
+@derive(Copy)
+struct Shell {
+    center: math.Vec3
+    half: math.Vec3
+}
+
+fn matrix(m: [f32; 16]) -> math.Mat4 {
+    math.Mat4.from_cols(
+        math.Vec4.new(m[0], m[1], m[2], m[3]),
+        math.Vec4.new(m[4], m[5], m[6], m[7]),
+        math.Vec4.new(m[8], m[9], m[10], m[11]),
+        math.Vec4.new(m[12], m[13], m[14], m[15]),
+    )
+}
+
+fn unproject(back: math.Mat4, x: f32, y: f32, depth: f32) -> math.Vec3 {
+    let p = back.mul_vec4(math.Vec4.new(x, y, depth, 1.0))
+    math.Vec3.new(p.x / p.w, p.y / p.w, p.z / p.w)
+}
+
+fn ray(view: View, point: math.Vec2) -> Option<Ray> {
+    if view.width == 0u32 || view.height == 0u32 { return .None }
+    let .Some(back) = matrix(view.camera).try_inverse() else { return .None }
+    let x = point.x / view.width.to_f32() * 2.0 - 1.0
+    let y = 1.0 - point.y / view.height.to_f32() * 2.0
+    let near = unproject(back, x, y, 0.0)
+    let far = unproject(back, x, y, 1.0)
+    .Some(Ray { from: near, towards: far.sub(near).normalize_or_zero() })
+}
+
+// Pixel position of a point, none behind the camera.
+fn project(view: View, point: math.Vec3) -> Option<math.Vec2> {
+    let p = matrix(view.camera).mul_vec4(math.Vec4.new(point.x, point.y, point.z, 1.0))
+    if !(p.w > 0.0001) { return .None }
+    .Some(math.Vec2.new((p.x / p.w + 1.0) * 0.5 * view.width.to_f32(), (1.0 - p.y / p.w) * 0.5 * view.height.to_f32()))
+}
+
+fn on_plane(ray: Ray, through: math.Vec3, normal: math.Vec3) -> Option<math.Vec3> {
+    let slope = ray.towards.dot(normal)
+    if std.f32.abs(slope) < 0.0001 { return .None }
+    let along = through.sub(ray.from).dot(normal) / slope
+    if along < 0.0 { return .None }
+    .Some(ray.from.add(ray.towards.scale(along)))
+}
+
+fn shell(level: skull.scene.Level, i: u64, world: skull.world.World) -> Shell {
+    let center = math.Vec3 {}
+    let half = match level.items[i].shape {
+        .Box { size } => size.scale(0.5)
+        .Ball { radius } => math.Vec3.splat(radius)
+        .Pillar { radius, height } => math.Vec3.new(radius, height * 0.5, radius)
+        // Lamps and groups have no size but must be clickable.
+        .Empty => math.Vec3.splat(0.3)
+        .Model { scale } => {
+            let radius = 0.0f32
+            if world.visuals.find(world.items[i]) is .Some(at) { radius = world.model_radius(world.visuals.at(at).model) * scale }
+            let size = math.Vec3.splat(std.num.max(radius * 0.5, 0.3))
+            if level.items[i].hitbox is .Some(hitbox) { size = hitbox.scale(0.5) }
+            // A model's origin is at its feet.
+            center.y = size.y
+            size
+        }
+    }
+    if level.mode == skull.scene.Mode.Flat { half.z = 0.5 }
+    Shell { center, half }
+}
+
+// How far along the ray the box is, none if it is missed.
+fn hit(ray: Ray, place: math.Mat4, shell: Shell) -> Option<f32> {
+    let .Some(back) = place.try_inverse() else { return .None }
+    let from = back.transform_point3(ray.from).sub(shell.center)
+    let towards = back.transform_vector3(ray.towards)
+    let origin: [f32; 3] = [from.x, from.y, from.z]
+    let direction: [f32; 3] = [towards.x, towards.y, towards.z]
+    let half: [f32; 3] = [shell.half.x, shell.half.y, shell.half.z]
+    let near = -1000000000.0f32
+    let far = 1000000000.0f32
+    for axis in 0..3u64 {
+        if std.f32.abs(direction[axis]) < 0.000001 {
+            if std.f32.abs(origin[axis]) > half[axis] { return .None }
+            continue
+        }
+        let a = (-half[axis] - origin[axis]) / direction[axis]
+        let b = (half[axis] - origin[axis]) / direction[axis]
+        near = std.num.max(near, std.num.min(a, b))
+        far = std.num.min(far, std.num.max(a, b))
+    }
+    if far < std.num.max(near, 0.0) { return .None }
+    .Some(std.num.max(near, 0.0))
+}
+
+/// The item under `point`: in 3D the nearest one, in 2D the one drawn on top.
+pub fn pick(level: skull.scene.Level, world: skull.world.World, view: View, point: math.Vec2) -> Option<u64> {
+    let .Some(cast) = ray(view, point) else { return .None }
+    let found: Option<u64> = .None
+    let best = 1000000000.0f32
+    for i in 0..std.num.min(level.items.len(), world.items.len()) {
+        if hit(cast, world.matrix_of(world.items[i], 1.0), shell(level, i, world)) is .Some(distance) {
+            if level.mode == skull.scene.Mode.Flat || distance < best {
+                best = distance
+                found = .Some(i)
+            }
+        }
+    }
+    found
+}

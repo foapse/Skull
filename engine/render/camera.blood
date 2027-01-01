@@ -18,6 +18,9 @@ pub fn aim(base: skull.scene.Camera, mode: skull.scene.Mode, rig: Rig) -> skull.
         cam.height = cam.height * rig.zoom
         return cam
     }
+    // Panning slides what is looked at along the ground.
+    cam.target = base.target.add(math.Vec3.new(rig.pan_x, 0.0, rig.pan_y))
+    cam.at = base.at.add(math.Vec3.new(rig.pan_x, 0.0, rig.pan_y))
     let offset = base.at.sub(base.target)
     let reach = offset.length()
     if !(reach > 0.0) { return cam }
@@ -25,7 +28,7 @@ pub fn aim(base: skull.scene.Camera, mode: skull.scene.Mode, rig: Rig) -> skull.
     let pitch = std.num.clamp(std.f32.asin(offset.y / reach) + rig.pitch, -1.45, 1.45)
     let flat = std.f32.cos(pitch)
     let dir = math.Vec3.new(flat * std.f32.sin(yaw), std.f32.sin(pitch), flat * std.f32.cos(yaw))
-    cam.at = base.target.add(dir.scale(reach * rig.zoom))
+    cam.at = cam.target.add(dir.scale(reach * rig.zoom))
     cam
 }
 

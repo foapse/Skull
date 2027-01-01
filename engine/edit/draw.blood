@@ -1,0 +1,78 @@
+namespace skull.edit
+
+const HELP: str = "click select, drag move (shift: no grid), arrows nudge, Q/E down/up, R rotate, Del delete, Ctrl+D copy"
+const MORE: str = "1-4 add, Ctrl+Z undo, Ctrl+Y redo, drag empty space to look, WASD pan, wheel zoom, Esc deselect"
+
+// A line as a thin quad in overlay vertices.
+fn line(mut out: Vec<f32>, a: math.Vec2, b: math.Vec2, width: f32, color: [f32; 4]) {
+    let along = b.sub(a)
+    let length = along.length()
+    if !(length > 0.0) { return }
+    let side = math.Vec2.new(-along.y, along.x).scale(width * 0.5 / length)
+    for p in [a.add(side), b.add(side), b.sub(side), a.add(side), b.sub(side), a.sub(side)] {
+        out.push(p.x)
+        out.push(p.y)
+        for c in 0..4u64 { out.push(color[c]) }
+    }
+}
+
+fn Editor.outline(e: Editor, world: skull.world.World, view: View, i: u64, mut out: Vec<f32>) {
+    let around = shell(e.level, i, world)
+    let place = world.matrix_of(world.items[i], 1.0)
+    let corners: Vec<Option<math.Vec2>> = []
+    for k in 0..8u32 {
+        let x = if k & 1u32 == 0u32 { -around.half.x } else { around.half.x }
+        let y = if k & 2u32 == 0u32 { -around.half.y } else { around.half.y }
+        let z = if k & 4u32 == 0u32 { -around.half.z } else { around.half.z }
+        corners.push(project(view, place.transform_point3(around.center.add(math.Vec3.new(x, y, z)))))
+    }
+    // Corners that differ in exactly one bit share an edge.
+    for a in 0..8u64 {
+        for bit in [1u64, 2u64, 4u64] {
+            if a & bit != 0 { continue }
+            let (.Some(from), .Some(to)) = (corners[a], corners[a | bit]) else { continue }
+            line(mut out, from, to, 2.0, [1.0, 0.82, 0.3, 1.0])
+        }
+    }
+}
+
+/// Appends the selection, markers for lamps and groups, and what can be done.
+pub fn Editor.draw(e: Editor, world: skull.world.World, view: View, title: str, mut out: Vec<f32>) {
+    let count = std.num.min(e.level.items.len(), world.items.len())
+    for i in 0..count {
+        if !(e.level.items[i].shape is .Empty) { continue }
+        let at = world.matrix_of(world.items[i], 1.0).transform_point3(math.Vec3 {})
+        let .Some(p) = project(view, at) else { continue }
+        let color: [f32; 4] = if e.level.items[i].light is .None { [0.6, 0.7, 0.85, 0.9] } else { [1.0, 0.9, 0.5, 0.9] }
+        skull.text.rect(mut out, p.x - 5.0, p.y - 5.0, 10.0, 10.0, color)
+    }
+    if e.selected is .Some(i) { if i < count { e.outline(world, view, i, mut out) } }
+
+    let about = "nothing selected"
+    if e.selected is .Some(i) {
+        if i < e.level.items.len() {
+            let table = e.level.items[i].table.clone()
+            let at = list(e.level.items[i].at, e.level.mode)
+            let turn = number(e.level.items[i].rotate)
+            about = "[[$table]] ${e.level.items[i].name}  at $at  rotate $turn"
+        }
+    }
+    let scale = std.num.max(std.f32.floor(view.height.to_f32() / 360.0), 1.0)
+    let lines: [str; 5] = [title.clone(), about.clone(), HELP, MORE, e.message.clone()]
+    let widest = 0u64
+    for i in 0..5u64 { widest = std.num.max(widest, skull.text.cells(lines[i])) }
+    let rows = if e.message.is_empty() { 4u64 } else { 5u64 }
+    let step = (skull.text.HEIGHT + 4.0) * scale
+    let w = std.num.min(widest.to_f32() * skull.text.ADVANCE * scale, view.width.to_f32() - 20.0) + 12.0 * scale
+    skull.text.rect(mut out, 8.0, 8.0, w, rows.to_f32() * step + 8.0 * scale, [0.067, 0.075, 0.094, 0.85])
+    for i in 0..rows {
+        let color: [f32; 4] = if i == 4 {
+            [1.0, 0.56, 0.52, 1.0]
+        } else if i < 2 {
+            [0.95, 0.95, 0.96, 1.0]
+        } else {
+            [0.65, 0.68, 0.72, 1.0]
+        }
+        skull.text.draw(mut out, lines[i], 8.0 + 6.0 * scale, 8.0 + 6.0 * scale + i.to_f32() * step, scale, color)
+    }
+}

@@ -1,0 +1,110 @@
+namespace skull.edit
+
+const MAP: str = "# ground\n[[box]]\nat = [0, -0.5, 0]  # under the feet\nsize = [20, 1, 20]\n\n# a crate\n[[box]]\nname = \"crate\"\ncolor = \"#aa7744\"\n\n[camera]\nposition = [0, 10, 10]\n"
+
+test "text keeps comments and layout through edits" {
+    let source = Source.new(MAP)
+    let .Some(crate) = source.block("box", 1) else {
+        assert false
+        return
+    }
+    source.set(crate, "at", "[1, 0.5, 2]")
+    source.set(source.block("box", 0) ?? crate, "at", "[0, -1, 0]")
+    let text = source.text()
+    assert text.contains("[[box]]\nat = [1, 0.5, 2]\nname = \"crate\"")
+    assert text.contains("at = [0, -1, 0]  # under the feet")
+    assert text.contains("color = \"#aa7744\"\n\n[camera]")
+
+    let after = Source.new(text)
+    let .Some(last) = after.block("box", 1) else {
+        assert false
+        return
+    }
+    after.remove(last)
+    assert after.text() == "# ground\n[[box]]\nat = [0, -1, 0]  # under the feet\nsize = [20, 1, 20]\n\n[camera]\nposition = [0, 10, 10]\n"
+}
+
+test "values over several lines are replaced whole, Windows line ends stay" {
+    let source = Source.new("[[box]]\r\nat = [\r\n  1,\r\n  2,\r\n  3,\r\n]\r\nspin = 4\r\n")
+    let .Some(block) = source.block("box", 0) else {
+        assert false
+        return
+    }
+    source.set(block, "at", "[0, 0, 0]")
+    assert source.text() == "[[box]]\r\nat = [0, 0, 0]\r\nspin = 4\r\n"
+}
+
+test "numbers are written short" {
+    assert number(2.0) == "2" && number(-0.25) == "-0.25" && number(0.1) == "0.1" && number(-0.0001) == "0"
+    assert list(math.Vec3.new(1.5, 2.0, 0.0), .Flat) == "[1.5, 2]"
+}
+
+struct Stage {
+    editor: Editor
+    world: skull.world.World
+    view: View
+}
+
+// An editor on MAP, looking at it as the map's camera does.
+fn stage() -> Stage fails { skull.map.BadLevel } {
+    let level = skull.map.parse(MAP)?
+    let world = skull.world.build(level)
+    let frame = skull.render.frame(world, level.camera, 1.0, 400u32, 400u32)
+    let editor = Editor.new()
+    editor.load(MAP)
+    Stage { editor, world, view: View { camera: frame.camera, width: 400u32, height: 400u32 } }
+}
+
+fn pointer(x: f32, y: f32, held: bool) -> skull.input.Input {
+    let input = skull.input.Input {}
+    input.mouse = math.Vec2.new(x, y)
+    input.buttons = if held { skull.input.MOUSE_LEFT } else { 0u8 }
+    input
+}
+
+fn tap(key: u8, control: bool) -> skull.input.Input {
+    let input = pointer(200.0, 200.0, false)
+    input.keys[key.to_u64()] = skull.input.HELD | skull.input.WENT_DOWN
+    if control { input.keys[skull.input.KEY_CONTROL.to_u64()] = skull.input.HELD }
+    input
+}
+
+test "clicking selects and dragging moves along the ground" {
+    let s = stage()?
+    // The camera looks at the crate, which sits in the middle of the picture.
+    assert s.editor.update(pointer(200.0, 200.0, true), mut s.world, s.view) == .Redraw
+    assert s.editor.selected == .Some(1u64)
+    assert s.editor.update(pointer(260.0, 200.0, true), mut s.world, s.view) == .Redraw
+    assert s.editor.update(pointer(260.0, 200.0, false), mut s.world, s.view) == .Write
+    let moved = skull.map.parse(s.editor.text)?
+    assert moved.items[1].at.x > 0.5 && moved.items[1].at.y == 0.0 && moved.items[1].at.z == 0.0
+    assert s.editor.text.contains("# under the feet")
+}
+
+test "keys copy, delete and undo" {
+    let s = stage()?
+    let _ = s.editor.update(pointer(200.0, 200.0, true), mut s.world, s.view)
+    let _ = s.editor.update(pointer(200.0, 200.0, false), mut s.world, s.view)
+    assert s.editor.text == MAP
+
+    assert s.editor.update(tap(skull.input.KEY_D, true), mut s.world, s.view) == .Write
+    assert s.editor.selected == .Some(2u64)
+    let copied = skull.map.parse(s.editor.text)?
+    assert copied.items.len() == 3 && copied.items[2].at.x == 1.0 && copied.items[2].name == ""
+
+    assert s.editor.update(tap(skull.input.KEY_DELETE, false), mut s.world, s.view) == .Write
+    assert skull.map.parse(s.editor.text)?.items.len() == 2
+    assert s.editor.update(tap(skull.input.KEY_Z, true), mut s.world, s.view) == .Write
+    assert s.editor.update(tap(skull.input.KEY_Z, true), mut s.world, s.view) == .Write
+    assert s.editor.text == MAP
+
+    assert s.editor.add("light", math.Vec3.new(1.0, 2.0, 0.0))
+    assert s.editor.text.contains("[[light]]\nat = [1, 2, 0]")
+}
+
+test "a broken file is never written over" {
+    let s = stage()?
+    s.editor.load("[[box]]\nsise = 1\n")
+    assert s.editor.text == MAP && !s.editor.message.is_empty()
+    assert s.editor.update(tap(skull.input.KEY_1, false), mut s.world, s.view) == .Idle
+}

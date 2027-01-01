@@ -11,6 +11,7 @@ pub fn build(level: skull.scene.Level) -> World {
         let model = w.model(item.model)
         let e = w.spawn(Transform { position: item.at })
         made.push(e)
+        w.items.push(e)
         w.animate(e, Motion {
             base: item.at
             axis

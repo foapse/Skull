@@ -1,0 +1,337 @@
+namespace skull.edit
+
+const GRID: f32 = 0.25
+// A press that moves less than this is a click.
+const SLACK: f32 = 4.0
+const MOST_UNDO: u64 = 200
+
+/// What the caller has to do after an update.
+@derive(Copy, Eq)
+pub enum Step {
+    Idle
+    Redraw
+    /// `text` changed: write it to the file and load it again.
+    Write
+    Quit
+}
+
+@derive(Copy)
+struct Drag {
+    item: u64
+    press: math.Vec2
+    grab: math.Vec3
+    normal: math.Vec3
+    start: math.Vec3
+    now: math.Vec3
+    moved: bool = false
+}
+
+/// Changes a map by clicking. The text of the file stays the only truth.
+pub struct Editor {
+    pub text: str = ""
+    level: skull.scene.Level
+    pub selected: Option<u64> = .None
+    pub message: str = ""
+    // False while the file does not load; writing then would destroy what is being typed.
+    ready: bool = false
+    undo: Vec<str> = []
+    redo: Vec<str> = []
+    drag: Option<Drag> = .None
+    mouse_down: bool = false
+    /// The left button went down on nothing, so it moves the camera.
+    pub looking: bool = false
+}
+
+pub fn Editor.new() -> Editor {
+    Editor {
+        level: skull.scene.Level {
+            mode: .Space
+            background: skull.scene.Rgb { r: 0, g: 0, b: 0 }
+            camera: skull.scene.Camera { at: math.Vec3 {}, target: math.Vec3 {}, fov: 55.0, height: 10.0 }
+            sun: skull.scene.Sun.usual()
+            items: []
+        }
+    }
+}
+
+pub fn Editor.mode(e: Editor) -> skull.scene.Mode { e.level.mode }
+
+/// Takes in the file as it is now.
+pub fn Editor.load(mut e: Editor, text: str) {
+    e.drag = .None
+    try {
+        let level = skull.map.parse(text)?
+        // Undoing past a change made elsewhere would throw that change away.
+        if text != e.text {
+            e.undo.clear()
+            e.redo.clear()
+        }
+        e.text = text.clone()
+        e.level = move level
+        e.ready = true
+        e.message = ""
+        if e.selected is .Some(i) { if i >= e.level.items.len() { e.selected = .None } }
+    } catch {
+        skull.map.BadLevel { why } => {
+            e.ready = false
+            e.message = why.clone()
+        }
+    }
+}
+
+// Accepts a new text if it still is a valid map.
+fn Editor.commit(mut e: Editor, text: str) -> bool {
+    if text == e.text { return false }
+    try {
+        let level = skull.map.parse(text)?
+        e.undo.push(e.text.clone())
+        if e.undo.len() > MOST_UNDO { let _ = e.undo.try_remove(0) }
+        e.redo.clear()
+        e.text = text.clone()
+        e.level = move level
+        e.message = ""
+        true
+    } catch {
+        skull.map.BadLevel { why } => {
+            e.message = why.clone()
+            false
+        }
+    }
+}
+
+// Where the item is written in the text.
+fn Editor.block_of(mut e: Editor, source: Source, i: u64) -> Option<Block> {
+    let n = 0u64
+    for k in 0..i {
+        if e.level.items[k].table == e.level.items[i].table { n += 1 }
+    }
+    let found = source.block(e.level.items[i].table, n)
+    if found is .None { e.message = "this object is not written as a [[...]] block" }
+    found
+}
+
+fn Editor.set(mut e: Editor, i: u64, key: str, value: str) -> bool {
+    let source = Source.new(e.text)
+    let .Some(block) = e.block_of(source, i) else { return false }
+    source.set(block, key, value)
+    e.commit(source.text())
+}
+
+fn Editor.delete(mut e: Editor, i: u64) -> bool {
+    let source = Source.new(e.text)
+    let .Some(block) = e.block_of(source, i) else { return false }
+    source.remove(block)
+    if !e.commit(source.text()) { return false }
+    e.selected = .None
+    true
+}
+
+// Selects the last item written as `[[table]]`, the one just appended.
+fn Editor.select_last(mut e: Editor, table: str) {
+    for i in 0..e.level.items.len() {
+        if e.level.items[i].table == table { e.selected = .Some(i) }
+    }
+}
+
+fn Editor.duplicate(mut e: Editor, i: u64) -> bool {
+    if e.level.items[i].role == skull.scene.Role.Player {
+        e.message = "a map has only one player"
+        return false
+    }
+    let source = Source.new(e.text)
+    let .Some(block) = e.block_of(source, i) else { return false }
+    let table = e.level.items[i].table.clone()
+    let lines = source.lines_of(block, ["name", "at"])
+    let at = list(e.level.items[i].at.add(math.Vec3.X), e.level.mode)
+    lines.push("at = $at")
+    source.append(lines.view_of())
+    if !e.commit(source.text()) { return false }
+    e.select_last(table)
+    true
+}
+
+/// Puts a new object of `table` at `at`.
+pub fn Editor.add(mut e: Editor, table: str, at: math.Vec3) -> bool {
+    let flat = e.level.mode == skull.scene.Mode.Flat
+    let place = list(at, e.level.mode)
+    let lines: Vec<str> = ["[[$table]]", "at = $place"]
+    match table {
+        "box" => lines.push("color = \"#8a9bb0\"")
+        "rect" => lines.push("color = \"#8a9bb0\"")
+        "light" => {
+            lines.push("color = \"#ffd9a8\"")
+            lines.push("intensity = 4")
+        }
+        _ => {
+            lines.push("radius = 0.5")
+            lines.push("color = \"#8a9bb0\"")
+        }
+    }
+    if table == "cylinder" { lines.push("height = 1") }
+    if flat && (table == "box" || table == "sphere" || table == "cylinder" || table == "light") { return false }
+    let source = Source.new(e.text)
+    source.append(lines.view_of())
+    if !e.commit(source.text()) { return false }
+    e.select_last(table)
+    true
+}
+
+// Steps back or forward through the history.
+fn Editor.travel(mut e: Editor, back: bool) -> bool {
+    let depth = if back { e.undo.len() } else { e.redo.len() }
+    if depth == 0 { return false }
+    let text = if back { e.undo[depth - 1].clone() } else { e.redo[depth - 1].clone() }
+    try {
+        let level = skull.map.parse(text)?
+        if back {
+            e.undo.truncate(depth - 1)
+            e.redo.push(e.text.clone())
+        } else {
+            e.redo.truncate(depth - 1)
+            e.undo.push(e.text.clone())
+        }
+        e.text = move text
+        e.level = move level
+        e.selected = .None
+        e.message = ""
+        true
+    } catch {
+        skull.map.BadLevel { why } => {
+            e.message = why.clone()
+            false
+        }
+    }
+}
+
+/// Handles one poll of input. Dragging moves things in `world` right away; the text
+/// follows when the button is let go.
+pub fn Editor.update(mut e: Editor, input: skull.input.Input, mut world: skull.world.World, view: View) -> Step {
+    let held = input.button(skull.input.MOUSE_LEFT)
+    let pressed = held && !e.mouse_down
+    let released = !held && e.mouse_down
+    e.mouse_down = held
+    if released { e.looking = false }
+    if input.pressed(skull.input.KEY_ESCAPE) {
+        if e.selected is .None { return .Quit }
+        e.selected = .None
+        return .Redraw
+    }
+    if !e.ready { return .Idle }
+    if pressed { return e.press(input.mouse, world, view) }
+    if e.drag is .Some(drag) {
+        if held { return e.move_drag(drag, input, mut world, view) }
+        e.drag = .None
+        if !drag.moved { return .Redraw }
+        let value = list(drag.now, e.level.mode)
+        if e.set(drag.item, "at", value) { return .Write }
+        world.shift(world.items[drag.item], drag.start)
+        return .Redraw
+    }
+    e.keys(input, view)
+}
+
+fn Editor.press(mut e: Editor, mouse: math.Vec2, world: skull.world.World, view: View) -> Step {
+    e.selected = pick(e.level, world, view, mouse)
+    let .Some(i) = e.selected else {
+        e.looking = true
+        return .Redraw
+    }
+    let .Some(cast) = ray(view, mouse) else { return .Redraw }
+    let center = world.matrix_of(world.items[i], 1.0).transform_point3(math.Vec3 {})
+    // Objects slide along the ground, unless the camera looks along it.
+    let normal = if e.level.mode == skull.scene.Mode.Flat {
+        math.Vec3.Z
+    } else if std.f32.abs(cast.towards.y) > 0.15 {
+        math.Vec3.Y
+    } else {
+        cast.towards
+    }
+    let .Some(grab) = on_plane(cast, center, normal) else { return .Redraw }
+    let start = e.level.items[i].at
+    e.drag = .Some(Drag { item: i, press: mouse, grab, normal, start, now: start })
+    .Redraw
+}
+
+fn Editor.move_drag(mut e: Editor, drag: Drag, input: skull.input.Input, mut world: skull.world.World, view: View) -> Step {
+    if !drag.moved && input.mouse.sub(drag.press).length() < SLACK { return .Idle }
+    let .Some(cast) = ray(view, input.mouse) else { return .Idle }
+    let center = drag.grab
+    let .Some(point) = on_plane(cast, center, drag.normal) else { return .Idle }
+    let delta = point.sub(drag.grab)
+    // Inside a turned parent the same drag means a different offset.
+    if e.level.items[drag.item].parent is .Some(parent) {
+        if world.matrix_of(world.items[parent], 1.0).try_inverse() is .Some(back) { delta = back.transform_vector3(delta) }
+    }
+    let next = drag.start.add(delta)
+    if !input.down(skull.input.KEY_SHIFT) {
+        next.x = snapped(next.x, delta.x, drag.start.x)
+        next.y = snapped(next.y, delta.y, drag.start.y)
+        next.z = snapped(next.z, delta.z, drag.start.z)
+    }
+    world.shift(world.items[drag.item], next)
+    let after = drag
+    after.now = next
+    after.moved = true
+    e.drag = .Some(after)
+    .Redraw
+}
+
+// An axis the drag does not touch keeps its exact value.
+fn snapped(value: f32, delta: f32, start: f32) -> f32 {
+    if std.f32.abs(delta) < 0.001 { return start }
+    std.f32.round(value / GRID) * GRID
+}
+
+fn done(changed: bool) -> Step { if changed { .Write } else { .Redraw } }
+
+fn Editor.keys(mut e: Editor, input: skull.input.Input, view: View) -> Step {
+    let control = input.down(skull.input.KEY_CONTROL)
+    if control && input.pressed(skull.input.KEY_Z) { return done(e.travel(true)) }
+    if control && input.pressed(skull.input.KEY_Y) { return done(e.travel(false)) }
+
+    let flat = e.level.mode == skull.scene.Mode.Flat
+    for n in 0..4u64 {
+        if !input.pressed(skull.input.KEY_1 + n.to_u8()) { continue }
+        let tables: [str; 4] = if flat { ["rect", "circle", "", ""] } else { ["box", "sphere", "cylinder", "light"] }
+        if tables[n].is_empty() { continue }
+        return done(e.add(tables[n], e.spot(input.mouse, view, tables[n] == "light")))
+    }
+
+    let .Some(i) = e.selected else { return .Idle }
+    if input.pressed(skull.input.KEY_DELETE) || input.pressed(skull.input.KEY_BACKSPACE) { return done(e.delete(i)) }
+    if control && input.pressed(skull.input.KEY_D) { return done(e.duplicate(i)) }
+    if input.pressed(skull.input.KEY_R) {
+        let turn: f32 = if input.down(skull.input.KEY_SHIFT) { -15.0 } else { 15.0 }
+        let raw = e.level.items[i].rotate + turn
+        let angle = raw - std.f32.floor(raw / 360.0) * 360.0
+        return done(e.set(i, "rotate", number(angle)))
+    }
+    let step = math.Vec3 {}
+    let up = if flat { math.Vec3.Y } else { math.Vec3.new(0.0, 0.0, -1.0) }
+    if input.pressed(skull.input.KEY_LEFT) { step.x -= GRID }
+    if input.pressed(skull.input.KEY_RIGHT) { step.x += GRID }
+    if input.pressed(skull.input.KEY_UP) { step = step.add(up.scale(GRID)) }
+    if input.pressed(skull.input.KEY_DOWN) { step = step.sub(up.scale(GRID)) }
+    if !flat && input.pressed(skull.input.KEY_E) { step.y += GRID }
+    if !flat && input.pressed(skull.input.KEY_Q) { step.y -= GRID }
+    if step.length() > 0.0 {
+        let value = list(e.level.items[i].at.add(step), e.level.mode)
+        return done(e.set(i, "at", value))
+    }
+    .Idle
+}
+
+// Where a new object goes: on the ground under the mouse.
+fn Editor.spot(e: Editor, mouse: math.Vec2, view: View, lamp: bool) -> math.Vec3 {
+    let flat = e.level.mode == skull.scene.Mode.Flat
+    let normal = if flat { math.Vec3.Z } else { math.Vec3.Y }
+    let point = math.Vec3 {}
+    if ray(view, mouse) is .Some(cast) {
+        if on_plane(cast, math.Vec3 {}, normal) is .Some(found) { point = found }
+    }
+    point.x = std.f32.round(point.x / GRID) * GRID
+    point.y = std.f32.round(point.y / GRID) * GRID
+    point.z = std.f32.round(point.z / GRID) * GRID
+    if !flat { point.y = if lamp { 2.0 } else { 0.5 } }
+    point
+}

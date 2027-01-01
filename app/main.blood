@@ -1,6 +1,6 @@
 namespace skull.app
 
-const USAGE: str = "usage:\n  skull run <map> [--headless | --no-ui]\n  skull shot <map> [out.png] [seconds] [title | play | pause | won]\n  skull sim <map> \"right 1, right+jump 0.5\" [out.png]\n  skull check <map>"
+const USAGE: str = "usage:\n  skull run <map> [--headless | --no-ui]\n  skull edit <map>\n  skull shot <map> [out.png] [seconds] [title | play | pause | won]\n  skull sim <map> \"right 1, right+jump 0.5\" [out.png]\n  skull check <map>"
 
 pub fn main() -> u8 {
     provide { std.sys.Host, skull.win32.Backend, skull.wgpu.Backend, skull.wasapi.Backend } {
@@ -30,6 +30,7 @@ pub fn main() -> u8 {
                 }
             }
             "check" => check(path)
+            "edit" => skull.player.edit(path)
             "sim" => {
                 if args.len() < 3 { skull.player.say(USAGE); return 2u8 }
                 let out = if args.len() > 3 { args[3].clone() } else { "" }

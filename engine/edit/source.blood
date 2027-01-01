@@ -1,0 +1,191 @@
+namespace skull.edit
+
+// Changes a map's text in place, so that comments and layout survive an edit.
+
+const QUOTE: u8 = 34
+const HASH: u8 = 35
+const ESCAPE: u8 = 92
+const OPEN: u8 = 91
+const CLOSE: u8 = 93
+
+/// The lines of one `[[table]]` block: from its header to just after its last own line.
+@derive(Copy)
+pub struct Block { pub first: u64, pub end: u64 }
+
+pub struct Source {
+    lines: Vec<str> = []
+    windows: bool = false
+}
+
+pub fn Source.new(text: str) -> Source {
+    let out = Source { windows: text.contains("\r\n") }
+    for line in text.split("\n") {
+        let end = line.len()
+        if end > 0 && line.byte(end - 1) == 13u8 { end -= 1 }
+        out.lines.push(line[0..end].clone())
+    }
+    out
+}
+
+pub fn Source.text(s: Source) -> str {
+    let end = if s.windows { "\r\n" } else { "\n" }
+    let out = ""
+    for i in 0..s.lines.len() {
+        if i > 0 { out = "$out$end" }
+        let line = s.lines[i].clone()
+        out = "$out$line"
+    }
+    out
+}
+
+/// The block of the `n`th `[[table]]`, counting from 0.
+pub fn Source.block(s: Source, table: str, n: u64) -> Option<Block> {
+    let header = "[[$table]]"
+    let seen = 0u64
+    for i in 0..s.lines.len() {
+        if !s.lines[i].trim().starts_with(header) { continue }
+        if seen < n {
+            seen += 1
+            continue
+        }
+        // Blank lines and comments before the next header belong to that one.
+        let end = i + 1
+        for k in i + 1..s.lines.len() {
+            let line = s.lines[k].trim()
+            if line.starts_with("[") { break }
+            if !line.is_empty() && !line.starts_with("#") { end = k + 1 }
+        }
+        return .Some(Block { first: i, end })
+    }
+    .None
+}
+
+// Where a comment starts and how many brackets the line leaves open.
+fn scan(line: str) -> (u64, i64) {
+    let inside = false
+    let depth = 0i64
+    let skip = false
+    for i in 0..line.len() {
+        let c = line.byte(i)
+        if skip {
+            skip = false
+        } else if inside {
+            if c == ESCAPE { skip = true }
+            if c == QUOTE { inside = false }
+        } else if c == QUOTE {
+            inside = true
+        } else if c == OPEN {
+            depth += 1
+        } else if c == CLOSE {
+            depth -= 1
+        } else if c == HASH {
+            return (i, depth)
+        }
+    }
+    (line.len(), depth)
+}
+
+// The key a line assigns, empty for other lines.
+fn key_of(line: str) -> str {
+    let trimmed = line.trim()
+    for i in 0..trimmed.len() {
+        if trimmed.byte(i) == 61u8 { return trimmed[0..i].trim().clone() }
+    }
+    ""
+}
+
+/// Writes `key = value` into the block, replacing an earlier value and keeping its comment.
+pub fn Source.set(mut s: Source, block: Block, key: str, value: str) {
+    let out: Vec<str> = []
+    let done = false
+    let open = 0i64
+    for i in 0..s.lines.len() {
+        // The rest of a replaced value that ran over several lines.
+        if open > 0 {
+            let (_, depth) = scan(s.lines[i])
+            open += depth
+            continue
+        }
+        if !done && i > block.first && i < block.end && key_of(s.lines[i]) == key {
+            let (comment, depth) = scan(s.lines[i])
+            let line = s.lines[i].clone()
+            let tail = if comment < line.len() { line[comment..line.len()].clone() } else { "" }
+            let gap = if tail.is_empty() { "" } else { "  " }
+            out.push("$key = $value$gap$tail")
+            open = depth
+            done = true
+            continue
+        }
+        out.push(s.lines[i].clone())
+    }
+    s.lines = move out
+    if !done {
+        let next: Vec<str> = []
+        for i in 0..s.lines.len() {
+            next.push(s.lines[i].clone())
+            if i == block.first { next.push("$key = $value") }
+        }
+        s.lines = move next
+    }
+}
+
+/// Takes the block out, together with the comment lines right above it.
+pub fn Source.remove(mut s: Source, block: Block) {
+    let first = block.first
+    while first > 0 && s.lines[first - 1].trim().starts_with("#") { first -= 1 }
+    let end = block.end
+    // Do not leave two blank lines where there was a block.
+    if (first == 0 || s.lines[first - 1].trim().is_empty()) && end < s.lines.len() && s.lines[end].trim().is_empty() { end += 1 }
+    let out: Vec<str> = []
+    for i in 0..s.lines.len() {
+        if i >= first && i < end { continue }
+        out.push(s.lines[i].clone())
+    }
+    s.lines = move out
+}
+
+/// The block's lines without those that assign one of `without`.
+pub fn Source.lines_of(s: Source, block: Block, without: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in block.first..block.end {
+        let key = key_of(s.lines[i])
+        let dropped = false
+        for unwanted in without {
+            if key == unwanted { dropped = true }
+        }
+        if !dropped { out.push(s.lines[i].clone()) }
+    }
+    out
+}
+
+/// Adds lines as a new block at the end.
+pub fn Source.append(mut s: Source, lines: [str]) {
+    while !s.lines.is_empty() && s.lines[s.lines.len() - 1].trim().is_empty() { s.lines.truncate(s.lines.len() - 1) }
+    s.lines.push("")
+    for i in 0..lines.len() { s.lines.push(lines[i].clone()) }
+    s.lines.push("")
+}
+
+/// A number as a map would have it written: at most three decimals and none that are zero.
+pub fn number(x: f32) -> str {
+    let thousandths = std.f32.round(std.f32.abs(x) * 1000.0).to_u64()
+    let sign = if x < 0.0 && thousandths > 0 { "-" } else { "" }
+    let whole = thousandths / 1000
+    let rest = thousandths % 1000
+    if rest == 0 { return "$sign$whole" }
+    let tenth = rest / 100
+    let hundredth = rest / 10 % 10
+    let last = rest % 10
+    if last != 0 { return "$sign$whole.$tenth$hundredth$last" }
+    if hundredth != 0 { return "$sign$whole.$tenth$hundredth" }
+    "$sign$whole.$tenth"
+}
+
+/// `[x, y, z]`, or two of them for a 2D map.
+pub fn list(v: math.Vec3, mode: skull.scene.Mode) -> str {
+    let x = number(v.x)
+    let y = number(v.y)
+    if mode == skull.scene.Mode.Flat { return "[$x, $y]" }
+    let z = number(v.z)
+    "[$x, $y, $z]"
+}

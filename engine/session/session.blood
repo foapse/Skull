@@ -26,6 +26,8 @@ pub struct Session {
     pub seconds: f64 = 0.0
     mouse_down: bool = false
     pad: u16 = 0
+    /// Shows the level as it starts, without playing it.
+    pub editing: bool = false
 }
 
 pub enum Change {
@@ -58,9 +60,12 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock } {
             if s.world is .Some(old) { if !restart { game.carry_over(mut built, old_game, old) } }
         }
         if s.game is .None || restart { s.focus = game.spawn }
-        s.camera = .Some(next.camera)
+        let camera = next.camera
+        if s.editing { camera.follow = false }
+        s.camera = .Some(camera)
         let fresh = s.world is .None
         s.widgets = skull.ui.widgets(next.widgets.view_of(), game.player is .Some(_), !next.next.is_empty())
+        if s.editing { s.widgets.clear() }
         s.next = next.next.clone()
         let titled = !skull.ui.buttons(s.widgets.view_of(), skull.scene.Screen.Title).is_empty()
         if fresh || restart { s.seconds = 0.0 }
@@ -69,7 +74,7 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock } {
         } else if fresh || restart || s.screen == skull.scene.Screen.Won || (s.screen == skull.scene.Screen.Title && !titled) {
             go(mut s, skull.scene.Screen.Play)
         }
-        s.game = if game.player is .Some(_) { .Some(move game) } else { .None }
+        s.game = if game.player is .Some(_) && !s.editing { .Some(move game) } else { .None }
         s.world = .Some(move built)
         s.error = ""
         .Loaded { objects, ms: timer.elapsed_ms() }
@@ -138,6 +143,41 @@ fn mode_of(s: Session) -> Option<skull.scene.Mode> {
     }
 }
 
+/// Moves the camera without playing: wheel to zoom, WASD to slide, and drag while `dragging`.
+pub fn look(mut s: Session, input: skull.input.Input, dragging: bool, seconds: f64) {
+    let .Some(camera) = s.camera else { return }
+    let .Some(mode) = mode_of(s) else { return }
+    if input.wheel != 0.0 {
+        s.rig.wheel(-input.wheel)
+        s.dirty = true
+    }
+    if dragging && (input.moved.x != 0.0 || input.moved.y != 0.0) {
+        s.rig.drag(mode, camera.height, input.moved.x, input.moved.y, s.view_height)
+        s.dirty = true
+    }
+    if input.down(skull.input.KEY_CONTROL) { return }
+    let x = input.axis(skull.input.KEY_A, skull.input.KEY_D)
+    let y = input.axis(skull.input.KEY_S, skull.input.KEY_W)
+    if x == 0.0 && y == 0.0 { return }
+    let slide = math.Vec3.new(x, 0.0, y)
+    let speed = camera.height * s.rig.zoom
+    if mode == skull.scene.Mode.Space {
+        let view = skull.render.aim(camera, mode, s.rig)
+        let ahead = view.target.sub(view.at)
+        speed = std.num.max(ahead.length(), 4.0)
+        ahead.y = 0.0
+        ahead = ahead.normalize_or_zero()
+        slide = ahead.cross(math.Vec3.Y).scale(x).add(ahead.scale(y))
+    }
+    let far = speed * 0.8 * seconds.to_f32()
+    s.rig.pan_x = s.rig.pan_x + slide.x * far
+    s.rig.pan_y = s.rig.pan_y + (if mode == skull.scene.Mode.Space { slide.z } else { y }) * far
+    s.dirty = true
+}
+
+/// Reads the map again even if it looks unchanged.
+pub fn refresh(mut s: Session) { s.seen = skull.map.Stamp {} }
+
 /// The map's camera, moved along with `focus` if it is meant to follow the player.
 pub fn follow(camera: skull.scene.Camera, mode: skull.scene.Mode, focus: math.Vec3) -> skull.scene.Camera {
     let out = camera
@@ -162,7 +202,7 @@ pub fn folder_of(path: str) -> str {
 pub fn touch(mut s: Session) { s.dirty = true }
 
 pub fn animated(s: Session) -> bool {
-    if s.screen == skull.scene.Screen.Pause { return false }
+    if s.screen == skull.scene.Screen.Pause || s.editing { return false }
     match s.world {
         .Some(world) => world.animated() || s.game is .Some(_)
         .None => false
@@ -185,7 +225,7 @@ pub fn take_dirty(mut s: Session) -> bool {
 
 /// Runs as many fixed steps as the elapsed time asks for.
 pub fn advance(mut s: Session, seconds: f64) {
-    if s.screen == skull.scene.Screen.Pause { return }
+    if s.screen == skull.scene.Screen.Pause || s.editing { return }
     let playing_now = s.screen == skull.scene.Screen.Play
     let controls = if playing_now { s.controls } else { skull.physics.Controls {} }
     let steps = s.ticker.advance(seconds)

@@ -18,6 +18,7 @@ Run the first build from PowerShell or cmd. In Git Bash the download fails to un
 
 ```
 skull run maps/courtyard.toml              open a window, reload on save
+skull edit maps/courtyard.toml             change the map with the mouse
 skull run maps/courtyard.toml --no-ui      same, without the overlay
 skull run maps/courtyard.toml --headless   no window, just load and report
 skull shot maps/courtyard.toml out.png 2   render the frame at 2 seconds to a PNG
@@ -28,6 +29,20 @@ skull sim maps/hop.toml "right 1, right+jump 0.5"
 ```
 
 In the window, drag with the left button to look around, use the wheel to zoom, press R to start over, H to hide the overlay and Esc to pause a game or close anything else.
+
+## Editor
+
+`skull edit` shows the level as it starts and writes every change straight into the map file. Only the lines that change are touched, so comments and layout stay, and you can keep the file open in a text editor or let an AI work on it at the same time. Nothing else is stored.
+
+| Input | Does |
+|---|---|
+| click, drag | select an object, move it along the ground (in 2D: anywhere); Shift moves off the 0.25 grid |
+| arrows, Q, E | nudge it, lower it, raise it |
+| R, Shift+R | turn it by 15 degrees |
+| Ctrl+D, Delete | copy it, remove it |
+| 1, 2, 3, 4 | put a box, sphere, cylinder or light under the mouse (2D: rect, circle) |
+| Ctrl+Z, Ctrl+Y | undo, redo |
+| drag empty space, WASD, wheel | look around, slide, zoom |
 
 ## Maps
 

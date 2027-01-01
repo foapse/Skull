@@ -18,6 +18,8 @@ pub struct World {
     pub poses: Pool<Pose> = Pool<Pose> {}
     /// Clip names asked for by the map.
     pub clips_wanted: Pool<str> = Pool<str> {}
+    /// The entity of each item of the level, in the level's order.
+    pub items: Vec<Entity> = []
     /// Sound ids of the music, of falling out of the level and of winning, 0 for none.
     pub music: u32 = 0
     pub fall: u32 = 0
@@ -112,6 +114,21 @@ pub fn World.transform(w: World, e: Entity) -> Option<Transform> {
 }
 
 /// Places the entity relative to its parent. Blends from the old place during the next frame.
+/// Puts something that moves by itself at a new starting place.
+pub fn World.shift(mut w: World, e: Entity, position: math.Vec3) {
+    if w.motions.find(e) is .Some(i) { w.motions.items[i].base = position }
+    if w.nodes.find(e) is .Some(i) {
+        w.nodes.items[i].local.position = position
+        w.nodes.items[i].previous.position = position
+    }
+}
+
+/// Of the model `visual.model` names, 0 while it is not loaded.
+pub fn World.model_radius(w: World, model: u32) -> f32 {
+    if model == 0u32 || model.to_u64() > w.infos.len() { return 0.0 }
+    w.infos[model.to_u64() - 1].radius
+}
+
 pub fn World.place(mut w: World, e: Entity, local: Transform) {
     if w.nodes.find(e) is .Some(i) { w.nodes.items[i].local = local }
 }

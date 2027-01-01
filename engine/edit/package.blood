@@ -1,0 +1,13 @@
+Package {
+    name: "skull.edit"
+    caps: [.Fs]
+    deps: [
+        Dep { name: "skull.input" }
+        Dep { name: "skull.map", caps: [.Fs] }
+        Dep { name: "skull.scene" }
+        Dep { name: "skull.text" }
+        Dep { name: "skull.world" }
+        Dep { name: "math", source: .Blood }
+    ]
+    test_deps: [Dep { name: "skull.render" }]
+}

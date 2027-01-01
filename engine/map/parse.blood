@@ -51,6 +51,7 @@ pub fn parse(text: str) -> skull.scene.Level fails { BadLevel } {
             let entry = list[i].clone()
             let label = "$name #${i + 1}"
             let next = item(entry, name, label, mode)?
+            next.table = name.clone()
             if next.role == skull.scene.Role.Player {
                 if player { fail BadLevel { why: "$label: there is already a player" } }
                 if !word(entry, "parent", label)?.is_empty() { fail BadLevel { why: "$label: the player cannot have a parent" } }

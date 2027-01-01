@@ -16,6 +16,7 @@
 | `skull.text` | `engine/text` | pixel font and rectangles for overlays | none |
 | `skull.assets` | `engine/assets` | images and models, loaded into the renderer and reloaded when they change | files |
 | `skull.ui` | `engine/ui` | texts, buttons and panels of a game: placing, drawing, clicking, the usual menus | none |
+| `skull.edit` | `engine/edit` | picking objects with the mouse and changing the map text | files |
 | `skull.session` | `engine/session` | a running level: reload, camera control, frames | files, clock |
 | `skull.player` | `engine/player` | the main loop, with and without a window | files, output, clock |
 | `skull.win32` | `backends/win32` | `Window` on Win32 with XInput | its C library |
@@ -66,6 +67,10 @@ Posing 100 figures of 40 joints takes 0.5 ms (`blood bench`). Clips change at on
 ## Interface
 
 A map describes widgets, `skull.ui` turns the ones of the current screen into triangles, and the session decides which screen is up and what a button does. Nothing in it needs a window, so `skull shot` can picture any screen and tests can press keys. `--no-ui` only hides the engine's own overlay, never a game's interface. The font is built in and covers ASCII.
+
+## Editor
+
+The editor has no format of its own. Each action rewrites the few lines of the map that it concerns, checks that the result still loads, and saves it; the usual reload then shows it. An edit that would break the map is refused, and a file that does not load is never written over. While dragging, only the running world is moved.
 
 ## Swapping parts
 
