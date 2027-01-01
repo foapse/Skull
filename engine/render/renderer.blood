@@ -1,0 +1,49 @@
+namespace skull.render
+
+/// The whole contract with a backend: plain data for one picture.
+pub struct Frame {
+    /// Triangle list: position, normal and color, nine floats per vertex, counter-clockwise.
+    pub vertices: Vec<f32>
+    /// World to clip space, row vectors, depth 0 to 1.
+    pub camera: [f32; 16]
+    /// World to shadow map, same convention.
+    pub light: [f32; 16]
+    pub eye: [f32; 3]
+    /// Direction towards the sun.
+    pub sun: [f32; 3]
+    pub background: [f32; 3]
+    /// False draws the vertex colors as they are, used for 2D.
+    pub lit: bool
+    pub shadow_bias: f32
+    pub fog_start: f32
+    pub fog_scale: f32
+    pub width: u32
+    pub height: u32
+}
+
+pub service Renderer {
+    /// Writes RGBA8 rows into `pixels` and returns 0, or a backend specific error code.
+    fn draw(frame: Frame, mut pixels: [u8]) -> i32;
+}
+
+/// Fills the background only. Lets the engine run where there is no GPU.
+pub layer Renderer.Blank: Renderer {
+    fn draw(frame: Frame, mut pixels: [u8]) -> i32 {
+        for i in 0..frame.width.to_u64() * frame.height.to_u64() {
+            for c in 0..3u64 { pixels[i * 4 + c] = (frame.background[c] * 255.0 + 0.5).to_u8() }
+            pixels[i * 4 + 3] = 255u8
+        }
+        0i32
+    }
+}
+
+@derive(Copy, Show)
+pub struct NoFrame { pub code: i32 }
+
+/// Renders one picture through whichever backend was provided.
+pub fn pixels(shot: Frame) -> Vec<u8> needs { Renderer } fails { NoFrame } {
+    let out: Vec<u8> = Vec.filled(shot.width.to_u64() * shot.height.to_u64() * 4, 0u8)
+    let code = Renderer.draw(shot, mut out)
+    if code != 0i32 { fail NoFrame { code } }
+    out
+}

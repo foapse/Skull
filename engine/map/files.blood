@@ -1,14 +1,14 @@
-namespace skull
+namespace skull.map
 
 @derive(Copy, Eq)
-pub struct Stamp { modified: i64 = 0, len: u64 = 0 }
+pub struct Stamp { pub modified: i64 = 0, pub len: u64 = 0 }
 
 pub fn stamp(path: str) -> Stamp needs { std.sys.Fs } {
     let info = try { std.sys.Fs.stat(path)? } catch { _ => return Stamp {} }
     Stamp { modified: info.modified.ns, len: info.len }
 }
 
-pub fn load(path: str) -> Level needs { std.sys.Fs } fails { BadLevel } {
+pub fn load(path: str) -> skull.scene.Level needs { std.sys.Fs } fails { BadLevel } {
     let text = try { std.sys.Fs.read_text(path)? } catch {
         _ => fail BadLevel { why: "cannot read $path" }
     }

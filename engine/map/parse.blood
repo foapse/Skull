@@ -1,58 +1,19 @@
-namespace skull
-
-@derive(Copy, Eq)
-pub enum Mode { Flat, Space }
-
-@derive(Copy, Eq)
-pub struct Rgb { r: u8, g: u8, b: u8 }
-
-@derive(Copy)
-pub struct Camera {
-    at: math.Vec3
-    target: math.Vec3
-    fov: f32
-    height: f32
-}
-
-@derive(Copy)
-pub enum Shape {
-    Box { size: math.Vec3 }
-    Ball { radius: f32 }
-    Pillar { radius: f32, height: f32 }
-}
-
-@derive(Copy)
-pub struct Item {
-    shape: Shape
-    at: math.Vec3
-    color: Rgb
-    rotate: f32 = 0.0
-    spin: f32 = 0.0
-    travel: math.Vec3 = math.Vec3 {}
-    period: f32 = 0.0
-}
-
-pub struct Level {
-    mode: Mode
-    background: Rgb
-    camera: Camera
-    items: Vec<Item>
-}
+namespace skull.map
 
 @derive(Show)
-pub struct BadLevel { why: str }
+pub struct BadLevel { pub why: str }
 
-pub fn parse(text: str) -> Level fails { BadLevel } {
+pub fn parse(text: str) -> skull.scene.Level fails { BadLevel } {
     let doc = try { toml.parse(text)? } catch {
         toml.Error { line, col, msg, .. } => fail BadLevel { why: "line $line, column $col: $msg" }
     }
     let mode = match doc.get_str("mode") ?? "3d" {
-        "2d" => Mode.Flat
-        "3d" => Mode.Space
+        "2d" => skull.scene.Mode.Flat
+        "3d" => skull.scene.Mode.Space
         other => fail BadLevel { why: "mode must be \"2d\" or \"3d\", not \"$other\"" }
     }
     let kinds: Vec<str> = []
-    if mode == Mode.Space {
+    if mode == skull.scene.Mode.Space {
         kinds.push("box")
         kinds.push("sphere")
         kinds.push("cylinder")
@@ -64,9 +25,9 @@ pub fn parse(text: str) -> Level fails { BadLevel } {
     for i in 0..kinds.len() { known.push(kinds[i].clone()) }
     only(doc, known.view_of(), "the map")?
 
-    let level = Level {
+    let level = skull.scene.Level {
         mode
-        background: color(doc, "background", Rgb { r: 27, g: 29, b: 35 }, "the map")?
+        background: color(doc, "background", skull.scene.Rgb { r: 27, g: 29, b: 35 }, "the map")?
         camera: camera(doc, mode)?
         items: []
     }
@@ -82,15 +43,15 @@ pub fn parse(text: str) -> Level fails { BadLevel } {
     level
 }
 
-fn camera(doc: toml.Value, mode: Mode) -> Camera fails { BadLevel } {
-    let cam = Camera {
-        at: if mode == Mode.Space { math.Vec3.new(6.0, 5.0, 8.0) } else { math.Vec3.new(0.0, 0.0, 0.0) }
+fn camera(doc: toml.Value, mode: skull.scene.Mode) -> skull.scene.Camera fails { BadLevel } {
+    let cam = skull.scene.Camera {
+        at: if mode == skull.scene.Mode.Space { math.Vec3.new(6.0, 5.0, 8.0) } else { math.Vec3.new(0.0, 0.0, 0.0) }
         target: math.Vec3.new(0.0, 0.0, 0.0)
         fov: 55.0
         height: 10.0
     }
     let .Some(t) = doc.get_table("camera") else { return cam }
-    if mode == Mode.Space {
+    if mode == skull.scene.Mode.Space {
         only(t, ["position", "target", "fov"], "camera")?
         cam.at = vector(t, "position", cam.at, "camera")?
         cam.target = vector(t, "target", cam.target, "camera")?
@@ -105,8 +66,8 @@ fn camera(doc: toml.Value, mode: Mode) -> Camera fails { BadLevel } {
     cam
 }
 
-fn item(t: toml.Value, kind: str, label: str, mode: Mode) -> Item fails { BadLevel } {
-    let space = mode == Mode.Space
+fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.scene.Item fails { BadLevel } {
+    let space = mode == skull.scene.Mode.Space
     let zero = math.Vec3 {}
     let one = math.Vec3.new(1.0, 1.0, 1.0)
     let sized = kind == "box" || kind == "rect"
@@ -117,17 +78,17 @@ fn item(t: toml.Value, kind: str, label: str, mode: Mode) -> Item fails { BadLev
 
     let shape = if sized {
         let size = if space { vector(t, "size", one, label)? } else { point(t, "size", one, label)? }
-        Shape.Box { size }
+        skull.scene.Shape.Box { size }
     } else if kind == "cylinder" {
-        Shape.Pillar { radius: scalar(t, "radius", 0.5, label)?, height: scalar(t, "height", 1.0, label)? }
+        skull.scene.Shape.Pillar { radius: scalar(t, "radius", 0.5, label)?, height: scalar(t, "height", 1.0, label)? }
     } else {
-        Shape.Ball { radius: scalar(t, "radius", 0.5, label)? }
+        skull.scene.Shape.Ball { radius: scalar(t, "radius", 0.5, label)? }
     }
     let travel = if space { vector(t, "move", zero, label)? } else { point(t, "move", zero, label)? }
-    let item = Item {
+    let item = skull.scene.Item {
         shape
         at: if space { vector(t, "at", zero, label)? } else { point(t, "at", zero, label)? }
-        color: color(t, "color", Rgb { r: 220, g: 220, b: 220 }, label)?
+        color: color(t, "color", skull.scene.Rgb { r: 220, g: 220, b: 220 }, label)?
         rotate: scalar(t, "rotate", 0.0, label)?
         spin: scalar(t, "spin", 0.0, label)?
         travel
@@ -186,7 +147,7 @@ fn point(t: toml.Value, key: str, fallback: math.Vec3, label: str) -> math.Vec3 
     math.Vec3.new(n[0], n[1], 0.0)
 }
 
-fn color(t: toml.Value, key: str, fallback: Rgb, label: str) -> Rgb fails { BadLevel } {
+fn color(t: toml.Value, key: str, fallback: skull.scene.Rgb, label: str) -> skull.scene.Rgb fails { BadLevel } {
     if t.get(key) is .None { return fallback }
     let text = t.get_str(key) ?? ""
     let bad = BadLevel { why: "$label: $key must look like \"#aabbcc\"" }
@@ -204,7 +165,7 @@ fn color(t: toml.Value, key: str, fallback: Rgb, label: str) -> Rgb fails { BadL
             fail bad
         }
     }
-    Rgb {
+    skull.scene.Rgb {
         r: digits[0] * 16u8 + digits[1]
         g: digits[2] * 16u8 + digits[3]
         b: digits[4] * 16u8 + digits[5]

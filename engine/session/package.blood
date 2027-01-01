@@ -1,0 +1,10 @@
+Package {
+    name: "skull.session"
+    caps: [.Fs, .Clock]
+    deps: [
+        Dep { name: "skull.scene" }
+        Dep { name: "skull.map", caps: [.Fs] }
+        Dep { name: "skull.render" }
+        Dep { name: "math", source: .Blood }
+    ]
+}

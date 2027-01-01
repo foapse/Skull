@@ -1,0 +1,70 @@
+namespace skull.scene
+
+@derive(Copy, Eq)
+pub enum Mode { Flat, Space }
+
+@derive(Copy, Eq)
+pub struct Rgb { pub r: u8, pub g: u8, pub b: u8 }
+
+@derive(Copy)
+pub struct Camera {
+    pub at: math.Vec3
+    pub target: math.Vec3
+    pub fov: f32
+    pub height: f32
+}
+
+@derive(Copy)
+pub enum Shape {
+    Box { size: math.Vec3 }
+    Ball { radius: f32 }
+    Pillar { radius: f32, height: f32 }
+}
+
+@derive(Copy)
+pub struct Item {
+    pub shape: Shape
+    pub at: math.Vec3
+    pub color: Rgb
+    pub rotate: f32 = 0.0
+    pub spin: f32 = 0.0
+    pub travel: math.Vec3 = math.Vec3 {}
+    pub period: f32 = 0.0
+}
+
+pub struct Level {
+    pub mode: Mode
+    pub background: Rgb
+    pub camera: Camera
+    pub items: Vec<Item>
+}
+
+pub fn animated(level: Level) -> bool {
+    for i in 0..level.items.len() {
+        if level.items[i].spin != 0.0 || level.items[i].period > 0.0 { return true }
+    }
+    false
+}
+
+/// Center and radius of everything the map can reach, used to fit the shadow map.
+pub fn bounds(level: Level) -> (math.Vec3, f32) {
+    if level.items.is_empty() { return (math.Vec3 {}, 1.0) }
+    let lo = math.Vec3.new(1000000.0, 1000000.0, 1000000.0)
+    let hi = math.Vec3.new(-1000000.0, -1000000.0, -1000000.0)
+    for i in 0..level.items.len() {
+        let it = level.items[i]
+        let own = match it.shape {
+            .Box { size } => size.length() * 0.5
+            .Ball { radius } => radius
+            .Pillar { radius, height } => std.f32.sqrt(radius * radius + height * height * 0.25)
+        }
+        let reach = own + it.travel.length()
+        lo.x = std.num.min(lo.x, it.at.x - reach)
+        lo.y = std.num.min(lo.y, it.at.y - reach)
+        lo.z = std.num.min(lo.z, it.at.z - reach)
+        hi.x = std.num.max(hi.x, it.at.x + reach)
+        hi.y = std.num.max(hi.y, it.at.y + reach)
+        hi.z = std.num.max(hi.z, it.at.z + reach)
+    }
+    (lo.add(hi).scale(0.5), hi.sub(lo).length() * 0.5)
+}

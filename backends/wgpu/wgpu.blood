@@ -1,0 +1,34 @@
+namespace skull.wgpu
+
+pub extern service Native {
+    fn draw(shader: [u8], verts: [f32], uniforms: [f32], width: u32, height: u32, mut out: [u8]) -> i32 = "skull_wgpu_draw"
+}
+
+pub layer Wgpu: skull.render.Renderer needs { Native } {
+    fn draw(frame: skull.render.Frame, mut pixels: [u8]) -> i32 {
+        let shader = std.bytes.of_str(SHADER)
+        let uniforms = pack(frame)
+        Native.draw(shader.view_of(), frame.vertices.view_of(), uniforms, frame.width, frame.height, mut pixels)
+    }
+}
+
+pub layer Backend = { Native, Wgpu }
+
+// Same order as the uniform block in the shader.
+fn pack(frame: skull.render.Frame) -> [f32; 48] {
+    let out: [f32; 48] = [0.0; 48]
+    for i in 0..16u64 {
+        out[i] = frame.camera[i]
+        out[16 + i] = frame.light[i]
+    }
+    for i in 0..3u64 {
+        out[32 + i] = frame.eye[i]
+        out[36 + i] = frame.sun[i]
+        out[40 + i] = frame.background[i]
+    }
+    out[44] = if frame.lit { 1.0 } else { 0.0 }
+    out[45] = frame.shadow_bias
+    out[46] = frame.fog_start
+    out[47] = frame.fog_scale
+    out
+}

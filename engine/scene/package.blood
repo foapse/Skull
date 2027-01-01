@@ -1,0 +1,7 @@
+Package {
+    name: "skull.scene"
+    caps: []
+    deps: [
+        Dep { name: "math", source: .Blood }
+    ]
+}

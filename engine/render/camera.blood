@@ -1,18 +1,18 @@
-namespace skull
+namespace skull.render
 
 /// What the mouse has changed on top of the camera from the map.
 @derive(Copy)
 pub struct Rig {
-    yaw: f32 = 0.0
-    pitch: f32 = 0.0
-    zoom: f32 = 1.0
-    pan_x: f32 = 0.0
-    pan_y: f32 = 0.0
+    pub yaw: f32 = 0.0
+    pub pitch: f32 = 0.0
+    pub zoom: f32 = 1.0
+    pub pan_x: f32 = 0.0
+    pub pan_y: f32 = 0.0
 }
 
-pub fn aim(base: Camera, mode: Mode, rig: Rig) -> Camera {
+pub fn aim(base: skull.scene.Camera, mode: skull.scene.Mode, rig: Rig) -> skull.scene.Camera {
     let cam = base
-    if mode == Mode.Flat {
+    if mode == skull.scene.Mode.Flat {
         cam.at.x = cam.at.x + rig.pan_x
         cam.at.y = cam.at.y + rig.pan_y
         cam.height = cam.height * rig.zoom
@@ -29,8 +29,8 @@ pub fn aim(base: Camera, mode: Mode, rig: Rig) -> Camera {
     cam
 }
 
-pub fn Rig.drag(mut rig: Rig, mode: Mode, height: f32, dx: f32, dy: f32, view_h: f32) {
-    if mode == Mode.Flat {
+pub fn Rig.drag(mut rig: Rig, mode: skull.scene.Mode, height: f32, dx: f32, dy: f32, view_h: f32) {
+    if mode == skull.scene.Mode.Flat {
         if !(view_h > 0.0) { return }
         let unit = height * rig.zoom / view_h
         rig.pan_x = rig.pan_x - dx * unit

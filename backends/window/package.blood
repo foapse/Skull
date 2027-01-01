@@ -1,0 +1,11 @@
+Package {
+    name: "skull.window"
+    caps: [.Fs, .Stdio, .Clock]
+    deps: [
+        Dep { name: "skull.scene" }
+        Dep { name: "skull.render" }
+        Dep { name: "skull.session", caps: [.Fs, .Clock] }
+        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+        Dep { name: "ui.app", source: .Blood, allow_ffi: true }
+    ]
+}

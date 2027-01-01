@@ -1,0 +1,18 @@
+namespace skull.map
+
+test "parses a 3d map" {
+    let level = parse("[[box]]\nat = [0, 1, 0]\ncolor = \"#ff8000\"\n[[sphere]]\nradius = 2\n")?
+    assert level.mode == skull.scene.Mode.Space
+    assert level.items.len() == 2
+    assert level.items[0].color == skull.scene.Rgb { r: 255, g: 128, b: 0 }
+}
+
+test "reports unknown keys" {
+    let why = ""
+    try {
+        let _ = parse("mode = \"2d\"\n[[rect]]\nsise = [1, 1]\n")?
+    } catch {
+        BadLevel { why: w } => why = w
+    }
+    assert why == "rect #1: unknown key \"sise\""
+}

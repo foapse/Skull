@@ -1,0 +1,108 @@
+namespace skull.session
+
+/// A running level without any window: reloading, camera input and pictures.
+pub struct Session {
+    pub path: str
+    pub level: Option<skull.scene.Level> = .None
+    pub rig: skull.render.Rig = skull.render.Rig {}
+    pub error: str = ""
+    pub view_height: f32 = 720.0
+    seen: skull.map.Stamp = skull.map.Stamp {}
+    grabbed: bool = false
+    x: f32 = 0.0
+    y: f32 = 0.0
+    dirty: bool = true
+}
+
+@derive(Copy, Eq)
+pub enum Input {
+    Reset
+    Press { x: f32, y: f32 }
+    Point { x: f32, y: f32 }
+    Release
+    Wheel { dy: f32 }
+}
+
+pub enum Change {
+    Same
+    Loaded { objects: u64, ms: u64 }
+    Failed { why: str }
+}
+
+pub fn open(path: str) -> Session {
+    Session { path: path.clone() }
+}
+
+/// Loads the map again if the file changed. A broken file keeps the last good level.
+pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock } {
+    let now = skull.map.stamp(s.path)
+    if now == s.seen { return .Same }
+    s.seen = now
+    s.dirty = true
+    let timer = std.time.Timer.start()
+    try {
+        let next = skull.map.load(s.path)?
+        let objects = next.items.len()
+        s.level = .Some(move next)
+        s.error = ""
+        .Loaded { objects, ms: timer.elapsed_ms() }
+    } catch {
+        skull.map.BadLevel { why } => {
+            s.error = why.clone()
+            .Failed { why: why.clone() }
+        }
+    }
+}
+
+pub fn input(mut s: Session, msg: Input) {
+    match msg {
+        .Reset => {
+            s.rig = skull.render.Rig {}
+            s.dirty = true
+        }
+        .Press { x, y } => {
+            s.grabbed = true
+            s.x = x
+            s.y = y
+        }
+        .Point { x, y } => {
+            if s.grabbed {
+                if s.level is .Some(level) {
+                    s.rig.drag(level.mode, level.camera.height, x - s.x, y - s.y, s.view_height)
+                    s.dirty = true
+                }
+                s.x = x
+                s.y = y
+            }
+        }
+        .Release => s.grabbed = false
+        .Wheel { dy } => {
+            s.rig.wheel(dy)
+            s.dirty = true
+        }
+    }
+}
+
+pub fn animated(s: Session) -> bool {
+    match s.level {
+        .Some(level) => skull.scene.animated(level)
+        .None => false
+    }
+}
+
+/// True once after anything changed that needs a new picture.
+pub fn take_dirty(mut s: Session) -> bool {
+    let dirty = s.dirty
+    s.dirty = false
+    dirty
+}
+
+pub fn frame(s: Session, time: f32, width: u32, height: u32) -> Option<skull.render.Frame> {
+    match s.level {
+        .Some(level) => {
+            let camera = skull.render.aim(level.camera, level.mode, s.rig)
+            .Some(skull.render.frame(level, camera, time, width, height))
+        }
+        .None => .None
+    }
+}

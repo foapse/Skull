@@ -1,45 +1,15 @@
-namespace skull
+namespace skull.render
 
 const TAU: f32 = 6.2831853
 
 @derive(Copy)
-struct Pose { at: math.Vec3, sin: f32, cos: f32, upright: bool, color: Rgb }
-
-pub fn animated(level: Level) -> bool {
-    for i in 0..level.items.len() {
-        if level.items[i].spin != 0.0 || level.items[i].period > 0.0 { return true }
-    }
-    false
-}
-
-/// Center and radius of everything the map can reach, used to fit the shadow map.
-pub fn bounds(level: Level) -> (math.Vec3, f32) {
-    if level.items.is_empty() { return (math.Vec3 {}, 1.0) }
-    let lo = math.Vec3.new(1000000.0, 1000000.0, 1000000.0)
-    let hi = math.Vec3.new(-1000000.0, -1000000.0, -1000000.0)
-    for i in 0..level.items.len() {
-        let it = level.items[i]
-        let own = match it.shape {
-            .Box { size } => size.length() * 0.5
-            .Ball { radius } => radius
-            .Pillar { radius, height } => std.f32.sqrt(radius * radius + height * height * 0.25)
-        }
-        let reach = own + it.travel.length()
-        lo.x = std.num.min(lo.x, it.at.x - reach)
-        lo.y = std.num.min(lo.y, it.at.y - reach)
-        lo.z = std.num.min(lo.z, it.at.z - reach)
-        hi.x = std.num.max(hi.x, it.at.x + reach)
-        hi.y = std.num.max(hi.y, it.at.y + reach)
-        hi.z = std.num.max(hi.z, it.at.z + reach)
-    }
-    (lo.add(hi).scale(0.5), hi.sub(lo).length() * 0.5)
-}
+struct Pose { at: math.Vec3, sin: f32, cos: f32, upright: bool, color: skull.scene.Rgb }
 
 /// Triangle list with position, normal and color for every vertex.
-pub fn mesh(level: Level, time: f32) -> Vec<f32> {
+pub fn mesh(level: skull.scene.Level, time: f32) -> Vec<f32> {
     let out: Vec<f32> = []
     let count = level.items.len()
-    let space = level.mode == Mode.Space
+    let space = level.mode == skull.scene.Mode.Space
     for i in 0..count {
         let it = level.items[i]
         let pose = pose_of(level.mode, it, time, (i + 1).to_f32() / count.to_f32())
@@ -56,15 +26,15 @@ pub fn mesh(level: Level, time: f32) -> Vec<f32> {
     out
 }
 
-fn pose_of(mode: Mode, it: Item, time: f32, layer: f32) -> Pose {
+fn pose_of(mode: skull.scene.Mode, it: skull.scene.Item, time: f32, layer: f32) -> Pose {
     let at = it.at
     if it.period > 0.0 {
         let phase = 0.5 - 0.5 * std.f32.cos(time / it.period * TAU)
         at = at.add(it.travel.scale(phase))
     }
-    if mode == Mode.Flat { at.z = layer }
+    if mode == skull.scene.Mode.Flat { at.z = layer }
     let angle = (it.rotate + it.spin * time) * (TAU / 360.0)
-    Pose { at, sin: std.f32.sin(angle), cos: std.f32.cos(angle), upright: mode == Mode.Space, color: it.color }
+    Pose { at, sin: std.f32.sin(angle), cos: std.f32.cos(angle), upright: mode == skull.scene.Mode.Space, color: it.color }
 }
 
 fn turn(pose: Pose, p: math.Vec3) -> math.Vec3 {

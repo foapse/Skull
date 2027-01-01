@@ -1,0 +1,92 @@
+namespace skull.render
+
+// Matrices use row vectors and a depth range of 0 to 1. Read as column-major by a shader,
+// the same sixteen floats work with column vectors.
+
+const SHADOW_SIZE: f32 = 2048.0
+
+pub fn frame(level: skull.scene.Level, camera: skull.scene.Camera, time: f32, width: u32, height: u32) -> Frame {
+    let space = level.mode == skull.scene.Mode.Space
+    let aspect = width.to_f32() / height.to_f32()
+    let eye = if space { camera.at } else { math.Vec3.new(camera.at.x, camera.at.y, 100.0) }
+    let target = if space { camera.target } else { math.Vec3.new(camera.at.x, camera.at.y, 0.0) }
+
+    let (center, radius) = skull.scene.bounds(level)
+    // Huge grounds would spread the shadow map too thin, so stay around what the camera looks at.
+    let reach = eye.sub(target).length()
+    if space && radius > reach {
+        center = target
+        radius = reach
+    }
+    radius = std.num.max(radius, 1.0)
+
+    let sun = math.Vec3.new(-0.55, 0.72, 0.42).normalize_or_zero()
+    let projection = if space {
+        perspective(camera.fov, aspect, 0.1, 2000.0)
+    } else {
+        orthographic(camera.height * aspect, camera.height, 0.1, 1000.0)
+    }
+    let bg = level.background
+
+    Frame {
+        vertices: mesh(level, time)
+        camera: multiply(look_at(eye, target), projection)
+        light: multiply(
+            look_at(center.add(sun.scale(radius * 2.0)), center),
+            orthographic(radius * 2.0, radius * 2.0, 0.1, radius * 4.0),
+        )
+        eye: [eye.x, eye.y, eye.z]
+        sun: [sun.x, sun.y, sun.z]
+        background: [bg.r.to_f32() / 255.0, bg.g.to_f32() / 255.0, bg.b.to_f32() / 255.0]
+        lit: space
+        shadow_bias: radius / SHADOW_SIZE * 3.5
+        fog_start: eye.sub(center).length() + radius
+        fog_scale: 1.0 / (radius * 4.0)
+        width
+        height
+    }
+}
+
+fn look_at(eye: math.Vec3, target: math.Vec3) -> [f32; 16] {
+    let f = target.sub(eye).normalize_or_zero()
+    let r = f.cross(math.Vec3.new(0.0, 1.0, 0.0))
+    if !(r.length_sq() > 0.00000001) { r = math.Vec3.new(1.0, 0.0, 0.0) }
+    r = r.normalize_or_zero()
+    let u = r.cross(f)
+    [
+        r.x, u.x, f.x, 0.0,
+        r.y, u.y, f.y, 0.0,
+        r.z, u.z, f.z, 0.0,
+        -r.dot(eye), -u.dot(eye), -f.dot(eye), 1.0,
+    ]
+}
+
+fn orthographic(w: f32, h: f32, near: f32, far: f32) -> [f32; 16] {
+    [
+        2.0 / w, 0.0, 0.0, 0.0,
+        0.0, 2.0 / h, 0.0, 0.0,
+        0.0, 0.0, 1.0 / (far - near), 0.0,
+        0.0, 0.0, -near / (far - near), 1.0,
+    ]
+}
+
+fn perspective(fov: f32, aspect: f32, near: f32, far: f32) -> [f32; 16] {
+    let y = 1.0 / std.f32.tan(fov * 0.00872665)
+    let a = far / (far - near)
+    [
+        y / aspect, 0.0, 0.0, 0.0,
+        0.0, y, 0.0, 0.0,
+        0.0, 0.0, a, 1.0,
+        0.0, 0.0, -near * a, 0.0,
+    ]
+}
+
+fn multiply(a: [f32; 16], b: [f32; 16]) -> [f32; 16] {
+    let out: [f32; 16] = [0.0; 16]
+    for r in 0..4u64 {
+        for c in 0..4u64 {
+            out[r * 4 + c] = a[r * 4] * b[c] + a[r * 4 + 1] * b[4 + c] + a[r * 4 + 2] * b[8 + c] + a[r * 4 + 3] * b[12 + c]
+        }
+    }
+    out
+}

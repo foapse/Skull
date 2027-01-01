@@ -1,0 +1,26 @@
+Package {
+    name: "skull.wgpu"
+    caps: []
+    test_caps: [.Fs]
+    deps: [
+        Dep { name: "skull.render" }
+    ]
+    test_deps: [
+        Dep { name: "skull.scene" }
+        Dep { name: "skull.map", caps: [.Fs] }
+    ]
+    ffi: .Some { value: Ffi {
+        symbols: ["skull_wgpu_*"]
+        windows: Link {
+            c_sources: ["native/gpu.c"]
+            libs: ["wgpu_native", "d3dcompiler", "ws2_32", "userenv", "bcrypt", "ntdll", "opengl32", "user32", "gdi32", "ole32", "oleaut32", "advapi32", "propsys", "runtimeobject"]
+        }
+        archives: [
+            Archive {
+                target: "windows-x64"
+                url: "https://github.com/gfx-rs/wgpu-native/releases/download/v29.0.1.1/wgpu-windows-x86_64-msvc-release.zip"
+                sha256: "7e67d7445c42aeb85e30f88930fd8d7d83ee769e3390aeb1ada75ebf3cf78132"
+            }
+        ]
+    } }
+}
