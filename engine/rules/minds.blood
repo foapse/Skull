@@ -204,9 +204,11 @@ fn Game.act(mut g: Game, mut world: skull.world.World) {
             g.destroy(mut world, e)
             continue
         }
-        g.reposition(mut world, i)
+        // Physics moves a free body; its script can only push it.
+        let free = g.pile.holds(e)
+        if !free { g.reposition(mut world, i) }
         if world.transform(e) is .Some(t) && g.quarry(world, t.position) is .Some((_, at)) { prey = at }
-        g.stride(mut world, i, prey)
+        if !free { g.stride(mut world, i, prey) }
         g.aim_and_fire(mut world, i, prey)
     }
 }

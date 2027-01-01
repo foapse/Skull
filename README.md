@@ -498,6 +498,7 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 | `me.count("enemy")` | how many things have that tag |
 | `me.tell("door", "open")`, `me.tell_at(x, y, z, "open")` | a word to every script with that tag, or to the one at a place; it gets it with `me.heard("open")` in the next step |
 | `me.move_to(x, y, z)`, `me.turn(degrees)` | for platforms, doors and turrets |
+| `me.push(x, y, z)` | adds speed to an object with `dynamic = true`, which only this and physics move |
 | `me.label("..")` | write above the object |
 | `me.color("#ff4030")`, `me.glow(2)`, `me.visible(false)` | paint the object, let it shine, hide it; for a lamp, its color, brightness and switch |
 | `me.write("title", "..")`, `me.text("title")` | a text of `[values]`, such as `title = "Wave 1"`, which widgets show as `{title}` |

@@ -67,7 +67,7 @@ pub struct Orders {
     pub turn: Option<f32> = .None
     /// One per line: "say text", "label text", "send signal", "set name number", "add name number",
     /// "write name text", "tell tag word", "tellat x y z word", "color #rrggbb",
-    /// "glow number", "shown 0 or 1", "sound name", "burst effect count" with or without x y z,
+    /// "glow number", "shown 0 or 1", "sound name", "burst effect count" with or without x y z, "push x y z",
     /// "spawn id" or "spawn id x y z".
     pub lines: str = ""
 }

@@ -140,6 +140,9 @@ pub fn Me.tell(mut me: Me, tag: str, word: str) { me.said.push("tell $tag $word\
 /// The same to the tagged object at a place counted from home, such as one `nearest` found.
 pub fn Me.tell_at(mut me: Me, x: f32, y: f32, z: f32, word: str) { me.said.push("tellat $x $y $z $word\n") }
 
+/// Add this much speed to an object with `dynamic = true`, upwards being y.
+pub fn Me.push(mut me: Me, x: f32, y: f32, z: f32) { me.said.push("push $x $y $z\n") }
+
 pub fn Me.die(mut me: Me) { me.dies = true }
 
 /// Put it at a place counted from home, such as a platform that rises.
