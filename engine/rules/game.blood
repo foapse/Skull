@@ -132,9 +132,9 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
         players.push(world.items[i])
         if level.items[i].logic.click_walk { game.clickers.push(world.items[i]) }
     }
-    // A level played with the mouse alone needs nobody to walk in it. What the camera looks at
-    // then counts as where the player is.
-    if players.is_empty() && level.camera.cursor {
+    // A level played with the mouse alone, or a scene that only runs by itself, needs nobody to
+    // walk in it. What the camera looks at then counts as where the player is.
+    if players.is_empty() && (level.camera.cursor || lively(level)) {
         players.push(world.spawn(skull.world.Transform { position: level.camera.target }))
     }
     if !players.is_empty() {
@@ -173,6 +173,16 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
     let (center, radius) = world.bounds()
     game.floor = std.num.min(center.y - radius, game.spawn.y) - 12.0
     game
+}
+
+// Whether anything in the level does something over time.
+fn lively(level: skull.scene.Level) -> bool {
+    if !level.rules.is_empty() || !level.spawners.is_empty() || !level.cutscenes.is_empty() { return true }
+    for i in 0..level.items.len() {
+        let acts = !level.items[i].logic.script.is_empty() || level.items[i].logic.walks() || !(level.items[i].logic.loose is .None)
+        if acts || !level.items[i].logic.sends.is_empty() || level.items[i].logic.effect != skull.scene.Effect.Nothing { return true }
+    }
+    false
 }
 
 /// Whether the player is a body in the world.

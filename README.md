@@ -157,7 +157,7 @@ snow = 0.0      # up to 1; lies on everything that faces the sky
 
 ## Playing
 
-Give one object `player = true` and the level can be played: WASD or the arrows walk, space or the gamepad's A button jumps, R restarts, E or the X button gets into a car. In 2D, up jumps too. `maps/hop.toml` is a 2D example and `maps/trail.toml` a 3D one.
+Give one object `player = true` and the level can be played: WASD or the arrows walk, space or the gamepad's A button jumps, R restarts, E or the X button gets into a car. In 2D, up jumps too. `maps/hop.toml` is a 2D example and `maps/trail.toml` a 3D one. A map without a player is a scene: scripts, rules, signals and physics still run in it, and what the camera looks at counts as where the player is.
 
 | Key | Meaning |
 |---|---|
