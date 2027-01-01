@@ -153,6 +153,18 @@ rain = 0.0      # up to 1; darkens and polishes the ground and is heard
 snow = 0.0      # up to 1; lies on everything that faces the sky
 ```
 
+`[look]` sets the mood of the finished picture, in 2D and 3D alike. The interface on top stays as it is.
+
+```toml
+[look]
+exposure = 1.0    # brightness of the scene, up to 4
+bloom = 1.0       # how strongly bright things glow, 0 to 4
+saturation = 1.0  # 0 for grey, up to 2
+contrast = 1.0    # up to 2
+tint = "#ffffff"  # colors are multiplied by this
+vignette = 0.0    # darker corners, 0 to 1
+```
+
 `water = true` makes a box water: its top is drawn as a waving surface that mirrors the sky, darkens with depth, bends what lies under it and foams where it meets something, and anything that walks into it wades or floats. Holding jump swims up, and pressing it near the surface jumps out. `maps/pool.toml` shows it.
 
 ## Playing

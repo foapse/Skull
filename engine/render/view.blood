@@ -99,6 +99,7 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
         weather
         time
         sky
+        look: scene.look
         lit: space
         parallel: space && camera.parallel
         lens: if space && camera.parallel { [camera.height * aspect * 0.5, camera.height * 0.5, NEAR, FAR] } else { lens(camera.fov, aspect) }

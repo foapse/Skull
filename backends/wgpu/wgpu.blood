@@ -51,8 +51,8 @@ fn source() -> Vec<u8> {
 }
 
 // Same order as the uniform block in the shader.
-fn pack(frame: skull.render.Frame) -> [f32; 600] {
-    let out: [f32; 600] = [0.0; 600]
+fn pack(frame: skull.render.Frame) -> [f32; 608] {
+    let out: [f32; 608] = [0.0; 608]
     for i in 0..16u64 {
         out[i] = frame.camera[i]
         out[16 + i] = frame.light[i]
@@ -97,5 +97,14 @@ fn pack(frame: skull.render.Frame) -> [f32; 600] {
     out[595] = frame.height.to_f32()
     out[596] = if frame.parallel { 1.0 } else { 0.0 }
     for i in 0..3u64 { out[597 + i] = frame.weather[i] }
+    let look = frame.look
+    out[600] = look.exposure
+    out[601] = look.bloom
+    out[602] = look.saturation
+    out[603] = look.contrast
+    out[604] = look.tint.r.to_f32() / 255.0
+    out[605] = look.tint.g.to_f32() / 255.0
+    out[606] = look.tint.b.to_f32() / 255.0
+    out[607] = look.vignette
     out
 }

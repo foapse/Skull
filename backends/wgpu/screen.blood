@@ -233,18 +233,29 @@ fn tonemap(color: vec3f) -> vec3f {
     return mix(color * (squeezed / peak), vec3f(squeezed), wash);
 }
 
+// The mood a level asks for, on colors as they will be shown.
+fn graded(color: vec3f, uv: vec2f) -> vec3f {
+    let grey = dot(color, vec3f(0.2126, 0.7152, 0.0722));
+    var c = mix(vec3f(grey), color, frame.grade.z);
+    c = (c - 0.5) * frame.grade.w + 0.5;
+    let corner = smoothstep(0.35, 1.0, length(uv - 0.5) * 1.414);
+    return saturate(c * frame.tint.rgb * (1.0 - frame.tint.w * corner));
+}
+
 @fragment fn fs_present(i: Back) -> @location(0) vec4f {
     var c = textureLoad(source, vec2i(i.pos.xy - frame.output_area.xy), 0).rgb;
+    // Half a step of noise keeps slow gradients such as the sky from showing bands.
+    let grain = (fract(52.9829189 * fract(dot(i.pos.xy, vec2f(0.00583715, 0.06711056)))) - 0.5) / 255.0;
     if (frame.options.x < 0.5) {
-        return vec4f(c, 1.0);
+        // Flat pictures keep their exact colors unless a vignette makes a gradient of them.
+        return vec4f(graded(c * frame.grade.x, i.uv) + grain * step(0.001, frame.tint.w), 1.0);
     }
     // What shines by itself is not darkened.
     let shining = saturate(max(c.r, max(c.g, c.b)) - 1.0);
     c *= mix(open_sky(i.uv), 1.0, shining);
     let glow = textureSampleLevel(bloom, smooth_sampler, i.uv, 0.0).rgb;
-    // Half a step of noise keeps slow gradients such as the sky from showing bands.
-    let grain = fract(52.9829189 * fract(dot(i.pos.xy, vec2f(0.00583715, 0.06711056)))) - 0.5;
-    return vec4f(pow(saturate(tonemap(c + glow * 0.35)), vec3f(1.0 / 2.2)) + grain / 255.0, 1.0);
+    let lit = (c + glow * 0.35 * frame.grade.y) * frame.grade.x;
+    return vec4f(graded(pow(saturate(tonemap(lit)), vec3f(1.0 / 2.2)), i.uv) + grain, 1.0);
 }
 
 struct Flat {

@@ -23,6 +23,9 @@ struct Frame {
     // Scene origin in the output, followed by the full output size.
     output_area: vec4f,
     projection: vec4f,
+    // Exposure, bloom, saturation and contrast, then the tint and the vignette.
+    grade: vec4f,
+    tint: vec4f,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;

@@ -1,5 +1,18 @@
 namespace skull.map
 
+fn look(doc: toml.Value) -> skull.scene.Look fails { BadLevel } {
+    let .Some(t) = doc.get_table("look") else { return skull.scene.Look {} }
+    only(t, ["exposure", "bloom", "saturation", "contrast", "tint", "vignette"], "look")?
+    skull.scene.Look {
+        exposure: within(t, "exposure", 1.0, 4.0, "look")?
+        bloom: within(t, "bloom", 1.0, 4.0, "look")?
+        saturation: within(t, "saturation", 1.0, 2.0, "look")?
+        contrast: within(t, "contrast", 1.0, 2.0, "look")?
+        tint: color(t, "tint", skull.scene.Rgb { r: 255, g: 255, b: 255 }, "look")?
+        vignette: within(t, "vignette", 0.0, 1.0, "look")?
+    }
+}
+
 fn sky(doc: toml.Value) -> skull.scene.Sky fails { BadLevel } {
     let .Some(t) = doc.get_table("sky") else { return skull.scene.Sky {} }
     only(t, ["clouds", "stars", "wind", "haze", "day", "hour", "rain", "snow"], "sky")?

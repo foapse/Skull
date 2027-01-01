@@ -47,6 +47,19 @@ pub struct Sky {
     pub snow: f32 = 0.0
 }
 
+/// How the finished picture is graded, which sets the mood of a level. As it is, nothing changes.
+@derive(Copy)
+pub struct Look {
+    pub exposure: f32 = 1.0
+    /// How strongly bright things glow into their surroundings.
+    pub bloom: f32 = 1.0
+    pub saturation: f32 = 1.0
+    pub contrast: f32 = 1.0
+    pub tint: Rgb = Rgb { r: 255, g: 255, b: 255 }
+    /// How much the corners are darkened, from 0 to 1.
+    pub vignette: f32 = 0.0
+}
+
 /// What touching something means.
 @derive(Copy, Eq)
 pub enum Role {
@@ -180,6 +193,7 @@ pub struct Level {
     pub camera: Camera
     pub sun: Sun
     pub sky: Sky = Sky {}
+    pub look: Look = Look {}
     /// A WAV file that loops while the level runs.
     pub music: str = ""
     /// A second loop under the music: the sound of the place.
