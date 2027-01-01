@@ -138,6 +138,7 @@ pub fn Game.step_all(mut g: Game, mut world: skull.world.World, controls: [skull
     g.dragged = false
     g.boxed.clear()
     g.number = 0u8
+    g.asked = if controls.len() > 0 { controls[0] } else { skull.physics.Controls {} }
     g.pulses.clear()
     if g.direct(controls) {
         g.take(g.local)

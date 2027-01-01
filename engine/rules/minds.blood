@@ -131,6 +131,10 @@ pub fn Game.ask(mut g: Game, world: skull.world.World, i: u64) -> Option<Ask> {
         seed: g.roll()
         clicked: g.picked(e)
         number: g.number
+        stick: g.asked.walk
+        jump_key: g.asked.jump
+        use_key: g.asked.act
+        fire_key: g.asked.fire
         dragged: g.dragged
         boxed: g.was_boxed(e)
         click: match g.click {

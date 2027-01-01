@@ -38,6 +38,12 @@ pub struct Senses {
     /// A rectangle was dragged in the last step, and this object was under it.
     pub dragged: bool = false
     pub boxed: bool = false
+    /// Where the player is steering, in world directions, at most 1 long.
+    pub stick: math.Vec3 = math.Vec3 {}
+    /// The jump and use keys that just went down, and whether fire is held.
+    pub jump_key: bool = false
+    pub use_key: bool = false
+    pub fire_key: bool = false
 }
 
 @derive(Copy)
@@ -82,7 +88,7 @@ fn sound_number(x: f32) -> f32 { if x > -1000000.0 && x < 1000000.0 { x } else {
 
 /// Runs the script called `name`. `heard` is one "signal name" or "value name number" per line.
 pub fn run(name: str, senses: Senses, mut memory: Vec<f32>, heard: str) -> Reply needs { Library } {
-    let data: [f32; 59] = [0.0; 59]
+    let data: [f32; 64] = [0.0; 64]
     data[0] = senses.distance
     data[1] = flag(senses.sees)
     data[2] = senses.health
@@ -102,6 +108,11 @@ pub fn run(name: str, senses: Senses, mut memory: Vec<f32>, heard: str) -> Reply
     data[49] = senses.number.to_f32()
     data[57] = flag(senses.dragged)
     data[58] = flag(senses.boxed)
+    data[59] = senses.stick.x
+    data[60] = senses.stick.z
+    data[61] = flag(senses.jump_key)
+    data[62] = flag(senses.use_key)
+    data[63] = flag(senses.fire_key)
     data[50] = senses.home.x
     data[51] = senses.home.y
     data[52] = senses.home.z

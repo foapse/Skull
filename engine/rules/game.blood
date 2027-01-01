@@ -70,6 +70,8 @@ pub struct Game {
     named: Vec<Named> = []
     tagged: Vec<Tagged> = []
     notes: Vec<Note> = []
+    // What the first player asked for in the last step, which scripts can read.
+    asked: skull.physics.Controls = skull.physics.Controls {}
     strolls: Vec<Stroll> = []
     fallen: Vec<Fallen> = []
     // Seconds until the next knock may be heard.

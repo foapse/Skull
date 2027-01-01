@@ -204,7 +204,7 @@ By default a map is seen by its own camera, which can be dragged around and with
 
 ## Pointing and clicking
 
-`cursor = true` under `[camera]` makes the mouse point at things instead of dragging the view, for puzzles, board and building games. A level with a cursor needs no player; what the camera looks at then counts as where the player is, and WASD or the arrows move the camera. `maps/board.toml` is one.
+`cursor = true` under `[camera]` makes the mouse point at things instead of dragging the view, for puzzles, board and building games. A level with a cursor needs no player; what the camera looks at then counts as where the player is, and WASD or the arrows move the camera; `pan = false` keeps it still, for a level whose scripts use those keys. `maps/board.toml` is one.
 
 ```toml
 [camera]
@@ -486,6 +486,7 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 | `me.clicked`, `me.click`, `me.click_x y z` | the mouse clicked this object, or anything, and where |
 | `me.dragged`, `me.boxed` | a rectangle was dragged, and this object lay under it |
 | `me.number` | the number key from 1 to 9 just pressed, 0 for none |
+| `me.stick_x`, `me.stick_z`, `me.jump_key`, `me.use_key`, `me.fire_key` | what the first player is steering and pressing |
 
 | A script does | |
 |---|---|

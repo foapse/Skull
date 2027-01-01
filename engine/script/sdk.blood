@@ -23,6 +23,13 @@ pub struct Me {
     pub click_z: f32
     /// The number key from 1 to 9 that was just pressed, 0 for none.
     pub number: i64
+    /// Where the player is steering, from -1 to 1; z grows towards the back of the level.
+    pub stick_x: f32
+    pub stick_z: f32
+    /// Jump and use go true in the step they are pressed, fire as long as it is held.
+    pub jump_key: bool
+    pub use_key: bool
+    pub fire_key: bool
     pub health: f32
     pub hurt: bool
     pub player_health: f32
@@ -256,6 +263,11 @@ fn read(data: [f32], heard: str) -> Me {
         clicked: data[44] > 0.5
         dragged: data[57] > 0.5
         boxed: data[58] > 0.5
+        stick_x: data[59]
+        stick_z: data[60]
+        jump_key: data[61] > 0.5
+        use_key: data[62] > 0.5
+        fire_key: data[63] > 0.5
         click: data[45] > 0.5
         click_x: data[46]
         click_y: data[47]

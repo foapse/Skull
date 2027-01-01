@@ -19,6 +19,7 @@ fn pointing(mut s: Session, input: skull.input.Input, pressed: bool) {
 fn pan(mut s: Session, seconds: f64) {
     if !cursor_game(s) || (s.slide.x == 0.0 && s.slide.y == 0.0) { return }
     let .Some(camera) = s.camera else { return }
+    if !camera.pan { return }
     let .Some(mode) = mode_of(s) else { return }
     if s.world is .Some(world) {
         if s.game is .Some(game) {

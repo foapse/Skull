@@ -129,6 +129,8 @@ pub struct Camera {
     pub parallel: bool = false
     /// The mouse points at things and clicks them instead of dragging the view.
     pub cursor: bool = false
+    /// Whether the keys move the camera of a cursor game that has nobody to walk.
+    pub pan: bool = true
 }
 
 @derive(Copy)
