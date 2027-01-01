@@ -92,5 +92,8 @@ fn body(item: skull.scene.Item) -> Option<Body> {
         // A model's origin is at its feet.
         if item.shape is .Model { scale: _ } { lift = half.y }
     }
-    .Some(Body { role: item.role, hull, half, lift, speed: item.speed, jump: item.jump, solid: item.solid })
+    // Crates give way slower than anyone walks, and never jump.
+    let speed: f32 = if item.logic.push && item.speed == 6.0 { 2.5 } else { item.speed }
+    let jump: f32 = if item.logic.push { 0.0 } else { item.jump }
+    .Some(Body { role: item.role, hull, half, lift, speed, jump, solid: item.solid })
 }

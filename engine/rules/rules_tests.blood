@@ -153,6 +153,22 @@ test "a pressure plate holds a door open only while stood on" {
     assert !r.game.signal("gate") && door(r).y < 3.0
 }
 
+test "a pushed crate holds a plate down, and returns with the player" {
+    let r = start("${FLOOR}[[box]]\nname = \"crate\"\nat = [1.2, 0.5, 0]\nsize = [1, 1, 1]\npush = true\n[[box]]\nat = [4, 0.05, 0]\nsize = [1, 0.1, 1]\nsends = \"gate\"\nhold = true\n")
+    hold(mut r, 0.5, skull.physics.Controls {})
+    hold(mut r, 1.0, skull.physics.Controls { walk: math.Vec3.new(1.0, 0.0, 0.0) })
+    hold(mut r, 0.3, skull.physics.Controls { walk: math.Vec3.new(-1.0, 0.0, 0.0) })
+    assert r.game.signal("gate") && crate(r).x > 3.0
+    r.game.respawn(mut r.world)
+    assert near(crate(r).x, 1.2)
+}
+
+fn crate(r: Run) -> math.Vec3 {
+    let .Some(e) = r.world.find("crate") else { return math.Vec3 {} }
+    let .Some(t) = r.world.transform(e) else { return math.Vec3 {} }
+    t.position
+}
+
 fn door(r: Run) -> math.Vec3 {
     let .Some(e) = r.world.find("door") else { return math.Vec3 {} }
     let .Some(t) = r.world.transform(e) else { return math.Vec3 {} }

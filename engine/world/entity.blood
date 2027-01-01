@@ -4,6 +4,9 @@ namespace skull.world
 @derive(Copy, Eq)
 pub struct Entity { priv index: u32, priv generation: u32 }
 
+/// A small number for `e`, usable as a list index. A later entity may get it again.
+pub fn Entity.slot(e: Entity) -> u64 { e.index.to_u64() }
+
 pub struct Entities {
     priv generations: Vec<u32> = []
     priv free: Vec<u32> = []

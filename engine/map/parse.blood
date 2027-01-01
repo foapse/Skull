@@ -186,8 +186,8 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     keys.push("on")
     for key in ["slide", "time", "appear", "vanish", "hidden"] { keys.push(key.clone()) }
     if solid || mesh {
-        for key in ["sends", "hold", "toggle", "stomp", "chase", "patrol"] { keys.push(key.clone()) }
-        if !(t.get("chase") is .None && t.get("patrol") is .None) {
+        for key in ["sends", "hold", "toggle", "stomp", "chase", "patrol", "push"] { keys.push(key.clone()) }
+        if !(t.get("chase") is .None && t.get("patrol") is .None && t.get("push") is .None) {
             keys.push("speed")
             keys.push("jump")
         }

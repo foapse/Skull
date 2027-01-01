@@ -31,6 +31,8 @@ pub struct Game {
     senders: Vec<Sender> = []
     receivers: Vec<Receiver> = []
     walkers: Vec<Npc> = []
+    crates: Vec<Crate> = []
+    space: skull.physics.Space = skull.physics.Space.empty()
     stompable: Vec<skull.world.Entity> = []
 }
 
@@ -50,6 +52,12 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
     for i in 0..std.num.min(level.items.len(), world.items.len()) {
         game.wire(level, i, mut world)
     }
+    let movers: Vec<skull.world.Entity> = []
+    if game.player is .Some(e) { movers.push(e) }
+    for i in 0..game.walkers.len() { movers.push(game.walkers[i].entity) }
+    for i in 0..game.crates.len() { movers.push(game.crates[i].entity) }
+    for i in 0..game.receivers.len() { movers.push(game.receivers[i].entity) }
+    game.space = skull.physics.Space.new(world, movers.view_of())
     let (center, radius) = world.bounds()
     game.floor = std.num.min(center.y - radius, game.spawn.y) - 12.0
     game
@@ -73,11 +81,12 @@ pub fn Game.carry_over(mut g: Game, mut world: skull.world.World, old: Game, old
     world.place(e, moved)
 }
 
-/// Back to the start, and everyone who walks back to theirs.
+/// Back to the start, and crates and everyone who walks back to theirs.
 pub fn Game.respawn(mut g: Game, mut world: skull.world.World) {
     let .Some(e) = g.player else { return }
     g.walker = skull.physics.Walker.new()
     g.send_home(mut world)
+    for i in 0..g.crates.len() { g.put_back(mut world, i) }
     let .Some(t) = world.transform(e) else { return }
     let moved = t
     moved.position = g.spawn
@@ -88,8 +97,9 @@ pub fn Game.respawn(mut g: Game, mut world: skull.world.World) {
 pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: skull.physics.Controls) {
     let .Some(player) = g.player else { return }
     g.react(mut world)
-    let .Some(moved) = g.walker.walk(mut world, player, controls) else { return }
+    let .Some(moved) = g.walker.walk(mut world, g.space, player, controls) else { return }
     if moved.jumped { g.hear(world, player) }
+    g.shove_crates(mut world, moved, controls.walk)
     g.roam(mut world)
     let lost = moved.center.y < g.floor
     if lost { g.add(Event { sound: world.fall, volume: 1.0 }) }
@@ -104,7 +114,7 @@ pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: skull.phys
 fn Game.touch(mut g: Game, mut world: skull.world.World, moved: skull.physics.Moved) -> bool {
     g.switch(world, moved)
     let .Some(player) = g.player else { return false }
-    let nearby = skull.physics.colliders(world, player, moved.center, moved.half.length() + 1.0)
+    let nearby = g.space.near(world, player, moved.center, moved.half.length() + 1.0)
     let died = false
     for i in 0..nearby.len() {
         let other = nearby[i]

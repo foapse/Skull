@@ -118,7 +118,7 @@ Give one object `player = true` and the level can be played: WASD or the arrows 
 
 `skull sim` takes commands separated by commas: `left`, `right`, `forward`, `back`, `jump` and `wait`, joined with `+`, each followed by seconds. A third argument saves a picture of where it ended up.
 
-## Doors, switches and enemies
+## Doors, switches, crates and enemies
 
 ```toml
 [[box]]
@@ -150,11 +150,12 @@ Objects talk through signals with names you choose. A signal is on when everythi
 | `slide`, `time` | moves by this offset while the signal is on, in `time` seconds (0.6) |
 | `appear`, `vanish` | is only there, or is gone, while the signal is on |
 | `hidden` | never drawn: trigger zones (with `solid = false`) and invisible walls |
+| `push` | can be shoved by walking into it, at `speed` (2.5), and falls; it presses switches too |
 | `chase` | runs after the player who comes this close |
 | `patrol` | list of points to walk to, from `at` and back again |
 | `stomp` | a hazard that is defeated by landing on it |
 
-Anything with `chase` or `patrol` walks like the player, with `speed` and gravity, and needs a `hitbox` if it is a model. `maps/vault.toml` puts it together.
+Anything with `chase` or `patrol` walks like the player, with `speed` and gravity, and needs a `hitbox` if it is a model. Dying puts enemies and crates back where they began. `maps/vault.toml` puts it together.
 
 ## Interface
 

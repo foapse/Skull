@@ -1,4 +1,5 @@
-# Open the gate with the red plate, land on both guards, then take what appears.
+# Push the crate onto the red plate to keep the gate open, land on both guards, then take
+# what appears.
 background = "#1c2233"
 
 [camera]
@@ -45,6 +46,13 @@ size = [1.4, 0.1, 1.4]
 color = "#d8453a"
 glow = 0.8
 sends = "gate"
+hold = true
+
+[[box]]
+at = [-2.5, 0.6, 1]
+size = [1.1, 1.1, 1.1]
+texture = "textures/crate.png"
+push = true
 
 [[model]]
 file = "models/robot.glb"
@@ -104,7 +112,7 @@ on = "guards"
 appear = true
 
 [[text]]
-text = "Open the gate and deal with the guards"
+text = "Weigh the plate down and deal with the guards"
 anchor = "top"
 offset = [0, 20]
 scale = 2

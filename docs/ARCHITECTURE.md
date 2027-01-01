@@ -57,7 +57,9 @@ Not done yet: despawning looks at every entity, and pools of other packages are 
 
 Solids are boxes, balls and upright cylinders. A `Walker` is an upright box that walks, falls and jumps and gets pushed out of whatever it overlaps. It does not know who steers it: the keyboard steers the player's, a few lines of behaviour steer an enemy's.
 
-One step of one walker in a level with 10,000 solids takes 0.4 ms (`blood bench`). Every walker looks at every body; there is no spatial index yet, and nothing gets pushed around.
+A `Space` is how a walker finds what is near. Bodies that never move are worked out once and filed in a grid of 4 unit cells; wide ones such as floors, and everything that moves, are looked at each time. So the cost of a step follows what is close by and what moves, not the size of the level.
+
+One step of one walker in a level with 10,000 still solids takes 2 µs (`blood bench`). Moving things are not filed, so thousands of them would need their own index. Crates are walkers the rules steer: they go where the player presses them and do not push each other.
 
 ## Rules
 

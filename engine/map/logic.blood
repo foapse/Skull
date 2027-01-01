@@ -52,6 +52,7 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         chase: within(t, "chase", 0.0, 1000.0, label)?
         patrol: route(t, space, label)?
         stomp
+        push: flag(t, "push", label)?
     }
 }
 
@@ -80,7 +81,11 @@ fn route(t: toml.Value, space: bool, label: str) -> Vec<math.Vec3> fails { BadLe
 
 // Figures that walk on their own need a body and may not also be moved by something else.
 fn walker_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLevel } {
-    if !item.logic.walks() { return }
+    if item.logic.push {
+        if item.role != skull.scene.Role.Scenery || !item.solid { fail BadLevel { why: "$label: only solid scenery can be pushed" } }
+        if item.logic.walks() { fail BadLevel { why: "$label: choose one of push, chase and patrol" } }
+    }
+    if !item.logic.walks() && !item.logic.push { return }
     if item.role != skull.scene.Role.Hazard && item.role != skull.scene.Role.Scenery {
         fail BadLevel { why: "$label: only hazards and scenery can chase or patrol" }
     }

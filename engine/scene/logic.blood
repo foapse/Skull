@@ -34,6 +34,8 @@ pub struct Logic {
     pub patrol: Vec<math.Vec3> = []
     /// A hazard that is defeated by landing on it.
     pub stomp: bool = false
+    /// Can be shoved around and falls.
+    pub push: bool = false
 }
 
 pub fn Logic.walks(l: Logic) -> bool { l.chase > 0.0 || !l.patrol.is_empty() }

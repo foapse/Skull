@@ -1,0 +1,46 @@
+namespace skull.rules
+
+// Things that can be shoved. Each is a walker that only goes where the player presses it.
+
+@derive(Copy)
+struct Crate {
+    entity: skull.world.Entity
+    walker: skull.physics.Walker
+    home: math.Vec3
+}
+
+// The direction the player shoves the crate in, none unless they walk into its side.
+fn shove(world: skull.world.World, crate: skull.world.Entity, moved: skull.physics.Moved, walk: math.Vec3) -> Option<math.Vec3> {
+    let .Some(box) = skull.physics.collider(world, crate) else { return .None }
+    let reach = moved.half.add(math.Vec3.splat(REACH))
+    let .Some(push) = skull.physics.overlap(moved.center, reach, box) else { return .None }
+    // Standing on it is not pushing it.
+    if std.f32.abs(push.normal.y) > 0.5 { return .None }
+    let into = math.Vec3.new(-push.normal.x, 0.0, -push.normal.z)
+    if !(walk.dot(into) > 0.35) { return .None }
+    .Some(into)
+}
+
+fn Game.shove_crates(mut g: Game, mut world: skull.world.World, moved: skull.physics.Moved, walk: math.Vec3) {
+    for i in 0..g.crates.len() {
+        let e = g.crates[i].entity
+        if !world.alive(e) || world.absent(e) { continue }
+        let way = shove(world, e, moved, walk) ?? math.Vec3 {}
+        let walker = g.crates[i].walker
+        if walker.walk(mut world, g.space, e, skull.physics.Controls { walk: way, sliding: true }) is .Some(now) {
+            g.crates[i].walker = walker
+            // A crate that fell out of the level comes back.
+            if now.center.y < g.floor { g.put_back(mut world, i) }
+        }
+    }
+}
+
+fn Game.put_back(mut g: Game, mut world: skull.world.World, i: u64) {
+    g.crates[i].walker = skull.physics.Walker.new()
+    let e = g.crates[i].entity
+    if world.transform(e) is .Some(t) {
+        let back = t
+        back.position = g.crates[i].home
+        world.place(e, back)
+    }
+}

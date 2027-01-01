@@ -16,6 +16,8 @@ pub struct Controls {
     /// The jump key went down since the previous step.
     pub jump: bool = false
     pub jump_held: bool = false
+    /// Moves without turning to face the way, as a pushed crate does.
+    pub sliding: bool = false
 }
 
 /// The motion of one figure that walks, falls and jumps: a player or anything else.
@@ -47,7 +49,7 @@ pub fn Walker.bounce(mut w: Walker, height: f32) {
 
 /// Moves `e` through one step of `skull.world.STEP` seconds. Call after `World.step`. Nothing
 /// happens to an entity without a body.
-pub fn Walker.walk(mut w: Walker, mut world: skull.world.World, e: skull.world.Entity, controls: Controls) -> Option<Moved> {
+pub fn Walker.walk(mut w: Walker, mut world: skull.world.World, space: Space, e: skull.world.Entity, controls: Controls) -> Option<Moved> {
     let .Some(body_at) = world.bodies.find(e) else { return .None }
     let body = world.bodies.at(body_at)
     let .Some(transform) = world.transform(e) else { return .None }
@@ -90,7 +92,7 @@ pub fn Walker.walk(mut w: Walker, mut world: skull.world.World, e: skull.world.E
     w.velocity.y = std.num.max(w.velocity.y - pull * dt, -FASTEST_FALL)
 
     let travel = w.velocity.scale(dt)
-    let nearby = colliders(world, e, center, travel.length() + half.length() + SNAP + 1.0)
+    let nearby = space.near(world, e, center, travel.length() + half.length() + SNAP + 1.0)
     let was_grounded = w.grounded
     w.grounded = false
     let thin = std.num.max(std.num.min(half.x, half.y), 0.05)
@@ -119,7 +121,7 @@ pub fn Walker.walk(mut w: Walker, mut world: skull.world.World, e: skull.world.E
     if !w.grounded { w.ground = .None }
 
     transform.position = center.sub(math.Vec3.new(0.0, body.lift, 0.0))
-    if !flat && walk.length() > 0.1 {
+    if !flat && !controls.sliding && walk.length() > 0.1 {
         transform.rotation = math.Quat.from_axis_angle(math.Vec3.Y, std.f32.atan2(walk.x, walk.z))
     }
     world.place(e, transform)
@@ -184,25 +186,15 @@ fn resolve(mut w: Walker, mut center: math.Vec3, half: math.Vec3, nearby: [Colli
     }
 }
 
-/// Everything with a body within `reach` of `center`, except `except`.
-pub fn colliders(world: skull.world.World, except: skull.world.Entity, center: math.Vec3, reach: f32) -> Vec<Collider> {
-    let out: Vec<Collider> = []
-    for i in 0..world.bodies.len() {
-        let e = world.bodies.owner(i)
-        if e == except { continue }
-        if collider(world, e) is .Some(found) {
-            let gap = found.center.sub(center)
-            if found.flat { gap.z = 0.0 }
-            if gap.length() <= reach + found.half.length() { out.push(found) }
-        }
-    }
-    out
-}
-
 /// The body of `e` where it is now, none if it has none or is not there at the moment.
 pub fn collider(world: skull.world.World, e: skull.world.Entity) -> Option<Collider> {
-    let .Some(i) = world.bodies.find(e) else { return .None }
     if world.absent(e) { return .None }
+    shape_of(world, e)
+}
+
+// The same whether or not it is there at the moment.
+fn shape_of(world: skull.world.World, e: skull.world.Entity) -> Option<Collider> {
+    let .Some(i) = world.bodies.find(e) else { return .None }
     let body = world.bodies.at(i)
     let flat = world.mode == skull.scene.Mode.Flat
     let place = world.matrix_of(e, 1.0)

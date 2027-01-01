@@ -1,0 +1,99 @@
+namespace skull.physics
+
+// Finding what is near without looking at everything. Bodies that never move are worked out
+// once and filed by the cell their center is in; the rest are looked at each time.
+
+const CELL: f32 = 4.0
+
+@derive(Copy)
+struct Filed {
+    key: i64
+    body: Collider
+}
+
+pub struct Space {
+    // Still bodies no wider than a cell, sorted by `key`.
+    filed: Vec<Filed> = []
+    // Still bodies too wide to file, such as floors.
+    wide: Vec<Collider> = []
+    movers: Vec<skull.world.Entity> = []
+}
+
+pub fn Space.empty() -> Space { Space {} }
+
+/// Files the bodies of `world`. `movers` are those something will move later on; what moves
+/// by itself or hangs on something else is recognised without being listed.
+pub fn Space.new(world: skull.world.World, movers: [skull.world.Entity]) -> Space {
+    let out = Space {}
+    let listed: Vec<bool> = []
+    for i in 0..movers.len() {
+        while listed.len() <= movers[i].slot() { listed.push(false) }
+        listed[movers[i].slot()] = true
+    }
+    let loose: Vec<Filed> = []
+    for i in 0..world.bodies.len() {
+        let e = world.bodies.owner(i)
+        let slot = e.slot()
+        if (slot < listed.len() && listed[slot]) || world.moves(e) {
+            out.movers.push(e)
+            continue
+        }
+        let .Some(body) = shape_of(world, e) else { continue }
+        if std.num.max(body.half.x, if body.flat { body.half.y } else { body.half.z }) > CELL * 0.5 {
+            out.wide.push(body)
+            continue
+        }
+        loose.push(Filed { key: key(cell(body.center.x), cell(across(body.center, body.flat))), body })
+    }
+    std.Vec.sort_by_key(mut loose, { f => f.key })
+    out.filed = move loose
+    out
+}
+
+// The second axis of the grid: depth in 3D, height in 2D.
+fn across(at: math.Vec3, flat: bool) -> f32 { if flat { at.y } else { at.z } }
+
+fn cell(x: f32) -> i64 { std.f32.floor(x / CELL).to_i64() }
+
+fn key(a: i64, b: i64) -> i64 { a * 1000003 + b }
+
+// Whether a body is still there and close enough to matter.
+fn near_enough(world: skull.world.World, found: Collider, except: skull.world.Entity, center: math.Vec3, reach: f32) -> bool {
+    if found.entity == except || !world.alive(found.entity) || world.absent(found.entity) { return false }
+    let gap = found.center.sub(center)
+    if found.flat { gap.z = 0.0 }
+    gap.length() <= reach + found.half.length()
+}
+
+/// Everything with a body within `reach` of `center`, except `except`.
+pub fn Space.near(s: Space, world: skull.world.World, except: skull.world.Entity, center: math.Vec3, reach: f32) -> Vec<Collider> {
+    let out: Vec<Collider> = []
+    let flat = world.mode == skull.scene.Mode.Flat
+    // A filed body can stick half a cell out of its own.
+    let far = reach + CELL * 0.5
+    for a in cell(center.x - far)..cell(center.x + far) + 1 {
+        for b in cell(across(center, flat) - far)..cell(across(center, flat) + far) + 1 {
+            let wanted = key(a, b)
+            let low = 0u64
+            let high = s.filed.len()
+            while low < high {
+                let middle = (low + high) / 2
+                if s.filed[middle].key < wanted { low = middle + 1 } else { high = middle }
+            }
+            while low < s.filed.len() && s.filed[low].key == wanted {
+                if near_enough(world, s.filed[low].body, except, center, reach) { out.push(s.filed[low].body) }
+                low += 1
+            }
+        }
+    }
+    for i in 0..s.wide.len() {
+        if near_enough(world, s.wide[i], except, center, reach) { out.push(s.wide[i]) }
+    }
+    for i in 0..s.movers.len() {
+        if s.movers[i] == except { continue }
+        if collider(world, s.movers[i]) is .Some(found) {
+            if near_enough(world, found, except, center, reach) { out.push(found) }
+        }
+    }
+    out
+}

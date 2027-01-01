@@ -17,6 +17,13 @@ pub fn World.shown(w: World, e: Entity) -> bool {
     w.invisible.len() == 0 || !w.marked(w.invisible, e)
 }
 
+/// Whether the place of `e` can change without anyone putting it somewhere.
+pub fn World.moves(w: World, e: Entity) -> bool {
+    if w.motions.find(e) is .Some(i) { if w.motions.items[i].moves() { return true } }
+    if w.nodes.find(e) is .Some(n) { if w.nodes.items[n].parent is .Some(_) { return true } }
+    false
+}
+
 // Whether `e` or anything it hangs on is in `pool`.
 fn World.marked(w: World, pool: Pool<bool>, e: Entity) -> bool {
     let current = e

@@ -46,6 +46,7 @@ fn Game.wire(mut g: Game, level: skull.scene.Level, i: u64, mut world: skull.wor
     }
     if level.items[i].logic.stomp { g.stompable.push(e) }
     if level.items[i].logic.walks() { g.walkers.push(npc(level, i, e)) }
+    if level.items[i].logic.push { g.crates.push(Crate { entity: e, walker: skull.physics.Walker.new(), home: level.items[i].at }) }
     if level.items[i].logic.hidden { world.set_invisible(e, true) }
     if effect == skull.scene.Effect.Appear { world.set_absent(e, true) }
 }
@@ -111,7 +112,7 @@ fn Game.switch(mut g: Game, world: skull.world.World, moved: skull.physics.Moved
         if g.senders[i].consumed { continue }
         let touching = false
         if skull.physics.collider(world, g.senders[i].entity) is .Some(other) {
-            touching = skull.physics.overlap(moved.center, reach, other) is .Some(_)
+            touching = skull.physics.overlap(moved.center, reach, other) is .Some(_) || g.weighed(world, other)
         }
         let began = touching && !g.senders[i].touched
         let before = g.senders[i].on
@@ -130,4 +131,14 @@ fn Game.fired(mut g: Game, e: skull.world.Entity) {
     for i in 0..g.senders.len() {
         if g.senders[i].entity == e { g.senders[i].on = true }
     }
+}
+
+// Whether a crate rests against it, which presses a switch as well as the player does.
+fn Game.weighed(g: Game, world: skull.world.World, switch: skull.physics.Collider) -> bool {
+    for i in 0..g.crates.len() {
+        if g.crates[i].entity == switch.entity { continue }
+        let .Some(box) = skull.physics.collider(world, g.crates[i].entity) else { continue }
+        if skull.physics.overlap(box.center, box.half.add(math.Vec3.splat(REACH)), switch) is .Some(_) { return true }
+    }
+    false
 }
