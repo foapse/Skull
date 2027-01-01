@@ -259,6 +259,10 @@ fn signals_connect(level: skull.scene.Level, labels: [str]) fails { BadLevel } {
     for i in 0..level.items.len() {
         if !level.items[i].logic.sends.is_empty() { sent.insert(level.items[i].logic.sends.clone(), i) }
     }
+    for i in 0..level.widgets.len() {
+        let action = level.widgets[i].action.clone()
+        if action.starts_with("send:") { sent.insert(action[5..action.len()].clone(), i) }
+    }
     for i in 0..level.items.len() {
         let wanted = level.items[i].logic.on.clone()
         if wanted.is_empty() { continue }

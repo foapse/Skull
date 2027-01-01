@@ -1,5 +1,5 @@
 # Played with the mouse: click the ground to put something up, the red block to score and the
-# blue one to open the wall. 1 builds posts, 2 builds blocks. Click the green unit, then a place,
+# blue one to open the wall. The buttons or the keys 1 and 2 choose between posts and blocks. Click the green unit, then a place,
 # to send it there. Posts shoot at the red creeps that come through.
 [camera]
 position = [0, 14, 10]
@@ -11,11 +11,31 @@ score = 0
 posts = 0
 chosen = 0
 picked = "posts"
+help = 1
 
 [[text]]
-text = "Score {score}  Built {posts}  Building {picked}  (keys 1 and 2)"
+text = "Score {score}  Built {posts}  Building {picked}"
 anchor = "top"
 offset = [0, 20]
+
+[[button]]
+text = "1  Posts"
+action = "send:posts"
+anchor = "bottom"
+offset = [-120, -30]
+
+[[button]]
+text = "2  Blocks"
+action = "send:blocks"
+anchor = "bottom"
+offset = [120, -30]
+
+[[text]]
+text = "Click the ground to build. Click the green unit to order it."
+anchor = "top"
+offset = [0, 56]
+scale = 2
+when = "help"
 
 [[box]]
 at = [0, -0.5, 0]

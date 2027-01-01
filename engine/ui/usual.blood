@@ -79,6 +79,7 @@ fn copy(w: skull.scene.Widget) -> skull.scene.Widget {
         value: w.value.clone()
         max: w.max
         range: w.range
+        when: w.when.clone()
     }
 }
 

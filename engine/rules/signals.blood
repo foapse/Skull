@@ -90,10 +90,24 @@ fn Game.wire(mut g: Game, level: skull.scene.Level, i: u64, mut world: skull.wor
     if effect == skull.scene.Effect.Appear { world.set_absent(e, true) }
 }
 
+// A button of the interface switches its signal on for one step.
+fn Game.pulse(mut g: Game, code: u32) {
+    if code == 0u32 { return }
+    for i in 0..g.buttons.len() {
+        if skull.physics.signal_code(g.buttons[i]) != code { continue }
+        let name = g.buttons[i].clone()
+        g.pulses.push(move name)
+        return
+    }
+}
+
 /// Whether every sender of `signal` is on, and there is at least one.
 pub fn Game.signal(g: Game, signal: str) -> bool {
     for i in 0..g.raised.len() {
         if g.raised[i] == signal { return true }
+    }
+    for i in 0..g.pulses.len() {
+        if g.pulses[i] == signal { return true }
     }
     let any = false
     for i in 0..g.senders.len() {
@@ -108,6 +122,7 @@ pub fn Game.signal(g: Game, signal: str) -> bool {
 pub fn Game.signals(g: Game) -> Vec<str> {
     let out: Vec<str> = []
     for i in 0..g.raised.len() { out.push(g.raised[i].clone()) }
+    for i in 0..g.pulses.len() { out.push(g.pulses[i].clone()) }
     for i in 0..g.senders.len() {
         let name = g.senders[i].signal.clone()
         if name.is_empty() { continue }

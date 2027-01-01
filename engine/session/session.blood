@@ -18,6 +18,8 @@ pub struct Session {
     pub players: u64 = 1
     pub local: u64 = 0
     controls: skull.physics.Controls = skull.physics.Controls {}
+    // What a button of the interface was pressed to send, for the next step.
+    pressing: u32 = 0
     focus: math.Vec3 = math.Vec3 {}
     // The right stick, which turns the view while time passes.
     stick: math.Vec2 = math.Vec2 {}
@@ -137,7 +139,8 @@ pub fn control(mut s: Session, input: skull.input.Input) {
     let pressed = input.button(skull.input.MOUSE_LEFT) && !s.mouse_down
     if menus(mut s, input) {
         // A held jump key must not count as a new press once play goes on.
-        s.controls = skull.physics.Controls { jump_held: true }
+        s.controls = skull.physics.Controls { jump_held: true, press: s.pressing }
+        s.pressing = 0u32
         return
     }
     // Starting over alone would leave the others behind.
@@ -158,7 +161,7 @@ pub fn control(mut s: Session, input: skull.input.Input) {
     }
     steer(mut s, input)
     if cursor_game(s) {
-        if pressed { point(mut s, input.mouse) }
+        if pressed && !skull.ui.covers(s.widgets.view_of(), s.screen, values(s), input.mouse, s.view_width.to_u32(), s.view_height.to_u32()) { point(mut s, input.mouse) }
         return
     }
     if !input.button(skull.input.MOUSE_LEFT) || (input.moved.x == 0.0 && input.moved.y == 0.0) { return }
@@ -199,7 +202,7 @@ fn steer(mut s: Session, input: skull.input.Input) {
     s.use_down = actions.act_held
     let (click, click_from, click_way) = (s.controls.click, s.controls.click_from, s.controls.click_way)
     let number = if actions.number != 0u8 { actions.number } else { s.controls.number }
-    s.controls = skull.physics.Controls { walk, jump, jump_held: held, fire: fire || s.controls.fire, aim, drive: actions.walk, act: used || s.controls.act, click, click_from, click_way, number }
+    s.controls = skull.physics.Controls { walk, jump, jump_held: held, fire: fire || s.controls.fire, aim, drive: actions.walk, act: used || s.controls.act, click, click_from, click_way, number, press: s.controls.press }
 }
 
 // Whether a game is being played with the mouse pointing at things.
@@ -330,6 +333,7 @@ pub fn intent(mut s: Session) -> skull.physics.Controls {
     s.controls.act = false
     s.controls.click = false
     s.controls.number = 0u8
+    s.controls.press = 0u32
     s.controls.fire = false
     controls
 }

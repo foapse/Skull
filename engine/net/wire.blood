@@ -3,7 +3,7 @@ namespace skull.net
 // What goes over the wire. Numbers travel as their bits, so that all machines compute with
 // exactly the same ones.
 
-const FRAME: u64 = 62
+const FRAME: u64 = 66
 
 /// What one player did in one tick, and a mark of what their game looked like before it.
 @derive(Copy)
@@ -27,6 +27,7 @@ fn write(mut out: std.bytes.Bytes, f: Frame) {
     if c.click { flags = flags | 32u8 }
     out.push_byte(flags)
     out.push_byte(c.number)
+    out.push_u32_le(c.press)
     out.push_u32_le(f.mark)
 }
 
@@ -54,8 +55,9 @@ fn read(bytes: std.bytes.Bytes, at: u64) -> Frame {
         click_from: math.Vec3.new(x[8], x[9], x[10])
         click_way: math.Vec3.new(x[11], x[12], x[13])
         number: bytes.byte(at + 57)
+        press: word(bytes, at + 58)
     }
-    Frame { controls, mark: word(bytes, at + 58) }
+    Frame { controls, mark: word(bytes, at + 62) }
 }
 
 /// A mark of `bytes` on top of `seed`, to tell whether two machines have the same.

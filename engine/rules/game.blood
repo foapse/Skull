@@ -59,6 +59,9 @@ pub struct Game {
     held: Option<skull.world.Entity> = .None
     click: Option<Click> = .None
     number: u8 = 0
+    // The signals that buttons of the interface send, and those pressed in this step.
+    buttons: Vec<str> = []
+    pulses: Vec<str> = []
     // The players who walk to where they click, and those who are on their way.
     clickers: Vec<skull.world.Entity> = []
     named: Vec<Named> = []
@@ -139,6 +142,10 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
         game.wire(level, i, mut world)
     }
     game.learn(level)
+    for i in 0..level.widgets.len() {
+        let action = level.widgets[i].action.clone()
+        if action.starts_with("send:") { game.buttons.push(action[5..action.len()].clone()) }
+    }
     game.breed(level, mut world)
     game.seat_players(world, players.view_of())
     let movers: Vec<skull.world.Entity> = []

@@ -26,7 +26,7 @@ fn widget(t: toml.Value, name: str, label: str) -> skull.scene.Widget fails { Ba
         "radar" => skull.scene.WidgetKind.Radar
         _ => skull.scene.WidgetKind.Button
     }
-    let keys: Vec<str> = ["anchor", "offset", "color", "show"]
+    let keys: Vec<str> = ["anchor", "offset", "color", "show", "when"]
     if kind == skull.scene.WidgetKind.Bar {
         keys.push("value")
         keys.push("max")
@@ -73,6 +73,7 @@ fn widget(t: toml.Value, name: str, label: str) -> skull.scene.Widget fails { Ba
         show: show(t, label)?
         action: word(t, "action", label)?
         value: word(t, "value", label)?
+        when: identifier(t, "when", label)?
         max: within(t, "max", 100.0, 1000000.0, label)?
         range: within(t, "range", 30.0, 200.0, label)?
     }
@@ -84,14 +85,14 @@ fn widget(t: toml.Value, name: str, label: str) -> skull.scene.Widget fails { Ba
         fail BadLevel { why: "$label: text is missing" }
     }
     if kind == skull.scene.WidgetKind.Button && !known_action(out.action) {
-        fail BadLevel { why: "$label: action must be start, resume, restart, next, continue, quit or a .toml file" }
+        fail BadLevel { why: "$label: action must be start, resume, restart, next, continue, quit, send:signal or a .toml file" }
     }
     out
 }
 
 fn known_action(action: str) -> bool {
     action == "start" || action == "resume" || action == "restart" || action == "next" || action == "continue" || action == "quit"
-        || action.ends_with(".toml")
+        || action.ends_with(".toml") || (action.starts_with("send:") && action.len() > 5 && !action.contains(" "))
 }
 
 fn anchor(t: toml.Value, label: str) -> math.Vec2 fails { BadLevel } {

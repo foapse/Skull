@@ -2,11 +2,11 @@ namespace scripts
 
 // The ground of board.toml: builds what the number keys chose wherever it is clicked.
 pub fn builder(mut me: Me) {
-    if me.number == 1 {
+    if me.number == 1 || me.heard("posts") {
         me.memory[0] = 0.0
         me.write("picked", "posts")
     }
-    if me.number == 2 {
+    if me.number == 2 || me.heard("blocks") {
         me.memory[0] = 1.0
         me.write("picked", "blocks")
     }
@@ -15,6 +15,7 @@ pub fn builder(mut me: Me) {
         let what = if me.memory[0] > 0.5 { "block" } else { "post" }
         me.spawn_at(what, me.click_x, me.click_y, me.click_z)
         me.add("posts", 1)
+        me.set("help", 0)
     }
 }
 

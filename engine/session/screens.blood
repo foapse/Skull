@@ -12,7 +12,7 @@ pub fn values(s: Session) -> skull.ui.Values {
     if s.game is .Some(game) {
         let out = values_of(game, s.seconds)
         if s.world is .Some(world) {
-            if listener(s) is .Some((_, right)) { sighted(mut out, s.widgets.view_of(), game, world, right) }
+            if listener(s) is .Some((_, right)) { complete(mut out, s.widgets.view_of(), game, world, right) }
         }
         return out
     }
@@ -33,14 +33,17 @@ pub fn values_of(game: skull.rules.Game, seconds: f64) -> skull.ui.Values {
     }
 }
 
-/// Fills in what a radar shows, if there is one, with `right` pointing to the right of the
-/// view.
-pub fn sighted(mut values: skull.ui.Values, widgets: [skull.scene.Widget], game: skull.rules.Game, world: skull.world.World, right: math.Vec3) {
-    let wanted = false
+/// Fills in what only some widgets need: the signals for those that wait for one, and what a
+/// radar shows, with `right` pointing to the right of the view.
+pub fn complete(mut values: skull.ui.Values, widgets: [skull.scene.Widget], game: skull.rules.Game, world: skull.world.World, right: math.Vec3) {
+    let radar = false
+    let waiting = false
     for i in 0..widgets.len() {
-        if widgets[i].kind == skull.scene.WidgetKind.Radar { wanted = true }
+        if widgets[i].kind == skull.scene.WidgetKind.Radar { radar = true }
+        if !widgets[i].when.is_empty() { waiting = true }
     }
-    if !wanted { return }
+    if waiting { values.on = game.signals() }
+    if !radar { return }
     let flat = world.mode == skull.scene.Mode.Flat
     let ahead = math.Vec3.new(right.z, 0.0, -right.x)
     let found = game.around(world)
@@ -79,15 +82,31 @@ pub fn widgets_of(level: skull.scene.Level, game: skull.rules.Game) -> Vec<skull
     skull.ui.widgets(level.widgets.view_of(), needs)
 }
 
+// The buttons on the screen that are there to be pressed, as indices into the widgets.
+fn pressable(s: Session) -> Vec<u64> {
+    let all = skull.ui.buttons(s.widgets.view_of(), s.screen)
+    let told = values(s)
+    let out: Vec<u64> = []
+    for i in 0..all.len() {
+        if skull.ui.wanted(s.widgets[all[i]], told) { out.push(all[i]) }
+    }
+    out
+}
+
 // The widget index of the button that Enter would press.
 fn focused(s: Session) -> Option<u64> {
     if s.screen == skull.scene.Screen.Play { return .None }
-    let buttons = skull.ui.buttons(s.widgets.view_of(), s.screen)
+    let buttons = pressable(s)
     if s.choice < buttons.len() { .Some(buttons[s.choice]) } else { .None }
 }
 
 /// Presses the button that does `action`.
 pub fn activate(mut s: Session, action: str) {
+    // These travel with the keys, so everyone in company hears them.
+    if action.starts_with("send:") {
+        s.pressing = skull.physics.signal_code(action[5..action.len()])
+        return
+    }
     // In company only this machine's menus may be used.
     if s.players > 1 && action != "start" && action != "resume" && action != "quit" { return }
     match action {
@@ -139,7 +158,7 @@ fn menus(mut s: Session, input: skull.input.Input) -> bool {
         return true
     }
 
-    let buttons = skull.ui.buttons(s.widgets.view_of(), s.screen)
+    let buttons = pressable(s)
     let width = s.view_width.to_u32()
     let height = s.view_height.to_u32()
     let under = skull.ui.button_at(s.widgets.view_of(), s.screen, values(s), input.mouse, width, height)

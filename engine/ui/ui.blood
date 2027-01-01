@@ -15,6 +15,8 @@ pub struct Values {
     pub named: Vec<(str, i64)> = []
     pub full_health: u64 = 1
     pub texts: Vec<(str, str)> = []
+    /// The signals that are on.
+    pub on: Vec<str> = []
     /// What a radar may show: where it is from the player, right and ahead, and what it is.
     pub blips: Vec<(math.Vec2, Blip)> = []
 }
@@ -166,6 +168,30 @@ pub fn visible(widget: skull.scene.Widget, screen: skull.scene.Screen) -> bool {
     }
 }
 
+/// Whether what `when` asks of a widget holds.
+pub fn wanted(widget: skull.scene.Widget, values: Values) -> bool {
+    if widget.when.is_empty() { return true }
+    for i in 0..values.named.len() {
+        if values.named[i].0 == widget.when { return values.named[i].1 != 0 }
+    }
+    for i in 0..values.on.len() {
+        if values.on[i] == widget.when { return true }
+    }
+    false
+}
+
+/// Whether `point` is on a button or panel, which then is not a click into the world.
+pub fn covers(widgets: [skull.scene.Widget], screen: skull.scene.Screen, values: Values, point: math.Vec2, width: u32, height: u32) -> bool {
+    for i in 0..widgets.len() {
+        let kind = widgets[i].kind
+        if kind != skull.scene.WidgetKind.Button && kind != skull.scene.WidgetKind.Panel { continue }
+        if !visible(widgets[i], screen) || !wanted(widgets[i], values) { continue }
+        let label = fill(widgets[i].text, values)
+        if place(widgets[i], label, width, height).holds(point) { return true }
+    }
+    false
+}
+
 /// The buttons on `screen`, as indices into `widgets`.
 pub fn buttons(widgets: [skull.scene.Widget], screen: skull.scene.Screen) -> Vec<u64> {
     let out: Vec<u64> = []
@@ -179,7 +205,7 @@ pub fn buttons(widgets: [skull.scene.Widget], screen: skull.scene.Screen) -> Vec
 pub fn button_at(widgets: [skull.scene.Widget], screen: skull.scene.Screen, values: Values, point: math.Vec2, width: u32, height: u32) -> Option<u64> {
     let found: Option<u64> = .None
     for i in 0..widgets.len() {
-        if widgets[i].kind != skull.scene.WidgetKind.Button || !visible(widgets[i], screen) { continue }
+        if widgets[i].kind != skull.scene.WidgetKind.Button || !visible(widgets[i], screen) || !wanted(widgets[i], values) { continue }
         let label = fill(widgets[i].text, values)
         if place(widgets[i], label, width, height).holds(point) { found = .Some(i) }
     }
@@ -190,7 +216,7 @@ pub fn button_at(widgets: [skull.scene.Widget], screen: skull.scene.Screen, valu
 pub fn draw(mut out: Vec<f32>, widgets: [skull.scene.Widget], screen: skull.scene.Screen, values: Values, focus: Option<u64>, width: u32, height: u32) {
     let zoom = height.to_f32() / DESIGN_HEIGHT
     for i in 0..widgets.len() {
-        if !visible(widgets[i], screen) { continue }
+        if !visible(widgets[i], screen) || !wanted(widgets[i], values) { continue }
         let label = fill(widgets[i].text, values)
         let area = place(widgets[i], label, width, height)
         let s = pixel(widgets[i], zoom)

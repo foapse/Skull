@@ -633,7 +633,10 @@ offset = [-20, 20]
 | `size` | `[width, height]` of a panel, bar, radar or button; a button without one fits its text |
 | `scale`, `color`, `opacity` | size of the letters (3), color, and how solid a panel or text is |
 | `show` | `play` (if left out), `title`, `pause`, `won` or `always` |
-| `action` | of a button: `start`, `resume`, `restart`, `next`, `quit` or a map file to load |
+| `action` | of a button: `start`, `resume`, `restart`, `next`, `quit`, a map file to load, or `send:name` |
+| `when` | only there while this signal is on or this value of `[values]` is not 0 |
+
+A button with `action = "send:buy"` switches the signal `buy` on for a moment, which objects, rules and scripts hear: enough for a shop or a build menu, which `when` opens and closes. In `skull sim`, `press:buy` presses it. `maps/board.toml` has two.
 
 A level with a button on the title screen starts there. A game gets a pause menu and a screen for winning without asking; widgets with `show = "pause"` or `show = "won"` replace them. `next` names the map that follows, and `skull check` makes sure it loads. Menus work with mouse, keyboard and gamepad.
 

@@ -264,7 +264,7 @@ fn picture(mut world: skull.world.World, level: skull.scene.Level, game: skull.r
         let frame = skull.render.frame_without(world, view, 1.0, 1280u32, 720u32, hidden)
         let widgets = skull.session.widgets_of(level, game)
         let told = values.clone()
-        skull.session.sighted(mut told, widgets.view_of(), game, world, view.target.sub(view.at).cross(math.Vec3.Y).normalize_or_zero())
+        skull.session.complete(mut told, widgets.view_of(), game, world, view.target.sub(view.at).cross(math.Vec3.Y).normalize_or_zero())
         let focus_button: Option<u64> = .None
         let buttons = skull.ui.buttons(widgets.view_of(), screen)
         if screen != skull.scene.Screen.Play && !buttons.is_empty() { focus_button = .Some(buttons[0]) }
