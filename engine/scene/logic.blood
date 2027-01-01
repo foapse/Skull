@@ -55,6 +55,8 @@ pub struct Logic {
     pub leap: f32 = 0.0
     /// Walks from its start to each of these and back again.
     pub patrol: Vec<math.Vec3> = []
+    /// Breaks into pieces when destroyed.
+    pub shatter: bool = false
     /// A hazard that is defeated by landing on it.
     pub stomp: bool = false
     /// Can be shoved around and falls.

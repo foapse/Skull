@@ -122,9 +122,9 @@ pub struct Item {
     pub name: str = ""
     /// Index of the item this one is attached to; `at`, `rotate` and `move` are then relative to it.
     pub parent: Option<u64> = .None
-    /// Set on a piece of a fallen figure: the index of the figure's item. It is not there until
-    /// the figure falls.
-    pub limb_of: Option<u64> = .None
+    /// Set on a piece something comes apart into: the index of that item. It is not there until
+    /// then, and its `at` is its place within the whole.
+    pub piece_of: Option<u64> = .None
     pub shape: Shape
     pub at: math.Vec3
     /// The local position before terrain height is added.

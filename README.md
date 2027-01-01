@@ -358,6 +358,7 @@ sends = "guards"
 | `health` | damage it takes before it is destroyed, or before the player starts over (1); destroyed things switch their `sends` signal on |
 | `harm` | what touching it takes from the player; without it a `hazard` takes everything |
 | `shoot` | `true`, or a table with `damage` (1), `speed` (24), `wait` between shots (0.3), `range` (30), `size` and `color` |
+| `shatter` | a box that breaks into rubble when destroyed; needs `health` |
 | `blast` | how far it blows up around itself when destroyed: free bodies fly, things and players lose health, and other such things go off in turn; needs `health` |
 
 A `[[figure]]` with `health` does not just vanish when it is destroyed: it falls as a ragdoll, away from the player, and lies there until the level starts over.

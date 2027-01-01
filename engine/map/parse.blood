@@ -108,6 +108,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         let hung = rods(next, level.items.len(), placed, spawned)
         if flat == false {
             for piece in move limbs(next, level.items.len()) { hung.push(move piece) }
+            for piece in move shards(next, level.items.len()) { hung.push(move piece) }
         }
         level.items.push(move next)
         for extra in move hung {
@@ -271,7 +272,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     keys.push("script")
     for key in ["slide", "time", "appear", "vanish", "hidden"] { keys.push(key.clone()) }
     if solid || mesh {
-        for key in ["sends", "hold", "toggle", "stomp", "chase", "patrol", "push", "dynamic", "pin", "mass", "bounce", "friction", "health", "harm", "blast", "shoot", "after", "every", "add", "set", "say", "win", "lose", "save"] { keys.push(key.clone()) }
+        for key in ["sends", "hold", "toggle", "stomp", "chase", "patrol", "push", "dynamic", "pin", "mass", "bounce", "friction", "health", "shatter", "harm", "blast", "shoot", "after", "every", "add", "set", "say", "win", "lose", "save"] { keys.push(key.clone()) }
         if !(t.get("chase") is .None && t.get("patrol") is .None && t.get("push") is .None && t.get("script") is .None) {
             keys.push("speed")
             keys.push("jump")

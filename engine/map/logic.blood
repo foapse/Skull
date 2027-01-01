@@ -71,6 +71,7 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         loose: loose(t, label)?
         pins: points(t, "pin", 3, label)?
         health
+        shatter: flag(t, "shatter", label)?
         harm
         blast
         gun: gun(t, label)?
@@ -171,6 +172,11 @@ fn identifier(t: toml.Value, key: str, label: str) -> str fails { BadLevel } {
 // Figures that walk on their own need a body and may not also be moved by something else.
 fn walker_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLevel } {
     loose_rules(t, item, label)?
+    if item.logic.shatter {
+        if item.logic.health == 0u32 { fail BadLevel { why: "$label: shatter needs health, as it breaks when that is gone" } }
+        if !(item.shape is .Box { size: _ }) { fail BadLevel { why: "$label: only boxes shatter" } }
+        if !(t.get("parent") is .None) { fail BadLevel { why: "$label: something that shatters cannot have a parent" } }
+    }
     if !item.logic.script.is_empty() {
         if item.role == skull.scene.Role.Player { fail BadLevel { why: "$label: the player cannot have a script" } }
         if item.logic.walks() || item.logic.push { fail BadLevel { why: "$label: choose one of script, chase, patrol and push" } }

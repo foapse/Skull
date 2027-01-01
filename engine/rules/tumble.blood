@@ -20,8 +20,8 @@ fn Game.gather(mut g: Game, level: skull.scene.Level, mut world: skull.world.Wor
             _ => {}
         }
         // The joints of each fallen figure keep to themselves.
-        let (group, bend) = match level.items[i].limb_of {
-            .Some(figure) => (figure + 1, skull.scene.limb(g.remember_limb(level, world, i, figure)).bend)
+        let (group, bend) = match level.items[i].piece_of {
+            .Some(owner) => (owner + 1, g.remember_piece(level, world, i, owner))
             .None => (0u64, 3.2f32)
         }
         for k in 0..level.items[i].logic.pins.len() { g.pile.pin(world, world.items[i], level.items[i].logic.pins[k], group, bend) }

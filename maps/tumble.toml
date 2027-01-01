@@ -1,5 +1,5 @@
 # Free bodies: walk into them, jump on them, shoot them (F). The red button drops more, and the
-# red barrels blow up.
+# red barrels blow up. The brick wall breaks into rubble.
 background = "#a9cbe8"
 ambient = "wind"
 
@@ -286,3 +286,11 @@ dynamic = true
 mass = 20
 health = 2
 blast = 4
+
+# A wall that comes apart when shot or blown up.
+[[box]]
+at = [-11, 1.1, -2]
+size = [0.4, 2.2, 4.5]
+color = "#b5654a"
+health = 2
+shatter = true

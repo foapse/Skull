@@ -115,7 +115,6 @@ fn limbs(item: skull.scene.Item, of: u64) -> Vec<skull.scene.Item> {
     let .Model { scale } = item.shape else { return out }
     let .Some(looks) = skull.scene.Looks.read(item.model) else { return out }
     if item.role == skull.scene.Role.Player || item.logic.health == 0u32 { return out }
-    let turn = math.Quat.from_axis_angle(math.Vec3.Y, item.rotate * 0.017453293)
     for i in 0..skull.scene.LIMBS {
         let limb = skull.scene.limb(i)
         let foot = limb.center.sub(math.Vec3.new(0.0, limb.half.y, 0.0))
@@ -124,10 +123,9 @@ fn limbs(item: skull.scene.Item, of: u64) -> Vec<skull.scene.Item> {
         for k in 0..joints.len() { pins.push(joints[k].sub(foot).scale(scale)) }
         out.push(skull.scene.Item {
             table: item.table.clone()
-            limb_of: .Some(of)
+            piece_of: .Some(of)
             shape: skull.scene.Shape.Model { scale }
-            at: item.at.add(turn.mul_vec3(foot.scale(scale)))
-            rotate: item.rotate
+            at: foot.scale(scale)
             color: item.color
             model: looks.limb_file(i)
             solid: false
@@ -137,6 +135,59 @@ fn limbs(item: skull.scene.Item, of: u64) -> Vec<skull.scene.Item> {
                 pins
             }
         })
+    }
+    out
+}
+
+// Where a box `long` along one side is cut into `count` pieces: unevenly, as things break.
+fn cuts(long: f32, count: u64, seed: u64) -> Vec<f32> {
+    let out: Vec<f32> = [-long * 0.5]
+    let step = long / count.to_f32()
+    for k in 1..count {
+        let off = std.f32.sin((k * 7 + seed * 13).to_f32() * 2.3) * 0.28
+        out.push(-long * 0.5 + (k.to_f32() + off) * step)
+    }
+    out.push(long * 0.5)
+    out
+}
+
+// The rubble of a box that shatters.
+fn shards(item: skull.scene.Item, of: u64) -> Vec<skull.scene.Item> {
+    let out: Vec<skull.scene.Item> = []
+    if !item.logic.shatter { return out }
+    let .Box { size } = item.shape else { return out }
+    let nx = std.num.clamp(std.f32.round(size.x / 0.55).to_u64(), 1, 6)
+    let ny = std.num.clamp(std.f32.round(size.y / 0.55).to_u64(), 1, 6)
+    let nz = std.num.clamp(std.f32.round(size.z / 0.55).to_u64(), 1, 6)
+    // A big thing breaks into bigger pieces rather than more.
+    for _ in 0..18 {
+        if nx * ny * nz <= 48 { break }
+        if nx >= ny && nx >= nz { nx -= 1 } else if ny >= nz { ny -= 1 } else { nz -= 1 }
+    }
+    let xs = cuts(size.x, nx, 1)
+    let ys = cuts(size.y, ny, 2)
+    let zs = cuts(size.z, nz, 3)
+    let tile = if item.tile == 0.0 && !item.texture.is_empty() { std.num.max(size.x, size.y) } else { item.tile }
+    for i in 0..nx {
+        for j in 0..ny {
+            for k in 0..nz {
+                let piece = math.Vec3.new(xs[i + 1] - xs[i], ys[j + 1] - ys[j], zs[k + 1] - zs[k])
+                out.push(skull.scene.Item {
+                    table: item.table.clone()
+                    piece_of: .Some(of)
+                    // A little smaller, so that they do not start out pressing on each other.
+                    shape: skull.scene.Shape.Box { size: piece.scale(0.96) }
+                    at: math.Vec3.new(xs[i] + xs[i + 1], ys[j] + ys[j + 1], zs[k] + zs[k + 1]).scale(0.5)
+                    color: item.color
+                    roughness: item.roughness
+                    metallic: item.metallic
+                    texture: item.texture.clone()
+                    tile
+                    solid: false
+                    logic: skull.scene.Logic { loose: .Some(skull.scene.Loose { bounce: 0.1, friction: 0.7 }) }
+                })
+            }
+        }
     }
     out
 }

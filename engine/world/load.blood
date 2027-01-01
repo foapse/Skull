@@ -23,7 +23,7 @@ pub fn build(level: skull.scene.Level) -> World {
         let e = w.spawn(Transform { position: item.at })
         made.push(e)
         w.items.push(e)
-        if !(item.limb_of is .None) { w.gone.set(e, true) }
+        if !(item.piece_of is .None) { w.gone.set(e, true) }
         w.animate(e, Motion {
             base: item.at
             axis
@@ -131,7 +131,7 @@ fn body(item: skull.scene.Item) -> Option<Body> {
     }
     // Something to walk through is only worth a body if touching it does something.
     let fights = item.logic.health > 0u32 || item.logic.harm > 0u32 || !(item.logic.gun is .None)
-    if item.limb_of is .None && item.role == skull.scene.Role.Scenery && !item.solid && item.logic.sends.is_empty() && !item.logic.walks() && item.logic.script.is_empty() && !fights && item.logic.does.nothing() { return .None }
+    if item.piece_of is .None && item.role == skull.scene.Role.Scenery && !item.solid && item.logic.sends.is_empty() && !item.logic.walks() && item.logic.script.is_empty() && !fights && item.logic.does.nothing() { return .None }
     let lift = 0.0f32
     if item.hitbox is .Some(size) {
         hull = Hull.Box

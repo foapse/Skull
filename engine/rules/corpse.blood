@@ -1,34 +1,39 @@
 namespace skull.rules
 
-// A destroyed figure falls apart: its pieces wait out of sight and take its place.
+// What is destroyed can come apart: a figure into its limbs, a box into rubble. The pieces wait
+// out of sight and take its place.
 
-// The speed a blow gives the upper body, away and upwards.
+// The speed a blow gives the upper body and rubble, away and upwards.
 const AWAY: f32 = 3.0
 const UPWARDS: f32 = 1.8
+// And how fast rubble flies apart.
+const SPREAD: f32 = 1.6
 
 @derive(Copy)
 struct Fallen {
-    figure: skull.world.Entity
+    owner: skull.world.Entity
     piece: skull.world.Entity
-    // Which piece, and where its feet are on the standing figure.
-    limb: u64
-    offset: math.Vec3
+    // Where it is within the whole.
+    home: math.Vec3
+    // How much of the blow it takes.
+    share: f32
+    // Rubble flies apart; what is joined does not.
+    loose: bool
 }
 
-// Notes that item `i` is a piece of the figure at item `figure`, and says which piece.
-fn Game.remember_limb(mut g: Game, level: skull.scene.Level, world: skull.world.World, i: u64, figure: u64) -> u64 {
-    let limb = match skull.scene.limb_read(level.items[i].model) {
-        .Some((_, which)) => which
-        .None => 0u64
+// Notes that item `i` is a piece of item `owner`, and says how far its joints may bend.
+fn Game.remember_piece(mut g: Game, level: skull.scene.Level, world: skull.world.World, i: u64, owner: u64) -> f32 {
+    let (share, loose, bend) = match skull.scene.limb_read(level.items[i].model) {
+        // Hit high, a figure falls over backwards.
+        .Some((_, limb)) => (match limb {
+            0 => 1.0f32
+            1 => 1.4
+            _ => 0.35
+        }, false, skull.scene.limb(limb).bend)
+        .None => (0.8f32, true, 3.2f32)
     }
-    let scale = match level.items[i].shape {
-        .Model { scale } => scale
-        _ => 1.0f32
-    }
-    let place = skull.scene.limb(limb)
-    let offset = place.center.sub(math.Vec3.new(0.0, place.half.y, 0.0)).scale(scale)
-    g.fallen.push(Fallen { figure: world.items[figure], piece: world.items[i], limb, offset })
-    limb
+    g.fallen.push(Fallen { owner: world.items[owner], piece: world.items[i], home: level.items[i].at, share, loose })
+    bend
 }
 
 // Puts all pieces away again.
@@ -40,27 +45,23 @@ fn Game.bury(mut g: Game, mut world: skull.world.World) {
     }
 }
 
-// Puts the pieces of `figure` where it stands and lets them drop, away from the player.
-fn Game.collapse(mut g: Game, mut world: skull.world.World, figure: skull.world.Entity) {
+// Puts the pieces of `owner` where it stands and lets them go, away from the player.
+fn Game.collapse(mut g: Game, mut world: skull.world.World, owner: skull.world.Entity) {
     if g.fallen.is_empty() { return }
-    let .Some(t) = world.transform(figure) else { return }
+    let .Some(t) = world.transform(owner) else { return }
     let away = match g.position(world) {
         .Some(from) => math.Vec3.new(t.position.x - from.x, 0.0, t.position.z - from.z).normalize_or_zero()
         .None => math.Vec3 {}
     }
     for k in 0..g.fallen.len() {
         let part = g.fallen[k]
-        if part.figure != figure { continue }
+        if part.owner != owner { continue }
+        let within = t.rotation.mul_vec3(part.home)
         world.set_absent(part.piece, false)
-        g.pile.lay(mut world, part.piece, t.position.add(t.rotation.mul_vec3(part.offset)), t.rotation)
+        g.pile.lay(mut world, part.piece, t.position.add(within), t.rotation)
         let .Some((at, _, mass)) = g.pile.weigh(part.piece) else { continue }
-        // Hit high, it falls over backwards.
-        let share: f32 = match part.limb {
-            0 => 1.0
-            1 => 1.4
-            _ => 0.35
-        }
-        let blow = away.scale(AWAY).add(math.Vec3.new(0.0, UPWARDS, 0.0)).scale(share * mass)
-        g.pile.strike(part.piece, blow, at)
+        let blow = away.scale(AWAY).add(math.Vec3.new(0.0, UPWARDS, 0.0)).scale(part.share)
+        if part.loose { blow = blow.add(within.normalize_or_zero().scale(SPREAD)) }
+        g.pile.strike(part.piece, blow.scale(mass), at)
     }
 }
