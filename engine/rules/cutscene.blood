@@ -1,0 +1,86 @@
+namespace skull.rules
+
+// While the camera flies, the game waits. Each flight happens once, and E, space or fire cut it
+// short.
+
+// Presses this soon after the start are not meant to skip.
+const SETTLED: f32 = 0.6
+
+struct Cut {
+    on: str
+    path: Vec<math.Vec3>
+    look: Vec<math.Vec3>
+    seconds: f32
+    say: str
+    seen: bool = false
+}
+
+fn Game.script_cuts(mut g: Game, level: skull.scene.Level) {
+    for i in 0..level.cutscenes.len() {
+        let path: Vec<math.Vec3> = []
+        for k in 0..level.cutscenes[i].path.len() { path.push(level.cutscenes[i].path[k]) }
+        let look: Vec<math.Vec3> = []
+        for k in 0..level.cutscenes[i].look.len() { look.push(level.cutscenes[i].look[k]) }
+        g.cuts.push(Cut { on: level.cutscenes[i].on.clone(), path, look, seconds: level.cutscenes[i].seconds, say: level.cutscenes[i].say.clone() })
+    }
+}
+
+// Whether the camera has the stage during this step.
+fn Game.direct(mut g: Game, controls: [skull.physics.Controls]) -> bool {
+    if g.playing is .None {
+        for i in 0..g.cuts.len() {
+            if g.cuts[i].seen { continue }
+            let on = g.cuts[i].on.clone()
+            if on != "start" && !g.signal(on) { continue }
+            g.playing = .Some(i)
+            g.played = 0.0
+            break
+        }
+    }
+    let .Some(i) = g.playing else { return false }
+    g.played += skull.world.STEP.to_f32()
+    let skipped = false
+    for k in 0..controls.len() {
+        if controls[k].act || controls[k].jump || controls[k].fire { skipped = g.played > SETTLED }
+    }
+    if g.played >= g.cuts[i].seconds || skipped {
+        g.cuts[i].seen = true
+        g.playing = .None
+    }
+    true
+}
+
+// A smooth way through the points, `share` of the way along.
+fn along(points: [math.Vec3], share: f32) -> math.Vec3 {
+    let last = points.len() - 1
+    if last == 0 { return points[0] }
+    let at = std.num.clamp(share, 0.0, 1.0) * last.to_f32()
+    let i = std.num.min(at.to_u64(), last - 1)
+    let t = at - i.to_f32()
+    let a = points[if i == 0 { 0u64 } else { i - 1 }]
+    let b = points[i]
+    let c = points[i + 1]
+    let d = points[std.num.min(i + 2, last)]
+    // Catmull-Rom, which goes through every point.
+    b.scale(2.0)
+        .add(c.sub(a).scale(t))
+        .add(a.scale(2.0).sub(b.scale(5.0)).add(c.scale(4.0)).sub(d).scale(t * t))
+        .add(b.scale(3.0).sub(a).sub(c.scale(3.0)).add(d).scale(t * t * t))
+        .scale(0.5)
+}
+
+/// Where the camera is, what it looks at and what is written under the picture, while a
+/// cutscene runs.
+pub fn Game.cutscene(g: Game) -> Option<(math.Vec3, math.Vec3, str)> {
+    let .Some(i) = g.playing else { return .None }
+    let share = std.num.clamp(g.played / g.cuts[i].seconds, 0.0, 1.0)
+    // Sets off and arrives gently.
+    let eased = share * share * (3.0 - 2.0 * share)
+    .Some((along(g.cuts[i].path.view_of(), eased), along(g.cuts[i].look.view_of(), eased), g.cuts[i].say.clone()))
+}
+
+// A game loaded from a save has been under way and does not open again.
+fn Game.skip_cuts(mut g: Game) {
+    for i in 0..g.cuts.len() { g.cuts[i].seen = true }
+    g.playing = .None
+}

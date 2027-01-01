@@ -132,6 +132,10 @@ fn Game.advance(mut g: Game, mut world: skull.world.World, controls: skull.physi
 pub fn Game.step_all(mut g: Game, mut world: skull.world.World, controls: [skull.physics.Controls]) {
     if g.pilots.is_empty() { return }
     g.take(0)
+    if g.direct(controls) {
+        g.take(g.local)
+        return
+    }
     g.hatch(mut world)
     g.react(mut world)
     g.space.refresh(world)

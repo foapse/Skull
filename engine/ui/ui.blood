@@ -58,6 +58,18 @@ pub fn notice(mut out: Vec<f32>, text: str, width: u32, height: u32) {
     skull.text.draw(mut out, text, x, y, s, [1.0, 0.95, 0.8, 1.0])
 }
 
+/// The black bars of a film, with `say` in the lower one.
+pub fn letterbox(mut out: Vec<f32>, say: str, width: u32, height: u32) {
+    let (w, h) = (width.to_f32(), height.to_f32())
+    let bar = std.f32.round(h * 0.1)
+    skull.text.rect(mut out, 0.0, 0.0, w, bar, [0.0, 0.0, 0.0, 1.0])
+    skull.text.rect(mut out, 0.0, h - bar, w, bar, [0.0, 0.0, 0.0, 1.0])
+    if say.is_empty() { return }
+    let s = std.num.max(std.f32.round(3.0 * h / DESIGN_HEIGHT), 1.0)
+    let long = (skull.text.cells(say).to_f32() * skull.text.ADVANCE - 1.0) * s
+    skull.text.draw(mut out, say, std.f32.round((w - long) * 0.5), std.f32.round(h - bar * 0.5 - skull.text.HEIGHT * s * 0.5), s, [1.0, 0.95, 0.85, 1.0])
+}
+
 // Window pixels per font pixel; whole numbers keep the letters sharp.
 fn pixel(widget: skull.scene.Widget, zoom: f32) -> f32 {
     std.num.max(std.f32.round(widget.scale * zoom), 1.0)

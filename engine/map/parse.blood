@@ -41,6 +41,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
     if mode == skull.scene.Mode.Space {
         known.push("sun")
         known.push("sky")
+        known.push("cutscene")
     }
     let shared: Vec<str> = ["include", "prefab", "use"]
     if mode == skull.scene.Mode.Space { shared.push("scatter") }
@@ -65,6 +66,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         values: values(doc)?
         rules: rules(doc)?
         spawners: spawners(doc, mode == skull.scene.Mode.Flat)?
+        cutscenes: cutscenes(doc)?
     }
     level.widgets = widgets(doc, level.next)?
 

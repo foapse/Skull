@@ -89,3 +89,10 @@ rotate = 90
 color = "#3f6fd0"
 speed = 16
 patrol = [[18, 0, 22], [18, 0, -18], [-18, 0, -18]]
+
+# The way in: a flight over the woods down to the player.
+[[cutscene]]
+path = [[-55, 24, 20], [-25, 17, 45], [12, 10, 34], [0, 5, 20]]
+look = [[-40, 4, -30], [-10, 2, 0], [0, 1, 8], [0, 1, 6]]
+seconds = 7
+say = "The valley"

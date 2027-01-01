@@ -1,0 +1,29 @@
+namespace skull.map
+
+// `[[cutscene]]`: where the camera flies and when.
+
+fn cutscenes(doc: toml.Value) -> Vec<skull.scene.Cutscene> fails { BadLevel } {
+    let out: Vec<skull.scene.Cutscene> = []
+    let list = doc.get_array("cutscene") ?? []
+    for i in 0..list.len() {
+        let t = list[i].clone()
+        let label = "cutscene #${i + 1}"
+        only(t, ["on", "path", "look", "seconds", "say"], label)?
+        let path = points(t, "path", 3, label)?
+        if path.is_empty() { fail BadLevel { why: "$label: path is missing" } }
+        // One place to look at, or one for each stretch of the way.
+        let look: Vec<math.Vec3> = []
+        let first = t.get_array("look") ?? []
+        if first.len() == 3 && (number(first[0].clone()) is .Some(_)) {
+            look.push(vector(t, "look", math.Vec3 {}, label)?)
+        } else {
+            look = points(t, "look", 3, label)?
+        }
+        if look.is_empty() { fail BadLevel { why: "$label: look is missing" } }
+        let on = word(t, "on", label)?
+        let seconds = within(t, "seconds", 5.0, 600.0, label)?
+        if !(seconds > 0.0) { fail BadLevel { why: "$label: seconds must be positive" } }
+        out.push(skull.scene.Cutscene { on: if on.is_empty() { "start" } else { on }, path, look, seconds, say: word(t, "say", label)? })
+    }
+    out
+}

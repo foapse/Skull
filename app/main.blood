@@ -239,6 +239,10 @@ fn eyes(level: skull.scene.Level, game: skull.rules.Game, world: skull.world.Wor
         }
         view = skull.session.viewed(level.camera, world.mode, rig, focus)
     }
+    if game.cutscene() is .Some((eye, target, _)) {
+        view = skull.session.filmed(level.camera, eye, target)
+        hidden = .None
+    }
     (view, hidden)
 }
 
@@ -262,7 +266,9 @@ fn picture(mut world: skull.world.World, level: skull.scene.Level, game: skull.r
         let buttons = skull.ui.buttons(widgets.view_of(), screen)
         if screen != skull.scene.Screen.Play && !buttons.is_empty() { focus_button = .Some(buttons[0]) }
         // A look from above is about the place, not what is written over the game.
-        if !above {
+        if game.cutscene() is .Some((_, _, say)) && screen == skull.scene.Screen.Play && !above {
+            skull.ui.letterbox(mut frame.overlay, say, 1280u32, 720u32)
+        } else if !above {
             skull.ui.draw(mut frame.overlay, widgets.view_of(), screen, values, focus_button, 1280u32, 720u32)
             if game.message_left > 0.0 && screen == skull.scene.Screen.Play { skull.ui.notice(mut frame.overlay, game.message, 1280u32, 720u32) }
         }

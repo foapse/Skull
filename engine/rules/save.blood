@@ -57,6 +57,7 @@ pub fn Game.snapshot(g: Game, world: skull.world.World) -> str {
 
 /// Continues from a snapshot. False, and nothing changed, if it was taken of a different map.
 pub fn Game.restore(mut g: Game, mut world: skull.world.World, text: str) -> bool {
+    g.skip_cuts()
     let lines = text.split("\n")
     if lines.len() == 0 || lines[0].trim() != "$HEADER\t${world.items.len()}" { return false }
     for n in 1..lines.len() {

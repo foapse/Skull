@@ -380,9 +380,17 @@ pub fn frame(s: Session, width: u32, height: u32) -> Option<skull.render.Frame> 
                 let (x, y) = (width.to_f32() * 0.5, height.to_f32() * 0.5)
                 skull.text.rect(mut out.overlay, x - 2.0, y - 2.0, 4.0, 4.0, [1.0, 1.0, 1.0, 0.75])
             }
-            skull.ui.draw(mut out.overlay, s.widgets.view_of(), s.screen, values(s), focused(s), width, height)
+            let filming: Option<str> = .None
             if s.game is .Some(game) {
-                if game.message_left > 0.0 && s.screen == skull.scene.Screen.Play { skull.ui.notice(mut out.overlay, game.message, width, height) }
+                if game.cutscene() is .Some((_, _, say)) { filming = .Some(say) }
+            }
+            if filming is .Some(say) && s.screen == skull.scene.Screen.Play {
+                skull.ui.letterbox(mut out.overlay, say, width, height)
+            } else {
+                skull.ui.draw(mut out.overlay, s.widgets.view_of(), s.screen, values(s), focused(s), width, height)
+                if s.game is .Some(game) {
+                    if game.message_left > 0.0 && s.screen == skull.scene.Screen.Play { skull.ui.notice(mut out.overlay, game.message, width, height) }
+                }
             }
             .Some(move out)
         }

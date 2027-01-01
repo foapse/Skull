@@ -241,6 +241,12 @@ fn signals_connect(level: skull.scene.Level, labels: [str]) fails { BadLevel } {
             fail BadLevel { why: "spawn #${i + 1}: nothing sends \"$wanted\"" }
         }
     }
+    for i in 0..level.cutscenes.len() {
+        let wanted = level.cutscenes[i].on.clone()
+        if wanted != "start" && sent.get_view_str(wanted) is .None {
+            fail BadLevel { why: "cutscene #${i + 1}: nothing sends \"$wanted\"" }
+        }
+    }
     for i in 0..level.rules.len() {
         let wanted = level.rules[i].signal.clone()
         if !wanted.is_empty() && sent.get_view_str(wanted) is .None {

@@ -294,6 +294,18 @@ A `[[figure]]` is a person the engine makes itself, with a skeleton that stands,
 | `scale` | 1 is 1.75 tall |
 | `hitbox` | what it bumps into, by default [0.55, 1.75, 0.45] times the scale |
 
+## Cutscenes
+
+```toml
+[[cutscene]]
+path = [[30, 12, 30], [0, 9, 26], [0, 3, 12]]
+look = [0, 1, 0]
+seconds = 7
+say = "The valley"
+```
+
+The camera flies through `path`, looking at `look`, which is one point or a list of them to pass along as well. Meanwhile the game waits, the screen gets black bars and `say` is written under the picture. `on` is `"start"` (the default) or a signal; each plays once, and E, space or fire cut it short. 3D only.
+
 ## Physics
 
 ```toml

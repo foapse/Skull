@@ -189,6 +189,7 @@ pub struct Level {
     pub values: Vec<Value> = []
     pub rules: Vec<Rule> = []
     pub spawners: Vec<Spawner> = []
+    pub cutscenes: Vec<Cutscene> = []
     /// The map that follows once this one is won, empty for none.
     pub next: str = ""
 }

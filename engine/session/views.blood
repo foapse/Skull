@@ -29,6 +29,9 @@ fn parallel_height(camera: skull.scene.Camera) -> f32 {
 }
 
 fn camera_view(s: Session, camera: skull.scene.Camera, mode: skull.scene.Mode) -> skull.scene.Camera {
+    if s.game is .Some(game) {
+        if game.cutscene() is .Some((eye, target, _)) { return filmed(camera, eye, target) }
+    }
     if !s.editing || mode == skull.scene.Mode.Flat || s.editor_angle == skull.render.EditorAngle.Perspective {
         return viewed(camera, mode, s.rig, s.focus)
     }
@@ -92,6 +95,15 @@ pub fn reset_editor_view(mut s: Session) {
     s.editor_angle = .Perspective
     s.rig = skull.render.Rig {}
     s.dirty = true
+}
+
+/// The camera while a cutscene runs.
+pub fn filmed(camera: skull.scene.Camera, eye: math.Vec3, target: math.Vec3) -> skull.scene.Camera {
+    let view = camera
+    view.view = skull.scene.View.Fixed
+    view.at = eye
+    view.target = target
+    view
 }
 
 /// The camera for a picture: the map's own, following `focus` if asked to, turned by `rig`.
