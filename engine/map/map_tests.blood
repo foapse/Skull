@@ -45,3 +45,9 @@ test "reads texture keys and keeps textured things untinted" {
     assert level.items[0].color.b == 255u8 && level.items[1].color.b == 220u8
     assert refusal("[[box]]\npixelated = 1\n") == "box #1: pixelated must be true or false"
 }
+
+test "models need a file" {
+    let level = parse("[[model]]\nfile = \"tree.glb\"\nscale = 2\n")?
+    assert level.items[0].model == "tree.glb"
+    assert refusal("[[model]]\nscale = 2\n") == "model #1: file is missing"
+}

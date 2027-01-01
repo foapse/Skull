@@ -6,12 +6,13 @@
 |---|---|---|---|
 | `skull.scene` | `engine/scene` | level data as written in a map | none |
 | `skull.world` | `engine/world` | the running state: entities, parents, components, fixed time step | none |
+| `skull.model` | `engine/model` | reads glTF models into plain vertex data | none |
 | `skull.map` | `engine/map` | TOML maps, loading, change detection | files |
 | `skull.input` | `engine/input` | keys, mouse and gamepad as plain data | none |
 | `skull.window` | `engine/window` | the `Window` service | none |
 | `skull.render` | `engine/render` | meshes, camera math, lighting setup, the `Renderer` service | none |
 | `skull.text` | `engine/text` | pixel font and rectangles for overlays | none |
-| `skull.assets` | `engine/assets` | image files, loaded into the renderer and reloaded when they change | files |
+| `skull.assets` | `engine/assets` | images and models, loaded into the renderer and reloaded when they change | files |
 | `skull.session` | `engine/session` | a running level: reload, camera control, frames | files, clock |
 | `skull.player` | `engine/player` | the main loop, with and without a window | files, output, clock |
 | `skull.win32` | `backends/win32` | `Window` on Win32 with XInput | its C library |
@@ -58,7 +59,8 @@ Not done yet: despawning looks at every entity, and pools of other packages are 
 ## Costs of the current setup
 
 - Textures are decoded and their smaller levels computed on the CPU while loading. A changed file is noticed within a quarter of a second.
-- Each shape is uploaded once and drawn instanced, in one draw call per shape and texture. All instance data is rebuilt every frame something moves, which is about 1.7 ms for 10,000 objects.
+- Model triangles are uploaded without an index buffer, and changing one model file loads all models again.
+- Each shape is uploaded once and drawn instanced, in one draw call per shape and texture, or per model part. All instance data is rebuilt every frame something moves, which is about 1.7 ms for 10,000 objects.
 - Nothing outside the view is skipped yet, and round shapes have one level of detail.
 - Every pixel loops over all lamps in the frame, which is fine for dozens and not for thousands. Lamps cast no shadows.
 - While a window is being dragged or resized, Windows holds the program inside its own loop and the picture stands still.

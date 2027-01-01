@@ -98,7 +98,10 @@ fn painted(i: Out) -> vec4f {
     let p = i.local / max(tile, 1e-4);
     let px = dpdx(p);
     let py = dpdy(p);
-    if (tile <= 0.0) {
+    if (tile < 0.0) {
+        return texel(i.uv, stretched.xy, stretched.zw, i.surface.w);
+    }
+    if (tile == 0.0) {
         // Multisampling can reach just past an edge, which must not wrap around to the other side.
         let edge = 0.5 / vec2f(textureDimensions(image));
         return texel(clamp(i.uv, edge, 1.0 - edge), stretched.xy, stretched.zw, i.surface.w);

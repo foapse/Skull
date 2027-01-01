@@ -18,6 +18,8 @@ pub struct World {
     priv motions: Pool<Motion> = Pool<Motion> {}
     priv names: Map<str, Entity> = Map.new()
     priv images: Vec<str> = []
+    priv files: Vec<str> = []
+    priv infos: Vec<ModelInfo> = []
     priv tick: u64 = 0
 }
 
@@ -136,6 +138,34 @@ pub fn World.texture(mut w: World, file: str) -> u32 {
 /// Image files in use; the file with id `n` is at index `n - 1`.
 pub fn World.textures(w: World) -> [str] { w.images.view_of() }
 
+/// The id that visuals use for a model file, counted like texture ids.
+pub fn World.model(mut w: World, file: str) -> u32 {
+    if file.is_empty() { return 0u32 }
+    for i in 0..w.files.len() {
+        if w.files[i] == file { return (i + 1).to_u32() }
+    }
+    w.files.push(file.clone())
+    w.infos.push(ModelInfo {})
+    w.files.len().to_u32()
+}
+
+/// Model files in use; the file with id `n` is at index `n - 1`.
+pub fn World.models(w: World) -> [str] { w.files.view_of() }
+
+/// Fills in what a model looks like. Until then it is not drawn.
+pub fn World.describe_model(mut w: World, id: u32, move info: ModelInfo) {
+    if id == 0u32 || id.to_u64() > w.infos.len() { return }
+    w.infos[id.to_u64() - 1] = move info
+}
+
+/// How many draws the model with this id takes.
+pub fn World.part_count(w: World, id: u32) -> u64 {
+    if id == 0u32 || id.to_u64() > w.infos.len() { return 0 }
+    w.infos[id.to_u64() - 1].parts.len()
+}
+
+pub fn World.part(w: World, id: u32, k: u64) -> ModelPart { w.infos[id.to_u64() - 1].parts[k] }
+
 /// Advances the world by one fixed step.
 pub fn World.step(mut w: World) {
     for i in 0..w.nodes.len() { w.nodes.items[i].previous = w.nodes.items[i].local }
@@ -197,6 +227,10 @@ pub fn World.bounds(w: World) -> (math.Vec3, f32) {
             .Box { size } => size.length() * 0.5
             .Ball { radius } => radius
             .Pillar { radius, height } => std.f32.sqrt(radius * radius + height * height * 0.25)
+            .Model { scale } => {
+                let id = w.visuals.items[i].model.to_u64()
+                if id == 0 || id > w.infos.len() { 0.0 } else { w.infos[id - 1].radius * scale }
+            }
         }
         let (anchor, slack) = w.reach(w.visuals.owner(i))
         let r = size + slack

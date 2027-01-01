@@ -18,6 +18,7 @@ pub fn parse(text: str) -> skull.scene.Level fails { BadLevel } {
         kinds.push("sphere")
         kinds.push("cylinder")
         kinds.push("light")
+        kinds.push("model")
     } else {
         kinds.push("rect")
         kinds.push("circle")
@@ -133,7 +134,8 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     let sized = kind == "box" || kind == "rect"
     let group = kind == "group"
     let lamp = kind == "light"
-    let solid = !group && !lamp
+    let mesh = kind == "model"
+    let solid = !group && !lamp && !mesh
     let keys: Vec<str> = ["name", "parent", "at", "rotate", "spin", "move", "period"]
     if solid {
         keys.push("color")
@@ -153,9 +155,19 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         keys.push("intensity")
         keys.push("range")
     }
+    if mesh {
+        keys.push("file")
+        keys.push("scale")
+        keys.push("color")
+        keys.push("glow")
+    }
     only(t, keys.view_of(), label)?
+    let model = word(t, "file", label)?
+    if mesh && model.is_empty() { fail BadLevel { why: "$label: file is missing" } }
 
-    let shape = if !solid {
+    let shape = if mesh {
+        skull.scene.Shape.Model { scale: within(t, "scale", 1.0, 100000.0, label)? }
+    } else if !solid {
         skull.scene.Shape.Empty
     } else if sized {
         let size = if space { vector(t, "size", one, label)? } else { point(t, "size", one, label)? }
@@ -177,7 +189,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     }
     let texture = word(t, "texture", label)?
     // A texture shows its own colors unless a tint is given.
-    let plain: u8 = if texture.is_empty() { 220 } else { 255 }
+    let plain: u8 = if texture.is_empty() && !mesh { 220 } else { 255 }
     let travel = if space { vector(t, "move", zero, label)? } else { point(t, "move", zero, label)? }
     skull.scene.Item {
         name: word(t, "name", label)?
@@ -191,6 +203,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         tile: within(t, "tile", 0.0, 10000.0, label)?
         pixelated: flag(t, "pixelated", label)?
         texture
+        model
         rotate: scalar(t, "rotate", 0.0, label)?
         spin: scalar(t, "spin", 0.0, label)?
         travel

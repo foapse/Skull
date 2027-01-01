@@ -2,56 +2,108 @@ namespace skull.assets
 
 const LARGEST: u32 = 4096
 
+// Ids the map's own textures do not reach.
+const MODEL_TEXTURES: u32 = 2048
+const MOST_PARTS: u64 = 2000
+
 struct Slot {
     file: str
     stamp: skull.map.Stamp
 }
 
-/// Which files currently sit in the renderer's texture ids.
+/// What currently sits in the renderer under which id.
 pub struct Library {
-    priv slots: Vec<Slot> = []
-    priv problems: Vec<str> = []
+    priv textures: Vec<Slot> = []
+    priv texture_problems: Vec<str> = []
+    priv models: Vec<Slot> = []
+    priv model_problems: Vec<str> = []
+    priv infos: Vec<skull.world.ModelInfo> = []
 }
 
 pub fn Library.new() -> Library { Library {} }
 
 /// The first thing that went wrong, empty if every file loaded.
 pub fn Library.problem(lib: Library) -> str {
-    for i in 0..lib.problems.len() {
-        if !lib.problems[i].is_empty() { return lib.problems[i].clone() }
+    for i in 0..lib.texture_problems.len() {
+        if !lib.texture_problems[i].is_empty() { return lib.texture_problems[i].clone() }
+    }
+    for i in 0..lib.model_problems.len() {
+        if !lib.model_problems[i].is_empty() { return lib.model_problems[i].clone() }
     }
     ""
 }
 
-/// Brings the renderer up to date with `files`, relative to `folder`. The file at index `n`
-/// gets texture id `n + 1`. Only new or changed files are read; true if anything was uploaded.
-pub fn sync(mut lib: Library, files: [str], folder: str) -> bool needs { std.sys.Fs, skull.render.Renderer } {
-    let uploaded = false
-    for i in 0..files.len() {
-        let path = std.path.join_in(std.path.host_flavor(), folder, files[i])
-        let stamp = skull.map.stamp(path)
-        if i < lib.slots.len() {
-            if lib.slots[i].file == path && lib.slots[i].stamp == stamp { continue }
-            lib.slots[i] = Slot { file: path.clone(), stamp }
-        } else {
-            lib.slots.push(Slot { file: path.clone(), stamp })
-            lib.problems.push("")
-        }
-        let id = (i + 1).to_u32()
-        lib.problems[i] = upload(id, path, files[i])
-        uploaded = true
+/// Brings the renderer and `world` up to date with the files the world names, relative to
+/// `folder`. Only new or changed files are read; true if anything was uploaded.
+pub fn sync(mut lib: Library, mut world: skull.world.World, folder: str) -> bool needs { std.sys.Fs, skull.render.Renderer } {
+    let uploaded = sync_textures(mut lib, world.textures(), folder)
+    if sync_models(mut lib, world.models(), folder) { uploaded = true }
+    for i in 0..lib.infos.len() {
+        let info = skull.world.ModelInfo { radius: lib.infos[i].radius }
+        for k in 0..lib.infos[i].parts.len() { info.parts.push(lib.infos[i].parts[k]) }
+        world.describe_model((i + 1).to_u32(), move info)
     }
-    lib.slots.truncate(files.len())
-    lib.problems.truncate(files.len())
     uploaded
 }
 
-/// Problems with the files, without touching a renderer.
-pub fn check(files: [str], folder: str) -> Vec<str> needs { std.sys.Fs } {
-    let out: Vec<str> = []
+fn sync_textures(mut lib: Library, files: [str], folder: str) -> bool needs { std.sys.Fs, skull.render.Renderer } {
+    let uploaded = false
     for i in 0..files.len() {
+        let path = beside(folder, files[i])
+        let stamp = skull.map.stamp(path)
+        if i < lib.textures.len() {
+            if lib.textures[i].file == path && lib.textures[i].stamp == stamp { continue }
+            lib.textures[i] = Slot { file: path.clone(), stamp }
+        } else {
+            lib.textures.push(Slot { file: path.clone(), stamp })
+            lib.texture_problems.push("")
+        }
+        lib.texture_problems[i] = upload_texture((i + 1).to_u32(), path, files[i])
+        uploaded = true
+    }
+    lib.textures.truncate(files.len())
+    lib.texture_problems.truncate(files.len())
+    uploaded
+}
+
+// Ids are handed out in order, so one changed file means loading all of them again.
+fn sync_models(mut lib: Library, files: [str], folder: str) -> bool needs { std.sys.Fs, skull.render.Renderer } {
+    let stamps: Vec<Slot> = []
+    let same = files.len() == lib.models.len()
+    for i in 0..files.len() {
+        let path = beside(folder, files[i])
+        let stamp = skull.map.stamp(path)
+        if same && !(lib.models[i].file == path && lib.models[i].stamp == stamp) { same = false }
+        stamps.push(Slot { file: path, stamp })
+    }
+    if same { return false }
+    lib.infos.clear()
+    lib.model_problems.clear()
+    let next = Ids { mesh: skull.render.SHAPES, texture: MODEL_TEXTURES }
+    for i in 0..files.len() {
+        let info = skull.world.ModelInfo {}
+        lib.model_problems.push(upload_model(stamps[i].file, files[i], mut next, mut info))
+        lib.infos.push(move info)
+    }
+    lib.models = move stamps
+    true
+}
+
+/// Problems with the files, without touching a renderer.
+pub fn check(world: skull.world.World, folder: str) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    let textures = world.textures()
+    for i in 0..textures.len() {
         try {
-            let _ = read(std.path.join_in(std.path.host_flavor(), folder, files[i]), files[i])?
+            let _ = read_image(beside(folder, textures[i]), textures[i])?
+        } catch {
+            Broken { why } => out.push(why.clone())
+        }
+    }
+    let models = world.models()
+    for i in 0..models.len() {
+        try {
+            let _ = read_model(beside(folder, models[i]), models[i])?
         } catch {
             Broken { why } => out.push(why.clone())
         }
@@ -59,32 +111,91 @@ pub fn check(files: [str], folder: str) -> Vec<str> needs { std.sys.Fs } {
     out
 }
 
+fn beside(folder: str, file: str) -> str { std.path.join_in(std.path.host_flavor(), folder, file) }
+
 struct Broken { why: str }
 
-fn read(path: str, name: str) -> image.Image needs { std.sys.Fs } fails { Broken } {
-    let bytes = try { std.sys.Fs.read(path)? } catch {
-        _ => fail Broken { why: "texture \"$name\": cannot read the file" }
+fn read_file(path: str, what: str) -> Vec<u8> needs { std.sys.Fs } fails { Broken } {
+    try { std.sys.Fs.read(path)? } catch {
+        _ => fail Broken { why: "$what: cannot read the file" }
     }
-    let picture = try { image.decode(bytes.view_of(), image.Caps { max_pixels: 16777216 })? } catch {
-        _ => fail Broken { why: "texture \"$name\": not a supported image" }
+}
+
+fn decode(bytes: [u8], what: str) -> image.Image fails { Broken } {
+    let picture = try { image.decode(bytes, image.Caps { max_pixels: 16777216 })? } catch {
+        _ => fail Broken { why: "$what: not a supported image" }
     }
-    if picture.w > LARGEST || picture.h > LARGEST {
-        fail Broken { why: "texture \"$name\": larger than $LARGEST pixels" }
-    }
+    if picture.w > LARGEST || picture.h > LARGEST { fail Broken { why: "$what: larger than $LARGEST pixels" } }
     picture
 }
 
-fn upload(id: u32, path: str, name: str) -> str needs { std.sys.Fs, skull.render.Renderer } {
+fn read_image(path: str, name: str) -> image.Image needs { std.sys.Fs } fails { Broken } {
+    let what = "texture \"$name\""
+    let bytes = read_file(path, what)?
+    decode(bytes.view_of(), what)?
+}
+
+fn read_model(path: str, name: str) -> skull.model.Model needs { std.sys.Fs } fails { Broken } {
+    let what = "model \"$name\""
+    let bytes = read_file(path, what)?
+    try { skull.model.parse(bytes.view_of())? } catch {
+        skull.model.BadModel { why } => fail Broken { why: "$what: $why" }
+    }
+}
+
+fn send(id: u32, picture: image.Image, what: str) needs { skull.render.Renderer } fails { Broken } {
+    let code = skull.render.Renderer.texture(id, picture.w, picture.h, picture.pixels.view_of())
+    if code != 0i32 { fail Broken { why: "$what: graphics error $code" } }
+}
+
+fn upload_texture(id: u32, path: str, name: str) -> str needs { std.sys.Fs, skull.render.Renderer } {
     try {
-        let picture = read(path, name)?
-        let code = skull.render.Renderer.texture(id, picture.w, picture.h, picture.pixels.view_of())
-        if code != 0i32 { return "texture \"$name\": graphics error $code" }
+        let picture = read_image(path, name)?
+        send(id, picture, "texture \"$name\"")?
         ""
     } catch {
         Broken { why } => {
             missing(id)
             why.clone()
         }
+    }
+}
+
+@derive(Copy)
+struct Ids { mesh: u32, texture: u32 }
+
+fn upload_model(path: str, name: str, mut next: Ids, mut info: skull.world.ModelInfo) -> str needs { std.sys.Fs, skull.render.Renderer } {
+    try {
+        let model = read_model(path, name)?
+        let what = "model \"$name\""
+        if next.mesh.to_u64() + model.parts.len() > MOST_PARTS { fail Broken { why: "$what: too many parts in this level" } }
+        for i in 0..model.parts.len() {
+            let texture = 0u32
+            if !model.parts[i].image.is_empty() {
+                let picture = decode(model.parts[i].image.view_of(), what)?
+                if model.parts[i].opaque {
+                    for k in 0..picture.pixels.len() / 4 { picture.pixels[k * 4 + 3] = 255u8 }
+                }
+                send(next.texture, picture, what)?
+                texture = next.texture
+                next.texture += 1u32
+            }
+            let code = skull.render.Renderer.mesh(next.mesh, model.parts[i].vertices.view_of())
+            if code != 0i32 { fail Broken { why: "$what: graphics error $code" } }
+            info.parts.push(skull.world.ModelPart {
+                mesh: next.mesh
+                texture
+                color: model.parts[i].color
+                roughness: model.parts[i].roughness
+                metallic: model.parts[i].metallic
+                glow: model.parts[i].glow
+            })
+            next.mesh += 1u32
+        }
+        info.radius = model.radius
+        ""
+    } catch {
+        Broken { why } => why.clone()
     }
 }
 

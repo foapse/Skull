@@ -66,15 +66,6 @@ pub fn control(mut s: Session, input: skull.input.Input) {
     }
 }
 
-/// Image files the level uses; see `skull.world.World.textures`.
-pub fn textures(s: Session) -> Vec<str> {
-    let out: Vec<str> = []
-    if s.world is .Some(world) {
-        for file in world.textures() { out.push(file.clone()) }
-    }
-    out
-}
-
 /// The folder that file names in the map are relative to.
 pub fn folder(s: Session) -> str { folder_of(s.path) }
 

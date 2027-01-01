@@ -84,3 +84,28 @@ test "lamps follow their parents and the nearest ones win" {
     assert out.len() == 8
     assert out[0] == 5.0 && out[1] == 2.0 && out[3] == 8.0
 }
+
+test "every part of a model is drawn once it is known" {
+    let scene = skull.world.build(skull.map.parse("[[model]]\nfile = \"a.glb\"\nscale = 2\n[[model]]\nfile = \"a.glb\"\n")?)
+    let (nothing, _) = instances(scene, scene.matrices(1.0))
+    assert nothing.is_empty()
+    let info = skull.world.ModelInfo { radius: 1.0 }
+    for mesh in [7u32, 8u32] {
+        info.parts.push(skull.world.ModelPart {
+            mesh
+            texture: 0u32
+            color: skull.scene.Rgb { r: 255, g: 0, b: 0 }
+            roughness: 0.5
+            metallic: 0.0
+            glow: 0.0
+        })
+    }
+    scene.describe_model(1u32, move info)
+    let (data, batches) = instances(scene, scene.matrices(1.0))
+    assert data.len() == 4 * INSTANCE_FLOATS
+    assert batches.len() == 8
+    assert batches[0] == 7u32 && batches[3] == 2u32 && batches[4] == 8u32
+    assert data[0] == 2.0 && data[16] == 1.0 && data[17] == 0.0
+    let (_, radius) = scene.bounds()
+    assert radius >= 2.0
+}

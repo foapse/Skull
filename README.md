@@ -94,6 +94,17 @@ tile = 3
 
 `texture` names an image file relative to the map. Without `tile` every face shows it once; with `tile` it repeats every so many units. `color` tints it, `pixelated = true` keeps hard pixel edges, and transparent pixels are cut out, which is all a 2D sprite needs. Changed image files are reloaded like the map. See `maps/keep.toml` and `maps/meadow.toml`.
 
+## Models
+
+```toml
+[[model]]
+file = "models/pine.glb"
+at = [2, 0, -1]
+scale = 1.5
+```
+
+Models are binary glTF 2.0 files (`.glb`) with their images embedded, as Blender and most tools export them. `color` tints a copy and `glow` makes it shine. Node transforms, materials and color textures are read; skins and animations are not yet. See `maps/grove.toml`.
+
 ## Lights
 
 A `[[light]]` shines in all directions up to `range` and can move and attach like any object. The 64 lamps nearest to the camera are used, and only the sun casts shadows. See `maps/gallery.toml`.

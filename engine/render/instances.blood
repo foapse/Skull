@@ -10,8 +10,20 @@ pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>
     let flat = scene.mode == skull.scene.Mode.Flat
     let shapes = SHAPES.to_u64()
     let groups = scene.textures().len() + 1
-    let buckets: Vec<Vec<f32>> = []
-    for _ in 0..shapes * groups { buckets.push([]) }
+    let buckets: Vec<Bucket> = []
+    for texture in 0..groups {
+        for mesh in 0..SHAPES { buckets.push(Bucket { mesh, texture: texture.to_u32() }) }
+    }
+    // One bucket for every part of every model, after the built-in shapes.
+    let starts: Vec<u64> = []
+    for id in 0..scene.models().len() {
+        starts.push(buckets.len())
+        let model = (id + 1).to_u32()
+        for k in 0..scene.part_count(model) {
+            let part = scene.part(model, k)
+            buckets.push(Bucket { mesh: part.mesh, texture: part.texture })
+        }
+    }
     for i in 0..scene.visuals.len() {
         let visual = scene.visuals.at(i)
         let .Some(m) = matrices.find(scene.visuals.owner(i)) else { continue }
@@ -20,36 +32,63 @@ pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>
             .Box { size } => (if flat { QUAD } else { BOX }, size)
             .Ball { radius } => (if flat { DISC } else { SPHERE }, math.Vec3.splat(radius))
             .Pillar { radius, height } => (CYLINDER, math.Vec3.new(radius, height, radius))
+            .Model { scale } => (SHAPES, math.Vec3.splat(scale))
         }
         let model = matrices.at(m).mul(math.Mat4.from_scale(size))
         let place = model.w_axis
         if flat { place.z = visual.layer }
         let columns: [math.Vec4; 4] = [model.x_axis, model.y_axis, model.z_axis, place]
-        let at = visual.texture.to_u64() * shapes + mesh.to_u64()
-        for column in columns {
-            buckets[at].push(column.x)
-            buckets[at].push(column.y)
-            buckets[at].push(column.z)
-            buckets[at].push(column.w)
+        let red = visual.color.r.to_f32() / 255.0
+        let green = visual.color.g.to_f32() / 255.0
+        let blue = visual.color.b.to_f32() / 255.0
+        if mesh < SHAPES {
+            let material: [f32; 8] = [
+                red, green, blue,
+                visual.roughness, visual.metallic, visual.glow, visual.tile, if visual.pixelated { 1.0 } else { 0.0 },
+            ]
+            add(mut buckets[visual.texture.to_u64() * shapes + mesh.to_u64()].data, columns, material)
+            continue
         }
-        let material: [f32; 8] = [
-            visual.color.r.to_f32() / 255.0, visual.color.g.to_f32() / 255.0, visual.color.b.to_f32() / 255.0,
-            visual.roughness, visual.metallic, visual.glow, visual.tile, if visual.pixelated { 1.0 } else { 0.0 },
-        ]
-        for x in material { buckets[at].push(x) }
+        for k in 0..scene.part_count(visual.model) {
+            let part = scene.part(visual.model, k)
+            let start = starts[visual.model.to_u64() - 1]
+            // A negative tile size tells the shader to use the model's own coordinates, repeating.
+            let material: [f32; 8] = [
+                red * part.color.r.to_f32() / 255.0, green * part.color.g.to_f32() / 255.0, blue * part.color.b.to_f32() / 255.0,
+                part.roughness, part.metallic, visual.glow + part.glow, -1.0, 0.0,
+            ]
+            add(mut buckets[start + k].data, columns, material)
+        }
     }
     let out: Vec<f32> = []
     let batches: Vec<u32> = []
     for at in 0..buckets.len() {
-        let count = buckets[at].len() / INSTANCE_FLOATS
+        let count = buckets[at].data.len() / INSTANCE_FLOATS
         if count == 0 { continue }
-        batches.push((at % shapes).to_u32())
-        batches.push((at / shapes).to_u32())
+        batches.push(buckets[at].mesh)
+        batches.push(buckets[at].texture)
         batches.push((out.len() / INSTANCE_FLOATS).to_u32())
         batches.push(count.to_u32())
-        for k in 0..buckets[at].len() { out.push(buckets[at][k]) }
+        for k in 0..buckets[at].data.len() { out.push(buckets[at].data[k]) }
     }
     (out, batches)
+}
+
+// Everything drawn with the same mesh and texture.
+struct Bucket {
+    mesh: u32
+    texture: u32
+    data: Vec<f32> = []
+}
+
+fn add(mut data: Vec<f32>, columns: [math.Vec4; 4], material: [f32; 8]) {
+    for column in columns {
+        data.push(column.x)
+        data.push(column.y)
+        data.push(column.z)
+        data.push(column.w)
+    }
+    for x in material { data.push(x) }
 }
 
 /// Most lamps a frame carries; the ones nearest to the camera win.

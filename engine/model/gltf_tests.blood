@@ -1,0 +1,56 @@
+namespace skull.model
+
+// One triangle on a node that is moved up by 2 and mirrored.
+fn sample() -> Vec<u8> {
+    let json = r#"{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],
+"nodes":[{"mesh":0,"translation":[0,2,0],"scale":[-1,1,1]}],
+"meshes":[{"primitives":[{"attributes":{"POSITION":0},"material":0}]}],
+"materials":[{"pbrMetallicRoughness":{"baseColorFactor":[1,0,0,1],"metallicFactor":0,"roughnessFactor":0.4}}],
+"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"}],
+"bufferViews":[{"buffer":0,"byteLength":36}],"buffers":[{"byteLength":36}]}  "#
+    let corners: [f32; 9] = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+    let text = std.bytes.of_str(json)
+    let len = (text.len() + 3) / 4 * 4
+    let out: Vec<u8> = []
+    word(mut out, 0x46546c67u32)
+    word(mut out, 2u32)
+    word(mut out, (12 + 8 + len + 8 + 36).to_u32())
+    word(mut out, len.to_u32())
+    word(mut out, 0x4e4f534au32)
+    for i in 0..len { out.push(if i < text.len() { text[i] } else { 32u8 }) }
+    word(mut out, 36u32)
+    word(mut out, 0x004e4942u32)
+    for corner in corners { word(mut out, std.f32.to_bits(corner)) }
+    out
+}
+
+fn word(mut out: Vec<u8>, value: u32) {
+    for k in 0..4u32 { out.push(((value >> (k * 8u32)) & 255u32).to_u8()) }
+}
+
+test "reads a triangle with its material and node transform" {
+    let model = parse(sample().view_of())?
+    assert model.parts.len() == 1
+    assert model.parts[0].vertices.len() == 24
+    assert model.parts[0].vertices[1] == 2.0
+    assert model.parts[0].vertices[5] > 0.9
+    assert model.parts[0].color.r == 255u8 && model.parts[0].color.g == 0u8
+    assert model.parts[0].roughness == 0.4 && model.parts[0].metallic == 0.0
+    assert model.radius > 2.9
+}
+
+fn refusal(bytes: [u8]) -> str {
+    try {
+        let _ = parse(bytes)?
+        ""
+    } catch {
+        BadModel { why } => why.clone()
+    }
+}
+
+test "refuses broken files" {
+    assert refusal(std.bytes.of_str("hello, this is not a model").view_of()) == "not a .glb file"
+    let cut = sample()
+    cut.truncate(cut.len() - 8)
+    assert refusal(cut.view_of()) == "the file is cut off"
+}

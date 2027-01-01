@@ -1,0 +1,336 @@
+namespace skull.model
+
+/// One material's triangles, with node transforms already applied.
+pub struct Part {
+    /// Position, normal and texture coordinate, three vertices per triangle.
+    pub vertices: Vec<f32> = []
+    /// The still encoded color image, empty for none.
+    pub image: Vec<u8> = []
+    pub color: skull.scene.Rgb
+    pub roughness: f32
+    pub metallic: f32
+    pub glow: f32
+    /// The image's transparency is to be ignored.
+    pub opaque: bool
+}
+
+pub struct Model {
+    pub parts: Vec<Part> = []
+    /// Distance from the model's origin to its farthest vertex.
+    pub radius: f32 = 0.0
+}
+
+@derive(Show)
+pub struct BadModel { pub why: str }
+
+const MOST_VERTICES: u64 = 3000000
+const DEEPEST: u64 = 64
+
+/// Reads a binary glTF 2.0 file (.glb) with embedded images. Skins and animations are ignored.
+pub fn parse(bytes: [u8]) -> Model fails { BadModel } {
+    let (json, binary) = chunks(bytes)?
+    let doc = try { std.json.Value.parse_bytes(json.view_of())? } catch {
+        _ => fail BadModel { why: "the JSON part is broken" }
+    }
+    let model = Model {}
+    let total = 0u64
+    let roots = roots(doc)
+    for i in 0..roots.len() {
+        visit(doc, binary.view_of(), roots[i], math.Mat4.IDENTITY, 0, mut model, mut total)?
+    }
+    if total == 0 { fail BadModel { why: "there are no triangles in it" } }
+    model
+}
+
+fn chunks(bytes: [u8]) -> (Vec<u8>, Vec<u8>) fails { BadModel } {
+    if bytes.len() < 20 || std.bytes.load_u32_le(bytes, 0) != 0x46546c67u32 {
+        fail BadModel { why: "not a .glb file" }
+    }
+    if std.bytes.load_u32_le(bytes, 4) != 2u32 { fail BadModel { why: "only glTF 2 is supported" } }
+    let json: Vec<u8> = []
+    let binary: Vec<u8> = []
+    let at = 12u64
+    while at + 8 <= bytes.len() {
+        let len = std.bytes.load_u32_le(bytes, at).to_u64()
+        let kind = std.bytes.load_u32_le(bytes, at + 4)
+        if len > bytes.len() - at - 8 { fail BadModel { why: "the file is cut off" } }
+        for i in at + 8..at + 8 + len {
+            if kind == 0x4e4f534au32 { json.push(bytes[i]) }
+            if kind == 0x004e4942u32 { binary.push(bytes[i]) }
+        }
+        at += 8 + len
+    }
+    (json, binary)
+}
+
+fn roots(doc: std.json.Value) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let scene = number(doc, "scene") ?? 0.0
+    let .Some(nodes) = element(doc, "scenes", scene.to_u64()) else { return out }
+    let .Some(list) = nodes.get_view("nodes") else { return out }
+    for i in 0..list.len() {
+        if list.at_view(i) is .Some(v) { if v.as_u64() is .Some(n) { out.push(n) } }
+    }
+    out
+}
+
+fn visit(doc: std.json.Value, binary: [u8], index: u64, above: math.Mat4, depth: u64, mut model: Model, mut total: u64) fails { BadModel } {
+    if depth > DEEPEST { fail BadModel { why: "the nodes form a loop" } }
+    let .Some(node) = element(doc, "nodes", index) else { fail BadModel { why: "a node is missing" } }
+    let here = above.mul(local(node))
+    if number(node, "mesh") is .Some(m) {
+        let .Some(mesh) = element(doc, "meshes", m.to_u64()) else { fail BadModel { why: "a mesh is missing" } }
+        let .Some(list) = mesh.get_view("primitives") else { return }
+        for i in 0..list.len() {
+            let .Some(primitive) = list.at_view(i) else { continue }
+            let part = part(doc, binary, primitive, here)?
+            total += part.vertices.len() / 8
+            if total > MOST_VERTICES { fail BadModel { why: "more than a million triangles" } }
+            for k in 0..part.vertices.len() / 8 {
+                let v = math.Vec3.new(part.vertices[k * 8], part.vertices[k * 8 + 1], part.vertices[k * 8 + 2])
+                model.radius = std.num.max(model.radius, v.length())
+            }
+            model.parts.push(move part)
+        }
+    }
+    let .Some(children) = node.get_view("children") else { return }
+    for i in 0..children.len() {
+        if children.at_view(i) is .Some(v) {
+            if v.as_u64() is .Some(child) { visit(doc, binary, child, here, depth + 1, mut model, mut total)? }
+        }
+    }
+}
+
+fn local(node: std.json.Value) -> math.Mat4 {
+    if node.get_view("matrix") is .Some(m) {
+        let n: [f32; 16] = [0.0; 16]
+        for i in 0..16u64 { n[i] = item(m, i) ?? 0.0 }
+        return math.Mat4.from_cols(
+            math.Vec4.new(n[0], n[1], n[2], n[3]),
+            math.Vec4.new(n[4], n[5], n[6], n[7]),
+            math.Vec4.new(n[8], n[9], n[10], n[11]),
+            math.Vec4.new(n[12], n[13], n[14], n[15]),
+        )
+    }
+    let t = triple(node, "translation", 0.0)
+    let s = triple(node, "scale", 1.0)
+    let q = math.Quat.IDENTITY
+    if node.get_view("rotation") is .Some(r) {
+        q = math.Quat.from_xyzw(item(r, 0) ?? 0.0, item(r, 1) ?? 0.0, item(r, 2) ?? 0.0, item(r, 3) ?? 1.0)
+    }
+    math.Mat4.from_scale_rotation_translation(s, q, t)
+}
+
+// A typed view of `count` elements of `width` numbers each inside the binary part.
+@derive(Copy)
+struct Access {
+    at: u64
+    stride: u64
+    count: u64
+    kind: u64
+    normalized: bool
+}
+
+fn access(doc: std.json.Value, binary: [u8], index: u64, width: u64) -> Access fails { BadModel } {
+    let bad = BadModel { why: "an accessor points outside the data" }
+    let .Some(a) = element(doc, "accessors", index) else { fail bad }
+    if a.get_view("sparse") is .Some(_) { fail BadModel { why: "sparse accessors are not supported" } }
+    let .Some(view_index) = number(a, "bufferView") else { fail bad }
+    let .Some(v) = element(doc, "bufferViews", view_index.to_u64()) else { fail bad }
+    if (number(v, "buffer") ?? 0.0) != 0.0 { fail BadModel { why: "data must be inside the .glb file" } }
+    let kind = (number(a, "componentType") ?? 0.0).to_u64()
+    let size: u64 = match kind {
+        5120 | 5121 => 1
+        5122 | 5123 => 2
+        5125 | 5126 => 4
+        _ => fail bad
+    }
+    let count = (number(a, "count") ?? 0.0).to_u64()
+    let stride = (number(v, "byteStride") ?? 0.0).to_u64()
+    if stride == 0 { stride = size * width }
+    let at = (number(v, "byteOffset") ?? 0.0).to_u64() + (number(a, "byteOffset") ?? 0.0).to_u64()
+    if count > MOST_VERTICES || stride > 4096 || at > binary.len() { fail bad }
+    if count > 0 && at + (count - 1) * stride + size * width > binary.len() { fail bad }
+    let normalized = false
+    if a.get_view("normalized") is .Some(flag) { normalized = flag.as_bool() ?? false }
+    Access { at, stride, count, kind, normalized }
+}
+
+fn read(binary: [u8], a: Access, element: u64, component: u64) -> f32 {
+    let at = a.at + element * a.stride
+    match a.kind {
+        5126 => std.f32.from_bits(std.bytes.load_u32_le(binary, at + component * 4))
+        5123 => {
+            let v = std.bytes.load_u16_le(binary, at + component * 2).to_f32()
+            if a.normalized { v / 65535.0 } else { v }
+        }
+        5121 => {
+            let v = binary[at + component].to_f32()
+            if a.normalized { v / 255.0 } else { v }
+        }
+        _ => 0.0
+    }
+}
+
+fn index_at(binary: [u8], a: Access, element: u64) -> u64 {
+    let at = a.at + element * a.stride
+    match a.kind {
+        5125 => std.bytes.load_u32_le(binary, at).to_u64()
+        5123 => std.bytes.load_u16_le(binary, at).to_u64()
+        _ => binary[at].to_u64()
+    }
+}
+
+fn part(doc: std.json.Value, binary: [u8], primitive: std.json.Value, place: math.Mat4) -> Part fails { BadModel } {
+    if (number(primitive, "mode") ?? 4.0) != 4.0 { fail BadModel { why: "only triangle meshes are supported" } }
+    let .Some(attributes) = primitive.get_view("attributes") else { fail BadModel { why: "a mesh has no vertices" } }
+    let .Some(position) = number(attributes, "POSITION") else { fail BadModel { why: "a mesh has no positions" } }
+    let positions = access(doc, binary, position.to_u64(), 3)?
+    if positions.kind != 5126 { fail BadModel { why: "positions must be floats" } }
+    let normals: Option<Access> = .None
+    if number(attributes, "NORMAL") is .Some(n) { normals = .Some(access(doc, binary, n.to_u64(), 3)?) }
+    let uvs: Option<Access> = .None
+    if number(attributes, "TEXCOORD_0") is .Some(n) { uvs = .Some(access(doc, binary, n.to_u64(), 2)?) }
+    let indices: Option<Access> = .None
+    if number(primitive, "indices") is .Some(n) { indices = .Some(access(doc, binary, n.to_u64(), 1)?) }
+
+    let part = material(doc, binary, number(primitive, "material"))?
+    let turn = math.Mat3.from_mat4(place)
+    let upright = match turn.try_inverse() {
+        .Some(inverse) => inverse.transpose()
+        .None => turn
+    }
+    // A mirrored node flips the winding, so swap two corners to keep faces pointing outwards.
+    let mirrored = turn.determinant() < 0.0
+    let corners = match indices {
+        .Some(a) => a.count
+        .None => positions.count
+    }
+    for t in 0..corners / 3 {
+        let at: [math.Vec3; 3] = [math.Vec3 {}; 3]
+        let normal: [math.Vec3; 3] = [math.Vec3 {}; 3]
+        let u: [f32; 3] = [0.0; 3]
+        let v: [f32; 3] = [0.0; 3]
+        for c in 0..3u64 {
+            let corner = t * 3 + (if mirrored && c > 0 { 3 - c } else { c })
+            let i = match indices {
+                .Some(a) => index_at(binary, a, corner)
+                .None => corner
+            }
+            if i >= positions.count { fail BadModel { why: "an index points past the vertices" } }
+            let p = math.Vec3.new(read(binary, positions, i, 0), read(binary, positions, i, 1), read(binary, positions, i, 2))
+            at[c] = place.transform_point3(p)
+            if normals is .Some(a) {
+                if i < a.count {
+                    let n = math.Vec3.new(read(binary, a, i, 0), read(binary, a, i, 1), read(binary, a, i, 2))
+                    normal[c] = upright.mul_vec3(n).normalize_or_zero()
+                }
+            }
+            if uvs is .Some(a) {
+                if i < a.count {
+                    u[c] = read(binary, a, i, 0)
+                    v[c] = read(binary, a, i, 1)
+                }
+            }
+        }
+        if normals is .None {
+            let flat = at[1].sub(at[0]).cross(at[2].sub(at[0])).normalize_or_zero()
+            for c in 0..3u64 { normal[c] = flat }
+        }
+        for c in 0..3u64 {
+            part.vertices.push(at[c].x)
+            part.vertices.push(at[c].y)
+            part.vertices.push(at[c].z)
+            part.vertices.push(normal[c].x)
+            part.vertices.push(normal[c].y)
+            part.vertices.push(normal[c].z)
+            part.vertices.push(u[c])
+            part.vertices.push(v[c])
+        }
+    }
+    part
+}
+
+fn material(doc: std.json.Value, binary: [u8], index: Option<f32>) -> Part fails { BadModel } {
+    let part = Part { color: skull.scene.Rgb { r: 255, g: 255, b: 255 }, roughness: 1.0, metallic: 0.0, glow: 0.0, opaque: true }
+    let .Some(i) = index else {
+        part.color = skull.scene.Rgb { r: 200, g: 200, b: 200 }
+        return part
+    }
+    let .Some(m) = element(doc, "materials", i.to_u64()) else { fail BadModel { why: "a material is missing" } }
+    part.metallic = 1.0
+    if m.get_view("alphaMode") is .Some(mode) {
+        part.opaque = (mode.as_str() ?? "OPAQUE") == "OPAQUE"
+    }
+    if m.get_view("pbrMetallicRoughness") is .Some(pbr) {
+        part.metallic = number(pbr, "metallicFactor") ?? 1.0
+        part.roughness = number(pbr, "roughnessFactor") ?? 1.0
+        if pbr.get_view("baseColorFactor") is .Some(f) { part.color = shade(f) }
+        if pbr.get_view("baseColorTexture") is .Some(t) {
+            part.image = image_bytes(doc, binary, number(t, "index") ?? 0.0)?
+        }
+    }
+    if m.get_view("emissiveFactor") is .Some(e) {
+        let strength = std.num.max(std.num.max(item(e, 0) ?? 0.0, item(e, 1) ?? 0.0), item(e, 2) ?? 0.0)
+        if strength > 0.0 {
+            part.color = shade(e)
+            part.glow = strength * extra_glow(m)
+        }
+    }
+    part
+}
+
+fn extra_glow(material: std.json.Value) -> f32 {
+    let .Some(extensions) = material.get_view("extensions") else { return 1.0 }
+    let .Some(e) = extensions.get_view("KHR_materials_emissive_strength") else { return 1.0 }
+    number(e, "emissiveStrength") ?? 1.0
+}
+
+// glTF factors are linear light, the engine's colors are what you see.
+fn shade(factor: std.json.Value) -> skull.scene.Rgb {
+    let c: [u8; 3] = [0; 3]
+    for i in 0..3u64 {
+        let linear = std.num.clamp(item(factor, i) ?? 1.0, 0.0, 1.0)
+        c[i] = (std.f32.pow(linear, 1.0 / 2.2) * 255.0 + 0.5).to_u8()
+    }
+    skull.scene.Rgb { r: c[0], g: c[1], b: c[2] }
+}
+
+fn image_bytes(doc: std.json.Value, binary: [u8], texture: f32) -> Vec<u8> fails { BadModel } {
+    let bad = BadModel { why: "a texture points to nothing" }
+    let .Some(t) = element(doc, "textures", texture.to_u64()) else { fail bad }
+    let .Some(source) = number(t, "source") else { fail bad }
+    let .Some(picture) = element(doc, "images", source.to_u64()) else { fail bad }
+    let .Some(view_index) = number(picture, "bufferView") else {
+        fail BadModel { why: "images must be embedded in the .glb file" }
+    }
+    let .Some(v) = element(doc, "bufferViews", view_index.to_u64()) else { fail bad }
+    let at = (number(v, "byteOffset") ?? 0.0).to_u64()
+    let len = (number(v, "byteLength") ?? 0.0).to_u64()
+    if at > binary.len() || len > binary.len() - at { fail bad }
+    let out: Vec<u8> = Vec.with_capacity(len)
+    for i in at..at + len { out.push(binary[i]) }
+    out
+}
+
+fn element(doc: std.json.Value, list: str, index: u64) -> Option<view std.json.Value> {
+    let .Some(all) = doc.get_view(list) else { return .None }
+    all.at_view(index)
+}
+
+fn number(v: std.json.Value, key: str) -> Option<f32> {
+    let .Some(found) = v.get_view(key) else { return .None }
+    let .Some(n) = found.as_f64() else { return .None }
+    .Some(n.to_f32())
+}
+
+fn item(list: std.json.Value, i: u64) -> Option<f32> {
+    let .Some(found) = list.at_view(i) else { return .None }
+    let .Some(n) = found.as_f64() else { return .None }
+    .Some(n.to_f32())
+}
+
+fn triple(v: std.json.Value, key: str, fallback: f32) -> math.Vec3 {
+    let .Some(list) = v.get_view(key) else { return math.Vec3.splat(fallback) }
+    math.Vec3.new(item(list, 0) ?? fallback, item(list, 1) ?? fallback, item(list, 2) ?? fallback)
+}

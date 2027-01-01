@@ -57,8 +57,7 @@ pub fn play(path: str, overlay: bool) -> u8 needs { skull.window.Window, skull.r
         // Image files are checked a few times a second, and at once after the map changed.
         if change is .Loaded { objects: _, ms: _ } || now - checked >= 250 {
             checked = now
-            let files = skull.session.textures(session)
-            if skull.assets.sync(mut library, files.view_of(), skull.session.folder(session)) {
+            if load_files(mut session, mut library) {
                 skull.session.touch(mut session)
                 if !library.problem().is_empty() { say("error: ${library.problem()}") }
             }
@@ -102,6 +101,14 @@ pub fn play(path: str, overlay: bool) -> u8 needs { skull.window.Window, skull.r
     }
     skull.window.Window.close(handle)
     status
+}
+
+fn load_files(mut session: skull.session.Session, mut library: skull.assets.Library) -> bool needs { std.sys.Fs, skull.render.Renderer } {
+    let folder = skull.session.folder(session)
+    let .Some(world) = session.world.take() else { return false }
+    let uploaded = skull.assets.sync(mut library, mut world, folder)
+    session.world = .Some(move world)
+    uploaded
 }
 
 @derive(Copy)

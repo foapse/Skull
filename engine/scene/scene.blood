@@ -40,6 +40,8 @@ pub enum Shape {
     Box { size: math.Vec3 }
     Ball { radius: f32 }
     Pillar { radius: f32, height: f32 }
+    /// A loaded model, named by `Item.model`.
+    Model { scale: f32 }
 }
 
 pub struct Item {
@@ -64,6 +66,8 @@ pub struct Item {
     pub tile: f32 = 0.0
     /// Keeps hard pixel edges instead of smoothing.
     pub pixelated: bool = false
+    /// Model file next to the map.
+    pub model: str = ""
 }
 
 pub struct Level {

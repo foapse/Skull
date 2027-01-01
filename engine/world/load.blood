@@ -8,6 +8,7 @@ pub fn build(level: skull.scene.Level) -> World {
     for i in 0..level.items.len() {
         let item = level.items[i]
         let texture = w.texture(item.texture)
+        let model = w.model(item.model)
         let e = w.spawn(Transform { position: item.at })
         made.push(e)
         w.animate(e, Motion {
@@ -30,6 +31,7 @@ pub fn build(level: skull.scene.Level) -> World {
                 texture
                 tile: item.tile
                 pixelated: item.pixelated
+                model
             })
         }
         if item.light is .Some(light) { w.lights.set(e, light) }

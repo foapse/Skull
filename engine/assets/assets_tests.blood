@@ -1,23 +1,30 @@
 namespace skull.assets
 
-test "a missing file is reported by name" {
+fn level(text: str) -> skull.world.World {
+    try { skull.world.build(skull.map.parse(text)?) } catch {
+        skull.map.BadLevel { why: _ } => skull.world.World.new()
+    }
+}
+
+test "missing files are reported by name" {
     provide { std.sys.Host } {
-        let files: Vec<str> = ["nothing-here.png"]
-        let problems = check(files.view_of(), ".")
-        assert problems.len() == 1
+        let world = level("[[box]]\ntexture = \"nothing-here.png\"\n[[model]]\nfile = \"nowhere.glb\"\n")
+        let problems = check(world, ".")
+        assert problems.len() == 2
         assert problems[0].contains("nothing-here.png")
+        assert problems[1] == "model \"nowhere.glb\": cannot read the file"
     }
 }
 
 test "files are only read again after they change" {
     provide { std.sys.Host, skull.render.Renderer.Blank } {
-        let files: Vec<str> = ["nothing-here.png"]
+        let world = level("[[box]]\ntexture = \"nothing-here.png\"\n[[model]]\nfile = \"nowhere.glb\"\n")
         let lib = Library.new()
-        assert sync(mut lib, files.view_of(), ".")
-        assert !sync(mut lib, files.view_of(), ".")
+        assert sync(mut lib, mut world, ".")
+        assert !sync(mut lib, mut world, ".")
         assert !lib.problem().is_empty()
-        let none: Vec<str> = []
-        assert !sync(mut lib, none.view_of(), ".")
+        let empty = level("")
+        assert sync(mut lib, mut empty, ".")
         assert lib.problem().is_empty()
     }
 }

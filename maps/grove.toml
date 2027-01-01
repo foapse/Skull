@@ -1,0 +1,62 @@
+# Models in glTF binary form. `file` is relative to the map, `scale` and `color` change one copy.
+background = "#a9cbe8"
+
+[camera]
+position = [6.5, 4.2, 8.5]
+target = [0, 1.1, 0]
+fov = 45
+
+[[box]]
+at = [0, -0.5, 0]
+size = [60, 1, 60]
+texture = "textures/grass.png"
+tile = 3
+roughness = 0.9
+
+[[model]]
+file = "models/pine.glb"
+at = [-2.6, 0, -1.5]
+scale = 1.5
+
+[[model]]
+file = "models/pine.glb"
+at = [-0.4, 0, -3]
+scale = 1.9
+rotate = 20
+
+[[model]]
+file = "models/pine.glb"
+at = [2.4, 0, -2.2]
+scale = 1.2
+rotate = 45
+color = "#d8e8b0"
+
+[[model]]
+file = "models/pine.glb"
+at = [4.4, 0, -0.6]
+
+[[model]]
+file = "models/barrel.glb"
+at = [0.4, 0, 0.8]
+
+[[model]]
+file = "models/barrel.glb"
+at = [1.4, 0, 0.5]
+rotate = 70
+
+[[model]]
+file = "models/barrel.glb"
+at = [-1.4, 0.43, 1.6]
+scale = 0.9
+spin = 30
+
+[[model]]
+file = "models/rock.glb"
+at = [-3.2, 0, 1]
+scale = 1.1
+
+[[model]]
+file = "models/rock.glb"
+at = [2.9, 0, 1.4]
+scale = 0.6
+rotate = 130
