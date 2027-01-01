@@ -35,10 +35,34 @@ pub fn build(level: skull.scene.Level) -> World {
             })
         }
         if item.light is .Some(light) { w.lights.set(e, light) }
+        if body(item) is .Some(found) { w.bodies.set(e, found) }
         if !item.name.is_empty() { let _ = w.name(e, item.name) }
     }
     for i in 0..level.items.len() {
         if level.items[i].parent is .Some(p) { let _ = w.attach(made[i], made[p]) }
     }
     w
+}
+
+// Lamps, groups and models without a hitbox have nothing to bump into.
+fn body(item: skull.scene.Item) -> Option<Body> {
+    let (hull, half) = match item.shape {
+        .Empty => return .None
+        .Box { size } => (Hull.Box, size.scale(0.5))
+        .Ball { radius } => (Hull.Ball, math.Vec3.splat(radius))
+        .Pillar { radius, height } => (Hull.Pillar, math.Vec3.new(radius, height * 0.5, radius))
+        .Model { scale: _ } => {
+            if item.hitbox is .None { return .None }
+            (Hull.Box, math.Vec3 {})
+        }
+    }
+    if item.role == skull.scene.Role.Scenery && !item.solid { return .None }
+    let lift = 0.0f32
+    if item.hitbox is .Some(size) {
+        hull = Hull.Box
+        half = size.scale(0.5)
+        // A model's origin is at its feet.
+        if item.shape is .Model { scale: _ } { lift = half.y }
+    }
+    .Some(Body { role: item.role, hull, half, lift, speed: item.speed, jump: item.jump })
 }

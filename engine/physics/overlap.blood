@@ -1,0 +1,97 @@
+namespace skull.physics
+
+/// A solid or touchable thing, placed in the world.
+@derive(Copy)
+pub struct Collider {
+    pub entity: skull.world.Entity
+    pub role: skull.scene.Role
+    pub hull: skull.world.Hull
+    pub center: math.Vec3
+    pub half: math.Vec3
+    /// The hull's own x direction, in the plane it turns in.
+    pub turn: math.Vec2 = math.Vec2 { x: 1.0, y: 0.0 }
+    /// True if it turns around the screen axis of a 2D level instead of around up.
+    pub flat: bool = false
+}
+
+/// The shortest way out of an overlap.
+@derive(Copy)
+pub struct Push {
+    pub normal: math.Vec3
+    pub depth: f32
+}
+
+pub fn Push.offset(p: Push) -> math.Vec3 { p.normal.scale(p.depth) }
+
+/// How an upright box at `center` overlaps `other`, if it does.
+pub fn overlap(center: math.Vec3, half: math.Vec3, other: Collider) -> Option<Push> {
+    let d = center.sub(other.center)
+    if other.flat { d.z = 0.0 }
+    match other.hull {
+        .Ball => ball(d, half, other)
+        .Pillar => pillar(d, half, other)
+        .Box => block(d, half, other)
+    }
+}
+
+// Separating axes in the plane the box turns in, plus the plain interval along the other axis.
+fn block(d: math.Vec3, half: math.Vec3, other: Collider) -> Option<Push> {
+    let plane = math.Vec2.new(d.x, if other.flat { d.y } else { d.z })
+    let mine = math.Vec2.new(half.x, if other.flat { half.y } else { half.z })
+    let theirs = math.Vec2.new(other.half.x, if other.flat { other.half.y } else { other.half.z })
+    let u = other.turn
+    let v = math.Vec2.new(-u.y, u.x)
+    let axes: [math.Vec2; 4] = [math.Vec2.new(1.0, 0.0), math.Vec2.new(0.0, 1.0), u, v]
+    let depth = 1000000.0f32
+    let best = math.Vec2 {}
+    for axis in axes {
+        let reach = std.f32.abs(axis.x) * mine.x + std.f32.abs(axis.y) * mine.y
+            + std.f32.abs(axis.dot(u)) * theirs.x + std.f32.abs(axis.dot(v)) * theirs.y
+        let along = plane.dot(axis)
+        let inside = reach - std.f32.abs(along)
+        if inside <= 0.0 { return .None }
+        if inside < depth {
+            depth = inside
+            best = if along < 0.0 { axis.scale(-1.0) } else { axis }
+        }
+    }
+    let normal = if other.flat { math.Vec3.new(best.x, best.y, 0.0) } else { math.Vec3.new(best.x, 0.0, best.y) }
+    if !other.flat {
+        let inside = half.y + other.half.y - std.f32.abs(d.y)
+        if inside <= 0.0 { return .None }
+        if inside < depth {
+            depth = inside
+            normal = math.Vec3.new(0.0, if d.y < 0.0 { -1.0 } else { 1.0 }, 0.0)
+        }
+    }
+    .Some(Push { normal, depth })
+}
+
+fn ball(d: math.Vec3, half: math.Vec3, other: Collider) -> Option<Push> {
+    let radius = other.half.x
+    // The point of the box nearest to the ball's center, seen from that center.
+    let near = math.Vec3.new(
+        d.x - std.num.clamp(d.x, -half.x, half.x),
+        d.y - std.num.clamp(d.y, -half.y, half.y),
+        if other.flat { 0.0 } else { d.z - std.num.clamp(d.z, -half.z, half.z) },
+    )
+    let distance = near.length()
+    if distance >= radius { return .None }
+    if distance > 0.00001 { return .Some(Push { normal: near.scale(1.0 / distance), depth: radius - distance }) }
+    .Some(Push { normal: math.Vec3.Y, depth: radius + half.y - d.y })
+}
+
+fn pillar(d: math.Vec3, half: math.Vec3, other: Collider) -> Option<Push> {
+    let radius = other.half.x
+    let height = half.y + other.half.y - std.f32.abs(d.y)
+    if height <= 0.0 { return .None }
+    let near = math.Vec2.new(d.x - std.num.clamp(d.x, -half.x, half.x), d.z - std.num.clamp(d.z, -half.z, half.z))
+    let distance = near.length()
+    if distance >= radius { return .None }
+    let side = if distance > 0.00001 { near.scale(1.0 / distance) } else { math.Vec2.new(1.0, 0.0) }
+    let depth = if distance > 0.00001 { radius - distance } else { radius + half.x }
+    if height < depth {
+        return .Some(Push { normal: math.Vec3.new(0.0, if d.y < 0.0 { -1.0 } else { 1.0 }, 0.0), depth: height })
+    }
+    .Some(Push { normal: math.Vec3.new(side.x, 0.0, side.y), depth })
+}

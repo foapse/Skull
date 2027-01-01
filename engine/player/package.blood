@@ -4,6 +4,7 @@ Package {
     deps: [
         Dep { name: "skull.assets", caps: [.Fs] }
         Dep { name: "skull.input" }
+        Dep { name: "skull.physics" }
         Dep { name: "skull.render" }
         Dep { name: "skull.scene" }
         Dep { name: "skull.session", caps: [.Fs, .Clock] }

@@ -14,3 +14,15 @@ test "opposing keys cancel" {
     input.keys[KEY_D.to_u64()] = HELD
     assert input.axis(KEY_A, KEY_D) == 0.0
 }
+
+test "keys and stick give one direction no longer than 1" {
+    let input = Input {}
+    input.keys[KEY_D.to_u64()] = HELD
+    input.keys[KEY_UP.to_u64()] = HELD
+    let diagonal = actions(input, Bindings.usual())
+    assert diagonal.walk.x > 0.7 && diagonal.walk.x < 0.72
+    assert diagonal.walk.y > 0.7 && !diagonal.jump_held
+    let pad = Input { pad: Pad { connected: true, left: math.Vec2.new(-0.5, 0.0), buttons: PAD_A } }
+    let held = actions(pad, Bindings.usual())
+    assert held.walk.x == -0.5 && held.jump_held
+}

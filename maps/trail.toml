@@ -1,0 +1,98 @@
+# Walk around, jump on the crates and collect the gold. The camera follows; drag to turn it.
+background = "#a9cbe8"
+
+[camera]
+position = [0, 6, 10]
+target = [0, 0.8, 0]
+fov = 50
+follow = true
+
+[[cylinder]]
+player = true
+at = [0, 0.8, 4]
+radius = 0.4
+height = 1.6
+color = "#e8e4d8"
+jump = 1.6
+
+[[box]]
+at = [0, -0.5, 0]
+size = [24, 1, 24]
+texture = "textures/grass.png"
+tile = 3
+roughness = 0.9
+
+[[box]]
+at = [2.5, 0.5, 0]
+size = [1, 1, 1]
+texture = "textures/crate.png"
+
+[[box]]
+at = [3.6, 1, -1.2]
+size = [1, 2, 1]
+texture = "textures/crate.png"
+
+[[box]]
+at = [2.4, 1.5, -3]
+size = [1.2, 3, 1.2]
+texture = "textures/bricks.png"
+tile = 2.4
+
+[[box]]
+at = [-1, 2.85, -3]
+size = [2, 0.3, 2]
+color = "#8a6a48"
+move = [-4, 0, 0]
+period = 6
+
+[[box]]
+at = [-7.5, 1.5, -3]
+size = [2, 3, 2]
+texture = "textures/bricks.png"
+tile = 2.4
+
+[[sphere]]
+at = [2.5, 1.6, 0]
+radius = 0.25
+color = "#ffd24a"
+glow = 2
+pickup = true
+move = [0, 0.3, 0]
+period = 2
+
+[[sphere]]
+at = [2.4, 3.6, -3]
+radius = 0.25
+color = "#ffd24a"
+glow = 2
+pickup = true
+
+[[sphere]]
+at = [-7.5, 3.6, -3]
+radius = 0.25
+color = "#ffd24a"
+glow = 2
+pickup = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-6, 0, 2]
+scale = 1.8
+hitbox = [0.5, 3, 0.5]
+
+[[model]]
+file = "models/pine.glb"
+at = [7, 0, -6]
+scale = 2.2
+hitbox = [0.6, 3.5, 0.6]
+
+[[model]]
+file = "models/barrel.glb"
+at = [-2.5, 0, 0]
+hitbox = [0.85, 1, 0.85]
+
+[[model]]
+file = "models/rock.glb"
+at = [5, 0, 3]
+scale = 1.4
+hitbox = [1.8, 0.9, 1.8]

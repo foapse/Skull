@@ -11,6 +11,10 @@ pub struct Session {
     pub view_height: f32 = 720.0
     seen: skull.map.Stamp = skull.map.Stamp {}
     dirty: bool = true
+    pub game: Option<skull.physics.Game> = .None
+    controls: skull.physics.Controls = skull.physics.Controls {}
+    focus: math.Vec3 = math.Vec3 {}
+    restart: bool = false
 }
 
 pub enum Change {
@@ -26,7 +30,7 @@ pub fn open(path: str) -> Session {
 /// Loads the map again if the file changed. A broken file keeps the last good level.
 pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock } {
     let now = skull.map.stamp(s.path)
-    if now == s.seen { return .Same }
+    if now == s.seen && !s.restart { return .Same }
     s.seen = now
     s.dirty = true
     let timer = std.time.Timer.start()
@@ -35,8 +39,16 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock } {
         let objects = next.items.len()
         let built = skull.world.build(next)
         // Keep the clock, so that saving a map does not restart every movement.
-        if s.world is .Some(old) { built.seek(old.tick()) }
+        let restart = s.restart
+        s.restart = false
+        if s.world is .Some(old) { if !restart { built.seek(old.tick()) } }
+        let game = skull.physics.Game.new(built)
+        if s.game is .Some(old_game) {
+            if s.world is .Some(old) { if !restart { game.carry_over(mut built, old_game, old) } }
+        }
+        if s.game is .None || restart { s.focus = game.spawn }
         s.camera = .Some(next.camera)
+        s.game = if game.player is .Some(_) { .Some(move game) } else { .None }
         s.world = .Some(move built)
         s.error = ""
         .Loaded { objects, ms: timer.elapsed_ms() }
@@ -48,22 +60,69 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock } {
     }
 }
 
-/// Camera controls: drag to look, wheel to zoom, R to start over.
+/// Camera and player controls: drag to look, wheel to zoom, R to start over.
 pub fn control(mut s: Session, input: skull.input.Input) {
     if input.pressed(skull.input.KEY_R) {
         s.rig = skull.render.Rig {}
+        s.restart = true
         s.dirty = true
     }
     if input.wheel != 0.0 {
         s.rig.wheel(-input.wheel)
         s.dirty = true
     }
+    steer(mut s, input)
     if !input.button(skull.input.MOUSE_LEFT) || (input.moved.x == 0.0 && input.moved.y == 0.0) { return }
     let .Some(camera) = s.camera else { return }
     if s.world is .Some(world) {
         s.rig.drag(world.mode, camera.height, input.moved.x, input.moved.y, s.view_height)
         s.dirty = true
     }
+}
+
+// Turns what is pressed into world directions as seen from the camera.
+fn steer(mut s: Session, input: skull.input.Input) {
+    let .Some(camera) = s.camera else { return }
+    let .Some(mode) = mode_of(s) else { return }
+    let actions = skull.input.actions(input, skull.input.Bindings.usual())
+    let walk = math.Vec3 {}
+    let held = actions.jump_held
+    let pressed = actions.jump_pressed
+    if mode == skull.scene.Mode.Flat {
+        walk.x = actions.walk.x
+        // Up jumps too, as 2D games usually have it.
+        if actions.walk.y > 0.5 { held = true }
+    } else {
+        let view = skull.render.aim(camera, mode, s.rig)
+        let ahead = view.target.sub(view.at)
+        ahead.y = 0.0
+        ahead = ahead.normalize_or_zero()
+        let right = ahead.cross(math.Vec3.Y)
+        walk = right.scale(actions.walk.x).add(ahead.scale(actions.walk.y))
+    }
+    // Presses wait here until a simulation step has seen them.
+    let jump = s.controls.jump || pressed || (held && !s.controls.jump_held)
+    s.controls = skull.physics.Controls { walk, jump, jump_held: held }
+}
+
+fn mode_of(s: Session) -> Option<skull.scene.Mode> {
+    match s.world {
+        .Some(world) => .Some(world.mode)
+        .None => .None
+    }
+}
+
+/// The map's camera, moved along with `focus` if it is meant to follow the player.
+pub fn follow(camera: skull.scene.Camera, mode: skull.scene.Mode, focus: math.Vec3) -> skull.scene.Camera {
+    let out = camera
+    if !camera.follow { return out }
+    if mode == skull.scene.Mode.Flat {
+        out.at = math.Vec3.new(focus.x, focus.y + 1.0, 0.0)
+    } else {
+        out.target = focus.add(math.Vec3.new(0.0, 0.8, 0.0))
+        out.at = out.target.add(camera.at.sub(camera.target))
+    }
+    out
 }
 
 /// The folder that file names in the map are relative to.
@@ -78,7 +137,7 @@ pub fn touch(mut s: Session) { s.dirty = true }
 
 pub fn animated(s: Session) -> bool {
     match s.world {
-        .Some(world) => world.animated()
+        .Some(world) => world.animated() || s.game is .Some(_)
         .None => false
     }
 }
@@ -100,18 +159,33 @@ pub fn take_dirty(mut s: Session) -> bool {
 /// Runs as many fixed steps as the elapsed time asks for.
 pub fn advance(mut s: Session, seconds: f64) {
     let steps = s.ticker.advance(seconds)
-    if s.world is .Some(_) {
-        let .Some(world) = s.world.take() else { return }
-        for _ in 0..steps { world.step() }
-        s.world = .Some(move world)
+    let .Some(world) = s.world.take() else { return }
+    let game = s.game.take()
+    for _ in 0..steps {
+        world.step()
+        if game is .Some(_) {
+            let .Some(playing) = game.take() else { break }
+            playing.step(mut world, s.controls)
+            s.controls.jump = false
+            game = .Some(move playing)
+        }
     }
+    if game is .Some(playing) {
+        if playing.player is .Some(e) {
+            let at = world.matrix_of(e, s.ticker.alpha()).transform_point3(math.Vec3 {})
+            // The camera eases after the player instead of copying every bump.
+            s.focus = s.focus.lerp(at, (1.0 - std.f64.exp(-14.0 * seconds)).to_f32())
+        }
+    }
+    s.game = move game
+    s.world = .Some(move world)
 }
 
 pub fn frame(s: Session, width: u32, height: u32) -> Option<skull.render.Frame> {
     let .Some(camera) = s.camera else { return .None }
     match s.world {
         .Some(world) => {
-            let view = skull.render.aim(camera, world.mode, s.rig)
+            let view = skull.render.aim(follow(camera, world.mode, s.focus), world.mode, s.rig)
             .Some(skull.render.frame(world, view, s.ticker.alpha(), width, height))
         }
         .None => .None

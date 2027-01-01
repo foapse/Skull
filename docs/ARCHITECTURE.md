@@ -7,6 +7,7 @@
 | `skull.scene` | `engine/scene` | level data as written in a map | none |
 | `skull.world` | `engine/world` | the running state: entities, parents, components, fixed time step | none |
 | `skull.model` | `engine/model` | reads glTF models into plain vertex data | none |
+| `skull.physics` | `engine/physics` | the player's movement, collisions, pickups, scripted play | none |
 | `skull.map` | `engine/map` | TOML maps, loading, change detection | files |
 | `skull.input` | `engine/input` | keys, mouse and gamepad as plain data | none |
 | `skull.window` | `engine/window` | the `Window` service | none |
@@ -45,6 +46,12 @@ A level describes a starting state, and `skull.world.build` turns it into a runn
 With 10,000 turning entities in chains of four, one step takes 0.2 ms and computing all world matrices takes 1.3 ms (`blood bench`).
 
 Not done yet: despawning looks at every entity, and pools of other packages are not told about it.
+
+## Physics
+
+Solids are boxes, balls and upright cylinders, and the player is an upright box that gets pushed out of whatever it overlaps. Boxes may be turned around the level's axis. `Game` holds the state of play and works on a `World`, so it needs no window and gives the same result every run.
+
+One step in a level with 10,000 solids takes 0.4 ms (`blood bench`). Every step looks at all of them; there is no spatial index yet, and nothing falls or gets pushed except the player.
 
 ## Swapping parts
 

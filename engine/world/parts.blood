@@ -55,6 +55,23 @@ pub struct Visual {
     pub model: u32 = 0
 }
 
+@derive(Copy, Eq)
+pub enum Hull { Box, Ball, Pillar }
+
+/// What can be bumped into or touched.
+@derive(Copy)
+pub struct Body {
+    pub role: skull.scene.Role
+    pub hull: Hull
+    /// Half the size; round hulls use x as their radius.
+    pub half: math.Vec3
+    /// Height of the hull's center above the entity's origin.
+    pub lift: f32 = 0.0
+    /// Only used for the player.
+    pub speed: f32 = 0.0
+    pub jump: f32 = 0.0
+}
+
 /// One draw of a loaded model: a mesh and how it looks.
 @derive(Copy)
 pub struct ModelPart {

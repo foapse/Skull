@@ -22,6 +22,8 @@ skull run maps/courtyard.toml --no-ui      same, without the overlay
 skull run maps/courtyard.toml --headless   no window, just load and report
 skull shot maps/courtyard.toml out.png 2   render the frame at 2 seconds to a PNG
 skull check maps/courtyard.toml            validate a map
+skull sim maps/hop.toml "right 1, right+jump 0.5"
+                                           play without a window, report where the player is
 ```
 
 In the window, drag with the left button to look around, use the wheel to zoom, press R to reset the camera, H to hide the overlay and Esc to quit.
@@ -81,6 +83,23 @@ color = "#ffb45e"
 intensity = 5
 range = 9
 ```
+
+## Playing
+
+Give one object `player = true` and the level can be played: WASD or the arrows walk, space or the gamepad's A button jumps, R restarts. In 2D, up jumps too. `maps/hop.toml` is a 2D example and `maps/trail.toml` a 3D one.
+
+| Key | Meaning |
+|---|---|
+| `player` | the object you control, one per map |
+| `speed`, `jump` | of the player: units per second (6) and jump height (2.2) |
+| `pickup` | disappears and is counted when touched |
+| `hazard` | sends the player back to the start, as does falling out of the level |
+| `solid` | `false` lets the player pass through |
+| `hitbox` | size used for collisions instead of the shape's own; a model is solid only if it has one |
+
+`follow = true` under `[camera]` keeps the player in view. Saving the map while playing keeps the player where they are, unless their start was moved.
+
+`skull sim` takes commands separated by commas: `left`, `right`, `forward`, `back`, `jump` and `wait`, joined with `+`, each followed by seconds. A third argument saves a picture of where it ended up.
 
 ## Textures
 

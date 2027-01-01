@@ -13,6 +13,7 @@ pub struct World {
     pub sun: skull.scene.Sun = skull.scene.Sun.usual()
     pub visuals: Pool<Visual> = Pool<Visual> {}
     pub lights: Pool<skull.scene.Light> = Pool<skull.scene.Light> {}
+    pub bodies: Pool<Body> = Pool<Body> {}
     priv entities: Entities = Entities {}
     priv nodes: Pool<Node> = Pool<Node> {}
     priv motions: Pool<Motion> = Pool<Motion> {}
@@ -52,6 +53,7 @@ pub fn World.despawn(mut w: World, e: Entity) {
         let _ = w.visuals.remove(other)
         let _ = w.lights.remove(other)
         let _ = w.motions.remove(other)
+        let _ = w.bodies.remove(other)
         let _ = w.entities.despawn(other)
     }
 }
@@ -186,6 +188,20 @@ fn World.apply_motions(mut w: World) {
         if !w.motions.items[i].moves() { continue }
         if w.nodes.find(w.motions.owner(i)) is .Some(n) { w.nodes.items[n].local = w.motions.items[i].pose(time) }
     }
+}
+
+/// World matrix of one entity, blended like `matrices`.
+pub fn World.matrix_of(w: World, e: Entity, alpha: f32) -> math.Mat4 {
+    let out = math.Mat4.IDENTITY
+    let current = e
+    while true {
+        let .Some(n) = w.nodes.find(current) else { break }
+        let node = w.nodes.items[n]
+        out = node.previous.blend(node.local, alpha).matrix().mul(out)
+        let .Some(parent) = node.parent else { break }
+        current = parent
+    }
+    out
 }
 
 /// World matrix of every entity, `alpha` of the way from the previous step to the current one.

@@ -1,0 +1,252 @@
+namespace skull.physics
+
+const GRAVITY: f32 = 28.0
+const FASTEST_FALL: f32 = 30.0
+// Extra pull once the jump key is let go on the way up, for short hops.
+const CUT: f32 = 2.5
+const COYOTE: f32 = 0.1
+const BUFFER: f32 = 0.12
+const STEP_UP: f32 = 0.35
+const SNAP: f32 = 0.25
+
+/// What the player asks for during one step, already in world directions.
+@derive(Copy)
+pub struct Controls {
+    pub walk: math.Vec3 = math.Vec3 {}
+    /// The jump key went down since the previous step.
+    pub jump: bool = false
+    pub jump_held: bool = false
+}
+
+/// The state of play on top of a world: the player's movement and the score.
+pub struct Game {
+    pub player: Option<skull.world.Entity> = .None
+    pub velocity: math.Vec3 = math.Vec3 {}
+    pub grounded: bool = false
+    pub collected: u64 = 0
+    pub total: u64 = 0
+    pub falls: u64 = 0
+    pub spawn: math.Vec3 = math.Vec3 {}
+    ground: Option<skull.world.Entity> = .None
+    floor: f32 = -1000.0
+    coyote: f32 = 0.0
+    buffer: f32 = 0.0
+}
+
+pub fn Game.new(world: skull.world.World) -> Game {
+    let game = Game {}
+    for i in 0..world.bodies.len() {
+        let body = world.bodies.at(i)
+        if body.role == skull.scene.Role.Pickup { game.total += 1 }
+        if body.role == skull.scene.Role.Player {
+            let e = world.bodies.owner(i)
+            game.player = .Some(e)
+            if world.transform(e) is .Some(t) { game.spawn = t.position }
+        }
+    }
+    let (center, radius) = world.bounds()
+    game.floor = std.num.min(center.y - radius, game.spawn.y) - 12.0
+    game
+}
+
+pub fn Game.position(g: Game, world: skull.world.World) -> Option<math.Vec3> {
+    let .Some(e) = g.player else { return .None }
+    let .Some(t) = world.transform(e) else { return .None }
+    .Some(t.position)
+}
+
+/// Continues from `old` after the level was reloaded, unless the start point was moved.
+pub fn Game.carry_over(mut g: Game, mut world: skull.world.World, old: Game, old_world: skull.world.World) {
+    if g.spawn != old.spawn { return }
+    let .Some(e) = g.player else { return }
+    let .Some(at) = old.position(old_world) else { return }
+    g.velocity = old.velocity
+    let .Some(t) = world.transform(e) else { return }
+    let moved = t
+    moved.position = at
+    world.place(e, moved)
+}
+
+pub fn Game.respawn(mut g: Game, mut world: skull.world.World) {
+    let .Some(e) = g.player else { return }
+    g.velocity = math.Vec3 {}
+    g.grounded = false
+    g.ground = .None
+    g.coyote = 0.0
+    g.buffer = 0.0
+    let .Some(t) = world.transform(e) else { return }
+    let moved = t
+    moved.position = g.spawn
+    world.place(e, moved)
+}
+
+/// Moves the player through one step of `skull.world.STEP` seconds. Call after `World.step`.
+pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: Controls) {
+    let .Some(player) = g.player else { return }
+    let .Some(body_at) = world.bodies.find(player) else { return }
+    let body = world.bodies.at(body_at)
+    let .Some(transform) = world.transform(player) else { return }
+    let dt = skull.world.STEP.to_f32()
+    let flat = world.mode == skull.scene.Mode.Flat
+    let half = body.half
+    if flat { half.z = 1.0 }
+    let center = transform.position.add(math.Vec3.new(0.0, body.lift, 0.0))
+
+    // Ride along with whatever was underfoot.
+    if g.grounded {
+        if g.ground is .Some(under) {
+            if world.alive(under) {
+                let feet = center.sub(math.Vec3.new(0.0, half.y, 0.0))
+                let before = world.matrix_of(under, 0.0)
+                let now = world.matrix_of(under, 1.0)
+                let moved = now.transform_point3(local_point(before, feet)).sub(feet)
+                center = center.add(moved)
+            }
+        }
+    }
+
+    let walk = controls.walk
+    walk.y = 0.0
+    if flat { walk.z = 0.0 }
+    let grip = if g.grounded { 70.0 } else { 30.0 }
+    g.velocity.x = approach(g.velocity.x, walk.x * body.speed, grip * dt)
+    g.velocity.z = approach(g.velocity.z, walk.z * body.speed, grip * dt)
+
+    g.buffer = if controls.jump { BUFFER } else { g.buffer - dt }
+    g.coyote = if g.grounded { COYOTE } else { g.coyote - dt }
+    if g.buffer > 0.0 && g.coyote > 0.0 && body.jump > 0.0 {
+        g.velocity.y = std.f32.sqrt(2.0 * GRAVITY * body.jump)
+        g.buffer = 0.0
+        g.coyote = 0.0
+        g.grounded = false
+        g.ground = .None
+    }
+    let pull = if g.velocity.y > 0.0 && !controls.jump_held { GRAVITY * CUT } else { GRAVITY }
+    g.velocity.y = std.num.max(g.velocity.y - pull * dt, -FASTEST_FALL)
+
+    let travel = g.velocity.scale(dt)
+    let nearby = colliders(world, player, center, travel.length() + half.length() + SNAP + 1.0)
+    let was_grounded = g.grounded
+    g.grounded = false
+    let thin = std.num.max(std.num.min(half.x, half.y), 0.05)
+    let parts = std.num.clamp((travel.length() / (thin * 0.5)).to_u32() + 1u32, 1u32, 16u32)
+    for _ in 0..parts {
+        center = center.add(g.velocity.scale(dt / parts.to_f32()))
+        resolve(mut g, mut center, half, nearby.view_of(), was_grounded)
+    }
+    // Stay on the ground when it drops away gently, as on the way down a stair.
+    if !g.grounded && was_grounded && g.velocity.y <= 0.0 {
+        let probe = center.sub(math.Vec3.new(0.0, SNAP, 0.0))
+        for i in 0..nearby.len() {
+            let other = nearby[i]
+            if other.role != skull.scene.Role.Scenery { continue }
+            if overlap(probe, half, other) is .Some(push) {
+                if push.normal.y > 0.7 && push.depth <= SNAP {
+                    center = probe.add(push.offset())
+                    g.grounded = true
+                    g.ground = .Some(other.entity)
+                    g.velocity.y = 0.0
+                    break
+                }
+            }
+        }
+    }
+    if !g.grounded { g.ground = .None }
+
+    transform.position = center.sub(math.Vec3.new(0.0, body.lift, 0.0))
+    if !flat && walk.length() > 0.1 {
+        transform.rotation = math.Quat.from_axis_angle(math.Vec3.Y, std.f32.atan2(walk.x, walk.z))
+    }
+    world.place(player, transform)
+
+    let lost = center.y < g.floor
+    for i in 0..nearby.len() {
+        let other = nearby[i]
+        if other.role != skull.scene.Role.Pickup && other.role != skull.scene.Role.Hazard { continue }
+        if overlap(center, half, other) is .None { continue }
+        if other.role == skull.scene.Role.Hazard {
+            lost = true
+        } else if world.alive(other.entity) {
+            world.despawn(other.entity)
+            g.collected += 1
+        }
+    }
+    if lost {
+        g.falls += 1
+        g.respawn(mut world)
+    }
+}
+
+// Pushes the player out of everything solid, deepest overlap first.
+fn resolve(mut g: Game, mut center: math.Vec3, half: math.Vec3, nearby: [Collider], was_grounded: bool) {
+    for _ in 0..6 {
+        let worst = math.Vec3 {}
+        let depth = 0.0f32
+        let found: Option<u64> = .None
+        for i in 0..nearby.len() {
+            if nearby[i].role != skull.scene.Role.Scenery { continue }
+            if overlap(center, half, nearby[i]) is .Some(push) {
+                if push.depth > depth {
+                    depth = push.depth
+                    worst = push.normal
+                    found = .Some(i)
+                }
+            }
+        }
+        let .Some(i) = found else { break }
+        let other = nearby[i]
+        let rise = other.center.y + other.half.y - (center.y - half.y)
+        if was_grounded && other.hull != skull.world.Hull.Ball && std.f32.abs(worst.y) < 0.5 && rise > 0.0 && rise <= STEP_UP {
+            center.y = center.y + rise
+            worst = math.Vec3.Y
+        } else {
+            center = center.add(worst.scale(depth))
+        }
+        if worst.y > 0.7 {
+            g.grounded = true
+            g.ground = .Some(other.entity)
+            if g.velocity.y < 0.0 { g.velocity.y = 0.0 }
+        } else if worst.y < -0.7 {
+            if g.velocity.y > 0.0 { g.velocity.y = 0.0 }
+        } else {
+            let into = g.velocity.dot(worst)
+            if into < 0.0 { g.velocity = g.velocity.sub(worst.scale(into)) }
+        }
+    }
+}
+
+// Every body within `reach` of `center`, except the player.
+fn colliders(world: skull.world.World, player: skull.world.Entity, center: math.Vec3, reach: f32) -> Vec<Collider> {
+    let flat = world.mode == skull.scene.Mode.Flat
+    let out: Vec<Collider> = []
+    for i in 0..world.bodies.len() {
+        let e = world.bodies.owner(i)
+        if e == player { continue }
+        let body = world.bodies.at(i)
+        let place = world.matrix_of(e, 1.0)
+        let at = place.transform_point3(math.Vec3.new(0.0, body.lift, 0.0))
+        let half = body.half
+        if flat { half.z = 1.0 }
+        let gap = at.sub(center)
+        if flat { gap.z = 0.0 }
+        if gap.length() > reach + half.length() { continue }
+        let x = place.transform_vector3(math.Vec3.X)
+        let turn = math.Vec2.new(x.x, if flat { x.y } else { x.z })
+        out.push(Collider { entity: e, role: body.role, hull: body.hull, center: at, half, turn: turn.normalize_or_zero(), flat })
+    }
+    out
+}
+
+// `point` in the space of a matrix that only rotates and moves.
+fn local_point(m: math.Mat4, point: math.Vec3) -> math.Vec3 {
+    let d = point.sub(m.transform_point3(math.Vec3 {}))
+    math.Vec3.new(
+        d.dot(m.transform_vector3(math.Vec3.X)),
+        d.dot(m.transform_vector3(math.Vec3.Y)),
+        d.dot(m.transform_vector3(math.Vec3.Z)),
+    )
+}
+
+fn approach(value: f32, goal: f32, most: f32) -> f32 {
+    value + std.num.clamp(goal - value, -most, most)
+}

@@ -89,7 +89,13 @@ pub fn play(path: str, overlay: bool) -> u8 needs { skull.window.Window, skull.r
         let error = if session.error.is_empty() { library.problem() } else { session.error.clone() }
         if panel || !error.is_empty() {
             let stats = "${skull.session.objects(session)} objects, ${rate.per_second} fps"
-            hud(mut shot.overlay, session.path, stats, error, window.width, window.scale)
+            let help = "drag to look, wheel to zoom, R reset, H hide"
+            if session.game is .Some(game) {
+                help = "WASD or arrows, space jumps, drag to look, R restart, H hide"
+                if game.total > 0 { stats = "$stats, collected ${game.collected}/${game.total}" }
+                if game.falls > 0 { stats = "$stats, falls ${game.falls}" }
+            }
+            hud(mut shot.overlay, [session.path.clone(), stats, help.clone(), error], window.width, window.scale)
         }
         let code = skull.render.Renderer.present(shot, handle)
         if code != 0i32 {
@@ -133,20 +139,23 @@ fn nothing(width: u32, height: u32) -> skull.render.Frame {
     skull.render.frame(skull.world.World.new(), camera, 0.0, width, height)
 }
 
-fn hud(mut out: Vec<f32>, title: str, stats: str, error: str, width: u32, dpi: f32) {
+// Title, numbers, help and, if there is one, the error.
+fn hud(mut out: Vec<f32>, lines: [str; 4], width: u32, dpi: f32) {
     let scale = std.num.max(std.f32.floor(dpi * 2.0), 1.0)
-    let help = "drag to look, wheel to zoom, R reset, H hide"
-    let widest = std.num.max(std.num.max(skull.text.cells(title), skull.text.cells(help)), skull.text.cells(error))
+    let widest = 0u64
+    let shown = 3.0f32
+    for i in 0..4u64 { widest = std.num.max(widest, skull.text.cells(lines[i])) }
+    if !lines[3].is_empty() { shown = 4.0 }
     let room = width.to_f32() - 40.0 * scale
     let w = std.num.min(widest.to_f32() * skull.text.ADVANCE * scale, room) + 12.0 * scale
     let line = (skull.text.HEIGHT + 4.0) * scale
-    let lines = if error.is_empty() { 3.0f32 } else { 4.0 }
     let left = 7.0 * scale
-    skull.text.rect(mut out, left, left, w, lines * line + 8.0 * scale, [0.067, 0.075, 0.094, 0.85])
+    skull.text.rect(mut out, left, left, w, shown * line + 8.0 * scale, [0.067, 0.075, 0.094, 0.85])
     let x = left + 6.0 * scale
     let y = left + 6.0 * scale
-    skull.text.draw(mut out, title, x, y, scale, [0.95, 0.95, 0.96, 1.0])
-    skull.text.draw(mut out, stats, x, y + line, scale, [0.65, 0.68, 0.72, 1.0])
-    skull.text.draw(mut out, help, x, y + line * 2.0, scale, [0.65, 0.68, 0.72, 1.0])
-    if !error.is_empty() { skull.text.draw(mut out, error, x, y + line * 3.0, scale, [1.0, 0.56, 0.52, 1.0]) }
+    let grey: [f32; 4] = [0.65, 0.68, 0.72, 1.0]
+    skull.text.draw(mut out, lines[0], x, y, scale, [0.95, 0.95, 0.96, 1.0])
+    skull.text.draw(mut out, lines[1], x, y + line, scale, grey)
+    skull.text.draw(mut out, lines[2], x, y + line * 2.0, scale, grey)
+    if !lines[3].is_empty() { skull.text.draw(mut out, lines[3], x, y + line * 3.0, scale, [1.0, 0.56, 0.52, 1.0]) }
 }

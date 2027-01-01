@@ -1,0 +1,73 @@
+# A small 2D jump level. Move with A and D or the arrows, jump with space.
+mode = "2d"
+background = "#a8d8f0"
+
+[camera]
+height = 12
+follow = true
+
+[[rect]]
+player = true
+at = [-9, 0]
+size = [1.5, 1.5]
+hitbox = [0.9, 1.35]
+texture = "textures/skull.png"
+pixelated = true
+jump = 2.6
+
+[[rect]]
+at = [-6, -2]
+size = [10, 2]
+texture = "textures/ground.png"
+tile = 1
+pixelated = true
+
+[[rect]]
+at = [1.5, -0.5]
+size = [3, 1]
+texture = "textures/ground.png"
+tile = 1
+pixelated = true
+
+# A lift between the two islands.
+[[rect]]
+at = [5, -0.5]
+size = [2, 0.5]
+color = "#7a5a3a"
+move = [4, 2]
+period = 5
+
+[[rect]]
+at = [13, 1]
+size = [4, 1]
+texture = "textures/ground.png"
+tile = 1
+pixelated = true
+
+[[rect]]
+at = [1.5, 1]
+size = [0.8, 0.8]
+texture = "textures/coin.png"
+pixelated = true
+pickup = true
+
+[[rect]]
+at = [-3, 0]
+size = [0.8, 0.8]
+texture = "textures/coin.png"
+pixelated = true
+pickup = true
+
+[[rect]]
+at = [13, 2.5]
+size = [0.8, 0.8]
+texture = "textures/coin.png"
+pixelated = true
+pickup = true
+
+# Falling in here sends you back.
+[[rect]]
+at = [2, -4]
+size = [40, 1]
+color = "#e0603c"
+hazard = true

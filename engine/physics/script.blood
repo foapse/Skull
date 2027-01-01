@@ -1,0 +1,41 @@
+namespace skull.physics
+
+@derive(Show)
+pub struct BadScript { pub why: str }
+
+const LONGEST: f64 = 600.0
+
+/// Plays one command without a window, such as "right 1.5" or "right+jump 0.4". The words are
+/// left, right, forward, back, jump and wait; directions are the world's axes.
+pub fn Game.drive(mut g: Game, mut world: skull.world.World, command: str) fails { BadScript } {
+    let trimmed = command.trim()
+    let words = trimmed.split(" ")
+    if trimmed.is_empty() || words.len() > 2 { fail BadScript { why: "\"$trimmed\" is not a command like \"right 1.5\"" } }
+    let seconds = if words.len() == 2 { std.num.parse_f64(words[1]) ?? -1.0 } else { 1.0 }
+    if !(seconds >= 0.0 && seconds <= LONGEST) { fail BadScript { why: "\"$trimmed\": the time must be 0 to 600 seconds" } }
+    let controls = Controls {}
+    for word in words[0].split("+") {
+        match word {
+            "left" => controls.walk.x = -1.0
+            "right" => controls.walk.x = 1.0
+            "forward" => controls.walk.z = -1.0
+            "back" => controls.walk.z = 1.0
+            "jump" => {
+                controls.jump = true
+                controls.jump_held = true
+            }
+            "wait" => {}
+            _ => {
+                let unknown = word.clone()
+                fail BadScript { why: "\"$unknown\" is not one of left, right, forward, back, jump, wait" }
+            }
+        }
+    }
+    let steps = (seconds / skull.world.STEP + 0.5).to_u64()
+    for i in 0..steps {
+        world.step()
+        let now = controls
+        now.jump = controls.jump && i == 0
+        g.step(mut world, now)
+    }
+}

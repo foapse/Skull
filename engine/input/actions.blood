@@ -1,0 +1,59 @@
+namespace skull.input
+
+// XInput button bit.
+pub const PAD_A: u16 = 4096
+
+/// Which keys mean what. Replace entries to remap the controls.
+@derive(Copy)
+pub struct Bindings {
+    pub left: [u8; 2]
+    pub right: [u8; 2]
+    pub forward: [u8; 2]
+    pub back: [u8; 2]
+    pub jump: [u8; 1]
+    pub pad_jump: u16 = PAD_A
+}
+
+pub fn Bindings.usual() -> Bindings {
+    Bindings {
+        left: [KEY_A, KEY_LEFT]
+        right: [KEY_D, KEY_RIGHT]
+        forward: [KEY_W, KEY_UP]
+        back: [KEY_S, KEY_DOWN]
+        jump: [KEY_SPACE]
+    }
+}
+
+/// What a player wants to do, whichever device they use.
+@derive(Copy)
+pub struct Actions {
+    /// x to the right, y forward, never longer than 1.
+    pub walk: math.Vec2 = math.Vec2 {}
+    pub jump_pressed: bool = false
+    pub jump_held: bool = false
+}
+
+pub fn actions(input: Input, bindings: Bindings) -> Actions {
+    let walk = math.Vec2.new(
+        amount(input, bindings.right) - amount(input, bindings.left),
+        amount(input, bindings.forward) - amount(input, bindings.back),
+    )
+    if input.pad.connected { walk = walk.add(input.pad.left) }
+    let length = walk.length()
+    if length > 1.0 { walk = walk.scale(1.0 / length) }
+    let pad = input.pad.connected && input.pad.buttons & bindings.pad_jump != 0u16
+    let key = bindings.jump[0]
+    Actions {
+        walk
+        jump_pressed: input.pressed(key)
+        jump_held: input.down(key) || pad
+    }
+}
+
+// 1 if either key is down or was tapped since the last poll.
+fn amount(input: Input, keys: [u8; 2]) -> f32 {
+    for key in keys {
+        if input.down(key) || input.pressed(key) { return 1.0 }
+    }
+    0.0
+}

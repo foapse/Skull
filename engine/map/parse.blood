@@ -38,6 +38,7 @@ pub fn parse(text: str) -> skull.scene.Level fails { BadLevel } {
     }
 
     let parents: Vec<str> = []
+    let player = false
     let labels: Vec<str> = []
     let named: Map<str, u64> = Map.new()
     for k in 0..kinds.len() {
@@ -47,6 +48,11 @@ pub fn parse(text: str) -> skull.scene.Level fails { BadLevel } {
             let entry = list[i].clone()
             let label = "$name #${i + 1}"
             let next = item(entry, name, label, mode)?
+            if next.role == skull.scene.Role.Player {
+                if player { fail BadLevel { why: "$label: there is already a player" } }
+                if !word(entry, "parent", label)?.is_empty() { fail BadLevel { why: "$label: the player cannot have a parent" } }
+                player = true
+            }
             if !next.name.is_empty() {
                 if named.get_view_str(next.name) is .Some(_) {
                     let taken = next.name.clone()
@@ -96,17 +102,18 @@ fn camera(doc: toml.Value, mode: skull.scene.Mode) -> skull.scene.Camera fails {
     }
     let .Some(t) = doc.get_table("camera") else { return cam }
     if mode == skull.scene.Mode.Space {
-        only(t, ["position", "target", "fov"], "camera")?
+        only(t, ["position", "target", "fov", "follow"], "camera")?
         cam.at = vector(t, "position", cam.at, "camera")?
         cam.target = vector(t, "target", cam.target, "camera")?
         cam.fov = scalar(t, "fov", cam.fov, "camera")?
         if !(cam.fov > 1.0 && cam.fov < 179.0) { fail BadLevel { why: "camera: fov must be between 1 and 179" } }
     } else {
-        only(t, ["at", "height"], "camera")?
+        only(t, ["at", "height", "follow"], "camera")?
         cam.at = point(t, "at", cam.at, "camera")?
         cam.height = scalar(t, "height", cam.height, "camera")?
         if !(cam.height > 0.0) { fail BadLevel { why: "camera: height must be positive" } }
     }
+    cam.follow = flag(t, "follow", "camera")?
     cam
 }
 
@@ -161,7 +168,15 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         keys.push("color")
         keys.push("glow")
     }
+    if solid || mesh {
+        for key in ["player", "pickup", "hazard", "solid", "hitbox"] { keys.push(key.clone()) }
+        if flag(t, "player", label)? {
+            keys.push("speed")
+            keys.push("jump")
+        }
+    }
     only(t, keys.view_of(), label)?
+    let role = role(t, label)?
     let model = word(t, "file", label)?
     if mesh && model.is_empty() { fail BadLevel { why: "$label: file is missing" } }
 
@@ -190,6 +205,13 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     let texture = word(t, "texture", label)?
     // A texture shows its own colors unless a tint is given.
     let plain: u8 = if texture.is_empty() && !mesh { 220 } else { 255 }
+    let hitbox: Option<math.Vec3> = if t.get("hitbox") is .None {
+        .None
+    } else {
+        let size = if space { vector(t, "hitbox", one, label)? } else { point(t, "hitbox", one, label)? }
+        if !(size.x > 0.0 && size.y > 0.0 && (size.z > 0.0 || !space)) { fail BadLevel { why: "$label: hitbox sizes must be positive" } }
+        .Some(size)
+    }
     let travel = if space { vector(t, "move", zero, label)? } else { point(t, "move", zero, label)? }
     skull.scene.Item {
         name: word(t, "name", label)?
@@ -204,6 +226,11 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         pixelated: flag(t, "pixelated", label)?
         texture
         model
+        role
+        solid: if t.get("solid") is .None { true } else { flag(t, "solid", label)? }
+        hitbox
+        speed: within(t, "speed", 6.0, 100.0, label)?
+        jump: within(t, "jump", 2.2, 100.0, label)?
         rotate: scalar(t, "rotate", 0.0, label)?
         spin: scalar(t, "spin", 0.0, label)?
         travel
@@ -216,6 +243,25 @@ fn word(t: toml.Value, key: str, label: str) -> str fails { BadLevel } {
     let text = t.get_str(key) ?? ""
     if text.is_empty() { fail BadLevel { why: "$label: $key must be a non-empty text" } }
     text
+}
+
+fn role(t: toml.Value, label: str) -> skull.scene.Role fails { BadLevel } {
+    let found = skull.scene.Role.Scenery
+    let count = 0u32
+    if flag(t, "player", label)? {
+        found = skull.scene.Role.Player
+        count += 1
+    }
+    if flag(t, "pickup", label)? {
+        found = skull.scene.Role.Pickup
+        count += 1
+    }
+    if flag(t, "hazard", label)? {
+        found = skull.scene.Role.Hazard
+        count += 1
+    }
+    if count > 1 { fail BadLevel { why: "$label: choose one of player, pickup and hazard" } }
+    found
 }
 
 fn flag(t: toml.Value, key: str, label: str) -> bool fails { BadLevel } {

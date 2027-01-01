@@ -26,12 +26,25 @@ pub fn Sun.usual() -> Sun {
     Sun { from: math.Vec3.new(-0.55, 0.72, 0.42), color: Rgb { r: 255, g: 251, b: 238 }, intensity: 1.05 }
 }
 
+/// What touching something means.
+@derive(Copy, Eq)
+pub enum Role {
+    Scenery
+    Player
+    /// Disappears and is counted when the player touches it.
+    Pickup
+    /// Sends the player back to the start.
+    Hazard
+}
+
 @derive(Copy)
 pub struct Camera {
     pub at: math.Vec3
     pub target: math.Vec3
     pub fov: f32
     pub height: f32
+    /// Keeps the player in view.
+    pub follow: bool = false
 }
 
 @derive(Copy)
@@ -68,6 +81,14 @@ pub struct Item {
     pub pixelated: bool = false
     /// Model file next to the map.
     pub model: str = ""
+    pub role: Role = .Scenery
+    /// Whether the player bumps into it.
+    pub solid: bool = true
+    /// Size used for collisions in place of the shape's own.
+    pub hitbox: Option<math.Vec3> = .None
+    /// Units per second and jump height of the player.
+    pub speed: f32 = 6.0
+    pub jump: f32 = 2.2
 }
 
 pub struct Level {
