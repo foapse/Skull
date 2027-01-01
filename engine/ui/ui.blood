@@ -77,6 +77,24 @@ pub fn letterbox(mut out: Vec<f32>, say: str, width: u32, height: u32) {
 }
 
 /// A box across the bottom with who speaks and what they say.
+pub fn tag(mut out: Vec<f32>, x: f32, y: f32, text: str, share: f32, height: u32) {
+    let s = std.num.max(std.f32.round(2.0 * height.to_f32() / DESIGN_HEIGHT), 1.0)
+    let bottom = std.f32.round(y)
+    if share >= 0.0 {
+        let (wide, tall) = (30.0 * s, 4.0 * s)
+        let left = std.f32.round(x - wide * 0.5)
+        skull.text.rect(mut out, left, bottom - tall, wide, tall, [0.05, 0.06, 0.09, 0.8])
+        let color: [f32; 4] = if share > 0.5 { [0.35, 0.85, 0.4, 1.0] } else { [0.92, 0.35, 0.25, 1.0] }
+        skull.text.rect(mut out, left + s, bottom - tall + s, (wide - 2.0 * s) * share, tall - 2.0 * s, color)
+        bottom -= tall + 2.0 * s
+    }
+    if text.is_empty() { return }
+    let wide = skull.text.cells(text).to_f32() * skull.text.ADVANCE * s
+    let (left, top) = (std.f32.round(x - wide * 0.5), bottom - skull.text.HEIGHT * s)
+    skull.text.draw(mut out, text, left + s, top + s, s, [0.0, 0.0, 0.0, 0.75])
+    skull.text.draw(mut out, text, left, top, s, [1.0, 1.0, 1.0, 1.0])
+}
+
 pub fn dialogue(mut out: Vec<f32>, name: str, line: str, width: u32, height: u32) {
     let (w, h) = (width.to_f32(), height.to_f32())
     let s = std.num.max(std.f32.round(3.0 * h / DESIGN_HEIGHT), 1.0)

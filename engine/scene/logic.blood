@@ -68,6 +68,8 @@ pub struct Logic {
     pub click: bool = false
     /// A player who walks to wherever the mouse clicks.
     pub click_walk: bool = false
+    /// A name shown above it.
+    pub label: str = ""
     /// Can be shoved around and falls.
     pub push: bool = false
     /// Falls, tumbles, rolls and floats freely.

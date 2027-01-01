@@ -58,6 +58,20 @@ pub fn sighted(mut values: skull.ui.Values, widgets: [skull.scene.Widget], game:
     }
 }
 
+// Names and health bars farther from the camera than this would only be noise.
+const TAGS_SEEN: f32 = 45.0
+
+/// Writes the names and health bars of things into a picture seen from `eye`.
+pub fn write_tags(mut out: skull.render.Frame, game: skull.rules.Game, world: skull.world.World, eye: math.Vec3, alpha: f32, width: u32, height: u32) {
+    let tags = game.tags(world, alpha)
+    let flat = world.mode == skull.scene.Mode.Flat
+    for i in 0..tags.len() {
+        if !flat && tags[i].at.sub(eye).length() > TAGS_SEEN { continue }
+        let .Some(spot) = skull.render.projected(out.camera, tags[i].at, width.to_f32(), height.to_f32()) else { continue }
+        skull.ui.tag(mut out.overlay, spot.x, spot.y, tags[i].text, tags[i].share, height)
+    }
+}
+
 /// The widgets of a level: its own, and the usual screens and lines it does without.
 pub fn widgets_of(level: skull.scene.Level, game: skull.rules.Game) -> Vec<skull.scene.Widget> {
     let needs = skull.ui.Needs { playable: game.player is .Some(_), has_next: !level.next.is_empty(), hurtable: game.full_health > 1u32, saves: saves(level) }

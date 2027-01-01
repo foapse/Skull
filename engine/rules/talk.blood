@@ -28,7 +28,8 @@ fn Game.give_voice(mut g: Game, level: skull.scene.Level, i: u64, e: skull.world
     for k in 0..level.items[i].logic.talk.len() { lines.push(level.items[i].logic.talk[k].clone()) }
     let waiting: Vec<str> = []
     for k in 0..level.items[i].logic.waiting.len() { waiting.push(level.items[i].logic.waiting[k].clone()) }
-    g.talkers.push(Talker { entity: e, name: level.items[i].name.clone(), lines, wants: level.items[i].logic.wants.clone(), waiting })
+    let shown = if level.items[i].logic.label.is_empty() { level.items[i].name.clone() } else { level.items[i].logic.label.clone() }
+    g.talkers.push(Talker { entity: e, name: shown, lines, wants: level.items[i].logic.wants.clone(), waiting })
 }
 
 fn Game.within_earshot(g: Game, world: skull.world.World, who: u64, reach: f32) -> bool {

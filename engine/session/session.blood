@@ -412,6 +412,7 @@ pub fn frame(s: Session, width: u32, height: u32) -> Option<skull.render.Frame> 
             if filming is .Some(say) && s.screen == skull.scene.Screen.Play {
                 skull.ui.letterbox(mut out.overlay, say, width, height)
             } else {
+                if s.screen == skull.scene.Screen.Play && s.game is .Some(game) { write_tags(mut out, game, world, view.at, s.ticker.alpha(), width, height) }
                 skull.ui.draw(mut out.overlay, s.widgets.view_of(), s.screen, values(s), focused(s), width, height)
                 if s.game is .Some(game) {
                     if game.message_left > 0.0 && s.screen == skull.scene.Screen.Play { skull.ui.notice(mut out.overlay, game.message, width, height) }

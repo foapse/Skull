@@ -87,6 +87,7 @@ rate = 7
 # Press E next to her to talk.
 [[figure]]
 name = "Mara"
+label = "Mara"
 at = [2.4, 0, 3.4]
 color = "#8a4fb0"
 talk = ["Evening. The red plates by the shrines still work, you know.", "Step on both and see what they raise."]

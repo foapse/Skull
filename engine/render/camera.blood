@@ -25,6 +25,15 @@ pub fn pointed(camera: skull.scene.Camera, mode: skull.scene.Mode, x: f32, y: f3
     (from, ahead)
 }
 
+/// Where in a picture this large `at` is drawn with the matrix of a `Frame`, none if behind.
+pub fn projected(m: [f32; 16], at: math.Vec3, width: f32, height: f32) -> Option<math.Vec2> {
+    let w = at.x * m[3] + at.y * m[7] + at.z * m[11] + m[15]
+    if !(w > 0.001) { return .None }
+    let x = (at.x * m[0] + at.y * m[4] + at.z * m[8] + m[12]) / w
+    let y = (at.x * m[1] + at.y * m[5] + at.z * m[9] + m[13]) / w
+    .Some(math.Vec2.new((x + 1.0) * 0.5 * width, (1.0 - y) * 0.5 * height))
+}
+
 /// What the mouse has changed on top of the camera from the map.
 @derive(Copy)
 pub struct Rig {

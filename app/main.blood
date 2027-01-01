@@ -272,6 +272,7 @@ fn picture(mut world: skull.world.World, level: skull.scene.Level, game: skull.r
         if game.cutscene() is .Some((_, _, say)) && screen == skull.scene.Screen.Play && !above {
             skull.ui.letterbox(mut frame.overlay, say, 1280u32, 720u32)
         } else if !above {
+            if screen == skull.scene.Screen.Play { skull.session.write_tags(mut frame, game, world, view.at, 1.0, 1280u32, 720u32) }
             skull.ui.draw(mut frame.overlay, widgets.view_of(), screen, told, focus_button, 1280u32, 720u32)
             if game.message_left > 0.0 && screen == skull.scene.Screen.Play { skull.ui.notice(mut frame.overlay, game.message, 1280u32, 720u32) }
             if screen == skull.scene.Screen.Play {
