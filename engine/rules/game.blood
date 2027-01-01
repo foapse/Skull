@@ -95,6 +95,7 @@ pub struct Game {
     // The value shots take from.
     ammo: str = ""
     vars: Vec<Var> = []
+    words: Vec<Phrase> = []
     watches: Vec<Watch> = []
     broods: Vec<Brood> = []
     // By entity slot.

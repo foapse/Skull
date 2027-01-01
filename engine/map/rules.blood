@@ -17,8 +17,20 @@ fn values(doc: toml.Value) -> Vec<skull.scene.Value> fails { BadLevel } {
         }
         if name.contains(" ") { fail BadLevel { why: "values: \"$name\" may not contain spaces" } }
         let value = entries[i].value.clone()
+        // Text is a value too, kept apart.
+        if value is .Str { .. } { continue }
         let start = amount(value, "values: $name")?
         out.push(skull.scene.Value { name: name.clone(), start })
+    }
+    out
+}
+
+fn words(doc: toml.Value) -> Vec<skull.scene.Word> {
+    let out: Vec<skull.scene.Word> = []
+    let .Some(table) = doc.get_table("values") else { return out }
+    let .Table { entries } = table else { return out }
+    for i in 0..entries.len() {
+        if entries[i].value is .Str { v } { out.push(skull.scene.Word { name: entries[i].key.clone(), start: v.clone() }) }
     }
     out
 }

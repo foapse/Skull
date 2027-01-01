@@ -481,6 +481,7 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 | `me.nearest("enemy")` | where the nearest thing with `tag = "enemy"` is, if there is one |
 | `me.move_to(x, y, z)`, `me.turn(degrees)` | for platforms, doors and turrets |
 | `me.label("..")` | write above the object |
+| `me.write("title", "..")`, `me.text("title")` | a text of `[values]`, such as `title = "Wave 1"`, which widgets show as `{title}` |
 | `me.say("..")`, `me.send("alarm")`, `me.set("score", 0)`, `me.add("score", 1)` | |
 | `me.spawn("crate")`, `me.spawn_at("crate", x, y, z)` | a copy of the `[[spawn]]` with that `id`, here or elsewhere |
 | `me.die()` | counts as defeated |

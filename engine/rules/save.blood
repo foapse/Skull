@@ -12,6 +12,7 @@ pub fn Game.snapshot(g: Game, world: skull.world.World) -> str {
     out.push("spawn\t${g.spawn.x}\t${g.spawn.y}\t${g.spawn.z}")
     out.push("player\t${g.health}\t${g.collected}\t${g.defeated}\t${g.falls}\t${g.age}")
     for i in 0..g.vars.len() { out.push("value\t${g.vars[i].name}\t${g.vars[i].value}") }
+    for i in 0..g.words.len() { out.push("word\t${g.words[i].name}\t${g.words[i].text}") }
     for i in 0..world.items.len() {
         let e = world.items[i]
         if !world.alive(e) {
@@ -73,6 +74,8 @@ pub fn Game.restore(mut g: Game, mut world: skull.world.World, text: str) -> boo
                 g.falls = number(words[4]).to_u64()
                 g.age = number(words[5])
             }
+            // An empty text loses its column to the trimming.
+            "word" => { let _ = g.rewrite(words[1], if words.len() > 2 { words[2].clone() } else { "" }) }
             "value" => if words.len() == 3 {
                 for i in 0..g.vars.len() {
                     if g.vars[i].name == words[1] { g.vars[i].value = std.num.parse_i64(words[2]) ?? g.vars[i].value }

@@ -73,6 +73,7 @@ pub fn Game.heard(g: Game, world: skull.world.World) -> str {
     for i in 0..signals.len() { out.push("signal ${signals[i]}\n") }
     for name in ["health", "collected", "defeated", "falls", "seconds"] { out.push("value $name ${g.value(name)}\n") }
     for i in 0..g.vars.len() { out.push("value ${g.vars[i].name} ${g.vars[i].value}\n") }
+    for i in 0..g.words.len() { out.push("word ${g.words[i].name} ${g.words[i].text}\n") }
     out
 }
 
@@ -199,6 +200,12 @@ fn Game.speak(mut g: Game, mut world: skull.world.World, i: u64) {
             "label" => {
                 let e = g.minds[i].entity
                 g.write_above(e, lines[n][6..lines[n].len()].clone())
+            }
+            "write" => {
+                let name = words[1].clone()
+                // What follows "write name ", none if the text is empty.
+                let from = std.num.min(7 + name.len(), lines[n].len())
+                if !g.rewrite(name, lines[n][from..lines[n].len()].clone()) { g.complain("there is no text \"$name\" in [values]") }
             }
             "say" => {
                 g.message = lines[n][4..lines[n].len()].clone()

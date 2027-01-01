@@ -10,9 +10,10 @@ cursor = true
 score = 0
 posts = 0
 chosen = 0
+picked = "posts"
 
 [[text]]
-text = "Score {score}  Built {posts}  (1 posts, 2 blocks)"
+text = "Score {score}  Built {posts}  Building {picked}  (keys 1 and 2)"
 anchor = "top"
 offset = [0, 20]
 

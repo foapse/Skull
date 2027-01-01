@@ -142,6 +142,21 @@ pub fn Me.label(mut me: Me, text: str) {
     me.said.push("label $line\n")
 }
 
+/// Replace a text of `[values]`.
+pub fn Me.write(mut me: Me, name: str, text: str) {
+    let line = text.replace("\n", " ")
+    me.said.push("write $name $line\n")
+}
+
+/// A text of `[values]`, empty if there is none of this name.
+pub fn Me.text(me: Me, name: str) -> str {
+    let wanted = "word $name "
+    for line in me.heard.split("\n") {
+        if line.starts_with(wanted) { return line[wanted.len()..line.len()].clone() }
+    }
+    ""
+}
+
 /// Switch a signal on, as `sends` in a map does.
 pub fn Me.send(mut me: Me, signal: str) { me.said.push("send $signal\n") }
 

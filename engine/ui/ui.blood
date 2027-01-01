@@ -14,6 +14,7 @@ pub struct Values {
     /// The map's own, by name.
     pub named: Vec<(str, i64)> = []
     pub full_health: u64 = 1
+    pub texts: Vec<(str, str)> = []
     /// What a radar may show: where it is from the player, right and ahead, and what it is.
     pub blips: Vec<(math.Vec2, Blip)> = []
 }
@@ -50,6 +51,10 @@ pub fn fill(text: str, values: Values) -> str {
     for i in 0..values.named.len() {
         let name = values.named[i].0.clone()
         out = out.replace("{$name}", "${values.named[i].1}")
+    }
+    for i in 0..values.texts.len() {
+        let name = values.texts[i].0.clone()
+        out = out.replace("{$name}", values.texts[i].1)
     }
     out
 }

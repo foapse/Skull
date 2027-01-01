@@ -29,6 +29,7 @@ pub fn values_of(game: skull.rules.Game, seconds: f64) -> skull.ui.Values {
         full_health: game.full_health.to_u64()
         seconds
         named: game.numbers()
+        texts: game.texts()
     }
 }
 

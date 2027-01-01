@@ -64,6 +64,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         items: []
         next: word(doc, "next", "the map")?
         values: values(doc)?
+        words: words(doc)
         rules: rules(doc)?
         spawners: spawners(doc, mode == skull.scene.Mode.Flat)?
         cutscenes: cutscenes(doc)?

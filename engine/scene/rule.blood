@@ -8,6 +8,12 @@ pub struct Value {
     pub start: i64
 }
 
+/// A value of the map that holds text, which scripts write and widgets show.
+pub struct Word {
+    pub name: str
+    pub start: str
+}
+
 pub struct Change {
     pub name: str
     pub amount: i64

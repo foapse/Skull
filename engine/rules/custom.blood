@@ -10,6 +10,12 @@ struct Var {
     value: i64
 }
 
+// A value that holds text.
+struct Phrase {
+    name: str
+    text: str
+}
+
 struct Watch {
     signal: str
     value: str
@@ -23,6 +29,9 @@ struct Watch {
 fn Game.learn(mut g: Game, level: skull.scene.Level) {
     for i in 0..level.values.len() {
         g.vars.push(Var { name: level.values[i].name.clone(), value: level.values[i].start })
+    }
+    for i in 0..level.words.len() {
+        g.words.push(Phrase { name: level.words[i].name.clone(), text: level.words[i].start.clone() })
     }
     for i in 0..level.rules.len() {
         g.watches.push(Watch {
@@ -68,6 +77,24 @@ pub fn Game.numbers(g: Game) -> Vec<(str, i64)> {
     let out: Vec<(str, i64)> = []
     for i in 0..g.vars.len() { out.push((g.vars[i].name.clone(), g.vars[i].value)) }
     out
+}
+
+/// The map's texts, by name.
+pub fn Game.texts(g: Game) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    for i in 0..g.words.len() { out.push((g.words[i].name.clone(), g.words[i].text.clone())) }
+    out
+}
+
+// False if the map has no text of this name.
+fn Game.rewrite(mut g: Game, name: str, move text: str) -> bool {
+    for i in 0..g.words.len() {
+        if g.words[i].name == name {
+            g.words[i].text = text
+            return true
+        }
+    }
+    false
 }
 
 fn Game.change(mut g: Game, name: str, amount: i64, set: bool) {
