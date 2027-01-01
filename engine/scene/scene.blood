@@ -6,6 +6,18 @@ pub enum Mode { Flat, Space }
 @derive(Copy, Eq)
 pub struct Rgb { pub r: u8, pub g: u8, pub b: u8 }
 
+/// As a map writes it, "#aabbcc".
+pub fn Rgb.written(c: Rgb) -> str {
+    let digits = "0123456789abcdef"
+    let out = "#"
+    for part in [c.r, c.g, c.b] {
+        let (high, low) = ((part / 16u8).to_u64(), (part % 16u8).to_u64())
+        out.push(digits[high..high + 1])
+        out.push(digits[low..low + 1])
+    }
+    out
+}
+
 /// The color written "#aabbcc".
 pub fn Rgb.hex(text: str) -> Option<Rgb> {
     if text.len() != 7 || !text.starts_with("#") { return .None }

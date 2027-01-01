@@ -1,7 +1,8 @@
 namespace skull.rules
 
-// What a checkpoint keeps, as lines of text: what was collected, defeated and switched on, and
-// the map's numbers. Everything else starts as the map has it.
+// What a checkpoint keeps, as lines of text: what was collected, defeated and switched on, the
+// map's numbers and what scripts changed about their objects. Everything else starts as the map
+// has it.
 
 const HEADER: str = "skull-save"
 
@@ -25,6 +26,10 @@ pub fn Game.snapshot(g: Game, world: skull.world.World) -> str {
             let kept = "mind\t$i\t${g.minds[m].age}"
             for k in 0..g.minds[m].memory.len() { kept = "$kept\t${g.minds[m].memory[k]}" }
             out.push(move kept)
+            g.keep_dress(world, m, i, mut out)
+        }
+        for k in 0..g.named.len() {
+            if g.named[k].entity == e && g.named[k].text != g.named[k].base { out.push("label\t$i\t${g.named[k].text}") }
         }
         for s in 0..g.senders.len() {
             if g.senders[s].entity == e && g.senders[s].on { out.push("on\t$i") }
@@ -102,6 +107,20 @@ pub fn Game.restore(mut g: Game, mut world: skull.world.World, text: str) -> boo
                     for k in 3..words.len() { g.minds[m].memory.push(number(words[k])) }
                 }
             }
+            "look" => if words.len() == 4 && at < world.items.len() {
+                for m in 0..g.minds.len() {
+                    if g.minds[m].entity != world.items[at] { continue }
+                    g.paint(mut world, m, "color", words[2])
+                    g.paint(mut world, m, "glow", words[3])
+                }
+            }
+            "hidden" => if words.len() == 3 && at < world.items.len() {
+                for m in 0..g.minds.len() {
+                    if g.minds[m].entity == world.items[at] { g.conceal(mut world, m, words[2] == "1") }
+                }
+            }
+            // An empty label loses its column to the trimming, as an empty text does.
+            "label" => if at < world.items.len() { g.write_above(world.items[at], if words.len() > 2 { words[2].clone() } else { "" }) }
             "was" => if at < g.watches.len() { g.watches[at].was = true }
             "raised" => g.raised.push(words[1].clone())
             "brood" => if words.len() == 4 && at < g.broods.len() {
@@ -120,6 +139,22 @@ pub fn Game.restore(mut g: Game, mut world: skull.world.World, text: str) -> boo
     if g.player is .Some(player) { world.shift(player, g.spawn) }
     g.walker = skull.physics.Walker.new()
     true
+}
+
+// How the script of object `m`, item `i` of the map, has changed its looks.
+fn Game.keep_dress(g: Game, world: skull.world.World, m: u64, i: u64, mut out: Vec<str>) {
+    let e = g.minds[m].entity
+    if !(g.minds[m].painted is .None) && world.visuals.find(e) is .Some(v) {
+        let look = world.visuals.at(v)
+        out.push("look\t$i\t${look.color.written()}\t${look.glow}")
+    } else if !(g.minds[m].lamp is .None) && world.lights.find(e) is .Some(l) {
+        let light = world.lights.at(l)
+        out.push("look\t$i\t${light.color.written()}\t${light.intensity}")
+    }
+    if !(g.minds[m].was_hidden is .None) {
+        let hidden: u32 = if world.invisible.find(e) is .None { 0u32 } else { 1u32 }
+        out.push("hidden\t$i\t$hidden")
+    }
 }
 
 fn number(word: str) -> f32 { (std.num.parse_f64(word) ?? 0.0).to_f32() }

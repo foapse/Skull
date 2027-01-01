@@ -39,11 +39,7 @@ fn Game.speak(mut g: Game, mut world: skull.world.World, i: u64) {
             "color" | "glow" => g.paint(mut world, i, words[0], words[1])
             "sound" => g.play(world, i, words[1])
             "burst" => g.scatter_from(mut world, i, words)
-            "shown" => {
-                let e = g.minds[i].entity
-                if g.minds[i].was_hidden is .None { g.minds[i].was_hidden = .Some(!(world.invisible.find(e) is .None)) }
-                world.set_invisible(e, words[1] == "0")
-            }
+            "shown" => g.conceal(mut world, i, words[1] == "0")
             "tell" => if words.len() == 3 { g.pass(world, words[1], .None, words[2]) }
             "tellat" => if words.len() == 5 {
                 let offset: [f32; 3] = [0.0; 3]
@@ -54,6 +50,12 @@ fn Game.speak(mut g: Game, mut world: skull.world.World, i: u64) {
             _ => {}
         }
     }
+}
+
+fn Game.conceal(mut g: Game, mut world: skull.world.World, i: u64, hidden: bool) {
+    let e = g.minds[i].entity
+    if g.minds[i].was_hidden is .None { g.minds[i].was_hidden = .Some(!(world.invisible.find(e) is .None)) }
+    world.set_invisible(e, hidden)
 }
 
 fn Game.paint(mut g: Game, mut world: skull.world.World, i: u64, what: str, to: str) {
