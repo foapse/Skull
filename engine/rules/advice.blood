@@ -1,0 +1,89 @@
+namespace skull.rules
+
+// Mistakes a map can make that are no errors: it runs, but not as meant. `check` points them out.
+
+const MOST_ADVICE: u64 = 12
+// How far below its feet someone is looked for ground.
+const DEPTH: f32 = 40.0
+
+/// What looks wrong about how `level` starts, as sentences.
+pub fn advice(level: skull.scene.Level, world: skull.world.World) -> Vec<str> {
+    let out: Vec<str> = []
+    // What stays put and is in the way.
+    let solids: Vec<(u64, skull.physics.Collider)> = []
+    let count = std.num.min(level.items.len(), world.items.len())
+    for i in 0..count {
+        let logic_moves = level.items[i].logic.loose is .Some(_) || level.items[i].logic.push || level.items[i].logic.walks()
+        if logic_moves || level.items[i].role == skull.scene.Role.Player { continue }
+        if skull.physics.collider(world, world.items[i]) is .Some(body) {
+            if body.solid { solids.push((i, body)) }
+        }
+    }
+    for i in 0..count {
+        if out.len() >= MOST_ADVICE { break }
+        if !(level.items[i].piece_of is .None) { continue }
+        let role = level.items[i].role
+        let stands = role == skull.scene.Role.Player || level.items[i].logic.walks()
+        let taken = role == skull.scene.Role.Pickup || role == skull.scene.Role.Goal
+        let loose = level.items[i].logic.loose is .Some(_) && level.items[i].logic.pins.is_empty() && level.items[i].logic.drive is .None
+        if !stands && !taken && !loose { continue }
+        let .Some(body) = skull.physics.collider(world, world.items[i]) else { continue }
+        // Shrunk a little, as touching is not being inside.
+        let inner = if taken { math.Vec3.splat(0.05) } else { body.half.sub(math.Vec3.splat(0.08)) }
+        for k in 0..solids.len() {
+            let (other, solid) = solids[k]
+            if other == i || skull.physics.overlap(body.center, inner, solid) is .None { continue }
+            // Walking up a slope or a step is no harm.
+            let what = if taken { "cannot be taken" } else if loose { "will be pushed out hard" } else { "cannot move freely" }
+            out.push("${called(level, i)} starts inside ${called(level, other)} and $what")
+            break
+        }
+        if !stands || world.mode == skull.scene.Mode.Flat { continue }
+        let column = math.Vec3.new(0.15, DEPTH * 0.5, 0.15)
+        let under = math.Vec3.new(body.center.x, body.center.y - body.half.y - DEPTH * 0.5 - 0.02 + 0.1, body.center.z)
+        let ground = false
+        for k in 0..solids.len() {
+            let (other, solid) = solids[k]
+            if other != i && skull.physics.overlap(under, column, solid) is .Some(_) { ground = true }
+        }
+        if !ground { out.push("${called(level, i)} has no ground under it") }
+    }
+    unheard(level, mut out)
+    out
+}
+
+// Signals that are sent and waited for by nothing, which is often a misspelling.
+fn unheard(level: skull.scene.Level, mut out: Vec<str>) {
+    let waited: Vec<str> = []
+    for i in 0..level.items.len() {
+        // A script may wait for anything.
+        if !level.items[i].logic.script.is_empty() { return }
+        waited.push(level.items[i].logic.on.clone())
+        waited.push(level.items[i].logic.wants.clone())
+    }
+    for i in 0..level.rules.len() { waited.push(level.rules[i].signal.clone()) }
+    for i in 0..level.spawners.len() { waited.push(level.spawners[i].on.clone()) }
+    for i in 0..level.cutscenes.len() { waited.push(level.cutscenes[i].on.clone()) }
+    let told: Vec<str> = []
+    for i in 0..level.items.len() {
+        let signal = level.items[i].logic.sends.clone()
+        if signal.is_empty() || has(waited.view_of(), signal) || has(told.view_of(), signal) || out.len() >= MOST_ADVICE { continue }
+        out.push("${called(level, i)} sends \"$signal\", which nothing waits for")
+        told.push(signal)
+    }
+}
+
+fn has(names: [str], name: str) -> bool {
+    for i in 0..names.len() {
+        if names[i] == name { return true }
+    }
+    false
+}
+
+// An item as someone would look for it in the map.
+fn called(level: skull.scene.Level, i: u64) -> str {
+    let at = level.items[i].at
+    let place = "${std.f32.round(at.x * 10.0) / 10.0}, ${std.f32.round(at.y * 10.0) / 10.0}, ${std.f32.round(at.z * 10.0) / 10.0}"
+    if !level.items[i].name.is_empty() { return "\"${level.items[i].name}\" at [$place]" }
+    "the ${level.items[i].table} at [$place]"
+}

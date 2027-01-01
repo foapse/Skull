@@ -109,6 +109,8 @@ fn check(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, sk
         if !problems.is_empty() { return 1u8 }
         let game = skull.rules.Game.new(level, mut world)
         if !scripts_ready(game, path) { return 1u8 }
+        let hints = skull.rules.advice(level, world)
+        for i in 0..hints.len() { skull.player.say("warning: ${hints[i]}") }
         skull.player.say("ok: $path, $mode, ${level.items.len()} objects")
         0u8
     } catch {

@@ -25,7 +25,7 @@ skull run maps/courtyard.toml --headless   no window, just load and report
 skull shot maps/courtyard.toml out.png 2   render the frame at 2 seconds to a PNG
 skull shot maps/trail.toml out.png 0 title the same with the title, pause or won screen
 skull shot maps/valley.toml out.png 0 map  the whole level from above
-skull check maps/courtyard.toml            validate a map
+skull check maps/courtyard.toml            validate a map and point out likely mistakes
 skull perf maps/arena.toml                 time the steps and frames without a window
 skull pack maps/arena.toml out/Arena       put a game into a folder of its own
 skull sim maps/hop.toml "right 1, right+jump 0.5"
