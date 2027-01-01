@@ -161,6 +161,18 @@ pub fn Me.label(mut me: Me, text: str) {
     me.said.push("label $line\n")
 }
 
+/// Paint it a color written like a map does, `#ff4030` for red.
+pub fn Me.color(mut me: Me, hex: str) { me.said.push("color $hex\n") }
+
+/// How strongly it shines by itself, 0 for not at all.
+pub fn Me.glow(mut me: Me, amount: f32) { me.said.push("glow $amount\n") }
+
+/// Hide it or show it again; hidden things are still in the way.
+pub fn Me.visible(mut me: Me, on: bool) {
+    let shown: i64 = if on { 1 } else { 0 }
+    me.said.push("shown $shown\n")
+}
+
 /// Replace a text of `[values]`.
 pub fn Me.write(mut me: Me, name: str, text: str) {
     let line = text.replace("\n", " ")

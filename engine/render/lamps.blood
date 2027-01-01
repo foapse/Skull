@@ -9,7 +9,8 @@ pub const MOST_LIGHTS: u64 = 64
 pub fn lamps(scene: skull.world.World, alpha: f32, eye: math.Vec3, seen: Seen) -> Vec<f32> {
     let found: Vec<(f32, u64)> = []
     for i in 0..scene.lights.len() {
-        if scene.absent(scene.lights.owner(i)) { continue }
+        // A lamp that is itself hidden is switched off; one on a hidden thing shines on.
+        if scene.absent(scene.lights.owner(i)) || !(scene.invisible.find(scene.lights.owner(i)) is .None) { continue }
         let at = point(scene.matrix_of(scene.lights.owner(i), alpha).w_axis)
         if !seen.holds(at, scene.lights.at(i).range) { continue }
         found.push((at.distance(eye) - scene.lights.at(i).range, i))

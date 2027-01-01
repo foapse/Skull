@@ -498,6 +498,7 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 | `me.tell("door", "open")`, `me.tell_at(x, y, z, "open")` | a word to every script with that tag, or to the one at a place; it gets it with `me.heard("open")` in the next step |
 | `me.move_to(x, y, z)`, `me.turn(degrees)` | for platforms, doors and turrets |
 | `me.label("..")` | write above the object |
+| `me.color("#ff4030")`, `me.glow(2)`, `me.visible(false)` | paint the object, let it shine, hide it; for a lamp, its color, brightness and switch |
 | `me.write("title", "..")`, `me.text("title")` | a text of `[values]`, such as `title = "Wave 1"`, which widgets show as `{title}` |
 | `me.say("..")`, `me.send("alarm")`, `me.set("score", 0)`, `me.add("score", 1)` | |
 | `me.spawn("crate")`, `me.spawn_at("crate", x, y, z)` | a copy of the `[[spawn]]` with that `id`, here or elsewhere |

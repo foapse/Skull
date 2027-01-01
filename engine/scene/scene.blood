@@ -6,6 +6,20 @@ pub enum Mode { Flat, Space }
 @derive(Copy, Eq)
 pub struct Rgb { pub r: u8, pub g: u8, pub b: u8 }
 
+/// The color written "#aabbcc".
+pub fn Rgb.hex(text: str) -> Option<Rgb> {
+    if text.len() != 7 || !text.starts_with("#") { return .None }
+    let digits: [u8; 6] = [0u8; 6]
+    for i in 0..6u64 {
+        let c = text.byte(i + 1)
+        if c >= 48u8 && c <= 57u8 { digits[i] = c - 48u8 }
+        else if c >= 97u8 && c <= 102u8 { digits[i] = c - 87u8 }
+        else if c >= 65u8 && c <= 70u8 { digits[i] = c - 55u8 }
+        else { return .None }
+    }
+    .Some(Rgb { r: digits[0] * 16u8 + digits[1], g: digits[2] * 16u8 + digits[3], b: digits[4] * 16u8 + digits[5] })
+}
+
 /// A lamp that shines in all directions and fades out at `range`.
 @derive(Copy)
 pub struct Light {

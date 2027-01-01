@@ -24,6 +24,10 @@ struct Mind {
     // Looking is costly, so it is done a few times a second, each object at its own moment.
     saw: bool = false
     look_in: f32 = -1.0
+    // How it looked and whether it was hidden before its script changed that.
+    painted: Option<skull.world.Visual> = .None
+    lamp: Option<skull.scene.Light> = .None
+    was_hidden: Option<bool> = .None
 }
 
 struct Tagged {
@@ -237,6 +241,12 @@ fn Game.speak(mut g: Game, mut world: skull.world.World, i: u64) {
             "set" => if words.len() == 3 { g.change(words[1], std.num.parse_i64(words[2]) ?? 0, true) }
             "add" => if words.len() == 3 { g.change(words[1], std.num.parse_i64(words[2]) ?? 0, false) }
             "spawn" => g.place_copy(mut world, i, words)
+            "color" | "glow" => g.paint(mut world, i, words[0], words[1])
+            "shown" => {
+                let e = g.minds[i].entity
+                if g.minds[i].was_hidden is .None { g.minds[i].was_hidden = .Some(!(world.invisible.find(e) is .None)) }
+                world.set_invisible(e, words[1] == "0")
+            }
             "tell" => if words.len() == 3 { g.pass(world, words[1], .None, words[2]) }
             "tellat" => if words.len() == 5 {
                 let offset: [f32; 3] = [0.0; 3]
@@ -246,6 +256,29 @@ fn Game.speak(mut g: Game, mut world: skull.world.World, i: u64) {
             }
             _ => {}
         }
+    }
+}
+
+fn Game.paint(mut g: Game, mut world: skull.world.World, i: u64, what: str, to: str) {
+    let e = g.minds[i].entity
+    let glow = std.num.clamp((std.num.parse_f64(to) ?? 0.0).to_f32(), 0.0, 50.0)
+    let color = skull.scene.Rgb.hex(to)
+    if what == "color" && color is .None {
+        g.complain("\"$to\" is not a color like \"#aabbcc\"")
+        return
+    }
+    if world.visuals.find(e) is .Some(at) {
+        let look = world.visuals.at(at).to_owned()
+        if g.minds[i].painted is .None { g.minds[i].painted = .Some(look) }
+        if what == "glow" { look.glow = glow } else { look.color = color ?? look.color }
+        world.visuals.set(e, look)
+    }
+    // For a lamp, glow is how bright it is.
+    if world.lights.find(e) is .Some(at) {
+        let light = world.lights.at(at).to_owned()
+        if g.minds[i].lamp is .None { g.minds[i].lamp = .Some(light) }
+        if what == "glow" { light.intensity = glow } else { light.color = color ?? light.color }
+        world.lights.set(e, light)
     }
 }
 
@@ -367,6 +400,12 @@ fn Game.reset_mind(mut g: Game, mut world: skull.world.World, i: u64) {
             world.place(e, turned)
         }
     }
+    if g.minds[i].painted is .Some(look) { world.visuals.set(e, look) }
+    if g.minds[i].was_hidden is .Some(hidden) { world.set_invisible(e, hidden) }
+    if g.minds[i].lamp is .Some(light) { world.lights.set(e, light) }
+    g.minds[i].painted = .None
+    g.minds[i].lamp = .None
+    g.minds[i].was_hidden = .None
     g.minds[i].memory.clear()
     g.minds[i].orders = skull.script.Orders {}
     g.minds[i].walker = .None
