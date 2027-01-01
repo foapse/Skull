@@ -39,7 +39,7 @@ In the window, drag with the left button to look around, use the wheel to zoom, 
 
 `skull edit` shows the level as it starts and writes every change straight into the map file. Only the lines that change are touched, so comments and layout stay, and you can keep the file open in a text editor or let an AI work on it at the same time. Nothing else is stored.
 
-The viewport sits between Scene on the left and the Inspector on the right. Hiding Scene with Tab gives the viewport more room. The docks fit to the window and the playtest fills it.
+The viewport sits between Scene on the left and the Inspector on the right. Hiding Scene with Tab gives the viewport more room. The toolbar places boxes, balls, cylinders, lights and groups; "More" adds trees, plants, stones, figures and cars. The docks fit to the window and the playtest fills it.
 
 | Input | Does |
 |---|---|

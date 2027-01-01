@@ -41,6 +41,8 @@ pub struct Editor {
     hierarchy: Hierarchy = Hierarchy {}
     viewport_only: bool = false
     placing: Option<u64> = .None
+    // Whether the second row of things to place is open.
+    more: bool = false
     snap: bool = true
     angle: skull.render.EditorAngle = .Perspective
     assets: AssetBrowser = AssetBrowser {}
@@ -223,7 +225,15 @@ pub fn Editor.add(mut e: Editor, table: str, at: math.Vec3) -> bool {
             lines.push("color = \"#ffd9a8\"")
             lines.push("intensity = 4")
         }
-        _ => {
+        _ => if made_here(table) {
+            // It stands on its own feet, and on the hills if there are any.
+            for i in 0..e.level.items.len() {
+                if e.level.items[i].table == "terrain" {
+                    lines.push("ground = true")
+                    break
+                }
+            }
+        } else {
             lines.push("radius = 0.5")
             lines.push("color = \"#8a9bb0\"")
         }
@@ -438,6 +448,6 @@ fn Editor.spot(e: Editor, mouse: math.Vec2, view: View, table: str) -> math.Vec3
         point.y = std.f32.round(point.y / GRID) * GRID
         point.z = std.f32.round(point.z / GRID) * GRID
     }
-    if !flat && !vertical { point.y = if table == "light" { 2.0 } else if table == "group" || table == "model" || table == "use" { 0.0 } else { 0.5 } }
+    if !flat && !vertical { point.y = if table == "light" { 2.0 } else if table == "group" || table == "model" || table == "use" || made_here(table) { 0.0 } else { 0.5 } }
     point
 }

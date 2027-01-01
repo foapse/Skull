@@ -11,7 +11,7 @@ fn Editor.change_angle(mut e: Editor, angle: skull.render.EditorAngle) -> Step {
 }
 
 fn Editor.view_buttons_left(e: Editor, view: View) -> f32 {
-    let start = if e.show_tools(view) { ADD_START + (ADD_WIDTH + ADD_GAP) * tool_count(e.level.mode).to_f32() + 10.0 } else { ADD_START }
+    let start = if e.show_tools(view) { ADD_START + (ADD_WIDTH + ADD_GAP) * row_count(e.level.mode).to_f32() + 10.0 } else { ADD_START }
     start * editor_scale(view)
 }
 

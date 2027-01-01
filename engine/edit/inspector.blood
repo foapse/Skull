@@ -113,23 +113,30 @@ fn Editor.fields(e: Editor, i: u64) -> Vec<Field> {
                 out.push(numeric_field("Radius", "radius", radius))
                 out.push(numeric_field("Height", "height", height))
             }
-            .Model { scale } => out.push(numeric_field("Scale", "scale", scale))
+            .Model { scale } => if item.table != "car" { out.push(numeric_field("Scale", "scale", scale)) }
             .Terrain { ground, rock: _ } => {
                 let size = math.Vec3.new(ground.width, ground.height, ground.depth)
                 out.push(vector_field("Size", "size", size, .Space))
             }
             .Empty => {}
         }
-        if !(item.shape is .Empty) { out.push(color_field(item.color)) }
+        if !(item.shape is .Empty) { out.push(color_field(made_color(item.model) ?? item.color)) }
     }
     out.push(Field { label: "Name", key: "name", value: item.name.clone(), kind: .Text })
     if item.table != "terrain" && item.role != skull.scene.Role.Player { out.push(e.parent_field(i)) }
-    if item.shape is .Model { scale: _ } {
+    if made_here(item.table) {} else if item.shape is .Model { scale: _ } {
         out.push(Field { label: "Model file", key: "file", value: item.model.clone(), kind: .Text })
     } else if !(item.shape is .Empty) {
         out.push(Field { label: "Texture", key: "texture", value: item.texture.clone(), kind: .Text })
     }
     out
+}
+
+// The color of a thing the engine makes, which travels in its model name.
+fn made_color(model: str) -> Option<skull.scene.Rgb> {
+    if skull.scene.Plant.read(model) is .Some(plant) { return .Some(plant.color) }
+    if skull.scene.Looks.read(model) is .Some(looks) { return .Some(looks.shirt) }
+    skull.scene.car_paint(model)
 }
 
 fn Editor.scroll_inspector(mut e: Editor, point: math.Vec2, view: View, wheel: f32) -> bool {
