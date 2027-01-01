@@ -95,8 +95,11 @@ test "an animated node moves its vertices through a joint" {
     assert rig.find(["idle", "walk"]) == .Some(0u64)
     assert rig.find(["jump"]) == .None
     let out: Vec<f32> = []
-    rig.pose(.Some(0u64), 0.25, mut out)
+    rig.pose(.Some(0u64), 0.25, .None, mut out)
     assert out.len() == 16 && out[12] == 0.5 && out[13] == 3.0
-    rig.pose(.Some(0u64), 1.75, mut out)
+    rig.pose(.Some(0u64), 1.75, .None, mut out)
     assert out[28] == 1.5
+    // Half way out of the quarter second into the three quarters.
+    rig.pose(.Some(0u64), 1.75, .Some(Fade { clip: .Some(0u64), seconds: 0.25, share: 0.5 }), mut out)
+    assert out[44] == 1.0
 }

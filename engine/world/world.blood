@@ -64,9 +64,16 @@ pub fn World.time(w: World) -> f64 { w.tick.to_f64() * STEP }
 /// Changes what an entity is doing; its animation starts over when the action is a new one.
 pub fn World.act(mut w: World, e: Entity, action: Action, left: bool) {
     let .Some(i) = w.poses.find(e) else { return }
-    let pose = w.poses.at(i)
-    let since = if pose.action == action { pose.since } else { w.tick }
-    w.poses.set(e, Pose { action, left, since })
+    let pose = w.poses.items[i]
+    let next = pose
+    next.left = left
+    if pose.action != action {
+        next.action = action
+        next.since = w.tick
+        next.before = pose.action
+        next.before_since = pose.since
+    }
+    w.poses.set(e, next)
 }
 
 /// Removes the entity and everything attached to it.

@@ -66,6 +66,9 @@ pub struct Pose {
     pub left: bool = false
     /// The tick the action began.
     pub since: u64 = 0
+    /// What it did before, to fade out of.
+    pub before: Action = .Idle
+    pub before_since: u64 = 0
 }
 
 @derive(Copy, Eq)

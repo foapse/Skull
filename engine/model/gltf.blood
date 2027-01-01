@@ -143,7 +143,7 @@ fn reach(model: Model) -> f32 {
     let matrices: Vec<f32> = []
     let stride = PLAIN
     if model.rig is .Some(rig) {
-        rig.pose(.None, 0.0, mut matrices)
+        rig.pose(.None, 0.0, .None, mut matrices)
         stride = RIGGED
     }
     let radius = 0.0f32

@@ -24,7 +24,7 @@ pub fn bench_pose_100_figures_of_40_joints(mut b: std.perf.Bencher) -> u64 {
     let total: u64 = 0
     while b.step() {
         let out: Vec<f32> = []
-        for i in 0..100u64 { rig.pose(.Some(0u64), i.to_f64() * 0.01, mut out) }
+        for i in 0..100u64 { rig.pose(.Some(0u64), i.to_f64() * 0.01, .None, mut out) }
         total += out.len()
     }
     total

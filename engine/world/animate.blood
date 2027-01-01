@@ -1,5 +1,8 @@
 namespace skull.world
 
+// Seconds one action takes to turn into the next.
+const BLEND: f64 = 0.18
+
 /// For a rigged model, appends the joint matrices `e` has right now and returns where they start,
 /// counted in matrices.
 pub fn World.joints(w: World, e: Entity, model: u32, mut out: Vec<f32>) -> Option<u64> {
@@ -7,23 +10,38 @@ pub fn World.joints(w: World, e: Entity, model: u32, mut out: Vec<f32>) -> Optio
     let at = model.to_u64() - 1
     let first = out.len() / 16
     if w.infos[at].rig.joints.is_empty() { return .None }
-    let since = 0u64
     let clip: Option<u64> = if w.infos[at].rig.clips.is_empty() { .None } else { .Some(0u64) }
     if w.clips_wanted.find(e) is .Some(i) {
         let name = w.clips_wanted.at(i)
         if w.infos[at].rig.find([name.to_owned()]) is .Some(found) { clip = .Some(found) }
     }
+    let since = 0u64
+    let fade: Option<skull.model.Fade> = .None
     if w.poses.find(e) is .Some(i) {
         let pose = w.poses.at(i)
+        let usual = clip
         since = pose.since
-        // Exporters name clips differently, so each action accepts a few.
-        let found = match pose.action {
-            .Idle => w.infos[at].rig.find(["idle", "survey", "stand"])
-            .Walk => w.infos[at].rig.find(["walk", "run"])
-            .Jump => w.infos[at].rig.find(["jump", "fall", "idle"])
+        clip = w.clip_for(at, pose.action, usual)
+        let passed = (w.tick - since).to_f64() * STEP
+        if passed < BLEND && since > 0 {
+            let old = w.clip_for(at, pose.before, usual)
+            if !(old == clip) {
+                let seconds = (w.tick - pose.before_since).to_f64() * STEP
+                fade = .Some(skull.model.Fade { clip: old, seconds, share: (passed / BLEND).to_f32() })
+            }
         }
-        if found is .Some(_) { clip = found }
     }
-    w.infos[at].rig.pose(clip, (w.tick - since).to_f64() * STEP, mut out)
+    w.infos[at].rig.pose(clip, (w.tick - since).to_f64() * STEP, fade, mut out)
     .Some(first)
+}
+
+// Exporters name clips differently, so each action accepts a few.
+fn World.clip_for(w: World, model: u64, action: Action, usual: Option<u64>) -> Option<u64> {
+    let found = match action {
+        .Idle => w.infos[model].rig.find(["idle", "survey", "stand"])
+        .Walk => w.infos[model].rig.find(["walk", "run"])
+        .Jump => w.infos[model].rig.find(["jump", "fall", "idle"])
+    }
+    if found is .None { return usual }
+    found
 }

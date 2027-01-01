@@ -54,16 +54,26 @@ pub fn Rig.find(rig: Rig, wanted: [str]) -> Option<u64> {
     .None
 }
 
+/// A clip that is being left behind.
+@derive(Copy)
+pub struct Fade {
+    pub clip: Option<u64>
+    pub seconds: f64
+    /// How much of the new clip shows already, 0 to 1.
+    pub share: f32
+}
+
 /// Appends one matrix per joint, sixteen floats each in columns, `seconds` into a looping clip.
-/// Without a clip the rest pose comes out.
-pub fn Rig.pose(rig: Rig, clip: Option<u64>, seconds: f64, mut out: Vec<f32>) {
-    let nodes: Vec<Node> = Vec.with_capacity(rig.nodes.len())
-    for i in 0..rig.nodes.len() { nodes.push(rig.nodes[i]) }
-    if clip is .Some(c) {
-        if c < rig.clips.len() {
-            let length = rig.clips[c].length.to_f64()
-            let at = if length > 0.0 { (seconds - std.f64.floor(seconds / length) * length).to_f32() } else { 0.0 }
-            for k in 0..rig.clips[c].channels.len() { apply(rig.clips[c].channels[k], at, mut nodes) }
+/// Without a clip the rest pose comes out. While `fade` is given, the two are mixed.
+pub fn Rig.pose(rig: Rig, clip: Option<u64>, seconds: f64, fade: Option<Fade>, mut out: Vec<f32>) {
+    let nodes = rig.placed(clip, seconds)
+    if fade is .Some(from) {
+        let old = rig.placed(from.clip, from.seconds)
+        for i in 0..nodes.len() {
+            let (a, b) = (old[i], nodes[i])
+            nodes[i].position = a.position.lerp(b.position, from.share)
+            nodes[i].turn = a.turn.nlerp(b.turn, from.share)
+            nodes[i].size = a.size.lerp(b.size, from.share)
         }
     }
     for j in 0..rig.joints.len() {
@@ -123,4 +133,18 @@ fn apply(channel: Channel, at: f32, mut nodes: Vec<Node>) {
             }
         }
     }
+}
+
+// The nodes as they stand `seconds` into a looping clip.
+fn Rig.placed(rig: Rig, clip: Option<u64>, seconds: f64) -> Vec<Node> {
+    let nodes: Vec<Node> = Vec.with_capacity(rig.nodes.len())
+    for i in 0..rig.nodes.len() { nodes.push(rig.nodes[i]) }
+    if clip is .Some(c) {
+        if c < rig.clips.len() {
+            let length = rig.clips[c].length.to_f64()
+            let at = if length > 0.0 { (seconds - std.f64.floor(seconds / length) * length).to_f32() } else { 0.0 }
+            for k in 0..rig.clips[c].channels.len() { apply(rig.clips[c].channels[k], at, mut nodes) }
+        }
+    }
+    nodes
 }

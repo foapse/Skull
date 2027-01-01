@@ -81,7 +81,7 @@ An `Emitter` is plain data in `skull.scene`, with the ready-made ones as presets
 
 The world holds what each figure is doing and since when. From that the renderer asks the model's skeleton for one matrix per joint, and the graphics card moves the vertices. A sprite sheet works the same way, with a frame in place of the matrices.
 
-Posing 100 figures of 40 joints takes 0.5 ms (`blood bench`). Clips change at once without blending, and and a figure is posed only while it or its shadow is in view.
+Posing 100 figures of 40 joints takes 0.5 ms (`blood bench`). A change of action fades from the old clip into the new one over 0.18 s, and and a figure is posed only while it or its shadow is in view.
 
 ## Interface
 
