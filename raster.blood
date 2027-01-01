@@ -1,0 +1,50 @@
+namespace skull
+
+pub fn render(level: Level, w: u32, h: u32) -> image.Image {
+    let count = w.to_u64() * h.to_u64()
+    let bg = level.background
+    let pixels: Vec<u8> = Vec.filled(count * 4, 255u8)
+    for i in 0..count {
+        pixels[i * 4] = bg.r
+        pixels[i * 4 + 1] = bg.g
+        pixels[i * 4 + 2] = bg.b
+    }
+    let depth: Vec<f32> = Vec.filled(count, 0.0)
+    let tris = triangles(level, w, h)
+    for i in 0..tris.len() {
+        fill(tris[i], w, h, mut pixels, mut depth)
+    }
+    image.Image { w, h, pixels: move pixels }
+}
+
+fn edge(a: Vert, b: Vert, x: f32, y: f32) -> f32 {
+    (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x)
+}
+
+fn fill(t: Tri, w: u32, h: u32, mut pixels: Vec<u8>, mut depth: Vec<f32>) {
+    let area = edge(t.a, t.b, t.c.x, t.c.y)
+    if !(area > 0.0001 || area < -0.0001) { return }
+    let min_x = std.num.max(std.num.min(t.a.x, std.num.min(t.b.x, t.c.x)), 0.0).to_u64()
+    let min_y = std.num.max(std.num.min(t.a.y, std.num.min(t.b.y, t.c.y)), 0.0).to_u64()
+    let max_x = std.num.min(std.num.max(t.a.x, std.num.max(t.b.x, t.c.x)) + 1.0, w.to_f32()).to_u64()
+    let max_y = std.num.min(std.num.max(t.a.y, std.num.max(t.b.y, t.c.y)) + 1.0, h.to_f32()).to_u64()
+    let inv = 1.0 / area
+
+    for y in min_y..max_y {
+        for x in min_x..max_x {
+            let px = x.to_f32() + 0.5
+            let py = y.to_f32() + 0.5
+            let wa = edge(t.b, t.c, px, py) * inv
+            let wb = edge(t.c, t.a, px, py) * inv
+            let wc = edge(t.a, t.b, px, py) * inv
+            if wa < 0.0 || wb < 0.0 || wc < 0.0 { continue }
+            let z = wa * t.a.depth + wb * t.b.depth + wc * t.c.depth
+            let i = y * w.to_u64() + x
+            if z < depth[i] { continue }
+            depth[i] = z
+            pixels[i * 4] = t.color.r
+            pixels[i * 4 + 1] = t.color.g
+            pixels[i * 4 + 2] = t.color.b
+        }
+    }
+}

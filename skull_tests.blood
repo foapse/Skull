@@ -1,0 +1,33 @@
+namespace skull
+
+test "parses a 3d map" {
+    let level = parse("[[box]]\nat = [0, 1, 0]\ncolor = \"#ff8000\"\n[[sphere]]\nradius = 2\n")?
+    assert level.mode == Mode.Space
+    assert level.items.len() == 2
+    assert level.items[0].color == Rgb { r: 255, g: 128, b: 0 }
+}
+
+test "reports unknown keys" {
+    let why = ""
+    try {
+        let _ = parse("mode = \"2d\"\n[[rect]]\nsise = [1, 1]\n")?
+    } catch {
+        BadLevel { why: w } => why = w
+    }
+    assert why == "rect #1: unknown key \"sise\""
+}
+
+test "draws a rect in the middle" {
+    let level = parse("mode = \"2d\"\nbackground = \"#000000\"\n[[rect]]\nsize = [2, 2]\ncolor = \"#ff0000\"\n")?
+    let frame = render(level, 100u32, 100u32)
+    assert frame.pixels[(50 * 100 + 50) * 4] == 255u8
+    assert frame.pixels[0] == 0u8
+}
+
+test "near faces hide far ones" {
+    let text = "[camera]\nposition = [0, 0, 10]\n[[box]]\nat = [0, 0, 3]\ncolor = \"#00ff00\"\n[[box]]\nsize = [4, 4, 1]\ncolor = \"#ff0000\"\n"
+    let frame = render(parse(text)?, 100u32, 100u32)
+    let middle: u64 = (50 * 100 + 50) * 4
+    assert frame.pixels[middle] == 0u8
+    assert frame.pixels[middle + 1] > 0u8
+}

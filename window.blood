@@ -1,0 +1,68 @@
+namespace skull
+
+@derive(Copy, Eq)
+pub enum Msg { Quit }
+
+pub struct Screen {
+    image: ui.ImageId = ui.ImageId.none()
+    w: f32 = 0.0
+    h: f32 = 0.0
+    error: str = ""
+}
+
+fn draw(s: Screen, mut v: ui.View<Msg>) {
+    v.key(ui.KeyIn.Escape, ui.Mods {}, .Quit)
+    v.col("root", ui.Box { h: .Fill, gap: 0.0 }) { mut v =>
+        if !s.error.is_empty() { v.label(s.error) }
+        if !s.image.is_none() { v.image("level", ui.Size.new(s.w, s.h), s.image) }
+    }
+}
+
+pub fn open_window(path: str) -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Stdio, std.sys.Clock } {
+    let r = ui.app.Runner.open<ui.app.Main, Msg>()
+    defer r.close()
+    r.set_idle_wait_ms(30)
+
+    let screen = Screen {}
+    let seen = Stamp {}
+    let level: Option<Level> = .None
+    let size = (0u32, 0u32)
+
+    while r.next(mut screen,
+        { _, sh => sh.window(ui.app.MAIN, "Skull", 1280.0, 720.0) },
+        { _, s, v => draw(s, mut v) },
+        { _, move msg, cmds => match move msg { .Quit => cmds.quit() } }) {
+        let .Some(info) = r.window(ui.app.MAIN) else { continue }
+        let now = stamp(path)
+        let want = ((info.w * info.scale).to_u32(), (info.h * info.scale).to_u32())
+        let changed = now != seen
+        if !changed && want.0 == size.0 && want.1 == size.1 { continue }
+        if want.0 == 0u32 || want.1 == 0u32 { continue }
+
+        let timer = std.time.Timer.start()
+        if changed {
+            seen = now
+            try {
+                level = .Some(load(path)?)
+                screen.error = ""
+            } catch {
+                BadLevel { why } => {
+                    say("error: $why")
+                    screen.error = why
+                }
+            }
+        }
+        size = want
+        screen.w = info.w
+        screen.h = info.h
+        if level is .Some(current) {
+            let frame = render(current, size.0, size.1)
+            let _ = r.with_window(ui.app.MAIN) { sh =>
+                screen.image = sh.replace_image(screen.image, frame.pixels.view_of(), size.0.to_u64(), size.1.to_u64())
+            }
+            if changed && screen.error.is_empty() { say("loaded $path in ${timer.elapsed_ms()} ms") }
+        }
+        r.invalidate(ui.app.MAIN)
+    }
+    0u8
+}

@@ -1,0 +1,27 @@
+mode = "3d"
+background = "#9cc3e0"
+
+[camera]
+position = [7, 5, 9]
+target = [0, 0.6, 0]
+fov = 45
+
+[[box]]
+at = [0, -0.25, 0]
+size = [10, 0.5, 10]
+color = "#6f8f4e"
+
+[[box]]
+at = [-1.6, 0.75, -0.5]
+size = [1.5, 1.5, 1.5]
+color = "#b5653b"
+
+[[box]]
+at = [-1.6, 2.0, -0.5]
+size = [1, 1, 1]
+color = "#c98a52"
+
+[[sphere]]
+at = [1.5, 1, 0.8]
+radius = 1
+color = "#d9d4c7"

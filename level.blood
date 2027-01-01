@@ -1,0 +1,196 @@
+namespace skull
+
+@derive(Copy, Eq)
+pub enum Mode { Flat, Space }
+
+@derive(Copy, Eq)
+pub struct Rgb { r: u8, g: u8, b: u8 }
+
+@derive(Copy)
+pub struct Camera {
+    at: math.Vec3
+    target: math.Vec3
+    fov: f32
+    height: f32
+}
+
+@derive(Copy)
+pub enum Shape {
+    Box { size: math.Vec3 }
+    Ball { radius: f32 }
+}
+
+@derive(Copy)
+pub struct Item { shape: Shape, at: math.Vec3, color: Rgb }
+
+pub struct Level {
+    mode: Mode
+    background: Rgb
+    camera: Camera
+    items: Vec<Item>
+}
+
+@derive(Show)
+pub struct BadLevel { why: str }
+
+pub fn parse(text: str) -> Level fails { BadLevel } {
+    let doc = try { toml.parse(text)? } catch {
+        toml.Error { line, col, msg, .. } => fail BadLevel { why: "line $line, column $col: $msg" }
+    }
+    let mode = match doc.get_str("mode") ?? "3d" {
+        "2d" => Mode.Flat
+        "3d" => Mode.Space
+        other => fail BadLevel { why: "mode must be \"2d\" or \"3d\", not \"$other\"" }
+    }
+    let space = mode == Mode.Space
+    let block = if space { "box" } else { "rect" }
+    let ball = if space { "sphere" } else { "circle" }
+    only(doc, ["mode", "background", "camera", block.clone(), ball.clone()], "the map")?
+
+    let level = Level {
+        mode
+        background: color(doc, "background", Rgb { r: 27, g: 29, b: 35 }, "the map")?
+        camera: camera(doc, mode)?
+        items: []
+    }
+
+    for name in [block, ball] {
+        let list = doc.get_array(name) ?? []
+        for i in 0..list.len() {
+            let entry = list[i].clone()
+            level.items.push(item(entry, name, "$name #${i + 1}")?)
+        }
+    }
+    level
+}
+
+fn camera(doc: toml.Value, mode: Mode) -> Camera fails { BadLevel } {
+    let cam = Camera {
+        at: if mode == Mode.Space { math.Vec3.new(6.0, 5.0, 8.0) } else { math.Vec3.new(0.0, 0.0, 0.0) }
+        target: math.Vec3.new(0.0, 0.0, 0.0)
+        fov: 55.0
+        height: 10.0
+    }
+    let .Some(t) = doc.get_table("camera") else { return cam }
+    if mode == Mode.Space {
+        only(t, ["position", "target", "fov"], "camera")?
+        cam.at = vector(t, "position", cam.at, "camera")?
+        cam.target = vector(t, "target", cam.target, "camera")?
+        cam.fov = scalar(t, "fov", cam.fov, "camera")?
+        if !(cam.fov > 1.0 && cam.fov < 179.0) { fail BadLevel { why: "camera: fov must be between 1 and 179" } }
+    } else {
+        only(t, ["at", "height"], "camera")?
+        cam.at = point(t, "at", cam.at, "camera")?
+        cam.height = scalar(t, "height", cam.height, "camera")?
+        if !(cam.height > 0.0) { fail BadLevel { why: "camera: height must be positive" } }
+    }
+    cam
+}
+
+fn item(t: toml.Value, kind: str, label: str) -> Item fails { BadLevel } {
+    let white = Rgb { r: 220, g: 220, b: 220 }
+    let origin = math.Vec3.new(0.0, 0.0, 0.0)
+    let one = math.Vec3.new(1.0, 1.0, 1.0)
+    match kind {
+        "box" => {
+            only(t, ["at", "size", "color"], label)?
+            Item {
+                shape: Shape.Box { size: vector(t, "size", one, label)? }
+                at: vector(t, "at", origin, label)?
+                color: color(t, "color", white, label)?
+            }
+        }
+        "rect" => {
+            only(t, ["at", "size", "color"], label)?
+            Item {
+                shape: Shape.Box { size: point(t, "size", one, label)? }
+                at: point(t, "at", origin, label)?
+                color: color(t, "color", white, label)?
+            }
+        }
+        _ => {
+            only(t, ["at", "radius", "color"], label)?
+            let at = if kind == "sphere" { vector(t, "at", origin, label)? } else { point(t, "at", origin, label)? }
+            Item {
+                shape: Shape.Ball { radius: scalar(t, "radius", 0.5, label)? }
+                at
+                color: color(t, "color", white, label)?
+            }
+        }
+    }
+}
+
+fn only(t: toml.Value, keys: [str], label: str) fails { BadLevel } {
+    let .Table { entries } = t else { fail BadLevel { why: "$label must be a table" } }
+    for i in 0..entries.len() {
+        let known = false
+        for key in keys {
+            if entries[i].key == key { known = true }
+        }
+        if !known {
+            let name = entries[i].key.clone()
+            fail BadLevel { why: "$label: unknown key \"$name\"" }
+        }
+    }
+}
+
+fn number(v: toml.Value) -> Option<f32> {
+    if v is .Int { v: i } { return .Some(i.to_f32()) }
+    if v is .Float { v: f } { return .Some(f.to_f32()) }
+    .None
+}
+
+fn scalar(t: toml.Value, key: str, fallback: f32, label: str) -> f32 fails { BadLevel } {
+    let .Some(v) = t.get(key) else { return fallback }
+    let .Some(n) = number(v) else { fail BadLevel { why: "$label: $key must be a number" } }
+    n
+}
+
+fn numbers(t: toml.Value, key: str, count: u64, label: str) -> Option<Vec<f32>> fails { BadLevel } {
+    if t.get(key) is .None { return .None }
+    let list = t.get_array(key) ?? []
+    let out: Vec<f32> = []
+    for i in 0..list.len() {
+        let v = list[i].clone()
+        if number(v) is .Some(n) { out.push(n) }
+    }
+    if out.len() != count || list.len() != count {
+        fail BadLevel { why: "$label: $key must be a list of $count numbers" }
+    }
+    .Some(move out)
+}
+
+fn vector(t: toml.Value, key: str, fallback: math.Vec3, label: str) -> math.Vec3 fails { BadLevel } {
+    let .Some(n) = numbers(t, key, 3, label)? else { return fallback }
+    math.Vec3.new(n[0], n[1], n[2])
+}
+
+fn point(t: toml.Value, key: str, fallback: math.Vec3, label: str) -> math.Vec3 fails { BadLevel } {
+    let .Some(n) = numbers(t, key, 2, label)? else { return fallback }
+    math.Vec3.new(n[0], n[1], 0.0)
+}
+
+fn color(t: toml.Value, key: str, fallback: Rgb, label: str) -> Rgb fails { BadLevel } {
+    if t.get(key) is .None { return fallback }
+    let text = t.get_str(key) ?? ""
+    let bad = BadLevel { why: "$label: $key must look like \"#aabbcc\"" }
+    if text.len() != 7 || !text.starts_with("#") { fail bad }
+    let digits: Vec<u8> = []
+    for i in 1..7u64 {
+        let c = text.byte(i)
+        if c >= 48u8 && c <= 57u8 {
+            digits.push(c - 48u8)
+        } else if c >= 97u8 && c <= 102u8 {
+            digits.push(c - 87u8)
+        } else if c >= 65u8 && c <= 70u8 {
+            digits.push(c - 55u8)
+        } else {
+            fail bad
+        }
+    }
+    Rgb {
+        r: digits[0] * 16u8 + digits[1]
+        g: digits[2] * 16u8 + digits[3]
+        b: digits[4] * 16u8 + digits[5]
+    }
+}

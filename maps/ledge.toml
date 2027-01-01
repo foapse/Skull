@@ -1,0 +1,26 @@
+mode = "2d"
+background = "#20222b"
+
+[camera]
+at = [0, 0]
+height = 10
+
+[[rect]]
+at = [0, -3.5]
+size = [16, 1]
+color = "#4d5566"
+
+[[rect]]
+at = [3, -1]
+size = [4, 0.5]
+color = "#4d5566"
+
+[[rect]]
+at = [-3, -2.4]
+size = [0.8, 1.2]
+color = "#e0a458"
+
+[[circle]]
+at = [3, -0.1]
+radius = 0.65
+color = "#d95d4f"
