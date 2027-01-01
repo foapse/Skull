@@ -52,4 +52,4 @@ Measured with Blood 0.0.30 on generated code, which is simpler than real code, s
 
 Nothing above a million lines has been measured.
 
-Editing a map never rebuilds anything. Editing engine or game code in a large project will need Blood's hot reload so a running game does not have to be rebuilt as a whole. That is not set up yet.
+Editing a map never rebuilds anything. Editing code means a rebuild and a restart; a dev build of Skull after a one line edit takes about 3 s. Blood 0.0.30 cannot swap code into a running program on Windows, so in a large project that wait grows as in the table.
