@@ -28,3 +28,11 @@ pub fn unit(mut me: Me) {
     }
     if me.memory[1] > 0.5 { me.go(me.memory[2], me.memory[3]) }
 }
+
+// A post shoots at whatever crawls close.
+pub fn watchpost(mut me: Me) {
+    if me.nearest("creep") is .Some((x, y, z)) {
+        let (dx, dz) = (x - me.x, z - me.z)
+        if dx * dx + dz * dz < 49.0 { me.shoot_at(x, y, z) }
+    }
+}

@@ -62,6 +62,7 @@ pub struct Game {
     // The players who walk to where they click, and those who are on their way.
     clickers: Vec<skull.world.Entity> = []
     named: Vec<Named> = []
+    tagged: Vec<Tagged> = []
     strolls: Vec<Stroll> = []
     fallen: Vec<Fallen> = []
     // Seconds until the next knock may be heard.

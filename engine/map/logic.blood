@@ -70,6 +70,7 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         click: flag(t, "click", label)?
         click_walk: flag(t, "click_walk", label)?
         label: word(t, "label", label)?
+        tag: identifier(t, "tag", label)?
         push: flag(t, "push", label)?
         loose: loose(t, label)?
         pins: points(t, "pin", 3, label)?

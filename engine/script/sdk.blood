@@ -35,6 +35,9 @@ pub struct Me {
     pub player_z: f32
     /// Kept from step to step.
     pub memory: [f32; 16]
+    home_x: f32
+    home_y: f32
+    home_z: f32
     heard: str
     said: str
     seed: u64
@@ -50,6 +53,10 @@ pub struct Me {
     to_z: f32 = 0.0
     turns: bool = false
     angle: f32 = 0.0
+    aims: bool = false
+    aim_x: f32 = 0.0
+    aim_y: f32 = 0.0
+    aim_z: f32 = 0.0
 }
 
 /// Walk after the player, around what is in the way.
@@ -78,6 +85,34 @@ pub fn Me.jump(mut me: Me) { me.jumps = true }
 
 /// Fire its gun at the player, as often as the gun allows.
 pub fn Me.shoot(mut me: Me) { me.shoots = true }
+
+/// Fire its gun at a place counted from home, hurting whatever has health there.
+pub fn Me.shoot_at(mut me: Me, x: f32, y: f32, z: f32) {
+    me.aims = true
+    me.aim_x = x
+    me.aim_y = y
+    me.aim_z = z
+}
+
+/// The nearest thing with this `tag`, counted from home like `x y z`.
+pub fn Me.nearest(me: Me, tag: str) -> Option<(f32, f32, f32)> {
+    let best: Option<(f32, f32, f32)> = .None
+    let closest: f32 = 1000000000.0
+    for line in me.heard.split("\n") {
+        let words = line.split(" ")
+        if words.len() != 5 || words[0] != "at" || words[1] != tag { continue }
+        let x = (std.num.parse_f64(words[2]) ?? 0.0).to_f32() - me.home_x
+        let y = (std.num.parse_f64(words[3]) ?? 0.0).to_f32() - me.home_y
+        let z = (std.num.parse_f64(words[4]) ?? 0.0).to_f32() - me.home_z
+        let (dx, dy, dz) = (x - me.x, y - me.y, z - me.z)
+        let far = dx * dx + dy * dy + dz * dz
+        // Not itself.
+        if far < 0.0001 || far >= closest { continue }
+        closest = far
+        best = .Some((x, y, z))
+    }
+    best
+}
 
 pub fn Me.die(mut me: Me) { me.dies = true }
 
@@ -167,6 +202,9 @@ fn read(data: [f32], heard: str) -> Me {
         click_y: data[47]
         click_z: data[48]
         number: data[49].to_i64()
+        home_x: data[50]
+        home_y: data[51]
+        home_z: data[52]
         health: data[2]
         hurt: data[3] > 0.5
         player_health: data[4]
@@ -200,6 +238,10 @@ fn write(me: Me, mut data: [f32], mut said: [u8]) {
     data[23] = me.to_z
     data[24] = flag(me.turns)
     data[25] = me.angle
+    data[53] = flag(me.aims)
+    data[54] = me.aim_x
+    data[55] = me.aim_y
+    data[56] = me.aim_z
     for i in 0..16u64 { data[28u64 + i] = me.memory[i] }
     let text = std.bytes.of_str(me.said)
     let length = std.num.min(text.len(), said.len())

@@ -70,6 +70,7 @@ fn Game.wire(mut g: Game, level: skull.scene.Level, i: u64, mut world: skull.wor
         })
     }
     if !level.items[i].logic.talk.is_empty() { g.give_voice(level, i, e) }
+    if !level.items[i].logic.tag.is_empty() { g.tagged.push(Tagged { entity: e, tag: level.items[i].logic.tag.clone() }) }
     if !level.items[i].logic.label.is_empty() { g.named.push(Named { entity: e, text: level.items[i].logic.label.clone(), base: level.items[i].logic.label.clone() }) }
     if level.items[i].logic.stomp { g.stompable.push(e) }
     // A car with a patrol drives it, and is not walked.

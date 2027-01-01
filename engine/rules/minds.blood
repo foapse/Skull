@@ -26,6 +26,11 @@ struct Mind {
     look_in: f32 = -1.0
 }
 
+struct Tagged {
+    entity: skull.world.Entity
+    tag: str
+}
+
 /// What one script is to be run with.
 pub struct Ask {
     pub name: str
@@ -54,9 +59,16 @@ pub fn Game.script_names(g: Game) -> Vec<str> {
     out
 }
 
-/// The signals that are on and the numbers of the game, as every script hears them.
-pub fn Game.heard(g: Game) -> str {
+/// The signals that are on, the numbers of the game and where the tagged things are, as every
+/// script hears them.
+pub fn Game.heard(g: Game, world: skull.world.World) -> str {
     let out = ""
+    for i in 0..g.tagged.len() {
+        let e = g.tagged[i].entity
+        if !world.alive(e) || world.absent(e) { continue }
+        let at = world.matrix_of(e, 1.0).transform_point3(math.Vec3 {})
+        out.push("at ${g.tagged[i].tag} ${at.x} ${at.y} ${at.z}\n")
+    }
     let signals = g.signals()
     for i in 0..signals.len() { out.push("signal ${signals[i]}\n") }
     for name in ["health", "collected", "defeated", "falls", "seconds"] { out.push("value $name ${g.value(name)}\n") }
@@ -102,6 +114,7 @@ pub fn Game.ask(mut g: Game, world: skull.world.World, i: u64) -> Option<Ask> {
         dt
         at: t.position.sub(g.minds[i].home)
         player: prey.sub(g.minds[i].home)
+        home: g.minds[i].home
         seed: g.roll()
         clicked: g.picked(e)
         number: g.number
@@ -284,13 +297,19 @@ fn arrive(way: math.Vec3) -> math.Vec3 {
 
 fn Game.aim_and_fire(mut g: Game, mut world: skull.world.World, i: u64, prey: math.Vec3) {
     g.minds[i].cooling = std.num.max(g.minds[i].cooling - skull.world.STEP.to_f32(), 0.0)
-    if !g.minds[i].orders.shoot || g.minds[i].cooling > 0.0 { return }
+    let mark = g.minds[i].orders.shoot_at
+    if (!g.minds[i].orders.shoot && mark is .None) || g.minds[i].cooling > 0.0 { return }
     let e = g.minds[i].entity
     let gun = g.minds[i].gun
     let .Some(body) = skull.physics.collider(world, e) else { return }
-    let way = prey.sub(body.center)
+    // At a place of its choosing it hurts things, as the player's shots do; otherwise the player.
+    let target = match mark {
+        .Some(offset) => g.minds[i].home.add(offset)
+        .None => prey
+    }
+    let way = target.sub(body.center)
     if way.length() < 0.01 { return }
-    g.shoot(mut world, Shot { at: body.center, velocity: way.normalize_or_zero().scale(gun.speed), far: gun.range, by: e, gun, friendly: false })
+    g.shoot(mut world, Shot { at: body.center, velocity: way.normalize_or_zero().scale(gun.speed), far: gun.range, by: e, gun, friendly: !(mark is .None) })
     g.minds[i].cooling = gun.wait
 }
 

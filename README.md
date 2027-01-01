@@ -477,6 +477,8 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 | `me.chase()`, `me.flee()`, `me.go_home()` | finding the way around walls |
 | `me.go(x, z)`, `me.walk(x, z)`, `me.jump()` | |
 | `me.shoot()` | at the player, with the object's `shoot` gun or the usual one |
+| `me.shoot_at(x, y, z)` | at a place, hurting what has health there |
+| `me.nearest("enemy")` | where the nearest thing with `tag = "enemy"` is, if there is one |
 | `me.move_to(x, y, z)`, `me.turn(degrees)` | for platforms, doors and turrets |
 | `me.label("..")` | write above the object |
 | `me.say("..")`, `me.send("alarm")`, `me.set("score", 0)`, `me.add("score", 1)` | |

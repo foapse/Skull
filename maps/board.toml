@@ -1,6 +1,6 @@
 # Played with the mouse: click the ground to put something up, the red block to score and the
 # blue one to open the wall. 1 builds posts, 2 builds blocks. Click the green unit, then a place,
-# to send it there.
+# to send it there. Posts shoot at the red creeps that come through.
 [camera]
 position = [0, 14, 10]
 target = [0, 0, 0]
@@ -53,6 +53,21 @@ color = "#3fae6a"
 script = "unit"
 
 [[spawn]]
+prefab = "creep"
+at = [-9, 0, -2]
+every = 3
+most = 6
+
+[prefab.creep]
+[[prefab.creep.sphere]]
+at = [0, 0.5, 0]
+radius = 0.45
+color = "#d8503c"
+tag = "creep"
+health = 3
+patrol = [[18, 0, 0]]
+
+[[spawn]]
 id = "post"
 prefab = "post"
 at = [0, -20, 0]
@@ -76,3 +91,5 @@ at = [0, 0.7, 0]
 radius = 0.4
 height = 1.4
 color = "#c9c2b0"
+script = "watchpost"
+shoot = { wait = 0.6, speed = 18, range = 10, color = "#ffd060" }
