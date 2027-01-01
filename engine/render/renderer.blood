@@ -19,11 +19,15 @@ pub struct Frame {
     pub fog_scale: f32
     pub width: u32
     pub height: u32
+    /// 2D triangles drawn last, in pixels: x, y, r, g, b, a per vertex.
+    pub overlay: Vec<f32> = []
 }
 
 pub service Renderer {
     /// Writes RGBA8 rows into `pixels` and returns 0, or a backend specific error code.
     fn draw(frame: Frame, mut pixels: [u8]) -> i32;
+    /// Draws into a window and returns 0, or a backend specific error code.
+    fn present(frame: Frame, window: u64) -> i32;
 }
 
 /// Fills the background only. Lets the engine run where there is no GPU.
@@ -35,6 +39,8 @@ pub layer Renderer.Blank: Renderer {
         }
         0i32
     }
+
+    fn present(frame: Frame, window: u64) -> i32 { 0i32 }
 }
 
 @derive(Copy, Show)

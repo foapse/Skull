@@ -1,0 +1,16 @@
+namespace skull.input
+
+test "a tap shorter than a frame still counts" {
+    let input = Input {}
+    input.keys[KEY_SPACE.to_u64()] = WENT_DOWN
+    assert input.pressed(KEY_SPACE)
+    assert !input.down(KEY_SPACE)
+}
+
+test "opposing keys cancel" {
+    let input = Input {}
+    input.keys[KEY_A.to_u64()] = HELD
+    assert input.axis(KEY_A, KEY_D) == -1.0
+    input.keys[KEY_D.to_u64()] = HELD
+    assert input.axis(KEY_A, KEY_D) == 0.0
+}

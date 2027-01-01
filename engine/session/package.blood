@@ -2,6 +2,7 @@ Package {
     name: "skull.session"
     caps: [.Fs, .Clock]
     deps: [
+        Dep { name: "skull.input" }
         Dep { name: "skull.scene" }
         Dep { name: "skull.world" }
         Dep { name: "skull.map", caps: [.Fs] }

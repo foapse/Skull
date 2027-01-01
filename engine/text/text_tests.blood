@@ -1,0 +1,22 @@
+namespace skull.text
+
+test "a space draws nothing and a dash is one run" {
+    let out: Vec<f32> = []
+    draw(mut out, " ", 0.0, 0.0, 1.0, [1.0, 1.0, 1.0, 1.0])
+    assert out.is_empty()
+    draw(mut out, "-", 0.0, 0.0, 2.0, [1.0, 1.0, 1.0, 1.0])
+    assert out.len() == 36
+    assert out[0] == 0.0 && out[1] == 6.0 && out[6] == 10.0
+}
+
+test "every character has its rows" {
+    assert GLYPHS.len() == 95 * LINE
+    for g in 0..95u64 {
+        for row in 0..6u64 { assert GLYPHS.byte(g * LINE + row * 6 + 5) == 32u8 }
+        assert GLYPHS.byte(g * LINE + 41) == 10u8
+    }
+}
+
+test "characters outside ascii take one cell" {
+    assert cells("Tür") == 3
+}

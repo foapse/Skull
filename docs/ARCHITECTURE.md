@@ -7,10 +7,14 @@
 | `skull.scene` | `engine/scene` | level data as written in a map | none |
 | `skull.world` | `engine/world` | the running state: entities, parents, components, fixed time step | none |
 | `skull.map` | `engine/map` | TOML maps, loading, change detection | files |
+| `skull.input` | `engine/input` | keys, mouse and gamepad as plain data | none |
+| `skull.window` | `engine/window` | the `Window` service | none |
 | `skull.render` | `engine/render` | meshes, camera math, lighting setup, the `Renderer` service | none |
-| `skull.session` | `engine/session` | a running level: reload, input, frames | files, clock |
-| `skull.wgpu` | `backends/wgpu` | `Renderer` on top of wgpu, shaders | its C library |
-| `skull.window` | `backends/window` | window, input events, overlay | files, output, clock, UI |
+| `skull.text` | `engine/text` | pixel font and rectangles for overlays | none |
+| `skull.session` | `engine/session` | a running level: reload, camera control, frames | files, clock |
+| `skull.player` | `engine/player` | the main loop, with and without a window | files, output, clock |
+| `skull.win32` | `backends/win32` | `Window` on Win32 with XInput | its C library |
+| `skull.wgpu` | `backends/wgpu` | `Renderer` on wgpu, shaders | its C library |
 | `skull.app` | `app` | command line, picks the backends | all |
 
 ```
@@ -44,7 +48,7 @@ Not done yet: despawning looks at every entity, and pools of other packages are 
 
 **Renderer.** Write a package with a `layer` for `skull.render.Renderer` and change one line in `app/main.blood`. `skull.render.Frame` is the whole contract. `Renderer.Blank` is a second implementation that only fills the background; a test uses it to run without a GPU.
 
-**Window.** `skull.window` only turns events into `skull.session.Input` and shows pixels. Another window system is a new package doing the same, and `--headless` already runs the session with no window at all. This boundary is a function call, not a service yet.
+**Window.** The same with `skull.window.Window`: open, poll into a `skull.input.Input`, close. The main loop in `skull.player` knows nothing about the platform. The renderer gets the window handle and presents into it.
 
 **Map format.** `skull.map` is the only package that knows about TOML. `skull.world` builds from `skull.scene.Level`, and everything after that works on the `World`.
 
@@ -52,8 +56,8 @@ Not done yet: despawning looks at every entity, and pools of other packages are 
 
 ## Costs of the current setup
 
-- Every frame is read back from the GPU and handed to the UI library as an image. Rendering straight into the window is the next thing to fix before scenes get heavy.
-- The whole mesh is rebuilt and uploaded when something moves.
+- The whole mesh is rebuilt and uploaded every frame something moves. Instancing is the next thing to fix.
+- While a window is being dragged or resized, Windows holds the program inside its own loop and the picture stands still.
 
 ## Size
 

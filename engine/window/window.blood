@@ -1,0 +1,18 @@
+namespace skull.window
+
+@derive(Copy)
+pub struct State {
+    pub open: bool
+    /// Size of the drawable area in pixels, 0 while minimized.
+    pub width: u32
+    pub height: u32
+    /// Display scaling, 1 at 96 dpi.
+    pub scale: f32
+}
+
+pub service Window {
+    /// A handle the renderer can present into, or 0 if no window could be opened.
+    fn open(title: str, width: u32, height: u32) -> u64;
+    fn poll(handle: u64, mut input: skull.input.Input) -> skull.window.State;
+    fn close(handle: u64);
+}

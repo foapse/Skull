@@ -1,0 +1,14 @@
+Package {
+    name: "skull.player"
+    caps: [.Fs, .Stdio, .Clock]
+    deps: [
+        Dep { name: "skull.input" }
+        Dep { name: "skull.render" }
+        Dep { name: "skull.scene" }
+        Dep { name: "skull.session", caps: [.Fs, .Clock] }
+        Dep { name: "skull.text" }
+        Dep { name: "skull.window" }
+        Dep { name: "skull.world" }
+        Dep { name: "math", source: .Blood }
+    ]
+}

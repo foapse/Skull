@@ -1,0 +1,5 @@
+Package {
+    name: "skull.window"
+    caps: []
+    deps: [Dep { name: "skull.input" }]
+}

@@ -10,19 +10,7 @@ pub struct Session {
     pub error: str = ""
     pub view_height: f32 = 720.0
     seen: skull.map.Stamp = skull.map.Stamp {}
-    grabbed: bool = false
-    x: f32 = 0.0
-    y: f32 = 0.0
     dirty: bool = true
-}
-
-@derive(Copy, Eq)
-pub enum Input {
-    Reset
-    Press { x: f32, y: f32 }
-    Point { x: f32, y: f32 }
-    Release
-    Wheel { dy: f32 }
 }
 
 pub enum Change {
@@ -60,34 +48,21 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock } {
     }
 }
 
-pub fn input(mut s: Session, msg: Input) {
-    match msg {
-        .Reset => {
-            s.rig = skull.render.Rig {}
-            s.dirty = true
-        }
-        .Press { x, y } => {
-            s.grabbed = true
-            s.x = x
-            s.y = y
-        }
-        .Point { x, y } => {
-            if s.grabbed {
-                if s.world is .Some(world) {
-                    if s.camera is .Some(camera) {
-                        s.rig.drag(world.mode, camera.height, x - s.x, y - s.y, s.view_height)
-                        s.dirty = true
-                    }
-                }
-                s.x = x
-                s.y = y
-            }
-        }
-        .Release => s.grabbed = false
-        .Wheel { dy } => {
-            s.rig.wheel(dy)
-            s.dirty = true
-        }
+/// Camera controls: drag to look, wheel to zoom, R to start over.
+pub fn control(mut s: Session, input: skull.input.Input) {
+    if input.pressed(skull.input.KEY_R) {
+        s.rig = skull.render.Rig {}
+        s.dirty = true
+    }
+    if input.wheel != 0.0 {
+        s.rig.wheel(-input.wheel)
+        s.dirty = true
+    }
+    if !input.button(skull.input.MOUSE_LEFT) || (input.moved.x == 0.0 && input.moved.y == 0.0) { return }
+    let .Some(camera) = s.camera else { return }
+    if s.world is .Some(world) {
+        s.rig.drag(world.mode, camera.height, input.moved.x, input.moved.y, s.view_height)
+        s.dirty = true
     }
 }
 

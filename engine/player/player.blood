@@ -1,0 +1,124 @@
+namespace skull.player
+
+pub fn say(line: str) needs { std.sys.Stdio } {
+    try { std.sys.Stdio.write_out("$line\n")? } catch { _ => {} }
+}
+
+fn report(change: skull.session.Change, path: str) needs { std.sys.Stdio } {
+    match change {
+        .Same => {}
+        .Loaded { objects, ms } => say("loaded $path in $ms ms, $objects objects")
+        .Failed { why } => say("error: $why")
+    }
+}
+
+/// Reloads on save without any window, for servers, CI and agents.
+pub fn watch(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock } {
+    let session = skull.session.open(path)
+    while true {
+        report(skull.session.reload(mut session), path)
+        std.time.sleep(std.time.millis(30))
+    }
+    0u8
+}
+
+/// Opens a window and plays the level until it is closed.
+pub fn play(path: str, overlay: bool) -> u8 needs { skull.window.Window, skull.render.Renderer, std.sys.Fs, std.sys.Stdio, std.sys.Clock } {
+    let handle = skull.window.Window.open("Skull", 1280u32, 720u32)
+    if handle == 0u64 {
+        say("error: cannot open a window")
+        return 1u8
+    }
+    let session = skull.session.open(path)
+    let input = skull.input.Input {}
+    let panel = overlay
+    let clock = std.time.Timer.start()
+    let last = 0u64
+    let size = (0u32, 0u32)
+    let rate = Rate {}
+    let status = 0u8
+
+    while true {
+        let window = skull.window.Window.poll(handle, mut input)
+        if !window.open || input.pressed(skull.input.KEY_ESCAPE) { break }
+        report(skull.session.reload(mut session), path)
+        let now = clock.elapsed_ms()
+        skull.session.advance(mut session, (now - last).to_f64() / 1000.0)
+        last = now
+        if window.width == 0u32 || window.height == 0u32 {
+            std.time.sleep(std.time.millis(30))
+            continue
+        }
+        session.view_height = window.height.to_f32()
+        skull.session.control(mut session, input)
+        let redraw = skull.session.take_dirty(mut session) || skull.session.animated(session)
+        if size.0 != window.width || size.1 != window.height { redraw = true }
+        if input.pressed(skull.input.KEY_H) {
+            panel = !panel
+            redraw = true
+        }
+        if !redraw {
+            std.time.sleep(std.time.millis(8))
+            continue
+        }
+        size = (window.width, window.height)
+
+        let shot = match skull.session.frame(session, window.width, window.height) {
+            .Some(frame) => frame
+            .None => nothing(window.width, window.height)
+        }
+        if panel || !session.error.is_empty() {
+            let stats = "${skull.session.objects(session)} objects, ${rate.per_second} fps"
+            hud(mut shot.overlay, session.path, stats, session.error, window.width, window.scale)
+        }
+        let code = skull.render.Renderer.present(shot, handle)
+        if code != 0i32 {
+            say("error: graphics error $code")
+            status = 1u8
+            break
+        }
+        rate.count(clock.elapsed_ms())
+    }
+    skull.window.Window.close(handle)
+    status
+}
+
+@derive(Copy)
+struct Rate { since: u64 = 0, frames: u64 = 0, per_second: u64 = 0 }
+
+fn Rate.count(mut r: Rate, now: u64) {
+    r.frames += 1
+    if now - r.since < 500 { return }
+    r.per_second = r.frames * 1000 / (now - r.since)
+    r.since = now
+    r.frames = 0
+}
+
+// Background only, shown while a map has never loaded.
+fn nothing(width: u32, height: u32) -> skull.render.Frame {
+    let camera = skull.scene.Camera {
+        at: math.Vec3.new(6.0, 5.0, 8.0)
+        target: math.Vec3 {}
+        fov: 55.0
+        height: 10.0
+    }
+    skull.render.frame(skull.world.World.new(), camera, 0.0, width, height)
+}
+
+fn hud(mut out: Vec<f32>, title: str, stats: str, error: str, width: u32, dpi: f32) {
+    let scale = std.num.max(std.f32.floor(dpi * 2.0), 1.0)
+    let help = "drag to look, wheel to zoom, R reset, H hide"
+    let widest = std.num.max(std.num.max(skull.text.cells(title), skull.text.cells(help)), skull.text.cells(error))
+    let room = width.to_f32() - 40.0 * scale
+    let w = std.num.min(widest.to_f32() * skull.text.ADVANCE * scale, room) + 12.0 * scale
+    let line = (skull.text.HEIGHT + 4.0) * scale
+    let lines = if error.is_empty() { 3.0f32 } else { 4.0 }
+    let left = 7.0 * scale
+    skull.text.rect(mut out, left, left, w, lines * line + 8.0 * scale, [0.067, 0.075, 0.094, 0.85])
+    let x = left + 6.0 * scale
+    let y = left + 6.0 * scale
+    skull.text.draw(mut out, title, x, y, scale, [0.95, 0.95, 0.96, 1.0])
+    skull.text.draw(mut out, stats, x, y + line, scale, [0.65, 0.68, 0.72, 1.0])
+    skull.text.draw(mut out, help, x, y + line * 2.0, scale, [0.65, 0.68, 0.72, 1.0])
+    if !error.is_empty() { skull.text.draw(mut out, error, x, y + line * 3.0, scale, [1.0, 0.56, 0.52, 1.0]) }
+}

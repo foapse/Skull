@@ -8,11 +8,13 @@ struct Frame {
     sun: vec4f,
     sky: vec4f,
     options: vec4f,
+    screen: vec4f,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(1) @binding(0) var shadow_map: texture_depth_2d;
 @group(1) @binding(1) var shadow_sampler: sampler_comparison;
+@group(1) @binding(0) var scene_color: texture_2d<f32>;
 
 struct In {
     @location(0) pos: vec3f,
@@ -76,7 +78,7 @@ struct Back {
     @location(0) t: f32,
 }
 
-@vertex fn vs_sky(@builtin(vertex_index) id: u32) -> Back {
+@vertex fn vs_full(@builtin(vertex_index) id: u32) -> Back {
     let uv = vec2f(f32(id & 2u), f32((id << 1u) & 2u));
     return Back(vec4f(uv * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0), 0.0, 1.0), uv.y);
 }
@@ -85,5 +87,23 @@ struct Back {
     let top = frame.sky.rgb * vec3f(0.72, 0.8, 0.94);
     let low = mix(frame.sky.rgb, vec3f(1.0), 0.3);
     return vec4f(mix(top, low, saturate(i.t * 1.25)), 1.0);
+}
+
+@fragment fn fs_blit(i: Back) -> @location(0) vec4f {
+    return textureLoad(scene_color, vec2i(i.pos.xy), 0);
+}
+
+struct Flat {
+    @builtin(position) pos: vec4f,
+    @location(0) color: vec4f,
+}
+
+@vertex fn vs_overlay(@location(0) at: vec2f, @location(1) color: vec4f) -> Flat {
+    let ndc = at / frame.screen.xy * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0);
+    return Flat(vec4f(ndc, 0.0, 1.0), color);
+}
+
+@fragment fn fs_overlay(i: Flat) -> @location(0) vec4f {
+    return i.color;
 }
 "#

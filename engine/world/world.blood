@@ -18,6 +18,8 @@ pub struct World {
     priv tick: u64 = 0
 }
 
+pub fn World.new() -> World { World {} }
+
 pub fn World.spawn(mut w: World, local: Transform) -> Entity {
     let e = w.entities.spawn()
     w.nodes.set(e, Node { parent: .None, local, previous: local })

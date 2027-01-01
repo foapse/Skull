@@ -2,15 +2,13 @@ Package {
     name: "skull.app"
     entry: "skull.app.main"
     deps: [
+        Dep { name: "skull.map", caps: [.Fs] }
+        Dep { name: "skull.player", caps: [.Fs, .Stdio, .Clock] }
+        Dep { name: "skull.render" }
         Dep { name: "skull.scene" }
         Dep { name: "skull.world" }
-        Dep { name: "skull.map", caps: [.Fs] }
-        Dep { name: "skull.render" }
-        Dep { name: "skull.session", caps: [.Fs, .Clock] }
-        Dep { name: "skull.window", caps: [.Fs, .Stdio, .Clock], allow_ffi: true }
         Dep { name: "skull.wgpu", allow_ffi: true }
-        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
-        Dep { name: "ui.app", source: .Blood, allow_ffi: true }
+        Dep { name: "skull.win32", allow_ffi: true }
         Dep { name: "image", source: .Blood }
     ]
 }

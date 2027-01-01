@@ -1,0 +1,5 @@
+Package {
+    name: "skull.input"
+    caps: []
+    deps: [Dep { name: "math", source: .Blood }]
+}

@@ -24,7 +24,7 @@ skull shot maps/courtyard.toml out.png 2   render the frame at 2 seconds to a PN
 skull check maps/courtyard.toml            validate a map
 ```
 
-In the window, drag to look around, use the wheel to zoom, press R to reset the camera, H to hide the overlay and Esc to quit.
+In the window, drag with the left button to look around, use the wheel to zoom, press R to reset the camera, H to hide the overlay and Esc to quit.
 
 ## Maps
 

@@ -1,0 +1,60 @@
+namespace skull.win32
+
+@repr(C)
+@derive(Copy)
+pub struct Raw {
+    pub open: u32 = 0
+    pub width: u32 = 0
+    pub height: u32 = 0
+    pub buttons: u32 = 0
+    pub pad: u32 = 0
+    pub pad_buttons: u32 = 0
+    pub mouse_x: f32 = 0.0
+    pub mouse_y: f32 = 0.0
+    pub wheel: f32 = 0.0
+    pub scale: f32 = 1.0
+    pub left_x: f32 = 0.0
+    pub left_y: f32 = 0.0
+    pub right_x: f32 = 0.0
+    pub right_y: f32 = 0.0
+    pub left_trigger: f32 = 0.0
+    pub right_trigger: f32 = 0.0
+}
+
+pub extern service Native {
+    fn open(title: [u8], width: u32, height: u32) -> u64 = "skull_win_open"
+    fn poll(handle: u64, mut state: Raw, mut keys: [u8]) = "skull_win_poll"
+    fn close(handle: u64) = "skull_win_close"
+}
+
+pub layer Win32: skull.window.Window needs { Native } {
+    fn open(title: str, width: u32, height: u32) -> u64 {
+        let bytes = std.bytes.of_str(title)
+        Native.open(bytes.view_of(), width, height)
+    }
+
+    fn poll(handle: u64, mut input: skull.input.Input) -> skull.window.State {
+        let raw = Raw {}
+        Native.poll(handle, mut raw, mut input.keys)
+        let mouse = math.Vec2.new(raw.mouse_x, raw.mouse_y)
+        input.moved = mouse.sub(input.mouse)
+        input.mouse = mouse
+        input.wheel = raw.wheel
+        input.buttons = raw.buttons.to_u8()
+        input.pad = skull.input.Pad {
+            connected: raw.pad != 0u32
+            left: math.Vec2.new(raw.left_x, raw.left_y)
+            right: math.Vec2.new(raw.right_x, raw.right_y)
+            left_trigger: raw.left_trigger
+            right_trigger: raw.right_trigger
+            buttons: raw.pad_buttons.to_u16()
+        }
+        skull.window.State { open: raw.open != 0u32, width: raw.width, height: raw.height, scale: raw.scale }
+    }
+
+    fn close(handle: u64) {
+        Native.close(handle)
+    }
+}
+
+pub layer Backend = { Native, Win32 }

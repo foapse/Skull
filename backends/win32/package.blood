@@ -1,0 +1,16 @@
+Package {
+    name: "skull.win32"
+    caps: []
+    deps: [
+        Dep { name: "skull.input" }
+        Dep { name: "skull.window" }
+        Dep { name: "math", source: .Blood }
+    ]
+    ffi: .Some { value: Ffi {
+        symbols: ["skull_win_*"]
+        windows: Link {
+            c_sources: ["native/window.c"]
+            libs: ["user32", "dwmapi"]
+        }
+    } }
+}

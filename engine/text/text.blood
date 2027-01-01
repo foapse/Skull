@@ -1,0 +1,58 @@
+namespace skull.text
+
+const LINE: u64 = 42
+const FIRST: u8 = 32
+const LAST: u8 = 126
+
+/// Width of one character cell and of a line of text, in pixels at scale 1.
+pub const ADVANCE: f32 = 6.0
+pub const HEIGHT: f32 = 7.0
+
+/// Number of character cells `text` takes.
+pub fn cells(text: str) -> u64 {
+    let count = 0u64
+    for i in 0..text.len() {
+        let c = text.byte(i)
+        if c < 128u8 || c >= 192u8 { count += 1 }
+    }
+    count
+}
+
+/// Appends a filled rectangle as two triangles: x, y, r, g, b, a per vertex.
+pub fn rect(mut out: Vec<f32>, x: f32, y: f32, w: f32, h: f32, color: [f32; 4]) {
+    let xs: [f32; 6] = [x, x + w, x + w, x, x + w, x]
+    let ys: [f32; 6] = [y, y, y + h, y, y + h, y + h]
+    for i in 0..6u64 {
+        out.push(xs[i])
+        out.push(ys[i])
+        for c in 0..4u64 { out.push(color[c]) }
+    }
+}
+
+/// Appends `text` with its top left corner at x, y. Characters outside ASCII show as `?`.
+pub fn draw(mut out: Vec<f32>, text: str, x: f32, y: f32, scale: f32, color: [f32; 4]) {
+    let column = 0u64
+    for i in 0..text.len() {
+        let c = text.byte(i)
+        if c >= 128u8 && c < 192u8 { continue }
+        glyph(mut out, c, x + column.to_f32() * ADVANCE * scale, y, scale, color)
+        column += 1
+    }
+}
+
+fn glyph(mut out: Vec<f32>, c: u8, x: f32, y: f32, scale: f32, color: [f32; 4]) {
+    let known = if c < FIRST || c > LAST { 63u8 } else { c }
+    let start = (known - FIRST).to_u64() * LINE
+    for row in 0..7u64 {
+        let column = 0u64
+        while column < 5 {
+            let end = column
+            while end < 5 && GLYPHS.byte(start + row * 6 + end) == 35u8 { end += 1 }
+            if end > column {
+                let width = (end - column).to_f32() * scale
+                rect(mut out, x + column.to_f32() * scale, y + row.to_f32() * scale, width, scale, color)
+            }
+            column = end + 1
+        }
+    }
+}
