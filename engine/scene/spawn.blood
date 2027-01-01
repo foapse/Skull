@@ -1,0 +1,22 @@
+namespace skull.scene
+
+/// When the copies of one `[[spawn]]` appear.
+pub struct Spawner {
+    /// Signal it waits for, empty for none.
+    pub on: str = ""
+    /// Seconds after which the next one follows; 0 sends one each time the signal comes on.
+    pub every: f32 = 0.0
+    /// How many can be there at once.
+    pub most: u32 = 1
+    /// How many appear in all, 0 for no end.
+    pub count: u32 = 0
+    /// Seconds after which one goes away by itself, 0 for never.
+    pub lasts: f32 = 0.0
+}
+
+/// An item that belongs to a copy which appears during play.
+@derive(Copy)
+pub struct Spawned {
+    pub spawner: u64
+    pub copy: u64
+}

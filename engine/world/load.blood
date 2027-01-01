@@ -76,7 +76,8 @@ pub fn build(level: skull.scene.Level) -> World {
     // What only appears later must not be in the air already.
     let waiting: Vec<Entity> = []
     for i in 0..level.items.len() {
-        if level.items[i].logic.effect == skull.scene.Effect.Appear && !(level.items[i].emitter is .None) {
+        let later = level.items[i].logic.effect == skull.scene.Effect.Appear || !(level.items[i].spawned is .None)
+        if later && !(level.items[i].emitter is .None) {
             waiting.push(made[i])
             w.gone.set(made[i], true)
         }

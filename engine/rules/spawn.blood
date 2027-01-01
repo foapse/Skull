@@ -1,0 +1,199 @@
+namespace skull.rules
+
+// The copies the map made for its `[[spawn]]` blocks. They wait unseen, appear, and once they
+// are gone they can appear again as new.
+
+@derive(Copy, Eq)
+enum Life { Lasting, Waiting, Live }
+
+@derive(Copy)
+struct Member {
+    entity: skull.world.Entity
+    copy: u64
+    home: math.Vec3
+    // Can be taken or destroyed; with none of these left, the copy is gone.
+    vital: bool
+}
+
+struct Brood {
+    signal: str
+    every: f32
+    count: u32
+    lasts: f32
+    members: Vec<Member>
+    // For each copy, the seconds it has been out, or less than zero while it waits.
+    out: Vec<f32>
+    wait: f32 = 0.0
+    made: u32 = 0
+    was: bool = false
+}
+
+fn Game.breed(mut g: Game, level: skull.scene.Level, mut world: skull.world.World) {
+    for i in 0..level.spawners.len() {
+        let out: Vec<f32> = []
+        for _ in 0..level.spawners[i].most { out.push(-1.0) }
+        g.broods.push(Brood {
+            signal: level.spawners[i].on.clone()
+            every: level.spawners[i].every
+            count: level.spawners[i].count
+            lasts: level.spawners[i].lasts
+            members: []
+            out: move out
+        })
+    }
+    for i in 0..std.num.min(level.items.len(), world.items.len()) {
+        let .Some(of) = level.items[i].spawned else { continue }
+        let e = world.items[i]
+        let role = level.items[i].role
+        let vital = role != skull.scene.Role.Scenery || level.items[i].logic.health > 0u32
+        g.broods[of.spawner].members.push(Member { entity: e, copy: of.copy, home: level.items[i].at, vital })
+        // Supplies that come again do not count towards collecting everything.
+        if role == skull.scene.Role.Pickup && !(world.bodies.find(e) is .None) { g.total -= 1 }
+        while g.life.len() <= e.slot() { g.life.push(Life.Lasting) }
+        g.life[e.slot()] = .Waiting
+        world.set_absent(e, true)
+    }
+}
+
+fn Game.life_of(g: Game, e: skull.world.Entity) -> Life {
+    if e.slot() < g.life.len() { g.life[e.slot()] } else { Life.Lasting }
+}
+
+fn Game.waiting(g: Game, e: skull.world.Entity) -> bool { g.life_of(e) == Life.Waiting }
+
+// Takes something out of play: for good, or until its spawner sends it again.
+fn Game.remove(mut g: Game, mut world: skull.world.World, e: skull.world.Entity) {
+    if g.life_of(e) == Life.Lasting {
+        world.despawn(e)
+        return
+    }
+    for b in 0..g.broods.len() {
+        for m in 0..g.broods[b].members.len() {
+            let other = g.broods[b].members[m].entity
+            if !world.descends(other, e) { continue }
+            g.life[other.slot()] = .Waiting
+            world.set_absent(other, true)
+        }
+    }
+}
+
+// Lets copies expire and sends new ones when it is time.
+fn Game.hatch(mut g: Game, mut world: skull.world.World) {
+    let dt = skull.world.STEP.to_f32()
+    for b in 0..g.broods.len() {
+        let room = false
+        for c in 0..g.broods[b].out.len() {
+            if g.broods[b].out[c] >= 0.0 {
+                g.broods[b].out[c] += dt
+                let old = g.broods[b].lasts > 0.0 && g.broods[b].out[c] >= g.broods[b].lasts
+                if old || g.spent(b, c) { g.retire(mut world, b, c) }
+            }
+            if g.broods[b].out[c] < 0.0 { room = true }
+        }
+        let on = g.broods[b].signal.is_empty() || g.signal(g.broods[b].signal)
+        let began = on && !g.broods[b].was
+        g.broods[b].was = on
+        if g.broods[b].every == 0.0 {
+            if began { g.send(mut world, b) }
+        } else if on && room {
+            // The first one comes at once.
+            if began { g.broods[b].wait = g.broods[b].every }
+            g.broods[b].wait += dt
+            if g.broods[b].wait >= g.broods[b].every {
+                g.broods[b].wait = 0.0
+                g.send(mut world, b)
+            }
+        } else {
+            g.broods[b].wait = 0.0
+        }
+    }
+}
+
+// Whether everything in a copy that could be taken or destroyed is.
+fn Game.spent(g: Game, b: u64, c: u64) -> bool {
+    let any = false
+    for m in 0..g.broods[b].members.len() {
+        let member = g.broods[b].members[m]
+        if member.copy != c || !member.vital { continue }
+        if !g.waiting(member.entity) { return false }
+        any = true
+    }
+    any
+}
+
+// What is left of a copy goes with it.
+fn Game.retire(mut g: Game, mut world: skull.world.World, b: u64, c: u64) {
+    g.broods[b].out[c] = -1.0
+    for m in 0..g.broods[b].members.len() {
+        let member = g.broods[b].members[m]
+        if member.copy != c { continue }
+        g.life[member.entity.slot()] = .Waiting
+        world.set_absent(member.entity, true)
+    }
+}
+
+// Brings out one waiting copy, as new.
+fn Game.send(mut g: Game, mut world: skull.world.World, b: u64) {
+    if g.broods[b].count > 0u32 && g.broods[b].made >= g.broods[b].count { return }
+    for c in 0..g.broods[b].out.len() {
+        if g.broods[b].out[c] >= 0.0 { continue }
+        g.broods[b].out[c] = 0.0
+        g.broods[b].made += 1
+        let shown = false
+        for m in 0..g.broods[b].members.len() {
+            let member = g.broods[b].members[m]
+            if member.copy != c { continue }
+            g.life[member.entity.slot()] = .Live
+            world.set_absent(member.entity, false)
+            g.renew(mut world, member.entity, member.home)
+            if member.vital && !shown {
+                burst_of(mut world, "puff", member.entity, 14u32)
+                shown = true
+            }
+        }
+        return
+    }
+}
+
+// Puts back everything that play may have changed about an object.
+fn Game.renew(mut g: Game, mut world: skull.world.World, e: skull.world.Entity, home: math.Vec3) {
+    world.shift(e, home)
+    for i in 0..g.targets.len() {
+        if g.targets[i].entity == e { g.targets[i].left = g.targets[i].full }
+    }
+    for i in 0..g.gunners.len() {
+        if g.gunners[i].entity == e { g.gunners[i].cooling = g.gunners[i].gun.wait }
+    }
+    for i in 0..g.walkers.len() {
+        if g.walkers[i].entity != e { continue }
+        g.walkers[i].walker = skull.physics.Walker.new()
+        g.walkers[i].next = 0
+    }
+    for i in 0..g.crates.len() {
+        if g.crates[i].entity == e { g.crates[i].walker = skull.physics.Walker.new() }
+    }
+    for i in 0..g.receivers.len() {
+        if g.receivers[i].entity == e { g.receivers[i].progress = 0.0 }
+    }
+    for i in 0..g.senders.len() {
+        if g.senders[i].entity != e { continue }
+        g.senders[i].on = false
+        g.senders[i].touched = false
+        for k in 0..g.clocks.len() {
+            if g.clocks[k].sender == i { g.clocks[k].seconds = 0.0 }
+        }
+    }
+}
+
+// After the player lost, what is out goes back and comes again.
+fn Game.unhatch(mut g: Game, mut world: skull.world.World) {
+    for b in 0..g.broods.len() {
+        for c in 0..g.broods[b].out.len() {
+            if g.broods[b].out[c] < 0.0 { continue }
+            g.retire(mut world, b, c)
+            g.broods[b].made -= 1
+        }
+        g.broods[b].wait = 0.0
+        g.broods[b].was = false
+    }
+}

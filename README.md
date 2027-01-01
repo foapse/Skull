@@ -220,6 +220,24 @@ say = "The bridge is down"
 
 On an object these happen each time it is switched on: touched, taken or destroyed. A `[[rule]]` acts each time its `when` comes true. Comparisons can read the map's values and `health`, `collected`, `defeated`, `falls` and `seconds` since the player last started. Texts show a value as `{score}`. With `shoot = { uses = "ammo" }` every shot takes one and none are left at 0.
 
+## Spawning
+
+`[[spawn]]` places a prefab while the game runs, for waves, supplies that come back or hazards that keep falling:
+
+```toml
+[[spawn]]
+prefab = "sentry"
+at = [9, 0, 3]
+on = "alarm"    # wait for this signal; without it, from the start
+every = 4       # another one 4 seconds after there is room
+most = 3        # at once
+count = 10      # in all, 0 for no end
+```
+
+The first one appears at once. Without `every`, one appears each time the signal comes on. `lasts = 5` takes one away again after five seconds. A copy is gone once everything in it that can be taken or destroyed is, and the rest of it goes with it. It takes the other keys of `[[use]]` except `repeat` and `step`.
+
+All copies that can be there at once are made while the map loads, so mistakes show up before playing. Spawned things can `add`, `set` and `say` but not `sends`; to react to them, watch a value such as `defeated >= 10` with a `[[rule]]`. Spawned pickups do not count towards collecting everything.
+
 ## Hills
 
 ```toml

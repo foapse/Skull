@@ -136,6 +136,8 @@ pub struct Item {
     /// Set if the texture is a sheet of animation frames.
     pub sheet: Option<Sheet> = .None
     pub logic: Logic = Logic {}
+    /// Set if it is not there until its spawner sends it.
+    pub spawned: Option<Spawned> = .None
 }
 
 pub struct Level {
@@ -149,6 +151,7 @@ pub struct Level {
     pub widgets: Vec<Widget> = []
     pub values: Vec<Value> = []
     pub rules: Vec<Rule> = []
+    pub spawners: Vec<Spawner> = []
     /// The map that follows once this one is won, empty for none.
     pub next: str = ""
 }

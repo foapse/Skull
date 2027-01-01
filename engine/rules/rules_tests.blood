@@ -247,3 +247,13 @@ test "what asks for the ground stands on the hills and stays on them while walki
     let end = at(r)
     assert end.x > 5.0 && std.f32.abs(end.y - 0.5 - ground.height(end.x, end.z)) < 0.3
 }
+
+test "spawned things appear, come again once taken and stop at their count" {
+    let coin = "[values]\nscore = 0\n[prefab.coin]\n[[prefab.coin.sphere]]\nat = [0, 0.5, 0]\nradius = 0.3\npickup = true\nadd = { score = 1 }\n"
+    let r = start("${coin}${FLOOR}[[spawn]]\nprefab = \"coin\"\nat = [0, 0, 0]\nevery = 1\ncount = 2\n")
+    hold(mut r, 0.8, skull.physics.Controls {})
+    assert r.game.value("score") == 1
+    hold(mut r, 3.0, skull.physics.Controls {})
+    // Supplies are not part of what there is to collect.
+    assert r.game.value("score") == 2 && r.game.total == 0 && r.game.collected == 0
+}

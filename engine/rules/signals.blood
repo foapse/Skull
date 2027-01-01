@@ -110,7 +110,7 @@ fn Game.react(mut g: Game, mut world: skull.world.World) {
     for i in 0..g.receivers.len() {
         let on = g.signal(g.receivers[i].signal)
         let e = g.receivers[i].entity
-        if !world.alive(e) { continue }
+        if !world.alive(e) || g.waiting(e) { continue }
         match g.receivers[i].effect {
             .Appear => world.set_absent(e, !on)
             .Vanish => world.set_absent(e, on)
@@ -144,6 +144,7 @@ fn Game.turn(mut g: Game, mut world: skull.world.World, i: u64, on: bool) {
 
 fn Game.tick(mut g: Game, mut world: skull.world.World, i: u64, dt: f32) {
     let clock = g.clocks[i]
+    if g.waiting(g.senders[clock.sender].entity) { return }
     clock.seconds += dt
     if clock.every > 0.0 {
         if clock.seconds >= clock.every {

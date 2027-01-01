@@ -20,6 +20,7 @@ struct Entry {
     placed: Option<skull.scene.Placed> = .None
     // Set if its whole copy is lifted by the land under this point.
     rest: Option<math.Vec3> = .None
+    spawned: Option<skull.scene.Spawned> = .None
 }
 
 // What surrounds the `[[use]]` blocks being unfolded.
@@ -37,6 +38,9 @@ struct Around {
     main: bool = false
     placed: Option<skull.scene.Placed> = .None
     rest: Option<math.Vec3> = .None
+    spawned: Option<skull.scene.Spawned> = .None
+    // What errors call the block, if it is not a `[[use]]`.
+    called: str = ""
 }
 
 // Every object of the map and of what it includes, in the order they are drawn in 2D.
@@ -68,6 +72,14 @@ fn unfold(doc: toml.Value, parts: Parts, kinds: [str], flat: bool) -> Vec<Entry>
     }
     let uses = doc.get_array("use") ?? []
     place_uses(uses.view_of(), prefabs, kinds, Around { main: true }, flat, mut out)?
+    let list = doc.get_array("spawn") ?? []
+    for i in 0..list.len() {
+        let label = "spawn #${i + 1}"
+        let spec = spawner(list[i].clone(), label)?
+        let block: Vec<toml.Value> = [copies(list[i].clone(), spec.most, flat)]
+        let around = Around { called: label.clone(), spawned: .Some(skull.scene.Spawned { spawner: i, copy: 0 }) }
+        place_uses(block.view_of(), prefabs, kinds, around, flat, mut out)?
+    }
     out
 }
 
@@ -98,7 +110,7 @@ fn turned(v: math.Vec3, degrees: f32, flat: bool) -> math.Vec3 {
 fn place_uses(uses: [toml.Value], prefabs: Map<str, toml.Value>, kinds: [str], around: Around, flat: bool, mut out: Vec<Entry>) fails { BadLevel } {
     for i in 0..uses.len() {
         let entry = uses[i].clone()
-        let label = "${around.label}use #${i + 1}"
+        let label = if around.called.is_empty() { "${around.label}use #${i + 1}" } else { around.called.clone() }
         only(entry, ["prefab", "at", "rotate", "scale", "repeat", "step", "with", "name", "parent", "ground"], label)?
         let wanted = word(entry, "prefab", label)?
         if wanted.is_empty() { fail BadLevel { why: "$label: prefab = \"name\" is missing" } }
@@ -121,7 +133,13 @@ fn place_uses(uses: [toml.Value], prefabs: Map<str, toml.Value>, kinds: [str], a
         }
         let values = parameters(prefab, entry, label)?
         let named = word(entry, "name", label)?
-        let id = if named.is_empty() { "$wanted#${i + 1}" } else { named.clone() }
+        let id = if !named.is_empty() {
+            named.clone()
+        } else if around.spawned is .Some(s) && around.depth == 0 {
+            "$wanted@${s.spawner + 1}"
+        } else {
+            "$wanted#${i + 1}"
+        }
         let own = word(entry, "parent", label)?
         let nested: Vec<toml.Value> = prefab.get_array("use") ?? []
 
@@ -139,6 +157,12 @@ fn place_uses(uses: [toml.Value], prefabs: Map<str, toml.Value>, kinds: [str], a
             let here = if own.is_empty() { around.at.add(turned(local, around.turn, flat)) } else { local }
             let heading = if own.is_empty() { around.turn + turn } else { turn }
             let size = around.scale * scale
+            let spawned = around.spawned
+            if around.depth == 0 && spawned is .Some(s) {
+                let mine = s
+                mine.copy = n
+                spawned = .Some(mine)
+            }
             let rest = around.rest
             if rest is .None && own.is_empty() && flag(entry, "ground", label)? { rest = .Some(here) }
 
@@ -161,6 +185,7 @@ fn place_uses(uses: [toml.Value], prefabs: Map<str, toml.Value>, kinds: [str], a
                         hung
                         placed
                         rest
+                        spawned
                     })
                 }
             }
@@ -182,6 +207,7 @@ fn place_uses(uses: [toml.Value], prefabs: Map<str, toml.Value>, kinds: [str], a
                 depth: around.depth + 1
                 placed
                 rest
+                spawned
             }
             place_uses(inner.view_of(), prefabs, kinds, below, flat, mut out)?
         }
@@ -254,6 +280,7 @@ fn put(mut item: skull.scene.Item, entry: Entry, flat: bool) {
     let s = entry.scale
     item.placed = entry.placed
     item.block = entry.block
+    item.spawned = entry.spawned
     if s != 1.0 {
         match item.shape {
             .Empty => {}

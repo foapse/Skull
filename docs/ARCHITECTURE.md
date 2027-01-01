@@ -72,6 +72,8 @@ A map extends the rules with data, not code: numbers (`[values]`), and `Does`, a
 
 Shots are points the rules move and test against what the `Space` finds near them; the world only shows them (`World.trace`), one step at a time.
 
+A `[[spawn]]` creates nothing at run time. `skull.map` unfolds the prefab as many times as can be there at once, `skull.rules` keeps those copies absent, and sending one means resetting it to its start. So a broken prefab fails at load time, memory has a fixed bound and collision needs no updates. The price is that the number alive at once is limited (500 per block).
+
 A new behaviour is a field in `skull.scene.Logic`, its key in `skull.map`, and a list in `skull.rules` that runs each step.
 
 ## Drawing

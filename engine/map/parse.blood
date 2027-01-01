@@ -36,7 +36,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
     }
     kinds.push("group")
     kinds.push("emitter")
-    let known: Vec<str> = ["mode", "background", "camera", "music", "next", "panel", "text", "button", "values", "rule"]
+    let known: Vec<str> = ["mode", "background", "camera", "music", "next", "panel", "text", "button", "values", "rule", "spawn"]
     if mode == skull.scene.Mode.Space { known.push("sun") }
     let shared: Vec<str> = ["include", "prefab", "use"]
     for i in 0..kinds.len() { shared.push(kinds[i].clone()) }
@@ -57,6 +57,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         next: word(doc, "next", "the map")?
         values: values(doc)?
         rules: rules(doc)?
+        spawners: spawners(doc)?
     }
     level.widgets = widgets(doc, level.next)?
 
@@ -73,6 +74,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         let next = item(entries[i].table, kind, label, mode)?
         next.table = kind.clone()
         put(mut next, entries[i], flat)
+        if !(entries[i].spawned is .None) { spawnable(next, kind, label)? }
         if next.role == skull.scene.Role.Player {
             if player { fail BadLevel { why: "$label: there is already a player" } }
             if !word(entries[i].table, "parent", label)?.is_empty() { fail BadLevel { why: "$label: the player cannot have a parent" } }

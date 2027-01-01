@@ -1,0 +1,43 @@
+namespace skull.map
+
+// `[[spawn]]` places a prefab during play. Every copy that can be there at once is made while
+// loading, so a broken one is reported before the game starts.
+
+const MOST_AT_ONCE: u32 = 500
+
+fn spawner(entry: toml.Value, label: str) -> skull.scene.Spawner fails { BadLevel } {
+    only(entry, ["prefab", "at", "rotate", "scale", "with", "name", "ground", "on", "every", "most", "count", "lasts"], label)?
+    let most = whole(entry, "most", 1.0, label)?
+    if most < 1u32 || most > MOST_AT_ONCE { fail BadLevel { why: "$label: most must be between 1 and $MOST_AT_ONCE" } }
+    skull.scene.Spawner {
+        on: word(entry, "on", label)?
+        every: within(entry, "every", 0.0, 100000.0, label)?
+        most
+        count: whole(entry, "count", 0.0, label)?
+        lasts: within(entry, "lasts", 0.0, 100000.0, label)?
+    }
+}
+
+fn spawners(doc: toml.Value) -> Vec<skull.scene.Spawner> fails { BadLevel } {
+    let out: Vec<skull.scene.Spawner> = []
+    let list = doc.get_array("spawn") ?? []
+    for i in 0..list.len() { out.push(spawner(list[i].clone(), "spawn #${i + 1}")?) }
+    out
+}
+
+// The `[[use]]` that makes all the copies of one `[[spawn]]`.
+fn copies(entry: toml.Value, most: u32, flat: bool) -> toml.Value {
+    let table = toml.Value.Table { entries: [] }
+    for key in ["prefab", "at", "rotate", "scale", "with", "name", "ground"] {
+        if entry.get(key) is .Some(value) { table = with_entry(table, key, value) }
+    }
+    let counts: Vec<toml.Value> = [toml.Value.Int { v: most.to_u64().to_i64() }, toml.Value.Int { v: 1 }]
+    if !flat { counts.push(toml.Value.Int { v: 1 }) }
+    with_entry(table, "repeat", toml.Value.Array { items: move counts })
+}
+
+fn spawnable(item: skull.scene.Item, kind: str, label: str) fails { BadLevel } {
+    if item.role == skull.scene.Role.Player { fail BadLevel { why: "$label: the player cannot be spawned" } }
+    if kind == "terrain" { fail BadLevel { why: "$label: terrain cannot be spawned" } }
+    if !item.logic.sends.is_empty() { fail BadLevel { why: "$label: what is spawned cannot send a signal; let it add to a value and watch that with a [[rule]]" } }
+}

@@ -51,6 +51,9 @@ pub struct Game {
     ammo: str = ""
     vars: Vec<Var> = []
     watches: Vec<Watch> = []
+    broods: Vec<Brood> = []
+    // By entity slot.
+    life: Vec<Life> = []
     deeds: Vec<skull.scene.Does> = []
     // Signals switched on by rules.
     raised: Vec<str> = []
@@ -79,6 +82,7 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
         game.wire(level, i, mut world)
     }
     game.learn(level)
+    game.breed(level, mut world)
     let movers: Vec<skull.world.Entity> = []
     if game.player is .Some(e) { movers.push(e) }
     for i in 0..game.walkers.len() { movers.push(game.walkers[i].entity) }
@@ -116,6 +120,7 @@ pub fn Game.respawn(mut g: Game, mut world: skull.world.World) {
     g.send_home(mut world)
     for i in 0..g.crates.len() { g.put_back(mut world, i) }
     g.recover(mut world)
+    g.unhatch(mut world)
     let .Some(t) = world.transform(e) else { return }
     let moved = t
     moved.position = g.spawn
@@ -125,6 +130,7 @@ pub fn Game.respawn(mut g: Game, mut world: skull.world.World) {
 /// Runs one step of `skull.world.STEP` seconds. Call after `World.step`.
 pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: skull.physics.Controls) {
     let .Some(player) = g.player else { return }
+    g.hatch(mut world)
     g.react(mut world)
     let falling = if g.walker.grounded { 0.0 } else { g.walker.velocity.y }
     let .Some(moved) = g.walker.walk(mut world, g.space, player, controls) else { return }
@@ -167,8 +173,8 @@ fn Game.touch(mut g: Game, mut world: skull.world.World, moved: skull.physics.Mo
             g.hear(world, other.entity)
             g.fired(mut world, other.entity)
             burst_of(mut world, "sparkle", other.entity, 24u32)
-            world.despawn(other.entity)
-            g.collected += 1
+            if g.life_of(other.entity) == Life.Lasting { g.collected += 1 }
+            g.remove(mut world, other.entity)
         }
     }
 }
@@ -192,7 +198,7 @@ fn Game.destroy(mut g: Game, mut world: skull.world.World, e: skull.world.Entity
     g.fired(mut world, e)
     g.add(Event { sound: world.stomp, volume: 1.0 })
     burst_of(mut world, "puff", e, 26u32)
-    world.despawn(e)
+    g.remove(mut world, e)
     g.defeated += 1
 }
 

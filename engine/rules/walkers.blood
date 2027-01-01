@@ -54,7 +54,7 @@ fn Game.roam(mut g: Game, mut world: skull.world.World) {
         let controls = g.walkers[i].decide(world, prey)
         let walker = g.walkers[i].walker
         if walker.walk(mut world, g.space, e, controls) is .Some(moved) {
-            if moved.center.y < g.floor { world.despawn(e) }
+            if moved.center.y < g.floor { g.remove(mut world, e) }
         }
         g.walkers[i].walker = walker
     }

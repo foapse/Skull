@@ -204,9 +204,11 @@ shoot = { wait = 0.22, speed = 30, range = 40, uses = "ammo" }
 prefab = "ammo"
 at = [-11, 0, 12]
 
-[[use]]
+# Supplies in the middle of the hall come back a while after they were taken.
+[[spawn]]
 prefab = "ammo"
 at = [11, 0, 0]
+every = 12
 
 [[use]]
 prefab = "ammo"
@@ -216,9 +218,10 @@ at = [-6, 0, -8]
 prefab = "medkit"
 at = [11, 0, 12]
 
-[[use]]
+[[spawn]]
 prefab = "medkit"
 at = [-11, 0, -2]
+every = 20
 
 [[use]]
 prefab = "pillar"
@@ -270,7 +273,7 @@ offset = [-24, -24]
 scale = 3
 color = "#ffd860"
 
-# A last wave that waits behind the gate until it opens.
+# A last wave that comes from behind the gate once it opens, a few at a time.
 [prefab.ambusher]
 [[prefab.ambusher.cylinder]]
 at = [0, 0.8, 0]
@@ -283,14 +286,20 @@ harm = 1
 health = 2
 chase = 8
 speed = 3.6
-on = "guards"
-appear = true
 add = { score = 75 }
 
-[[use]]
+[[spawn]]
 prefab = "ambusher"
 at = [-8, 0, -15]
+on = "guards"
+every = 4
+most = 2
+count = 4
 
-[[use]]
+[[spawn]]
 prefab = "ambusher"
 at = [8, 0, -15]
+on = "guards"
+every = 4
+most = 2
+count = 4
