@@ -46,6 +46,7 @@ pub fn build(level: skull.scene.Level) -> World {
                 pixelated: item.pixelated
                 model
                 sheet: item.sheet
+                water: item.role == skull.scene.Role.Water
             })
         }
         if item.light is .Some(light) { w.lights.set(e, light) }
@@ -94,6 +95,7 @@ fn usual_sound(role: skull.scene.Role) -> str {
         .Hazard => "hurt"
         .Goal => ""
         .Scenery => ""
+        .Water => ""
     }
 }
 

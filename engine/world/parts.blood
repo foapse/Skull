@@ -60,6 +60,8 @@ pub struct Visual {
     /// Id from `World.model` for a model shape, 0 otherwise.
     pub model: u32 = 0
     pub sheet: Option<skull.scene.Sheet> = .None
+    /// Drawn as water: its top surface only, waving.
+    pub water: bool = false
 }
 
 @derive(Copy, Eq)

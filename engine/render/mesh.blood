@@ -13,7 +13,9 @@ pub const SPHERE_MID: u32 = 5
 pub const SPHERE_LOW: u32 = 6
 pub const CYLINDER_MID: u32 = 7
 pub const CYLINDER_LOW: u32 = 8
-pub const SHAPES: u32 = 9
+/// The top of a box as a grid that waves can bend. Backends draw it as water.
+pub const WATER: u32 = 9
+pub const SHAPES: u32 = 10
 
 /// Position, normal and texture coordinate per vertex.
 pub const VERTEX_FLOATS: u64 = 8
@@ -35,6 +37,7 @@ pub fn shape(id: u32) -> Vec<f32> {
         6u32 => sphere(12u32, 8u32, mut out)
         7u32 => cylinder(24u32, mut out)
         8u32 => cylinder(12u32, mut out)
+        9u32 => surface(64u32, mut out)
         _ => {}
     }
     out
@@ -107,6 +110,18 @@ fn ring(steps: u32) -> Vec<math.Vec3> {
     let first = out[0]
     out.push(first)
     out
+}
+
+fn surface(cells: u32, mut out: Vec<f32>) {
+    let step = 1.0 / cells.to_f32()
+    let u = math.Vec3.new(step * 0.5, 0.0, 0.0)
+    let v = math.Vec3.new(0.0, 0.0, -step * 0.5)
+    for j in 0..cells {
+        for i in 0..cells {
+            let middle = math.Vec3.new((i.to_f32() + 0.5) * step - 0.5, 0.5, (j.to_f32() + 0.5) * step - 0.5)
+            face(middle, u, v, math.Vec3.Y, mut out)
+        }
+    }
 }
 
 fn disc(mut out: Vec<f32>) {

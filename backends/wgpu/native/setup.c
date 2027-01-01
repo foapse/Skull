@@ -300,6 +300,15 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     Recipe occlude = {"vs_full", "fs_occlude", gpu.occluding, OCCLUSION_FORMAT, 1, 0, 0, 0, {0}, WGPUCullMode_None, 0, 0, 0, 0};
     gpu.occlude = new_pipeline(occlude);
 
+    /* Seen from below too, and what is under it shows through. */
+    Recipe water = mesh;
+    water.vertex = "vs_water";
+    water.fragment = "fs_water";
+    water.cull = WGPUCullMode_None;
+    water.depth_test = 2;
+    water.blend = 1;
+    gpu.water = new_pipeline(water);
+
     /* Particles are hidden by what is in front of them but hide nothing themselves. */
     Recipe speck = {"vs_speck", "fs_speck", gpu.frame_only, SCENE_FORMAT, SAMPLES, SPECK_FLOATS * 4, 3, 0,
                     {WGPUVertexFormat_Float32x4, WGPUVertexFormat_Float32x4, WGPUVertexFormat_Float32x4},
@@ -355,7 +364,7 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     gpu.shadow_group = gpu_new_group(gpu.layouts[1], shadow_bindings, 4);
     wgpuSamplerRelease(sampler);
 
-    return gpu.solid && gpu.shadow && gpu.solid_skinned && gpu.shadow_skinned && gpu.lamp && gpu.lamp_skinned && gpu.far_sun && gpu.far_sun_skinned && gpu.sky && gpu.speck && gpu.bright && gpu.down && gpu.up && gpu.occlude && gpu.frame_group && gpu.shadow_group && !gpu.failed;
+    return gpu.solid && gpu.shadow && gpu.solid_skinned && gpu.shadow_skinned && gpu.lamp && gpu.lamp_skinned && gpu.far_sun && gpu.far_sun_skinned && gpu.sky && gpu.speck && gpu.water && gpu.bright && gpu.down && gpu.up && gpu.occlude && gpu.frame_group && gpu.shadow_group && !gpu.failed;
 }
 
 Output *gpu_output_for(WGPUTextureFormat format) {

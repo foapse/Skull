@@ -52,7 +52,7 @@ static void draw_batches(WGPURenderPassEncoder pass, const Job *job, WGPURenderP
                          WGPURenderPipeline skinned) {
     wgpuRenderPassEncoderSetVertexBuffer(pass, 1, gpu.instances.buffer, 0, WGPU_WHOLE_SIZE);
     for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS)
-        draw_batch(pass, job->batches + i, plain, skinned);
+        if (job->batches[i] != WATER_MESH) draw_batch(pass, job->batches + i, plain, skinned);
 }
 
 /* Depth as seen through the matrix in `slot`, of everything or of what `lamp` reaches if that is
@@ -118,6 +118,8 @@ static void encode_scene(WGPUCommandEncoder encoder, const Job *job) {
     if (job->batch_words) {
         wgpuRenderPassEncoderSetBindGroup(pass, 2, gpu.shadow_group, 0, NULL);
         draw_batches(pass, job, gpu.solid, gpu.solid_skinned);
+        for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS)
+            if (job->batches[i] == WATER_MESH) draw_batch(pass, job->batches + i, gpu.water, gpu.water);
     }
     uint32_t specks = (uint32_t)(job->speck_floats / SPECK_FLOATS);
     if (specks) {

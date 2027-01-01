@@ -49,6 +49,8 @@ pub enum Role {
     Hazard
     /// Wins the level when the player touches it.
     Goal
+    /// Can be walked into and swum in.
+    Water
 }
 
 /// A texture cut into equal cells, numbered left to right and top to bottom.

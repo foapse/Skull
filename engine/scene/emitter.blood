@@ -45,6 +45,7 @@ pub fn Emitter.preset(name: str) -> Option<Emitter> {
         "sparkle" => Emitter { life: 0.6, speed: 2.6, spread: 180.0, gravity: 2.0, drag: 2.0, size: [0.09, 0.01], color: [rgb(255, 240, 170), rgb(255, 190, 40)], glow: 2.5 }
         "puff" => Emitter { life: 0.55, speed: 3.0, spread: 180.0, gravity: 4.0, drag: 3.0, size: [0.2, 0.05], color: [rgb(210, 210, 210), rgb(150, 150, 150)], alpha: 0.8 }
         "dust" => Emitter { life: 0.45, speed: 1.6, spread: 85.0, drag: 4.0, size: [0.1, 0.26], color: [rgb(170, 160, 140), rgb(170, 160, 140)], alpha: 0.4 }
+        "splash" => Emitter { life: 0.6, speed: 4.5, spread: 55.0, gravity: 12.0, drag: 1.0, size: [0.1, 0.04], color: [rgb(225, 240, 255), rgb(160, 200, 240)], alpha: 0.85, streak: 0.02 }
         "confetti" => Emitter { life: 2.2, speed: 6.5, spread: 45.0, gravity: 7.0, drag: 1.4, size: [0.07, 0.07], color: [rgb(255, 90, 120), rgb(255, 90, 120)] }
         _ => return .None
     }

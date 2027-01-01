@@ -1,0 +1,30 @@
+namespace skull.physics
+
+// Bodies in water are slowed and carried: they float with their heads out.
+
+// The share of a body's height that stays under when it floats.
+const DRAUGHT: f32 = 0.62
+
+// How much of a box of this size is under water, from 0 to 1.
+fn submerged(nearby: [Collider], center: math.Vec3, half: math.Vec3) -> f32 {
+    let most = 0.0f32
+    for i in 0..nearby.len() {
+        let water = nearby[i]
+        if water.role != skull.scene.Role.Water { continue }
+        if overlap(center, half, water) is .None { continue }
+        let depth = water.center.y + water.half.y - (center.y - half.y)
+        most = std.num.max(most, std.num.clamp(depth / (half.y * 2.0), 0.0, 1.0))
+    }
+    most
+}
+
+// Gravity, lift and drag for one step in water. Holding jump swims up, and near the surface a
+// fresh press jumps out.
+fn Walker.float(mut w: Walker, wet: f32, jump: f32, controls: Controls, dt: f32) {
+    let lift = std.num.clamp(wet / DRAUGHT, 0.0, 2.0)
+    w.velocity.y = w.velocity.y - GRAVITY * 0.5 * (1.0 - lift) * dt
+    w.velocity.y = w.velocity.y * (1.0 - std.num.min(wet * 3.5, 1.0) * dt * 2.0)
+    // Faster near the surface, enough to get over a low bank.
+    if controls.jump_held { w.velocity.y = std.num.max(w.velocity.y, if wet < 0.8 { 5.0 } else { 3.0 }) }
+    if controls.jump && wet < 0.8 && jump > 0.0 { w.bounce(jump) }
+}

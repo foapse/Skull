@@ -1,0 +1,71 @@
+namespace skull.wgpu
+
+// Water: a surface that heaves, mirrors the sky and lets a little through.
+const WATER: str = r#"
+// Height and slope of three waves crossing each other.
+fn swell(p: vec2f, t: f32) -> vec3f {
+    var ways = array<vec4f, 3>(vec4f(0.8, 0.6, 1.3, 0.05), vec4f(-0.5, 0.866, 2.1, 0.03), vec4f(0.96, -0.28, 3.7, 0.015));
+    var out = vec3f(0.0);
+    for (var i = 0; i < 3; i++) {
+        let w = ways[i];
+        let phase = dot(p, w.xy) * w.z + t * (1.0 + w.z * 0.45);
+        out.x += sin(phase) * w.w;
+        out += vec3f(0.0, w.xy * cos(phase) * w.w * w.z);
+    }
+    return out;
+}
+
+@vertex fn vs_water(v: In) -> Out {
+    var world = place(v);
+    world.y += swell(world.xz, frame.eye.w).x;
+    return output(v, frame.view_proj * world, world.xyz);
+}
+
+fn ripples(p: vec2f, t: f32) -> vec2f {
+    let at = p * 1.7 + vec2f(t * 0.35, t * 0.22);
+    let other = p * 3.1 - vec2f(t * 0.3, -t * 0.4);
+    let e = 0.15;
+    let here = noise(at) + noise(other) * 0.5;
+    return vec2f(noise(at + vec2f(e, 0.0)) + noise(other + vec2f(e, 0.0)) * 0.5 - here,
+        noise(at + vec2f(0.0, e)) + noise(other + vec2f(0.0, e)) * 0.5 - here) / e;
+}
+
+@fragment fn fs_water(i: Out) -> @location(0) vec4f {
+    let t = frame.eye.w;
+    var view = frame.eye.xyz - i.world;
+    let away = length(view);
+    view /= max(away, 1e-4);
+    // Far off the ripples would flicker, so they fade out.
+    let detail = 0.12 / (1.0 + away * 0.04);
+    let slope = swell(i.world.xz, t).yz + ripples(i.world.xz, t) * detail;
+    let n = normalize(vec3f(-slope.x, 1.0, -slope.y));
+    let fresnel = 0.02 + 0.98 * pow(1.0 - saturate(dot(n, view)), 5.0);
+    var mirrored = reflect(-view, n);
+    mirrored.y = abs(mirrored.y);
+    var above = surroundings(mirrored);
+    if (frame.sun_color.w > 0.5) {
+        above = open_air(mirrored);
+    }
+    let tint = pow(i.color.rgb, vec3f(2.2));
+    let shade = lit_fraction(i.world, vec3f(0.0, 1.0, 0.0));
+    let sunlight = frame.sun_color.rgb * saturate(frame.sun.y) * shade;
+    var c = mix(tint * (sunlight * 0.7 + surroundings(vec3f(0.0, 1.0, 0.0)) * 0.6), above, fresnel);
+    c += frame.sun_color.rgb * pow(saturate(dot(mirrored, frame.sun.xyz)), 260.0) * 4.0 * shade;
+
+    for (var k = 0u; k < u32(frame.counts.x); k++) {
+        let lamp = frame.lamps[k];
+        let toward = lamp.place.xyz - i.world;
+        let distance = length(toward);
+        if (distance >= lamp.place.w) {
+            continue;
+        }
+        let window = saturate(1.0 - pow(distance / lamp.place.w, 4.0));
+        let fade = window * window / (1.0 + distance * distance);
+        c += lamp.color.rgb * fade * (tint * 0.5 + pow(saturate(dot(mirrored, toward / max(distance, 1e-4))), 90.0) * 6.0);
+    }
+
+    let fog = saturate((away - frame.options.z) * frame.options.w);
+    c = mix(c, pow(frame.sky.rgb, vec3f(2.2)), fog);
+    return vec4f(c, mix(0.68, 0.97, fresnel));
+}
+"#

@@ -22,6 +22,8 @@
 #define INSTANCE_FLOATS 28
 #define MAX_MESHES 4096
 #define MAX_TEXTURES 4096
+/* The mesh that is drawn as water, after everything solid and casting no shadow. */
+#define WATER_MESH 9
 #define BATCH_WORDS 4
 /* A lamp, then a batch. */
 #define LAMP_WORDS 5
@@ -79,7 +81,7 @@ typedef struct {
     WGPUShaderModule module;
     WGPUBindGroupLayout layouts[6];
     WGPUPipelineLayout frame_only, casting, lamp_casting, lit, textured, occluding;
-    WGPURenderPipeline solid, shadow, solid_skinned, shadow_skinned, lamp, lamp_skinned, far_sun, far_sun_skinned, sky, bright, down, up, occlude, speck;
+    WGPURenderPipeline solid, shadow, solid_skinned, shadow_skinned, lamp, lamp_skinned, far_sun, far_sun_skinned, sky, bright, down, up, occlude, speck, water;
     WGPUSampler smooth_sampler, wrap_sampler, block_sampler;
     Image images[MAX_TEXTURES];
     Output outputs[2];

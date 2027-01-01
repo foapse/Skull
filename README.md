@@ -145,6 +145,8 @@ stars = 0.8     # for nights, 0 to 1
 wind = 1        # how fast the clouds move
 ```
 
+`water = true` makes a box water: its top is drawn as a waving surface that mirrors the sky, and anything that walks into it wades or floats. Holding jump swims up, and pressing it near the surface jumps out. `maps/pool.toml` shows it.
+
 ## Playing
 
 Give one object `player = true` and the level can be played: WASD or the arrows walk, space or the gamepad's A button jumps, R restarts. In 2D, up jumps too. `maps/hop.toml` is a 2D example and `maps/trail.toml` a 3D one.

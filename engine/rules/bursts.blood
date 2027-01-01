@@ -26,6 +26,11 @@ fn dust_on_landing(mut world: skull.world.World, moved: skull.physics.Moved, fal
     burst(mut world, "dust", feet, .None, 14u32)
 }
 
+// Where a body breaks the surface.
+fn splash(mut world: skull.world.World, moved: skull.physics.Moved) {
+    burst(mut world, "splash", moved.center, .None, 40u32)
+}
+
 fn confetti(mut world: skull.world.World, above: math.Vec3) {
     let at = above.add(math.Vec3.new(0.0, 0.6, 0.0))
     for color in [skull.scene.Rgb { r: 255, g: 90, b: 110 }, skull.scene.Rgb { r: 255, g: 205, b: 70 }, skull.scene.Rgb { r: 90, g: 200, b: 255 }, skull.scene.Rgb { r: 130, g: 230, b: 110 }] {

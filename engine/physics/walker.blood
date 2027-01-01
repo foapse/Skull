@@ -31,12 +31,15 @@ pub struct Walker {
     ground: Option<skull.world.Entity> = .None
     coyote: f32 = 0.0
     buffer: f32 = 0.0
+    wet: f32 = 0.0
 }
 
 /// Where a walker ended up.
 @derive(Copy)
 pub struct Moved {
     pub jumped: bool
+    /// It fell into water during this step.
+    pub splashed: bool
     pub center: math.Vec3
     pub half: math.Vec3
 }
@@ -75,12 +78,19 @@ pub fn Walker.walk(mut w: Walker, mut world: skull.world.World, space: Space, e:
         }
     }
 
+    let nearby = space.near(world, e, center, w.velocity.length() * dt + half.length() + SNAP + 1.5)
+    let wet = submerged(nearby.view_of(), center, half)
+    let splashed = wet > 0.3 && w.wet <= 0.3 && w.velocity.y < -4.0
+    w.wet = wet
+
     let walk = controls.walk
     walk.y = 0.0
     if flat { walk.z = 0.0 }
     let grip = if w.grounded { 70.0 } else { 30.0 }
-    w.velocity.x = approach(w.velocity.x, walk.x * body.speed, grip * dt)
-    w.velocity.z = approach(w.velocity.z, walk.z * body.speed, grip * dt)
+    // Wading and swimming are slower than walking.
+    let speed = body.speed * (1.0 - 0.45 * std.num.min(wet * 2.0, 1.0))
+    w.velocity.x = approach(w.velocity.x, walk.x * speed, grip * dt)
+    w.velocity.z = approach(w.velocity.z, walk.z * speed, grip * dt)
 
     let jumped = false
     w.buffer = if controls.jump { BUFFER } else { w.buffer - dt }
@@ -91,11 +101,14 @@ pub fn Walker.walk(mut w: Walker, mut world: skull.world.World, space: Space, e:
         w.coyote = 0.0
         jumped = true
     }
-    let pull = if w.velocity.y > 0.0 && !controls.jump_held { GRAVITY * CUT } else { GRAVITY }
-    w.velocity.y = std.num.max(w.velocity.y - pull * dt, -FASTEST_FALL)
+    if wet > 0.0 {
+        w.float(wet, body.jump, controls, dt)
+    } else {
+        let pull = if w.velocity.y > 0.0 && !controls.jump_held { GRAVITY * CUT } else { GRAVITY }
+        w.velocity.y = std.num.max(w.velocity.y - pull * dt, -FASTEST_FALL)
+    }
 
     let travel = w.velocity.scale(dt)
-    let nearby = space.near(world, e, center, travel.length() + half.length() + SNAP + 1.0)
     let was_grounded = w.grounded
     w.grounded = false
     let thin = std.num.max(std.num.min(half.x, half.y), 0.05)
@@ -129,7 +142,7 @@ pub fn Walker.walk(mut w: Walker, mut world: skull.world.World, space: Space, e:
     }
     world.place(e, transform)
     w.show(mut world, e, walk, flat)
-    .Some(Moved { jumped, center, half })
+    .Some(Moved { jumped, splashed, center, half })
 }
 
 // Lets the animation follow what the walker does.

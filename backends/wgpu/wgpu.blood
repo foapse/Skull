@@ -39,9 +39,9 @@ pub layer Wgpu: skull.render.Renderer needs { Native } {
 
 pub layer Backend = { Native, Wgpu }
 
-// One module for the GPU, kept in two files.
+// One module for the GPU, kept in three files.
 fn source() -> Vec<u8> {
-    std.bytes.of_str("$SHADER$SCREEN")
+    std.bytes.of_str("$SHADER$SCREEN$WATER")
 }
 
 // Same order as the uniform block in the shader.

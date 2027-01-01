@@ -159,6 +159,7 @@ pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: skull.phys
     let falling = if g.walker.grounded { 0.0 } else { g.walker.velocity.y }
     let .Some(moved) = g.walker.walk(mut world, g.space, player, controls) else { return }
     if moved.jumped { g.hear(world, player) }
+    if moved.splashed { splash(mut world, moved) }
     if g.walker.grounded { dust_on_landing(mut world, moved, falling) }
     g.shove_crates(mut world, moved, controls.walk)
     g.chart(world, moved)
@@ -191,7 +192,7 @@ fn Game.touch(mut g: Game, mut world: skull.world.World, moved: skull.physics.Mo
     let nearby = g.space.near(world, player, moved.center, moved.half.length() + 1.0)
     for i in 0..nearby.len() {
         let other = nearby[i]
-        if other.role == skull.scene.Role.Scenery { continue }
+        if other.role == skull.scene.Role.Scenery || other.role == skull.scene.Role.Water { continue }
         if skull.physics.overlap(moved.center, moved.half, other) is .None { continue }
         if other.role == skull.scene.Role.Goal {
             g.win(mut world, .Some(other.entity))

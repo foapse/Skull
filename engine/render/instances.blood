@@ -32,7 +32,7 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
         let owner = scene.visuals.owner(i)
         if !scene.shown(owner) { continue }
         if seen.hidden is .Some(own) { if own == owner { continue } }
-        let (mesh, size) = match visual.shape {
+        let (shape, size) = match visual.shape {
             .Empty => continue
             .Box { size } => (if flat { QUAD } else { BOX }, size)
             .Ball { radius } => (if flat { DISC } else { SPHERE }, math.Vec3.splat(radius))
@@ -41,6 +41,7 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
             // Made into a model when the world was built.
             .Terrain { ground: _, rock: _ } => continue
         }
+        let mesh = if visual.water { WATER } else { shape }
         // Most of a large level rests out of view, and is left out before its matrix is worked out.
         let still = scene.resting(owner)
         let basis = math.Mat4.IDENTITY
@@ -55,7 +56,8 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
         let radius = reach(scene, visual, size)
         if !(visual.glow > 0.0) && seen.tiny(at, radius) { continue }
         if !seen.shows(at, radius) { continue }
-        let lit = seen.lamps_at(at, radius)
+        // Water casts no shadow.
+        let lit = if visual.water { 0u32 } else { seen.lamps_at(at, radius) }
         let drawn = detail(mesh, seen.pixels(at, radius))
         if still is .Some(t) { basis = t.matrix() }
         let model = basis.mul(math.Mat4.from_scale(size))
