@@ -1,0 +1,9 @@
+namespace scripts
+
+// The ground of board.toml: a post wherever it is clicked.
+pub fn builder(mut me: Me) {
+    if me.clicked && me.click {
+        me.spawn_at("post", me.click_x, me.click_y, me.click_z)
+        me.add("posts", 1)
+    }
+}

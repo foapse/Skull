@@ -1,0 +1,64 @@
+namespace skull.physics
+
+// What a ray meets, for pointing at things.
+
+const FAR: f32 = 1000.0
+// Hills are walked along, in steps this long.
+const STRIDE: f32 = 0.5
+
+/// How far from `from` along `way`, which has length 1, the ray first meets `c`.
+pub fn ray(from: math.Vec3, way: math.Vec3, c: Collider) -> Option<f32> {
+    match c.hull {
+        .Land { ground } => hills(from, way, c.center, ground)
+        _ => slabs(from.sub(c.center), way, c)
+    }
+}
+
+// Against the box around the shape, turned as it is.
+fn slabs(from: math.Vec3, way: math.Vec3, c: Collider) -> Option<f32> {
+    let u = c.turn
+    let v = math.Vec2.new(-u.y, u.x)
+    let o = if c.flat { math.Vec2.new(from.x, from.y) } else { math.Vec2.new(from.x, from.z) }
+    let d = if c.flat { math.Vec2.new(way.x, way.y) } else { math.Vec2.new(way.x, way.z) }
+    let origin: [f32; 3] = [o.dot(u), o.dot(v), if c.flat { 0.0 } else { from.y }]
+    let direction: [f32; 3] = [d.dot(u), d.dot(v), if c.flat { 0.0 } else { way.y }]
+    let half: [f32; 3] = [c.half.x, if c.flat { c.half.y } else { c.half.z }, if c.flat { 1.0 } else { c.half.y }]
+    let near: f32 = 0.0
+    let far = FAR
+    for axis in 0..3u64 {
+        if std.f32.abs(direction[axis]) < 0.000001 {
+            if std.f32.abs(origin[axis]) > half[axis] { return .None }
+            continue
+        }
+        let a = (-half[axis] - origin[axis]) / direction[axis]
+        let b = (half[axis] - origin[axis]) / direction[axis]
+        near = std.num.max(near, std.num.min(a, b))
+        far = std.num.min(far, std.num.max(a, b))
+    }
+    if far < near { return .None }
+    .Some(near)
+}
+
+fn under(point: math.Vec3, center: math.Vec3, ground: skull.scene.Ground) -> bool {
+    let d = point.sub(center)
+    if std.f32.abs(d.x) > ground.width * 0.5 || std.f32.abs(d.z) > ground.depth * 0.5 { return false }
+    d.y < ground.height(d.x, d.z)
+}
+
+fn hills(from: math.Vec3, way: math.Vec3, center: math.Vec3, ground: skull.scene.Ground) -> Option<f32> {
+    let reached: f32 = 0.0
+    while reached < FAR {
+        let next = reached + STRIDE
+        if under(from.add(way.scale(next)), center, ground) {
+            let low = reached
+            let high = next
+            for _ in 0..12 {
+                let middle = (low + high) * 0.5
+                if under(from.add(way.scale(middle)), center, ground) { high = middle } else { low = middle }
+            }
+            return .Some(high)
+        }
+        reached = next
+    }
+    .None
+}

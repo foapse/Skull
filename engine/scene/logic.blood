@@ -64,6 +64,8 @@ pub struct Logic {
     pub waiting: Vec<str> = []
     /// A hazard that is defeated by landing on it.
     pub stomp: bool = false
+    /// The mouse does what touching does.
+    pub click: bool = false
     /// Can be shoved around and falls.
     pub push: bool = false
     /// Falls, tumbles, rolls and floats freely.

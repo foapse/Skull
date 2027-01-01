@@ -57,6 +57,7 @@ pub struct Game {
     playing: Option<u64> = .None
     played: f32 = 0.0
     held: Option<skull.world.Entity> = .None
+    click: Option<Click> = .None
     fallen: Vec<Fallen> = []
     // Seconds until the next knock may be heard.
     quiet: f32 = 0.0
@@ -116,6 +117,11 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
         if level.items[i].role != skull.scene.Role.Player || world.bodies.find(world.items[i]) is .None { continue }
         players.push(world.items[i])
     }
+    // A level played with the mouse alone needs nobody to walk in it. What the camera looks at
+    // then counts as where the player is.
+    if players.is_empty() && level.camera.cursor {
+        players.push(world.spawn(skull.world.Transform { position: level.camera.target }))
+    }
     if !players.is_empty() {
         game.player = .Some(players[0])
         if world.transform(players[0]) is .Some(t) { game.spawn = t.position }
@@ -148,6 +154,12 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
     let (center, radius) = world.bounds()
     game.floor = std.num.min(center.y - radius, game.spawn.y) - 12.0
     game
+}
+
+/// Whether the player is a body in the world.
+pub fn Game.embodied(g: Game, world: skull.world.World) -> bool {
+    let .Some(e) = g.player else { return false }
+    !(world.bodies.find(e) is .None)
 }
 
 pub fn Game.position(g: Game, world: skull.world.World) -> Option<math.Vec3> {

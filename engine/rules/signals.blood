@@ -11,6 +11,8 @@ struct Sender {
     trigger: skull.scene.Trigger
     // Pickups and enemies switch on when they are taken or defeated, not when touched.
     consumed: bool
+    // Switched by the mouse instead of by touch.
+    click: bool = false
     on: bool = false
     touched: bool = false
     // What happens when it switches on.
@@ -54,7 +56,7 @@ fn Game.wire(mut g: Game, level: skull.scene.Level, i: u64, mut world: skull.wor
         if timed { g.clocks.push(Clock { sender: g.senders.len(), after, every }) }
         let talks = !level.items[i].logic.talk.is_empty()
         let consumed = talks || role == skull.scene.Role.Pickup || level.items[i].logic.stomp || level.items[i].logic.health > 0u32 || timed
-        g.senders.push(Sender { entity: e, signal: level.items[i].logic.sends.clone(), trigger: level.items[i].logic.trigger, consumed, deed })
+        g.senders.push(Sender { entity: e, signal: level.items[i].logic.sends.clone(), trigger: level.items[i].logic.trigger, consumed, click: level.items[i].logic.click, deed })
     }
     let effect = level.items[i].logic.effect
     if effect != skull.scene.Effect.Nothing {
@@ -175,8 +177,8 @@ fn Game.tick(mut g: Game, mut world: skull.world.World, i: u64, dt: f32) {
 fn Game.switch(mut g: Game, mut world: skull.world.World, turns: [Turn]) {
     for i in 0..g.senders.len() {
         if g.senders[i].consumed { continue }
-        let touching = false
-        if skull.physics.collider(world, g.senders[i].entity) is .Some(other) {
+        let touching = g.senders[i].click && g.picked(g.senders[i].entity)
+        if !g.senders[i].click && skull.physics.collider(world, g.senders[i].entity) is .Some(other) {
             touching = g.weighed(world, other)
             for k in 0..turns.len() {
                 if !turns[k].there { continue }

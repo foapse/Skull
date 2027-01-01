@@ -1,0 +1,58 @@
+# Played with the mouse alone: click the ground to put up a post, the red block to score and the
+# blue one to open the wall.
+[camera]
+position = [0, 14, 10]
+target = [0, 0, 0]
+cursor = true
+
+[values]
+score = 0
+posts = 0
+
+[[text]]
+text = "Score {score}  Posts {posts}"
+anchor = "top"
+offset = [0, 20]
+
+[[box]]
+at = [0, -0.5, 0]
+size = [20, 1, 14]
+color = "#5c7048"
+script = "builder"
+
+[[box]]
+at = [-5, 0.5, 0]
+size = [1, 1, 1]
+color = "#d04a3c"
+sends = "button"
+click = true
+hold = true
+add = { score = 10 }
+
+[[box]]
+at = [5, 0.5, 0]
+size = [1, 1, 1]
+color = "#3c7ad0"
+sends = "lever"
+click = true
+toggle = true
+
+[[box]]
+at = [0, 1, -4]
+size = [3, 2, 0.5]
+color = "#8a6a40"
+on = "lever"
+vanish = true
+
+[[spawn]]
+id = "post"
+prefab = "post"
+at = [0, -20, 0]
+most = 50
+
+[prefab.post]
+[[prefab.post.cylinder]]
+at = [0, 0.7, 0]
+radius = 0.4
+height = 1.4
+color = "#c9c2b0"

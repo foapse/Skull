@@ -11,6 +11,13 @@ pub struct Me {
     pub sees: bool
     /// The player is against it.
     pub touching: bool
+    /// The mouse clicked this object.
+    pub clicked: bool
+    /// The mouse clicked something, at this place counted from home.
+    pub click: bool
+    pub click_x: f32
+    pub click_y: f32
+    pub click_z: f32
     pub health: f32
     pub hurt: bool
     pub player_health: f32
@@ -146,6 +153,11 @@ fn read(data: [f32], heard: str) -> Me {
         distance: data[0]
         sees: data[1] > 0.5
         touching: data[27] > 0.5
+        clicked: data[44] > 0.5
+        click: data[45] > 0.5
+        click_x: data[46]
+        click_y: data[47]
+        click_z: data[48]
         health: data[2]
         hurt: data[3] > 0.5
         player_health: data[4]

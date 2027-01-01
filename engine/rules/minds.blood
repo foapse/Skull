@@ -103,6 +103,11 @@ pub fn Game.ask(mut g: Game, world: skull.world.World, i: u64) -> Option<Ask> {
         at: t.position.sub(g.minds[i].home)
         player: prey.sub(g.minds[i].home)
         seed: g.roll()
+        clicked: g.picked(e)
+        click: match g.click {
+            .Some(c) => .Some(c.at.sub(g.minds[i].home))
+            .None => .None
+        }
     }
     .Some(Ask { name: g.minds[i].name.clone(), senses, memory: g.minds[i].memory.view_of().to_vec() })
 }

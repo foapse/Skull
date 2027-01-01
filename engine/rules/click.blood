@@ -1,0 +1,49 @@
+namespace skull.rules
+
+// What the players point at with the mouse.
+
+/// A click of one step: where it landed and what it hit.
+@derive(Copy)
+struct Click {
+    at: math.Vec3
+    hit: skull.world.Entity
+}
+
+// The nearest thing along the ray of the first player who clicked.
+fn Game.point(mut g: Game, world: skull.world.World, controls: [skull.physics.Controls]) {
+    g.click = .None
+    for i in 0..controls.len() {
+        let asked = controls[i]
+        if !asked.click { continue }
+        let flat = world.mode == skull.scene.Mode.Flat
+        let from = asked.click_from
+        let way = asked.click_way.normalize_or_zero()
+        if way.length() < 0.5 {
+            from = if flat { math.Vec3.new(from.x, from.y, 100.0) } else { math.Vec3.new(from.x, 500.0, from.y) }
+            way = if flat { math.Vec3.new(0.0, 0.0, -1.0) } else { math.Vec3.new(0.0, -1.0, 0.0) }
+        }
+        let best: f32 = 1000000.0
+        for k in 0..world.bodies.len() {
+            let e = world.bodies.owner(k)
+            if !world.alive(e) || !world.shown(e) || g.played(e) { continue }
+            let .Some(body) = skull.physics.collider(world, e) else { continue }
+            let .Some(far) = skull.physics.ray(from, way, body) else { continue }
+            if far >= best { continue }
+            best = far
+            g.click = .Some(Click { at: from.add(way.scale(far)), hit: e })
+        }
+        if !(g.click is .None) { return }
+    }
+}
+
+fn Game.played(g: Game, e: skull.world.Entity) -> bool {
+    for i in 0..g.pilots.len() {
+        if g.pilots[i].player == e { return true }
+    }
+    false
+}
+
+fn Game.picked(g: Game, e: skull.world.Entity) -> bool {
+    if g.click is .Some(c) { return c.hit == e }
+    false
+}

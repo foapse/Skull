@@ -3,6 +3,28 @@ namespace skull.render
 @derive(Copy, Eq)
 pub enum EditorAngle { Perspective, Top, Front, Right }
 
+/// The ray from the camera through the pixel at `x`, `y` of a picture this large.
+pub fn pointed(camera: skull.scene.Camera, mode: skull.scene.Mode, x: f32, y: f32, width: f32, height: f32) -> (math.Vec3, math.Vec3) {
+    let space = mode == skull.scene.Mode.Space
+    let eye = if space { camera.at } else { math.Vec3.new(camera.at.x, camera.at.y, 100.0) }
+    let target = if space { camera.target } else { math.Vec3.new(camera.at.x, camera.at.y, 0.0) }
+    let ahead = target.sub(eye).normalize_or_zero()
+    let right = ahead.cross(math.Vec3.Y)
+    if !(right.length_sq() > 0.00000001) { right = math.Vec3.X }
+    right = right.normalize_or_zero()
+    let up = right.cross(ahead)
+    let aspect = width / std.num.max(height, 1.0)
+    let across = x / std.num.max(width, 1.0) * 2.0 - 1.0
+    let along = 1.0 - y / std.num.max(height, 1.0) * 2.0
+    if space && !camera.parallel {
+        let tan = std.f32.tan(camera.fov * 0.00872665)
+        let way = ahead.add(right.scale(across * tan * aspect)).add(up.scale(along * tan))
+        return (eye, way.normalize_or_zero())
+    }
+    let from = eye.add(right.scale(across * camera.height * aspect * 0.5)).add(up.scale(along * camera.height * 0.5))
+    (from, ahead)
+}
+
 /// What the mouse has changed on top of the camera from the map.
 @derive(Copy)
 pub struct Rig {

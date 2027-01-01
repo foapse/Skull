@@ -23,6 +23,13 @@ pub fn plan(command: str) -> Command fails { BadScript } {
     if !(seconds >= 0.0 && seconds <= LONGEST) { fail BadScript { why: "\"$trimmed\": the time must be 0 to 600 seconds" } }
     let controls = skull.physics.Controls {}
     for word in words[0].split("+") {
+        if word.starts_with("click:") {
+            let place = word.split(":")
+            if place.len() != 3 { fail BadScript { why: "a click names a place, such as click:2:-4" } }
+            controls.click = true
+            controls.click_from = math.Vec3.new((std.num.parse_f64(place[1]) ?? 0.0).to_f32(), (std.num.parse_f64(place[2]) ?? 0.0).to_f32(), 0.0)
+            continue
+        }
         match word {
             "left" => {
                 controls.walk.x = -1.0
@@ -56,15 +63,21 @@ pub fn plan(command: str) -> Command fails { BadScript } {
     Command { controls, steps: (seconds / skull.world.STEP + 0.5).to_u64() }
 }
 
+/// What is pressed in step `i` of it. Keys that act when they go down do so only once.
+pub fn Command.pressed(c: Command, i: u64) -> skull.physics.Controls {
+    let now = c.controls
+    now.jump = now.jump && i == 0
+    now.act = now.act && i == 0
+    now.click = now.click && i == 0
+    now
+}
+
 /// Plays one command.
 pub fn Game.drive(mut g: Game, mut world: skull.world.World, command: str) fails { BadScript } {
     let asked = plan(command)?
     for i in 0..asked.steps {
         world.step()
-        let now = asked.controls
-        now.jump = asked.controls.jump && i == 0
-        now.act = asked.controls.act && i == 0
-        g.step(mut world, now)
+        g.step(mut world, asked.pressed(i))
     }
 }
 
@@ -73,12 +86,7 @@ pub fn inputs(script: str) -> Vec<skull.physics.Controls> fails { BadScript } {
     let out: Vec<skull.physics.Controls> = []
     for part in script.split(",") {
         let asked = plan(part)?
-        for i in 0..asked.steps {
-            let now = asked.controls
-            now.jump = asked.controls.jump && i == 0
-            now.act = asked.controls.act && i == 0
-            out.push(now)
-        }
+        for i in 0..asked.steps { out.push(asked.pressed(i)) }
     }
     out
 }

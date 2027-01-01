@@ -174,10 +174,7 @@ fn sim(path: str, script: str, out: str) -> u8 needs { std.sys.Fs, std.sys.Stdio
             let before = world.tick()
             let asked = skull.rules.plan(command)?
             for i in 0..asked.steps {
-                let now = asked.controls
-                now.jump = asked.controls.jump && i == 0
-                now.act = asked.controls.act && i == 0
-                skull.session.step(mut game, mut world, [now])
+                skull.session.step(mut game, mut world, [asked.pressed(i)])
             }
             played += (world.tick() - before).to_f64() * skull.world.STEP
             let heard = ""
@@ -199,7 +196,9 @@ fn sim(path: str, script: str, out: str) -> u8 needs { std.sys.Fs, std.sys.Stdio
             let signals = game.signals()
             for i in 0..signals.len() { active = "$active ${signals[i]}" }
             if !active.is_empty() { active = ", on:$active" }
-            skull.player.say("$word: at (${tenths(at.x)}, ${tenths(at.y)}$depth), $footing, collected ${game.collected}/${game.total}, falls ${game.falls}$foes$kept$active$won$heard")
+            // A level played with the mouse alone has nobody standing anywhere.
+            let stands = if game.embodied(world) { " at (${tenths(at.x)}, ${tenths(at.y)}$depth), $footing," } else { "" }
+            skull.player.say("$word:$stands collected ${game.collected}/${game.total}, falls ${game.falls}$foes$kept$active$won$heard")
         }
         if out.is_empty() { return 0u8 }
         let screen = if game.won { skull.scene.Screen.Won } else { skull.scene.Screen.Play }

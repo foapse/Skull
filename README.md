@@ -188,6 +188,23 @@ Only key presses travel: each machine computes the whole game. With `--script "r
 
 By default a map is seen by its own camera, which can be dragged around and with `follow = true` keeps the player in view. `view = "third"` under `[camera]` looks over the player's shoulder and `view = "first"` through their eyes. In both the mouse turns the view, walking goes where you look, and Esc gives the mouse back. `position` and `target` set the first direction, and in third person the distance, where the camera comes closer rather than going through walls. `maps/village.toml` and `maps/halls.toml` show them.
 
+## Pointing and clicking
+
+`cursor = true` under `[camera]` makes the mouse point at things instead of dragging the view, for puzzles, board and building games. A level with a cursor needs no player; what the camera looks at then counts as where the player is. `maps/board.toml` is one.
+
+```toml
+[camera]
+position = [0, 14, 10]
+cursor = true
+
+[[box]]
+sends = "lever"
+click = true
+toggle = true
+```
+
+With `click = true` the mouse does what touching does: once by default, back and forth with `toggle`, and with `hold` every click counts anew, which makes a button. Scripts hear where was clicked. In `skull sim`, `click:2:-4` clicks the ground at x 2, z -4, in 2D at x 2, y -4.
+
 ## Doors, switches, crates and enemies
 
 ```toml
@@ -448,6 +465,7 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 | `me.x y z`, `me.player_x y z` | places counted from where the map put the object |
 | `me.memory[0..16]` | numbers it keeps from step to step |
 | `me.heard("alarm")`, `me.value("score")` | signals and values of the map |
+| `me.clicked`, `me.click`, `me.click_x y z` | the mouse clicked this object, or anything, and where |
 
 | A script does | |
 |---|---|

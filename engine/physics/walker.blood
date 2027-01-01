@@ -25,6 +25,11 @@ pub struct Controls {
     pub drive: math.Vec2 = math.Vec2 {}
     /// The use key went down: get into a car, or out of it.
     pub act: bool = false
+    /// The mouse clicked into the world along this ray. With no `click_way` it points straight
+    /// down at a place, or into a 2D level.
+    pub click: bool = false
+    pub click_from: math.Vec3 = math.Vec3 {}
+    pub click_way: math.Vec3 = math.Vec3 {}
 }
 
 /// The motion of one figure that walks, falls and jumps: a player or anything else.

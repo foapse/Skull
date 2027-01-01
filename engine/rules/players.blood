@@ -132,6 +132,7 @@ fn Game.advance(mut g: Game, mut world: skull.world.World, controls: skull.physi
 pub fn Game.step_all(mut g: Game, mut world: skull.world.World, controls: [skull.physics.Controls]) {
     if g.pilots.is_empty() { return }
     g.take(0)
+    g.click = .None
     if g.direct(controls) {
         g.take(g.local)
         return
@@ -139,6 +140,7 @@ pub fn Game.step_all(mut g: Game, mut world: skull.world.World, controls: [skull
     g.hatch(mut world)
     g.react(mut world)
     g.space.refresh(world)
+    g.point(world, controls)
     let turns: Vec<Turn> = []
     for i in 0..g.pilots.len() {
         g.take(i)

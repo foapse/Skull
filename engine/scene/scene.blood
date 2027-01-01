@@ -88,6 +88,8 @@ pub struct Camera {
     pub follow: bool = false
     pub view: View = .Fixed
     pub parallel: bool = false
+    /// The mouse points at things and clicks them instead of dragging the view.
+    pub cursor: bool = false
 }
 
 @derive(Copy)

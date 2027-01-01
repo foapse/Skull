@@ -67,6 +67,7 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         leap: if role == skull.scene.Role.Player || t.get("jump") is .None { 0.0 } else { within(t, "jump", 0.0, 100.0, label)? }
         patrol: points(t, "patrol", if space { 3 } else { 2 }, label)?
         stomp
+        click: flag(t, "click", label)?
         push: flag(t, "push", label)?
         loose: loose(t, label)?
         pins: points(t, "pin", 3, label)?
@@ -262,6 +263,12 @@ fn signals_connect(level: skull.scene.Level, labels: [str]) fails { BadLevel } {
             let label = labels[i].clone()
             fail BadLevel { why: "$label: nothing sends \"$wanted\"" }
         }
+    }
+    for i in 0..level.items.len() {
+        if !level.items[i].logic.click { continue }
+        let label = labels[i].clone()
+        if !level.camera.cursor { fail BadLevel { why: "$label: click needs cursor = true in [camera]" } }
+        if level.items[i].shape is .Model { scale: _ } && level.items[i].hitbox is .None { fail BadLevel { why: "$label: a model needs a hitbox to be clicked" } }
     }
     for i in 0..level.spawners.len() {
         let wanted = level.spawners[i].on.clone()
