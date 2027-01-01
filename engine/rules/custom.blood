@@ -43,7 +43,7 @@ fn copy(d: skull.scene.Does) -> skull.scene.Does {
     for i in 0..d.changes.len() {
         changes.push(skull.scene.Change { name: d.changes[i].name.clone(), amount: d.changes[i].amount, set: d.changes[i].set })
     }
-    skull.scene.Does { changes: move changes, say: d.say.clone(), win: d.win, lose: d.lose }
+    skull.scene.Does { changes: move changes, say: d.say.clone(), win: d.win, lose: d.lose, save: d.save }
 }
 
 /// A number of the map, or one of health, collected, defeated, falls and seconds.
@@ -91,6 +91,7 @@ fn Game.perform(mut g: Game, mut world: skull.world.World, deed: u64) {
         g.message_left = SAID
     }
     if g.deeds[deed].lose { g.health = 0u32 }
+    if g.deeds[deed].save { g.save_asked = true }
     if g.deeds[deed].win { g.win(mut world, .None) }
 }
 

@@ -75,7 +75,7 @@ test "reads the interface of a game" {
 test "checks the interface of a game" {
     assert refusal("[[text]]\n") == "text #1: text is missing"
     assert refusal("[[panel]]\n") == "panel #1: size = [width, height] is missing"
-    assert refusal("[[button]]\ntext = \"a\"\n") == "button #1: action must be start, resume, restart, next, quit or a .toml file"
+    assert refusal("[[button]]\ntext = \"a\"\n") == "button #1: action must be start, resume, restart, next, continue, quit or a .toml file"
     assert refusal("[[button]]\ntext = \"a\"\naction = \"next\"\n") == "button #1: action \"next\" needs next = \"level.toml\" at the top"
 }
 

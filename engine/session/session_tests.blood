@@ -53,3 +53,23 @@ test "goes from the title through pause to winning and the next level" {
         assert s.path.ends_with("after.toml") && s.screen == skull.scene.Screen.Play
     }
 }
+
+const CHECKPOINTS: str = "[values]\nscore = 0\n[[rule]]\nwhen = \"collected >= 1\"\nadd = { score = 7 }\nsave = true\n[[box]]\nat = [0, -0.5, 0]\nsize = [20, 1, 20]\n[[box]]\nplayer = true\nat = [0, 0.5, 0]\n[[sphere]]\nat = [0, 0.5, 0]\npickup = true\n[[sphere]]\nat = [8, 0.5, 0]\npickup = true\n"
+
+test "a checkpoint is written to a file that a later session continues from" {
+    provide { std.sys.Host } {
+        let s = opened("saving", CHECKPOINTS)
+        for _ in 0..30 { advance(mut s, 0.05) }
+        persist(mut s)
+
+        let later = open("target/saving.toml")
+        let _ = reload(mut later)
+        activate(mut later, "continue")
+        let _ = reload(mut later)
+        let game = values(later)
+        // The coin stays taken, and the rule does not add a second time.
+        assert game.collected == 1 && game.total == 2
+        advance(mut later, 0.5)
+        assert values(later).named[0].1 == 7
+    }
+}

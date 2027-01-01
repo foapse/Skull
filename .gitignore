@@ -3,3 +3,4 @@
 *.pdb
 shot.png
 /out/
+*.save

@@ -23,10 +23,12 @@ pub struct Does {
     pub win: bool = false
     /// The player starts over.
     pub lose: bool = false
+    /// A checkpoint: the player starts over here from now on, and the progress is kept.
+    pub save: bool = false
 }
 
 pub fn Does.nothing(d: Does) -> bool {
-    d.changes.is_empty() && d.say.is_empty() && !d.win && !d.lose
+    d.changes.is_empty() && d.say.is_empty() && !d.win && !d.lose && !d.save
 }
 
 @derive(Copy, Eq)

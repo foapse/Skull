@@ -61,13 +61,13 @@ fn widget(t: toml.Value, name: str, label: str) -> skull.scene.Widget fails { Ba
         fail BadLevel { why: "$label: text is missing" }
     }
     if kind == skull.scene.WidgetKind.Button && !known_action(out.action) {
-        fail BadLevel { why: "$label: action must be start, resume, restart, next, quit or a .toml file" }
+        fail BadLevel { why: "$label: action must be start, resume, restart, next, continue, quit or a .toml file" }
     }
     out
 }
 
 fn known_action(action: str) -> bool {
-    action == "start" || action == "resume" || action == "restart" || action == "next" || action == "quit"
+    action == "start" || action == "resume" || action == "restart" || action == "next" || action == "continue" || action == "quit"
         || action.ends_with(".toml")
 }
 

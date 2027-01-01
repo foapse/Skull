@@ -25,6 +25,12 @@ pub fn values_of(game: skull.rules.Game, seconds: f64) -> skull.ui.Values {
     }
 }
 
+/// The widgets of a level: its own, and the usual screens and lines it does without.
+pub fn widgets_of(level: skull.scene.Level, game: skull.rules.Game) -> Vec<skull.scene.Widget> {
+    let needs = skull.ui.Needs { playable: game.player is .Some(_), has_next: !level.next.is_empty(), hurtable: game.full_health > 1u32, saves: saves(level) }
+    skull.ui.widgets(level.widgets.view_of(), needs)
+}
+
 // The widget index of the button that Enter would press.
 fn focused(s: Session) -> Option<u64> {
     if s.screen == skull.scene.Screen.Play { return .None }
@@ -40,6 +46,10 @@ pub fn activate(mut s: Session, action: str) {
         "restart" => {
             s.rig = skull.render.Rig {}
             s.restart = true
+            s.dirty = true
+        }
+        "continue" => {
+            s.resume = true
             s.dirty = true
         }
         "quit" => s.quit = true

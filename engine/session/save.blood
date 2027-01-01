@@ -1,0 +1,58 @@
+namespace skull.session
+
+// One save per game, next to the map it was started with.
+
+// Whether anything in the level is a checkpoint.
+fn saves(level: skull.scene.Level) -> bool {
+    for i in 0..level.items.len() {
+        if level.items[i].logic.does.save { return true }
+    }
+    for i in 0..level.rules.len() {
+        if level.rules[i].does.save { return true }
+    }
+    false
+}
+
+// The file for a game that starts with the map at `path`.
+fn save_of(path: str) -> str {
+    let stem = if path.ends_with(".toml") { path[0..path.len() - 5].clone() } else { path.clone() }
+    "$stem.save"
+}
+
+/// Writes the save if a checkpoint was reached since the last call.
+pub fn persist(mut s: Session) needs { std.sys.Fs } {
+    let .Some(game) = s.game.take() else { return }
+    if game.wants_save && !s.editing {
+        game.wants_save = false
+        if s.world is .Some(world) {
+            let level = std.path.relative_in(std.path.host_flavor(), s.home, s.path)
+            let text = "$level\n${game.snapshot(world)}"
+            try { std.sys.Fs.write(s.save_file, std.bytes.of_str(text))? } catch {
+                std.sys.IoError { .. } => s.error = "cannot write ${s.save_file}"
+            }
+        }
+    }
+    s.game = .Some(move game)
+}
+
+// Opens the level the save is from; `reload` then puts the progress back.
+fn resume(mut s: Session) needs { std.sys.Fs } {
+    s.resume = false
+    let text = try { std.sys.Fs.read_text(s.save_file)? } catch {
+        // Nothing was saved yet.
+        std.sys.IoError { .. } => return
+        std.Malformed { .. } => {
+            s.error = "cannot read ${s.save_file}"
+            return
+        }
+    }
+    let end = text.find("\n") ?? text.len()
+    if end == text.len() { return }
+    let level = text[0..end].trim().clone()
+    s.pending = text[end + 1..text.len()].clone()
+    s.path = std.path.join_in(std.path.host_flavor(), s.home, level)
+    s.world = .None
+    s.game = .None
+    s.rig = skull.render.Rig {}
+    s.restart = true
+}

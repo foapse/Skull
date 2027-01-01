@@ -74,6 +74,8 @@ Shots are points the rules move and test against what the `Space` finds near the
 
 A `[[spawn]]` creates nothing at run time. `skull.map` unfolds the prefab as many times as can be there at once, `skull.rules` keeps those copies absent, and sending one means resetting it to its start. So a broken prefab fails at load time, memory has a fixed bound and collision needs no updates. The price is that the number alive at once is limited (500 per block).
 
+A checkpoint keeps only what play changed, by item position in the level (`skull.rules` `save.blood`). Restoring builds the level fresh and applies that, so the map stays the only description of the world and a save is a few hundred bytes. It does not keep things in motion: shots, enemy positions and timers start as the map has them.
+
 A new behaviour is a field in `skull.scene.Logic`, its key in `skull.map`, and a list in `skull.rules` that runs each step.
 
 ## Drawing

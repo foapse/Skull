@@ -32,6 +32,12 @@ pub struct Session {
     pad: u16 = 0
     /// Shows the level as it starts, without playing it.
     pub editing: bool = false
+    // The folder of the first map, and where the progress goes.
+    home: str = ""
+    save_file: str = ""
+    // Asked to continue; and the progress waiting for its level to be loaded.
+    resume: bool = false
+    pending: str = ""
 }
 
 pub enum Change {
@@ -41,11 +47,12 @@ pub enum Change {
 }
 
 pub fn open(path: str) -> Session {
-    Session { path: path.clone() }
+    Session { path: path.clone(), home: folder_of(path), save_file: save_of(path) }
 }
 
 /// Loads the map again if the file changed. A broken file keeps the last good level.
 pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock } {
+    if s.resume { resume(mut s) }
     let now = skull.map.stamp_all(s.path, s.included.view_of())
     if now == s.seen && !s.restart { return .Same }
     s.seen = now
@@ -67,17 +74,26 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock } {
         if s.game is .Some(old_game) {
             if s.world is .Some(old) { if !restart { game.carry_over(mut built, old_game, old) } }
         }
+        let resumed = false
+        if !s.pending.is_empty() {
+            resumed = game.restore(mut built, s.pending)
+            if !resumed {
+                game.message = "The save does not fit this map"
+                game.message_left = 4.0
+            }
+            s.pending = ""
+        }
         if s.game is .None || restart { s.focus = game.spawn }
         let camera = next.camera
         if s.editing { camera.follow = false }
         s.camera = .Some(camera)
         let fresh = s.world is .None
-        s.widgets = skull.ui.widgets(next.widgets.view_of(), skull.ui.Needs { playable: game.player is .Some(_), has_next: !next.next.is_empty(), hurtable: game.full_health > 1u32 })
+        s.widgets = widgets_of(next, game)
         if s.editing { s.widgets.clear() }
         s.next = next.next.clone()
         let titled = !skull.ui.buttons(s.widgets.view_of(), skull.scene.Screen.Title).is_empty()
         if fresh || restart { s.seconds = 0.0 }
-        if fresh && titled {
+        if fresh && titled && !resumed {
             go(mut s, skull.scene.Screen.Title)
         } else if fresh || restart || s.screen == skull.scene.Screen.Won || (s.screen == skull.scene.Screen.Title && !titled) {
             go(mut s, skull.scene.Screen.Play)

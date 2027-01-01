@@ -238,6 +238,22 @@ The first one appears at once. Without `every`, one appears each time the signal
 
 All copies that can be there at once are made while the map loads, so mistakes show up before playing. Spawned things can `add`, `set` and `say` but not `sends`; to react to them, watch a value such as `defeated >= 10` with a `[[rule]]`. Spawned pickups do not count towards collecting everything.
 
+## Checkpoints
+
+`save = true` works like `say` or `add`, on an object or in a `[[rule]]`:
+
+```toml
+[[box]]
+at = [12, 1, -30]
+size = [4, 2, 1]
+solid = false
+hidden = true
+save = true
+say = "Checkpoint"
+```
+
+From then on the player starts over there, and the progress is written next to the first map (`arena.toml` writes `arena.save`): what was collected, defeated and switched on, crates, health and the values. The pause menu gets a "Last checkpoint" button, and a `[[button]]` with `action = "continue"` can put the same on a title screen. A save is ignored if objects were added to or removed from the map since.
+
 ## Hills
 
 ```toml

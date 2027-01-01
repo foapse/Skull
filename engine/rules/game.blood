@@ -25,6 +25,11 @@ pub struct Game {
     /// A goal was touched, or without goals everything was collected.
     pub won: bool = false
     pub spawn: math.Vec3 = math.Vec3 {}
+    // Where the map puts the player, before any checkpoint.
+    start: math.Vec3 = math.Vec3 {}
+    save_asked: bool = false
+    /// A checkpoint was reached; whoever writes the file takes `snapshot` and clears this.
+    pub wants_save: bool = false
     /// What happened since whoever plays the sounds last cleared this.
     pub events: Vec<Event> = []
     floor: f32 = -1000.0
@@ -76,6 +81,7 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
             let e = world.bodies.owner(i)
             game.player = .Some(e)
             if world.transform(e) is .Some(t) { game.spawn = t.position }
+            game.start = game.spawn
         }
     }
     for i in 0..std.num.min(level.items.len(), world.items.len()) {
@@ -102,7 +108,8 @@ pub fn Game.position(g: Game, world: skull.world.World) -> Option<math.Vec3> {
 
 /// Continues from `old` after the level was reloaded, unless the start point was moved.
 pub fn Game.carry_over(mut g: Game, mut world: skull.world.World, old: Game, old_world: skull.world.World) {
-    if g.spawn != old.spawn { return }
+    if g.start != old.start { return }
+    g.spawn = old.spawn
     let .Some(e) = g.player else { return }
     let .Some(at) = old.position(old_world) else { return }
     g.walker = old.walker
@@ -148,6 +155,12 @@ pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: skull.phys
     if killed || lost {
         g.falls += 1
         g.respawn(mut world)
+    }
+    // Not in mid-air, where starting over would mean falling.
+    if g.save_asked && g.walker.grounded {
+        g.save_asked = false
+        g.spawn = g.position(world) ?? g.spawn
+        g.wants_save = true
     }
     if g.goals == 0 && g.total > 0 && g.collected == g.total { g.win(mut world, .None) }
 }

@@ -1,0 +1,100 @@
+namespace skull.rules
+
+// What a checkpoint keeps, as lines of text: what was collected, defeated and switched on, and
+// the map's numbers. Everything else starts as the map has it.
+
+const HEADER: str = "skull-save"
+
+/// The progress of this game, to be given to `restore` on a fresh game of the same map.
+pub fn Game.snapshot(g: Game, world: skull.world.World) -> str {
+    let out: Vec<str> = []
+    out.push("$HEADER\t${world.items.len()}")
+    out.push("spawn\t${g.spawn.x}\t${g.spawn.y}\t${g.spawn.z}")
+    out.push("player\t${g.health}\t${g.collected}\t${g.defeated}\t${g.falls}\t${g.age}")
+    for i in 0..g.vars.len() { out.push("value\t${g.vars[i].name}\t${g.vars[i].value}") }
+    for i in 0..world.items.len() {
+        let e = world.items[i]
+        if !world.alive(e) {
+            out.push("gone\t$i")
+            continue
+        }
+        if g.life_of(e) != Life.Lasting { continue }
+        for s in 0..g.senders.len() {
+            if g.senders[s].entity == e && g.senders[s].on { out.push("on\t$i") }
+        }
+        for c in 0..g.crates.len() {
+            if g.crates[c].entity != e { continue }
+            let .Some(t) = world.transform(e) else { continue }
+            out.push("crate\t$i\t${t.position.x}\t${t.position.y}\t${t.position.z}")
+        }
+    }
+    for i in 0..g.watches.len() {
+        if g.watches[i].was { out.push("was\t$i") }
+    }
+    for i in 0..g.raised.len() { out.push("raised\t${g.raised[i]}") }
+    for b in 0..g.broods.len() {
+        // Those that are out now come again.
+        let alive = 0u32
+        for c in 0..g.broods[b].out.len() {
+            if g.broods[b].out[c] >= 0.0 { alive += 1 }
+        }
+        let was = g.broods[b].was && alive == 0u32
+        out.push("brood\t$b\t${g.broods[b].made - alive}\t${if was { 1u32 } else { 0u32 }}")
+    }
+    let text = ""
+    for i in 0..out.len() { text = "$text${out[i]}\n" }
+    text
+}
+
+/// Continues from a snapshot. False, and nothing changed, if it was taken of a different map.
+pub fn Game.restore(mut g: Game, mut world: skull.world.World, text: str) -> bool {
+    let lines = text.split("\n")
+    if lines.len() == 0 || lines[0].trim() != "$HEADER\t${world.items.len()}" { return false }
+    for n in 1..lines.len() {
+        let words = lines[n].trim().split("\t")
+        if words.len() < 2 { continue }
+        let at = number(words[1]).to_u64()
+        match words[0] {
+            "spawn" => if words.len() == 4 { g.spawn = math.Vec3.new(number(words[1]), number(words[2]), number(words[3])) }
+            "player" => if words.len() == 6 {
+                g.health = std.num.min(at.to_u32(), g.full_health)
+                g.collected = number(words[2]).to_u64()
+                g.defeated = number(words[3]).to_u64()
+                g.falls = number(words[4]).to_u64()
+                g.age = number(words[5])
+            }
+            "value" => if words.len() == 3 {
+                for i in 0..g.vars.len() {
+                    if g.vars[i].name == words[1] { g.vars[i].value = std.num.parse_i64(words[2]) ?? g.vars[i].value }
+                }
+            }
+            "gone" => if at < world.items.len() { world.despawn(world.items[at]) }
+            "on" => if at < world.items.len() {
+                for s in 0..g.senders.len() {
+                    if g.senders[s].entity == world.items[at] { g.senders[s].on = true }
+                }
+            }
+            "crate" => if words.len() == 5 && at < world.items.len() {
+                world.shift(world.items[at], math.Vec3.new(number(words[2]), number(words[3]), number(words[4])))
+            }
+            "was" => if at < g.watches.len() { g.watches[at].was = true }
+            "raised" => g.raised.push(words[1].clone())
+            "brood" => if words.len() == 4 && at < g.broods.len() {
+                g.broods[at].made = number(words[2]).to_u64().to_u32()
+                g.broods[at].was = words[3] == "1"
+            }
+            _ => {}
+        }
+    }
+    // Doors that were open are open, not opening.
+    for i in 0..g.receivers.len() {
+        if g.receivers[i].effect != skull.scene.Effect.Slide || !g.signal(g.receivers[i].signal) { continue }
+        g.receivers[i].progress = 1.0
+        world.shift(g.receivers[i].entity, g.receivers[i].start.add(g.receivers[i].slide))
+    }
+    if g.player is .Some(player) { world.shift(player, g.spawn) }
+    g.walker = skull.physics.Walker.new()
+    true
+}
+
+fn number(word: str) -> f32 { (std.num.parse_f64(word) ?? 0.0).to_f32() }

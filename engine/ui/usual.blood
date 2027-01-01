@@ -9,6 +9,8 @@ pub struct Needs {
     pub has_next: bool = false
     /// Health is shown unless a text of the map already does.
     pub hurtable: bool = false
+    /// The level has checkpoints to go back to.
+    pub saves: bool = false
 }
 
 /// The widgets of a level: its own, and the usual pause and won screens where it has none.
@@ -27,9 +29,15 @@ pub fn widgets(own: [skull.scene.Widget], needs: Needs) -> Vec<skull.scene.Widge
     if needs.hurtable && !health { out.push(health_line()) }
     if !pause {
         menu(mut out, skull.scene.Screen.Pause, "Paused", "")
-        out.push(button(skull.scene.Screen.Pause, "Resume", "resume", 0.0))
-        out.push(button(skull.scene.Screen.Pause, "Restart", "restart", 60.0))
-        out.push(button(skull.scene.Screen.Pause, "Quit", "quit", 120.0))
+        // One more button moves them all up.
+        let y: f32 = if needs.saves { -40.0 } else { 0.0 }
+        out.push(button(skull.scene.Screen.Pause, "Resume", "resume", y))
+        if needs.saves {
+            y += 60.0
+            out.push(button(skull.scene.Screen.Pause, "Last checkpoint", "continue", y))
+        }
+        out.push(button(skull.scene.Screen.Pause, "Restart", "restart", y + 60.0))
+        out.push(button(skull.scene.Screen.Pause, "Quit", "quit", y + 120.0))
     }
     if !won {
         menu(mut out, skull.scene.Screen.Won, "Level complete", "Time {time}")

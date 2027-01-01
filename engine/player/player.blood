@@ -69,6 +69,7 @@ pub fn play(path: str, title: str, overlay: bool) -> u8 needs { skull.window.Win
             }
         }
         skull.session.advance(mut session, (now - last).to_f64() / 1000.0)
+        skull.session.persist(mut session)
         last = now
         if window.width == 0u32 || window.height == 0u32 {
             std.time.sleep(std.time.millis(30))

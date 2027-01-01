@@ -24,6 +24,7 @@ say = "Destroy every guard"
 when = "guards"
 say = "The gate opens"
 add = { score = 250 }
+save = true
 
 [[rule]]
 when = "ammo <= 0"
