@@ -209,6 +209,24 @@ Objects talk through signals with names you choose. A signal is on when everythi
 
 Chasers find their way around walls, doors and crates, up stairs and down from low ledges, and keep away from holes. Give one `jump = 1.5` and it also jumps up after the player and drops from higher places. Anything with `chase` or `patrol` walks like the player, with `speed` and gravity, and needs a `hitbox` if it is a model. With `on` and `appear` it joins only once a signal comes, which makes waves: a `[[rule]]` can send one after a time or a score. Dying puts enemies and crates back where they began. `maps/vault.toml` puts it together.
 
+## Figures
+
+```toml
+[[figure]]
+at = [0, 0, 4]
+player = true
+color = "#d05050"
+```
+
+A `[[figure]]` is a person the engine makes itself, with a skeleton that stands, runs and jumps. `at` is where its feet are, and it looks along +z until it walks or is turned with `rotate`. It works wherever a model does: as the player, an enemy with `chase` or `script`, or someone who just stands there.
+
+| Key | Meaning |
+|---|---|
+| `color` | the shirt |
+| `pants`, `skin`, `hair` | the other colors |
+| `scale` | 1 is 1.75 tall |
+| `hitbox` | what it bumps into, by default [0.55, 1.75, 0.45] times the scale |
+
 ## Physics
 
 ```toml

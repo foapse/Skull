@@ -153,6 +153,8 @@ fn track(mut s: Session, world: skull.world.World, player: skull.world.Entity, s
         }
         s.focus = at
     } else {
+        // A model stands on its origin; the camera looks at the middle of the body.
+        if world.bodies.find(player) is .Some(i) { at.y = at.y + world.bodies.at(i).lift }
         // The camera eases after the player instead of copying every bump.
         s.focus = s.focus.lerp(at, (1.0 - std.f64.exp(-14.0 * seconds)).to_f32())
     }

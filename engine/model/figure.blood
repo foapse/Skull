@@ -1,0 +1,200 @@
+namespace skull.model
+
+// A person made from numbers, with a skeleton and the clips "idle", "walk" and "jump". It is
+// 1.75 tall, stands on the origin and looks along +z.
+
+const AROUND: u64 = 14
+const UP: u64 = 10
+const WALK_KEYS: u64 = 12
+
+// Where each joint turns, and the joint it hangs on. The left side is at +x.
+const HIPS: u64 = 0
+const CHEST: u64 = 1
+const HEAD: u64 = 2
+const ARM_LEFT: u64 = 3
+const ELBOW_LEFT: u64 = 4
+const ARM_RIGHT: u64 = 5
+const ELBOW_RIGHT: u64 = 6
+const LEG_LEFT: u64 = 7
+const KNEE_LEFT: u64 = 8
+const LEG_RIGHT: u64 = 9
+const KNEE_RIGHT: u64 = 10
+const BONES: u64 = 11
+
+fn bone(i: u64) -> (math.Vec3, Option<u64>) {
+    match i {
+        0 => (math.Vec3.new(0.0, 0.92, 0.0), .None)
+        1 => (math.Vec3.new(0.0, 1.02, 0.0), .Some(HIPS))
+        2 => (math.Vec3.new(0.0, 1.46, 0.0), .Some(CHEST))
+        3 => (math.Vec3.new(0.27, 1.34, 0.0), .Some(CHEST))
+        4 => (math.Vec3.new(0.29, 1.07, 0.0), .Some(ARM_LEFT))
+        5 => (math.Vec3.new(-0.27, 1.34, 0.0), .Some(CHEST))
+        6 => (math.Vec3.new(-0.29, 1.07, 0.0), .Some(ARM_RIGHT))
+        7 => (math.Vec3.new(0.11, 0.90, 0.0), .Some(HIPS))
+        8 => (math.Vec3.new(0.11, 0.49, 0.0), .Some(LEG_LEFT))
+        9 => (math.Vec3.new(-0.11, 0.90, 0.0), .Some(HIPS))
+        _ => (math.Vec3.new(-0.11, 0.49, 0.0), .Some(LEG_RIGHT))
+    }
+}
+
+/// Builds the meshes, skeleton and clips of a figure in these colors.
+pub fn person(looks: skull.scene.Looks) -> Model {
+    let shirt: Vec<f32> = []
+    let trousers: Vec<f32> = []
+    let skin: Vec<f32> = []
+    let hair: Vec<f32> = []
+    let dark: Vec<f32> = []
+
+    blob(mut trousers, math.Vec3.new(0.0, 0.93, 0.0), math.Vec3.new(0.185, 0.11, 0.118), 0.55, 1.0, HIPS)
+    blob(mut shirt, math.Vec3.new(0.0, 1.19, 0.0), math.Vec3.new(0.22, 0.235, 0.128), 0.5, 0.8, CHEST)
+    blob(mut skin, math.Vec3.new(0.0, 1.44, 0.0), math.Vec3.new(0.058, 0.065, 0.058), 0.9, 1.0, CHEST)
+    blob(mut skin, math.Vec3.new(0.0, 1.595, 0.005), math.Vec3.new(0.132, 0.15, 0.138), 0.85, 0.9, HEAD)
+    blob(mut hair, math.Vec3.new(0.0, 1.675, -0.018), math.Vec3.new(0.146, 0.09, 0.152), 0.8, 1.0, HEAD)
+    blob(mut hair, math.Vec3.new(0.0, 1.62, -0.07), math.Vec3.new(0.14, 0.11, 0.09), 0.8, 1.0, HEAD)
+    for side in [1.0f32, -1.0] {
+        let left = side > 0.0
+        let (arm, elbow) = if left { (ARM_LEFT, ELBOW_LEFT) } else { (ARM_RIGHT, ELBOW_RIGHT) }
+        let (leg, knee) = if left { (LEG_LEFT, KNEE_LEFT) } else { (LEG_RIGHT, KNEE_RIGHT) }
+        blob(mut dark, math.Vec3.new(side * 0.047, 1.605, 0.137), math.Vec3.new(0.017, 0.024, 0.01), 1.0, 1.0, HEAD)
+        blob(mut shirt, math.Vec3.new(side * 0.278, 1.22, 0.0), math.Vec3.new(0.066, 0.17, 0.072), 0.65, 1.0, arm)
+        blob(mut skin, math.Vec3.new(side * 0.29, 0.94, 0.0), math.Vec3.new(0.05, 0.155, 0.055), 0.65, 1.0, elbow)
+        blob(mut skin, math.Vec3.new(side * 0.292, 0.755, 0.005), math.Vec3.new(0.042, 0.062, 0.055), 0.75, 1.0, elbow)
+        blob(mut trousers, math.Vec3.new(side * 0.108, 0.70, 0.0), math.Vec3.new(0.092, 0.23, 0.098), 0.6, 1.0, leg)
+        blob(mut trousers, math.Vec3.new(side * 0.11, 0.29, 0.0), math.Vec3.new(0.072, 0.235, 0.078), 0.6, 1.0, knee)
+        blob(mut dark, math.Vec3.new(side * 0.112, 0.055, 0.035), math.Vec3.new(0.085, 0.055, 0.14), 0.5, 1.0, knee)
+    }
+
+    let model = Model { radius: 2.0 }
+    let black = skull.scene.Rgb { r: 38, g: 34, b: 34 }
+    model.parts.push(dyed(move shirt, looks.shirt, 0.85))
+    model.parts.push(dyed(move trousers, looks.trousers, 0.85))
+    model.parts.push(dyed(move skin, looks.skin, 0.7))
+    model.parts.push(dyed(move hair, looks.hair, 0.75))
+    model.parts.push(dyed(move dark, black, 0.55))
+    model.rig = .Some(bones())
+    model
+}
+
+fn dyed(move vertices: Vec<f32>, color: skull.scene.Rgb, roughness: f32) -> Part {
+    Part { vertices, image: [], color, roughness, metallic: 0.0, glow: 0.0, opaque: true }
+}
+
+// A rounded box that is a ball at `round` 1 and nearly square near 0. `bottom` scales the width
+// of the lower end. All of it follows one joint.
+fn blob(mut out: Vec<f32>, center: math.Vec3, half: math.Vec3, round: f32, bottom: f32, joint: u64) {
+    for i in 0..UP {
+        for k in 0..AROUND {
+            let corners = [(i, k), (i + 1, k), (i + 1, k + 1), (i, k), (i + 1, k + 1), (i, k + 1)]
+            for c in 0..6u64 {
+                let (a, b) = corners[c]
+                let u = (a.to_f32() / UP.to_f32() - 0.5) * 3.14159265
+                let v = (b.to_f32() / AROUND.to_f32()) * 6.28318531
+                let (cu, su) = (std.f32.cos(u), std.f32.sin(u))
+                let (cv, sv) = (std.f32.cos(v), std.f32.sin(v))
+                let (x, y, z) = (bent(cu, round) * bent(cv, round), bent(su, round), bent(cu, round) * bent(sv, round))
+                let wide = bottom + (1.0 - bottom) * (y + 1.0) * 0.5
+                let at = center.add(math.Vec3.new(x * half.x * wide, y * half.y, z * half.z * wide))
+                let n = math.Vec3.new(
+                    bent(cu, 2.0 - round) * bent(cv, 2.0 - round) / half.x,
+                    bent(su, 2.0 - round) / half.y,
+                    bent(cu, 2.0 - round) * bent(sv, 2.0 - round) / half.z,
+                ).normalize_or_zero()
+                for value in [at.x, at.y, at.z, n.x, n.y, n.z, 0.0, 0.0, joint.to_f32(), 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0] { out.push(value) }
+            }
+        }
+    }
+}
+
+// `x` to a power, keeping its sign.
+fn bent(x: f32, power: f32) -> f32 {
+    let size = std.f32.abs(x)
+    if size < 0.00001 { return 0.0 }
+    let raised = std.f32.pow(size, power)
+    if x < 0.0 { -raised } else { raised }
+}
+
+fn bones() -> Rig {
+    let rig = Rig {}
+    let one = math.Vec3.splat(1.0)
+    for i in 0..BONES {
+        let (at, parent) = bone(i)
+        let from = match parent {
+            .Some(p) => bone(p).0
+            .None => math.Vec3 {}
+        }
+        rig.nodes.push(Node { parent, position: at.sub(from) })
+        rig.joints.push(Joint { node: i, inverse: math.Mat4.from_scale_rotation_translation(one, math.Quat.IDENTITY, at.neg()) })
+    }
+    rig.clips.push(clip("idle", 3.2, 16))
+    rig.clips.push(clip("walk", 0.64, WALK_KEYS))
+    rig.clips.push(clip("jump", 1.0, 1))
+    rig
+}
+
+// Samples one action into keys for every joint, the last key matching the first.
+fn clip(name: str, length: f32, keys: u64) -> Clip {
+    let out = Clip { name: name.clone(), length }
+    for i in 0..BONES {
+        let turns = Channel { node: i, property: .Turn }
+        for k in 0..keys + 1 {
+            let phase = k.to_f32() / keys.to_f32() * 6.28318531
+            let (x, z) = turning(name, i, phase)
+            let q = math.Quat.from_axis_angle(math.Vec3.Z, z).mul(math.Quat.from_axis_angle(math.Vec3.X, x))
+            turns.times.push(length * k.to_f32() / keys.to_f32())
+            turns.values.push(q.x)
+            turns.values.push(q.y)
+            turns.values.push(q.z)
+            turns.values.push(q.w)
+        }
+        out.channels.push(move turns)
+    }
+    let rise = Channel { node: HIPS, property: .Position }
+    for k in 0..keys + 1 {
+        let phase = k.to_f32() / keys.to_f32() * 6.28318531
+        let up = match name {
+            "walk" => std.f32.abs(std.f32.cos(phase)) * 0.05 - 0.03
+            "idle" => std.f32.sin(phase) * 0.006
+            _ => 0.0
+        }
+        rise.times.push(length * k.to_f32() / keys.to_f32())
+        rise.values.push(0.0)
+        rise.values.push(bone(HIPS).0.y + up)
+        rise.values.push(0.0)
+    }
+    out.channels.push(move rise)
+    out
+}
+
+// How far a joint is turned forwards or back (about x, negative swings forwards) and sideways
+// (about z) at this point of an action.
+fn turning(name: str, joint: u64, phase: f32) -> (f32, f32) {
+    let left = joint == ARM_LEFT || joint == ELBOW_LEFT || joint == LEG_LEFT || joint == KNEE_LEFT
+    let side = if left { 1.0f32 } else { -1.0 }
+    let swing = std.f32.sin(phase) * side
+    match name {
+        "walk" => {
+            if joint == LEG_LEFT || joint == LEG_RIGHT { return (-0.75 * swing, 0.0) }
+            // The knee bends while its leg comes forwards.
+            if joint == KNEE_LEFT || joint == KNEE_RIGHT { return (0.15 + 1.15 * std.num.max(std.f32.cos(phase) * side, 0.0), 0.0) }
+            if joint == ARM_LEFT || joint == ARM_RIGHT { return (0.65 * swing, 0.1 * side) }
+            if joint == ELBOW_LEFT || joint == ELBOW_RIGHT { return (-0.95 + 0.25 * swing, 0.0) }
+            if joint == CHEST { return (0.13, 0.0) }
+            if joint == HEAD { return (-0.08, 0.0) }
+        }
+        "jump" => {
+            if joint == LEG_LEFT { return (-0.9, 0.0) }
+            if joint == KNEE_LEFT { return (1.35, 0.0) }
+            if joint == LEG_RIGHT { return (-0.15, 0.0) }
+            if joint == KNEE_RIGHT { return (0.7, 0.0) }
+            if joint == ARM_LEFT || joint == ARM_RIGHT { return (-0.5, 0.75 * side) }
+            if joint == ELBOW_LEFT || joint == ELBOW_RIGHT { return (-0.8, 0.0) }
+            if joint == CHEST { return (0.1, 0.0) }
+        }
+        _ => {
+            if joint == ARM_LEFT || joint == ARM_RIGHT { return (0.0, (0.07 + 0.02 * std.f32.sin(phase)) * side) }
+            if joint == ELBOW_LEFT || joint == ELBOW_RIGHT { return (-0.12, 0.0) }
+            if joint == CHEST { return (0.02 * std.f32.sin(phase), 0.0) }
+        }
+    }
+    (0.0, 0.0)
+}

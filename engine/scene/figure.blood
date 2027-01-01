@@ -1,0 +1,36 @@
+namespace skull.scene
+
+// A figure the engine makes itself. Maps say how it looks, and that travels as the name of a
+// model, so that everything after the map treats it like any other.
+
+const PREFIX: str = "figure:"
+
+/// The colors of a figure.
+@derive(Copy)
+pub struct Looks {
+    pub shirt: Rgb = Rgb { r: 220, g: 82, b: 76 }
+    pub trousers: Rgb = Rgb { r: 62, g: 74, b: 104 }
+    pub skin: Rgb = Rgb { r: 232, g: 184, b: 146 }
+    pub hair: Rgb = Rgb { r: 88, g: 58, b: 40 }
+}
+
+/// The model name that stands for a figure with these colors.
+pub fn Looks.file(l: Looks) -> str {
+    let out = PREFIX.clone()
+    for c in [l.shirt, l.trousers, l.skin, l.hair] { out = "$out ${c.r} ${c.g} ${c.b}" }
+    out
+}
+
+/// The figure a model name stands for, none for the name of a file.
+pub fn Looks.read(file: str) -> Option<Looks> {
+    if !file.starts_with(PREFIX) { return .None }
+    let words = file.split(" ")
+    if words.len() != 13 { return .None }
+    let colors: Vec<Rgb> = []
+    for i in 0..4u64 {
+        let channel: [u8; 3] = [0, 0, 0]
+        for k in 0..3u64 { channel[k] = (std.num.parse_u64(words[1 + i * 3 + k]) ?? 0).to_u8() }
+        colors.push(Rgb { r: channel[0], g: channel[1], b: channel[2] })
+    }
+    .Some(Looks { shirt: colors[0], trousers: colors[1], skin: colors[2], hair: colors[3] })
+}
