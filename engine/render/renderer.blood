@@ -58,6 +58,9 @@ pub struct Frame {
 
 pub fn Frame.scene_area(f: Frame) -> Viewport { f.viewport ?? Viewport { width: f.width, height: f.height } }
 
+pub const BUMPS: u32 = 1
+pub const SHINE: u32 = 2
+
 pub service Renderer {
     /// Stores or replaces a mesh, `VERTEX_FLOATS` per vertex, under an id that frames refer to.
     fn mesh(id: u32, vertices: [f32]) -> i32;
@@ -65,6 +68,9 @@ pub service Renderer {
     fn skinned(id: u32, vertices: [f32]) -> i32;
     /// Stores or replaces an RGBA8 image under an id from 1 up; id 0 is plain white.
     fn texture(id: u32, width: u32, height: u32, pixels: [u8]) -> i32;
+    /// Gives an image that `texture` stored a normal map (`BUMPS`) or a map of roughness in green
+    /// and metal in blue (`SHINE`), both as glTF has them.
+    fn detail(id: u32, kind: u32, width: u32, height: u32, pixels: [u8]) -> i32;
     /// Writes RGBA8 rows into `pixels` and returns 0, or a backend specific error code.
     fn draw(frame: Frame, mut pixels: [u8]) -> i32;
     /// Draws into a window and returns 0, or a backend specific error code.
@@ -78,6 +84,8 @@ pub layer Renderer.Blank: Renderer {
     fn skinned(id: u32, vertices: [f32]) -> i32 { 0i32 }
 
     fn texture(id: u32, width: u32, height: u32, pixels: [u8]) -> i32 { 0i32 }
+
+    fn detail(id: u32, kind: u32, width: u32, height: u32, pixels: [u8]) -> i32 { 0i32 }
 
     fn draw(frame: Frame, mut pixels: [u8]) -> i32 {
         for i in 0..frame.width.to_u64() * frame.height.to_u64() {

@@ -225,8 +225,8 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     gpu.layouts[5] = new_layout(&face_entry, 1);
     gpu.layouts[2] = new_layout(post_entries, 4);
     gpu.layouts[4] = new_layout(&depth_entry, 1);
-    WGPUBindGroupLayoutEntry image_entries[3] = {0};
-    for (int i = 0; i < 3; i++) {
+    WGPUBindGroupLayoutEntry image_entries[5] = {0};
+    for (int i = 0; i < 5; i++) {
         image_entries[i].binding = (uint32_t)i;
         image_entries[i].visibility = WGPUShaderStage_Fragment;
     }
@@ -234,7 +234,8 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     image_entries[0].texture.viewDimension = WGPUTextureViewDimension_2D;
     image_entries[1].sampler.type = WGPUSamplerBindingType_Filtering;
     image_entries[2].sampler.type = WGPUSamplerBindingType_Filtering;
-    gpu.layouts[3] = new_layout(image_entries, 3);
+    image_entries[3].texture = image_entries[4].texture = image_entries[0].texture;
+    gpu.layouts[3] = new_layout(image_entries, 5);
 
     WGPUBindGroupLayoutEntry behind_entries[3] = {0};
     for (int i = 0; i < 3; i++) {
@@ -362,6 +363,8 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     block.maxAnisotropy = 1;
     gpu.block_sampler = wgpuDeviceCreateSampler(gpu.device, &block);
     const uint8_t white[4] = {255, 255, 255, 255};
+    const uint8_t level[4] = {128, 128, 255, 255};
+    if (!gpu_upload(&gpu.flat, 1, 1, level)) return 0;
     if (!gpu_store_image(0, 1, 1, white)) return 0;
 
     gpu.joint_capacity = 0;

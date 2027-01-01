@@ -37,6 +37,8 @@ struct Frame {
 @group(2) @binding(0) var<uniform> face: mat4x4f;
 
 @group(1) @binding(0) var image: texture_2d<f32>;
+@group(1) @binding(3) var bumps: texture_2d<f32>;
+@group(1) @binding(4) var shine_map: texture_2d<f32>;
 @group(1) @binding(1) var blurry: sampler;
 @group(1) @binding(2) var blocky: sampler;
 
@@ -185,6 +187,18 @@ fn painted(i: Out) -> vec4f {
     return side * weight.x + top * weight.y + front * weight.z;
 }
 
+// Tilts a normal by a normal map without stored tangents, from how place and texture change
+// across the screen.
+fn bumped(n: vec3f, px: vec3f, py: vec3f, du: vec2f, dv: vec2f, bump: vec3f) -> vec3f {
+    let across = cross(py, n);
+    let along = cross(n, px);
+    let side = sign(dot(px, across));
+    let t = (across * du.x + along * dv.x) * side;
+    let b = (across * du.y + along * dv.y) * side;
+    let scale = inverseSqrt(max(max(dot(t, t), dot(b, b)), 1e-20));
+    return normalize(t * (bump.x * scale) - b * (bump.y * scale) + n * bump.z);
+}
+
 // Transparent parts of a texture are cut out, so sprites and leaves cast their own shape.
 @fragment fn fs_shadow(i: Out) {
     if (painted(i).a < 0.5) {
@@ -314,6 +328,15 @@ fn shine(n: vec3f, v: vec3f, l: vec3f, diffuse: vec3f, f0: vec3f, roughness: f32
 
 @fragment fn fs_main(i: Out) -> @location(0) vec4f {
     let paint = painted(i);
+    // Models and shapes that stretch their texture may bring maps for the same coordinates.
+    var uv = i.uv;
+    if (i.surface.z == 0.0) {
+        uv = i.window.xy + i.uv * i.window.zw;
+    }
+    let du = dpdx(uv);
+    let dv = dpdy(uv);
+    let px = dpdx(i.world);
+    let py = dpdy(i.world);
     if (paint.a < 0.5) {
         discard;
     }
@@ -321,11 +344,17 @@ fn shine(n: vec3f, v: vec3f, l: vec3f, diffuse: vec3f, f0: vec3f, roughness: f32
     if (frame.options.x < 0.5) {
         return vec4f(base, 1.0);
     }
-    let n = normalize(i.normal);
+    var n = normalize(i.normal);
+    var material = vec2f(i.color.a, i.surface.x);
+    if (i.surface.z <= 0.0) {
+        let bump = textureSampleGrad(bumps, blurry, uv, du, dv).xyz * 2.0 - 1.0;
+        n = bumped(n, px, py, du, dv, bump);
+        material *= textureSampleGrad(shine_map, blurry, uv, du, dv).gb;
+    }
     let view = normalize(frame.eye.xyz - i.world);
     var albedo = pow(base, vec3f(2.2));
-    var roughness = i.color.a;
-    let metallic = i.surface.x;
+    var roughness = material.x;
+    let metallic = material.y;
     // Land is broken up by patches, some of them drier, so that wide slopes do not look painted.
     if (i.surface.w > 1.5) {
         let at = i.world.xz;

@@ -63,7 +63,7 @@ typedef struct {
 } Mesh;
 
 typedef struct {
-    Target target;
+    Target target, bumps, shine;
     WGPUBindGroup group;
 } Image;
 
@@ -84,6 +84,8 @@ typedef struct {
     WGPURenderPipeline solid, shadow, solid_skinned, shadow_skinned, lamp, lamp_skinned, far_sun, far_sun_skinned, sky, bright, down, up, occlude, speck, water;
     WGPUSampler smooth_sampler, wrap_sampler, block_sampler;
     Image images[MAX_TEXTURES];
+    /* A normal map that tilts nothing. */
+    Target flat;
     Output outputs[2];
     WGPUBuffer uniforms, joints;
     size_t joint_capacity;
@@ -145,6 +147,8 @@ int gpu_fit_joints(size_t floats);
 int gpu_setup(const uint8_t *shader, size_t shader_len);
 Output *gpu_output_for(WGPUTextureFormat format);
 int gpu_resize(uint32_t w, uint32_t h);
+int gpu_upload(Target *target, uint32_t w, uint32_t h, const uint8_t *pixels);
 int gpu_store_image(uint32_t id, uint32_t w, uint32_t h, const uint8_t *pixels);
+int gpu_store_detail(uint32_t id, uint32_t kind, uint32_t w, uint32_t h, const uint8_t *pixels);
 
 #endif

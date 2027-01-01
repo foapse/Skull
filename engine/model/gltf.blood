@@ -7,6 +7,9 @@ pub struct Part {
     pub vertices: Vec<f32> = []
     /// The still encoded color image, empty for none.
     pub image: Vec<u8> = []
+    /// Its normal map, and its map of roughness and metal, empty for none.
+    pub bumps: Vec<u8> = []
+    pub shine: Vec<u8> = []
     pub color: skull.scene.Rgb
     pub roughness: f32
     pub metallic: f32
@@ -372,6 +375,12 @@ fn material(doc: std.json.Value, binary: [u8], index: Option<f32>) -> Part fails
         if pbr.get_view("baseColorTexture") is .Some(t) {
             part.image = image_bytes(doc, binary, number(t, "index") ?? 0.0)?
         }
+        if pbr.get_view("metallicRoughnessTexture") is .Some(t) {
+            part.shine = image_bytes(doc, binary, number(t, "index") ?? 0.0)?
+        }
+    }
+    if m.get_view("normalTexture") is .Some(t) {
+        part.bumps = image_bytes(doc, binary, number(t, "index") ?? 0.0)?
     }
     if m.get_view("emissiveFactor") is .Some(e) {
         let strength = std.num.max(std.num.max(item(e, 0) ?? 0.0, item(e, 1) ?? 0.0), item(e, 2) ?? 0.0)

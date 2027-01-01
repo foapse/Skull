@@ -688,7 +688,7 @@ at = [2, 0, -1]
 scale = 1.5
 ```
 
-Models are binary glTF 2.0 files (`.glb`) with their images embedded, as Blender and most tools export them. `color` tints a copy and `glow` makes it shine. Node transforms, materials, color textures, skins and animations are read; morph targets are not. See `maps/grove.toml`.
+Models are binary glTF 2.0 files (`.glb`) with their images embedded, as Blender and most tools export them. `color` tints a copy and `glow` makes it shine. Node transforms, materials, skins, animations and the color, normal, and metallic-roughness textures are read; morph targets are not. See `maps/grove.toml`.
 
 An animated model plays its first clip, or the one named by `animation = "Wave"`. The player plays the clip whose name fits what they do: `idle`, `walk` or `run`, and `jump`. A model that is the player needs a `hitbox` and should face +z. `maps/trail.toml` has one.
 

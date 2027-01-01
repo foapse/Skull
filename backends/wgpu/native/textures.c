@@ -34,10 +34,8 @@ static void write_level(WGPUTexture texture, uint32_t level, const uint8_t *data
     wgpuQueueWriteTexture(gpu.queue, &to, data, (size_t)w * h * 4, &layout, &size);
 }
 
-int gpu_store_image(uint32_t id, uint32_t w, uint32_t h, const uint8_t *pixels) {
-    Image *image = &gpu.images[id];
-    RELEASE(BindGroup, image->group);
-    gpu_drop_target(&image->target);
+int gpu_upload(Target *target, uint32_t w, uint32_t h, const uint8_t *pixels) {
+    gpu_drop_target(target);
 
     uint32_t levels = 1;
     while ((w >> levels) || (h >> levels)) levels++;
@@ -50,32 +48,52 @@ int gpu_store_image(uint32_t id, uint32_t w, uint32_t h, const uint8_t *pixels) 
     descriptor.format = PICTURE_FORMAT;
     descriptor.mipLevelCount = levels;
     descriptor.sampleCount = 1;
-    image->target.texture = wgpuDeviceCreateTexture(gpu.device, &descriptor);
-    if (!image->target.texture) return 0;
-    image->target.view = wgpuTextureCreateView(image->target.texture, NULL);
-    if (!image->target.view) return 0;
+    target->texture = wgpuDeviceCreateTexture(gpu.device, &descriptor);
+    if (!target->texture) return 0;
+    target->view = wgpuTextureCreateView(target->texture, NULL);
+    if (!target->view) return 0;
 
-    write_level(image->target.texture, 0, pixels, w, h);
+    write_level(target->texture, 0, pixels, w, h);
     uint8_t *owned = NULL;
     for (uint32_t level = 1; level < levels; level++) {
         uint32_t half_w = w > 1 ? w / 2 : 1, half_h = h > 1 ? h / 2 : 1;
         uint8_t *smaller = malloc((size_t)half_w * half_h * 4);
         if (!smaller) { free(owned); return 0; }
         halve(owned ? owned : pixels, w, h, smaller, half_w, half_h);
-        write_level(image->target.texture, level, smaller, half_w, half_h);
+        write_level(target->texture, level, smaller, half_w, half_h);
         free(owned);
         owned = smaller;
         w = half_w;
         h = half_h;
     }
     free(owned);
+    return 1;
+}
 
-    WGPUBindGroupEntry entries[3] = {0};
+/* What an image does not bring is flat, or leaves the material as it is. */
+static int regroup(Image *image) {
+    RELEASE(BindGroup, image->group);
+    WGPUBindGroupEntry entries[5] = {0};
+    for (int i = 0; i < 5; i++) entries[i].binding = (uint32_t)i;
     entries[0].textureView = image->target.view;
-    entries[1].binding = 1;
     entries[1].sampler = gpu.wrap_sampler;
-    entries[2].binding = 2;
     entries[2].sampler = gpu.block_sampler;
-    image->group = gpu_new_group(gpu.layouts[3], entries, 3);
+    entries[3].textureView = image->bumps.view ? image->bumps.view : gpu.flat.view;
+    entries[4].textureView = image->shine.view ? image->shine.view : gpu.images[0].target.view;
+    image->group = gpu_new_group(gpu.layouts[3], entries, 5);
     return image->group != NULL;
+}
+
+int gpu_store_image(uint32_t id, uint32_t w, uint32_t h, const uint8_t *pixels) {
+    Image *image = &gpu.images[id];
+    RELEASE(BindGroup, image->group);
+    gpu_drop_target(&image->bumps);
+    gpu_drop_target(&image->shine);
+    return gpu_upload(&image->target, w, h, pixels) && regroup(image);
+}
+
+int gpu_store_detail(uint32_t id, uint32_t kind, uint32_t w, uint32_t h, const uint8_t *pixels) {
+    Image *image = &gpu.images[id];
+    if (!image->target.view) return 0;
+    return gpu_upload(kind == 1 ? &image->bumps : &image->shine, w, h, pixels) && regroup(image);
 }

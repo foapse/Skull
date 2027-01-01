@@ -220,7 +220,16 @@ fn read_model(path: str, name: str) -> skull.model.Model needs { std.sys.Fs } fa
 }
 
 fn send(id: u32, picture: image.Image, what: str) needs { skull.render.Renderer } fails { Broken } {
-    let code = skull.render.Renderer.texture(id, picture.w, picture.h, picture.pixels.view_of())
+    sent(skull.render.Renderer.texture(id, picture.w, picture.h, picture.pixels.view_of()), what)?
+}
+
+fn send_detail(id: u32, kind: u32, encoded: [u8], what: str) needs { skull.render.Renderer } fails { Broken } {
+    if encoded.is_empty() { return }
+    let picture = decode(encoded, what)?
+    sent(skull.render.Renderer.detail(id, kind, picture.w, picture.h, picture.pixels.view_of()), what)?
+}
+
+fn sent(code: i32, what: str) fails { Broken } {
     if code != 0i32 { fail Broken { why: "$what: graphics error $code" } }
 }
 
@@ -247,12 +256,20 @@ fn upload_model(path: str, name: str, mut next: Ids, mut info: skull.world.Model
         if next.mesh.to_u64() + model.parts.len() > MOST_PARTS { fail Broken { why: "$what: too many parts in this level" } }
         for i in 0..model.parts.len() {
             let texture = 0u32
-            if !model.parts[i].image.is_empty() {
-                let picture = decode(model.parts[i].image.view_of(), what)?
-                if model.parts[i].opaque {
-                    for k in 0..picture.pixels.len() / 4 { picture.pixels[k * 4 + 3] = 255u8 }
+            let plain = model.parts[i].image.is_empty()
+            if !plain || !model.parts[i].bumps.is_empty() || !model.parts[i].shine.is_empty() {
+                if plain {
+                    let white: [u8] = [255u8, 255u8, 255u8, 255u8]
+                    sent(skull.render.Renderer.texture(next.texture, 1u32, 1u32, white), what)?
+                } else {
+                    let picture = decode(model.parts[i].image.view_of(), what)?
+                    if model.parts[i].opaque {
+                        for k in 0..picture.pixels.len() / 4 { picture.pixels[k * 4 + 3] = 255u8 }
+                    }
+                    send(next.texture, picture, what)?
                 }
-                send(next.texture, picture, what)?
+                send_detail(next.texture, skull.render.BUMPS, model.parts[i].bumps.view_of(), what)?
+                send_detail(next.texture, skull.render.SHINE, model.parts[i].shine.view_of(), what)?
                 texture = next.texture
                 next.texture += 1u32
             }
