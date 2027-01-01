@@ -2,11 +2,11 @@
 
 A small code-first game engine written in [Blood](https://github.com/anomalyco/blood). Maps are TOML files, and a running engine picks up changes as soon as you save.
 
-This is an early start. It draws static 2D and 3D scenes and runs on Windows only for now. Linux and macOS come later.
+This is an early start. It draws 2D and 3D scenes with simple animation, and runs on Windows only for now. Linux and macOS come later.
 
 ## Build
 
-You need Blood 0.0.30, Clang, the MSVC build tools and the Windows SDK.
+You need Blood 0.0.30, Clang, the MSVC build tools and the Windows SDK. Rendering uses Direct3D 11.
 
 ```
 blood build skull.main --opt 2 -o skull.exe
@@ -15,11 +15,14 @@ blood build skull.main --opt 2 -o skull.exe
 ## Use
 
 ```
-skull run maps/yard.toml              open a window, reload on save
-skull run maps/yard.toml --headless   same, without a window
-skull shot maps/yard.toml out.png     render one frame to a PNG
-skull check maps/yard.toml            validate a map
+skull run maps/courtyard.toml              open a window, reload on save
+skull run maps/courtyard.toml --no-ui      same, without the overlay
+skull run maps/courtyard.toml --headless   no window, just load and report
+skull shot maps/courtyard.toml out.png 2   render the frame at 2 seconds to a PNG
+skull check maps/courtyard.toml            validate a map
 ```
+
+In the window, drag to look around, use the wheel to zoom, press R to reset the camera, H to hide the overlay and Esc to quit.
 
 ## Maps
 
@@ -36,12 +39,29 @@ fov = 45
 at = [0, 0.5, 0]
 size = [1, 1, 1]
 color = "#b5653b"
+spin = 45
 
 [[sphere]]
 at = [2, 1, 0]
 radius = 1
 color = "#d9d4c7"
+move = [0, 1.5, 0]
+period = 3
+
+[[cylinder]]
+at = [-2, 1, 0]
+radius = 0.4
+height = 2
+color = "#cfc8b8"
 ```
+
+| Key | Meaning |
+|---|---|
+| `at` | center of the object |
+| `rotate` | angle in degrees |
+| `spin` | degrees per second |
+| `move` | offset the object travels to and back |
+| `period` | seconds for one round trip, 4 if left out |
 
 With `mode = "2d"` you place `[[rect]]` and `[[circle]]` entries using two coordinates, and the camera takes `at` and `height`. See `maps/ledge.toml`. Y points up in both modes.
 

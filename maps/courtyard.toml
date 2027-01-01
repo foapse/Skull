@@ -1,0 +1,166 @@
+mode = "3d"
+background = "#8fb4dd"
+
+[camera]
+position = [10, 8.5, 14]
+target = [0, 1.2, 0]
+fov = 40
+
+[[box]]
+at = [0, -0.5, 0]
+size = [400, 1, 400]
+color = "#7d8c5c"
+
+[[cylinder]]
+at = [0, 0.1, 0]
+radius = 6.2
+height = 0.2
+color = "#b9b2a3"
+
+[[cylinder]]
+at = [0, 0.25, 0]
+radius = 2.2
+height = 0.5
+color = "#cfc8b8"
+
+[[cylinder]]
+at = [4.8, 1.8, 1.99]
+radius = 0.38
+height = 3.2
+color = "#d8d2c4"
+
+[[box]]
+at = [4.8, 3.55, 1.99]
+size = [1, 0.3, 1]
+color = "#a9a293"
+
+[[cylinder]]
+at = [1.99, 1.0, 4.8]
+radius = 0.38
+height = 1.6
+color = "#d8d2c4"
+
+[[box]]
+at = [1.99, 1.95, 4.8]
+size = [1, 0.3, 1]
+color = "#a9a293"
+
+[[cylinder]]
+at = [-1.99, 1.8, 4.8]
+radius = 0.38
+height = 3.2
+color = "#d8d2c4"
+
+[[box]]
+at = [-1.99, 3.55, 4.8]
+size = [1, 0.3, 1]
+color = "#a9a293"
+
+[[cylinder]]
+at = [-4.8, 1.8, 1.99]
+radius = 0.38
+height = 3.2
+color = "#d8d2c4"
+
+[[box]]
+at = [-4.8, 3.55, 1.99]
+size = [1, 0.3, 1]
+color = "#a9a293"
+
+[[cylinder]]
+at = [-4.8, 1.8, -1.99]
+radius = 0.38
+height = 3.2
+color = "#d8d2c4"
+
+[[box]]
+at = [-4.8, 3.55, -1.99]
+size = [1, 0.3, 1]
+color = "#a9a293"
+
+[[cylinder]]
+at = [-1.99, 1.0, -4.8]
+radius = 0.38
+height = 1.6
+color = "#d8d2c4"
+
+[[box]]
+at = [-1.99, 1.95, -4.8]
+size = [1, 0.3, 1]
+color = "#a9a293"
+
+[[cylinder]]
+at = [1.99, 1.8, -4.8]
+radius = 0.38
+height = 3.2
+color = "#d8d2c4"
+
+[[box]]
+at = [1.99, 3.55, -4.8]
+size = [1, 0.3, 1]
+color = "#a9a293"
+
+[[cylinder]]
+at = [4.8, 1.8, -1.99]
+radius = 0.38
+height = 3.2
+color = "#d8d2c4"
+
+[[box]]
+at = [4.8, 3.55, -1.99]
+size = [1, 0.3, 1]
+color = "#a9a293"
+
+[[box]]
+at = [0, 2.2, 0]
+size = [1.2, 1.2, 1.2]
+rotate = 45
+spin = 40
+move = [0, 0.7, 0]
+period = 3
+color = "#e2a53b"
+
+[[sphere]]
+at = [3.0, 0.75, 0.0]
+radius = 0.55
+move = [0, 0.9, 0]
+period = 2.4
+color = "#c85a4a"
+
+[[sphere]]
+at = [-3.0, 0.75, 0.4]
+radius = 0.55
+move = [0, 0.9, 0]
+period = 3.1
+color = "#4a7fc8"
+
+[[sphere]]
+at = [0.4, 0.75, -3.2]
+radius = 0.55
+move = [0, 0.9, 0]
+period = 2.8
+color = "#5fae8b"
+
+[[box]]
+at = [-8.5, 0.8, -4]
+size = [1.6, 1.6, 1.6]
+rotate = 20
+color = "#a5764c"
+
+[[box]]
+at = [-7.6, 0.5, -5.6]
+size = [1.0, 1.0, 1.0]
+rotate = 55
+color = "#a5764c"
+
+[[box]]
+at = [8.4, 1.1, -6]
+size = [2.2, 2.2, 2.2]
+rotate = 10
+color = "#a5764c"
+
+[[box]]
+at = [-9, 0.6, 5]
+size = [1.2, 1.2, 1.2]
+rotate = 35
+color = "#a5764c"
