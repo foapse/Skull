@@ -1,0 +1,63 @@
+namespace skull.edit
+
+// What the inspector shows and changes: the selected object, or with none the level's own mood.
+// A key such as "sky.rain" names a table of the map and a key in it.
+
+fn Editor.panel_fields(e: Editor) -> Vec<Field> {
+    if !e.additional.is_empty() { return [] }
+    let .Some(i) = e.selected else { return e.level_fields() }
+    e.fields(i)
+}
+
+fn Editor.panel_writable(e: Editor) -> bool {
+    if !e.additional.is_empty() { return false }
+    let .Some(i) = e.selected else { return e.ready }
+    e.fields_writable(i)
+}
+
+// Writes a value for `key`, or takes it out of the map with none.
+fn Editor.change(mut e: Editor, key: str, value: Option<str>) -> bool {
+    if e.selected is .Some(i) {
+        return match value {
+            .Some(text) => e.set(i, key, text)
+            .None => e.unset(i, key)
+        }
+    }
+    let .Some(text) = value else { return false }
+    let source = Source.new(e.text)
+    let parts = key.split(".")
+    if parts.len() == 1 {
+        source.set_top(key, text)
+    } else {
+        let table = parts[0].clone()
+        if source.table(table) is .None { source.append(["[$table]"]) }
+        let .Some(block) = source.table(table) else { return false }
+        source.set(block, parts[1], text)
+    }
+    e.commit(source.text())
+}
+
+fn shade_field(label: str, key: str, value: skull.scene.Rgb) -> Field {
+    Field { label: label.clone(), key: key.clone(), value: value.written(), kind: .Color }
+}
+
+fn Editor.level_fields(e: Editor) -> Vec<Field> {
+    let out: Vec<Field> = [shade_field("Background", "background", e.level.background)]
+    let look = e.level.look
+    if e.level.mode == skull.scene.Mode.Space {
+        let (sun, sky) = (e.level.sun, e.level.sky)
+        out.push(numeric_field("Sun", "sun.intensity", sun.intensity))
+        out.push(shade_field("Sun color", "sun.color", sun.color))
+        out.push(numeric_field("Clouds", "sky.clouds", sky.clouds))
+        out.push(numeric_field("Haze", "sky.haze", sky.haze))
+        out.push(numeric_field("Rain", "sky.rain", sky.rain))
+        out.push(numeric_field("Snow", "sky.snow", sky.snow))
+    }
+    out.push(numeric_field("Exposure", "look.exposure", look.exposure))
+    out.push(numeric_field("Bloom", "look.bloom", look.bloom))
+    out.push(numeric_field("Saturation", "look.saturation", look.saturation))
+    out.push(numeric_field("Contrast", "look.contrast", look.contrast))
+    out.push(shade_field("Tint", "look.tint", look.tint))
+    out.push(numeric_field("Vignette", "look.vignette", look.vignette))
+    out
+}

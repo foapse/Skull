@@ -65,6 +65,22 @@ pub fn Source.block(s: Source, table: str, n: u64) -> Option<Block> {
     .None
 }
 
+// The lines of the one `[table]`.
+fn Source.table(s: Source, name: str) -> Option<Block> {
+    let header = "[$name]"
+    for i in 0..s.lines.len() {
+        if !s.lines[i].trim().starts_with(header) { continue }
+        let end = i + 1
+        for k in i + 1..s.lines.len() {
+            let line = s.lines[k].trim()
+            if line.starts_with("[") { break }
+            if !line.is_empty() && !line.starts_with("#") { end = k + 1 }
+        }
+        return .Some(Block { first: i, end })
+    }
+    .None
+}
+
 // Where a comment starts and how many brackets the line leaves open.
 fn scan(line: str) -> (u64, i64) {
     let inside = false
@@ -132,6 +148,18 @@ pub fn Source.set(mut s: Source, block: Block, key: str, value: str) {
         }
         s.lines = move next
     }
+}
+
+// The same for a key that stands before every table.
+fn Source.set_top(mut s: Source, key: str, value: str) {
+    let end = 0u64
+    while end < s.lines.len() && !s.lines[end].trim().starts_with("[") { end += 1 }
+    // A line of nothing stands where a table's header would.
+    let lines: Vec<str> = [""]
+    for i in 0..s.lines.len() { lines.push(s.lines[i].clone()) }
+    s.lines = move lines
+    s.set(Block { first: 0, end: end + 1 }, key, value)
+    let _ = s.lines.try_remove(0)
 }
 
 // Removes a single-line assignment, leaving any comment as a line of its own.

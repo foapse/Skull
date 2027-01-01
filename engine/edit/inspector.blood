@@ -144,8 +144,8 @@ fn made_color(model: str) -> Option<skull.scene.Rgb> {
 fn Editor.scroll_inspector(mut e: Editor, point: math.Vec2, view: View, wheel: f32) -> bool {
     let p = Inspector.new(view)
     if e.viewport_only || !p.contains(point) { return false }
-    if e.additional.is_empty() && e.selected is .Some(i) {
-        let last = p.last_offset(e.fields(i).len())
+    if e.additional.is_empty() {
+        let last = p.last_offset(e.panel_fields().len())
         let start = std.num.min(e.inspector_offset, last)
         let step = std.num.max(std.f32.round(std.f32.abs(wheel)).to_u64(), 1u64)
         e.inspector_offset = if wheel > 0.0 { start - std.num.min(start, step) } else { std.num.min(start + step, last) }
@@ -169,16 +169,14 @@ fn Editor.press_inspector(mut e: Editor, point: math.Vec2, view: View) -> Option
     if e.viewport_only || !panel.contains(point) { return .None }
     e.field_edit = .None
     e.message = ""
-    if !e.additional.is_empty() { return .Some(.Redraw) }
-    let .Some(i) = e.selected else { return .Some(.Redraw) }
-    if !e.fields_writable(i) { return .Some(.Redraw) }
-    let fields = e.fields(i)
+    if !e.panel_writable() { return .Some(.Redraw) }
+    let fields = e.panel_fields()
     let start = std.num.min(e.inspector_offset, panel.last_offset(fields.len()))
     for row in start..std.num.min(start + panel.slots(), fields.len()) {
         let y = panel.row_y(row - start)
         if point.y < y || point.y >= y + FIELD_HEIGHT * panel.scale { continue }
         let value = fields[row].value.clone()
-        if fields[row].kind is .Switch { return .Some(e.flip(i, fields[row])) }
+        if fields[row].kind is .Switch && e.selected is .Some(i) { return .Some(e.flip(i, fields[row])) }
         e.field_edit = .Some(FieldEdit { row, cursor: value.len(), text: move value })
         break
     }
@@ -268,16 +266,17 @@ fn Editor.type_field(mut e: Editor, input: skull.input.Input) -> Step {
     }
     if mutating { e.message = "" }
     if input.pressed(skull.input.KEY_ENTER) {
-        let .Some(i) = e.selected else { return .Redraw }
-        let fields = e.fields(i)
+        if !e.panel_writable() { return .Redraw }
+        let fields = e.panel_fields()
+        if draft.row >= fields.len() { return .Redraw }
         let field: view Field = fields[draft.row]
         e.message = ""
         if draft.text == field.value { return .Redraw }
         if field.kind is .Text && draft.text.trim().is_empty() {
             if field.value.is_empty() { return .Redraw }
-            if e.unset(i, field.key) { return .Write }
+            if e.change(field.key, .None) { return .Write }
         } else if inspector_value(field.kind, draft.text) is .Some(value) {
-            if e.set(i, field.key, value) { return .Write }
+            if e.change(field.key, .Some(value)) { return .Write }
             if e.message.is_empty() { return .Redraw }
         } else {
             let expected = match field.kind {
@@ -313,14 +312,10 @@ fn Editor.draw_inspector(e: Editor, view: View, mut out: Vec<f32>) {
         skull.text.draw(mut out, hint, p.x + 9.0 * k, name_y + 15.0 * k, k, MUTED)
         return
     }
-    let .Some(i) = e.selected else {
-        skull.text.draw(mut out, "Select an object", p.x + 9.0 * k, name_y, k, MUTED)
-        return
-    }
-    let label = e.hierarchy_label(i)
+    let label = if e.selected is .Some(i) { e.hierarchy_label(i) } else { "Level" }
     skull.text.draw(mut out, fitted(label, p.width - 18.0 * k, k), p.x + 9.0 * k, name_y, k, TEXT)
-    let fields = e.fields(i)
-    let writable = e.fields_writable(i)
+    let fields = e.panel_fields()
+    let writable = e.panel_writable()
     let x = p.field_x()
     let width = p.x + p.width - 9.0 * k - x
     let cell = skull.text.ADVANCE * k
