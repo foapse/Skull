@@ -1,6 +1,6 @@
 namespace skull.app
 
-const USAGE: str = "usage:\n  skull new <folder>\n  skull run <map> [--headless | --no-ui]\n  skull edit <map>\n  skull shot <map> [out.png] [seconds] [title | play | pause | won]\n  skull sim <map> \"right 1, right+jump 0.5\" [out.png]\n  skull perf <map> [frames]\n  skull check <map>\n  skull pack <map> <folder>\n  skull host <map> [--players n] [--port p] [--script \"right 1\"]\n  skull join <map> [address] [--script \"left 1\"]"
+const USAGE: str = "usage:\n  skull new <folder>\n  skull run <map> [--headless | --no-ui]\n  skull edit <map>\n  skull shot <map> [out.png] [seconds] [title | play | pause | won | map]\n  skull sim <map> \"right 1, right+jump 0.5\" [out.png]\n  skull perf <map> [frames]\n  skull check <map>\n  skull pack <map> <folder>\n  skull host <map> [--players n] [--port p] [--script \"right 1\"]\n  skull join <map> [address] [--script \"left 1\"]"
 
 pub fn main() -> u8 {
     provide { std.sys.Host, skull.win32.Backend, skull.wgpu.Backend, skull.wasapi.Backend, skull.script.Library } {
@@ -27,10 +27,11 @@ pub fn main() -> u8 {
                 let seconds = if args.len() > 3 { std.num.parse_f64(args[3]) ?? 0.0 } else { 0.0 }
                 let screen = if args.len() > 4 { args[4].clone() } else { "play" }
                 match screen {
-                    "title" => shot(path, out, seconds.to_f32(), skull.scene.Screen.Title)
-                    "play" => shot(path, out, seconds.to_f32(), skull.scene.Screen.Play)
-                    "pause" => shot(path, out, seconds.to_f32(), skull.scene.Screen.Pause)
-                    "won" => shot(path, out, seconds.to_f32(), skull.scene.Screen.Won)
+                    "title" => shot(path, out, seconds.to_f32(), skull.scene.Screen.Title, false)
+                    "play" => shot(path, out, seconds.to_f32(), skull.scene.Screen.Play, false)
+                    "pause" => shot(path, out, seconds.to_f32(), skull.scene.Screen.Pause, false)
+                    "won" => shot(path, out, seconds.to_f32(), skull.scene.Screen.Won, false)
+                    "map" => shot(path, out, seconds.to_f32(), skull.scene.Screen.Play, true)
                     _ => { skull.player.say(USAGE); 2u8 }
                 }
             }
@@ -138,7 +139,7 @@ fn linked(level: skull.scene.Level, path: str) -> bool needs { std.sys.Fs, std.s
     good
 }
 
-fn shot(path: str, out: str, seconds: f32, screen: skull.scene.Screen) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, skull.render.Renderer, skull.script.Library } {
+fn shot(path: str, out: str, seconds: f32, screen: skull.scene.Screen, above: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, skull.render.Renderer, skull.script.Library } {
     try {
         let level = skull.map.load(path)?
         let world = skull.world.build(level)
@@ -149,7 +150,7 @@ fn shot(path: str, out: str, seconds: f32, screen: skull.scene.Screen) -> u8 nee
             skull.session.step(mut game, mut world, [skull.physics.Controls {}])
         }
         let values = skull.session.values_of(game, steps.to_f64() * skull.world.STEP)
-        picture(mut world, level, game, path, out, screen, values)
+        picture(mut world, level, game, path, out, screen, values, above)
     } catch {
         skull.map.BadLevel { why } => { skull.player.say("error: $why"); 1u8 }
     }
@@ -201,7 +202,7 @@ fn sim(path: str, script: str, out: str) -> u8 needs { std.sys.Fs, std.sys.Stdio
         if out.is_empty() { return 0u8 }
         let screen = if game.won { skull.scene.Screen.Won } else { skull.scene.Screen.Play }
         let values = skull.session.values_of(game, played)
-        picture(mut world, level, game, path, out, screen, values)
+        picture(mut world, level, game, path, out, screen, values, false)
     } catch {
         skull.map.BadLevel { why } => { skull.player.say("error: $why"); 1u8 }
         skull.rules.BadScript { why } => { skull.player.say("error: $why"); 1u8 }
@@ -209,6 +210,18 @@ fn sim(path: str, script: str, out: str) -> u8 needs { std.sys.Fs, std.sys.Stdio
 }
 
 fn tenths(x: f32) -> f32 { std.f32.round(x * 10.0) / 10.0 }
+
+// High over everything in the level, north at the top.
+fn above_all(level: skull.scene.Level, world: skull.world.World) -> skull.scene.Camera {
+    let (center, radius) = world.bounds()
+    let view = level.camera
+    view.view = skull.scene.View.Fixed
+    view.fov = 40.0
+    view.height = radius * 1.3
+    view.target = center
+    view.at = if level.mode == skull.scene.Mode.Space { center.add(math.Vec3.new(0.0, radius * 1.7, radius * 0.55)) } else { center }
+    view
+}
 
 // Where the player's camera is after the last step, and what it leaves out.
 fn eyes(level: skull.scene.Level, game: skull.rules.Game, world: skull.world.World) -> (skull.scene.Camera, Option<skull.world.Entity>) {
@@ -229,20 +242,30 @@ fn eyes(level: skull.scene.Level, game: skull.rules.Game, world: skull.world.Wor
     (view, hidden)
 }
 
-fn picture(mut world: skull.world.World, level: skull.scene.Level, game: skull.rules.Game, path: str, out: str, screen: skull.scene.Screen, values: skull.ui.Values) -> u8 needs { std.sys.Fs, std.sys.Stdio, skull.render.Renderer } {
+fn picture(mut world: skull.world.World, level: skull.scene.Level, game: skull.rules.Game, path: str, out: str, screen: skull.scene.Screen, values: skull.ui.Values, above: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, skull.render.Renderer } {
     try {
         skull.render.load_shapes()?
         let library = skull.assets.Library.new()
         let _ = skull.assets.sync(mut library, mut world, skull.session.folder_of(path))
         if !library.problem().is_empty() { skull.player.say("error: ${library.problem()}") }
         let (view, hidden) = eyes(level, game, world)
+        if above {
+            view = above_all(level, world)
+            hidden = .None
+            // Nothing in the way of seeing it all.
+            world.sky.haze = 0.0
+            world.sky.clouds = 0.0
+        }
         let frame = skull.render.frame_without(world, view, 1.0, 1280u32, 720u32, hidden)
         let widgets = skull.session.widgets_of(level, game)
         let focus_button: Option<u64> = .None
         let buttons = skull.ui.buttons(widgets.view_of(), screen)
         if screen != skull.scene.Screen.Play && !buttons.is_empty() { focus_button = .Some(buttons[0]) }
-        skull.ui.draw(mut frame.overlay, widgets.view_of(), screen, values, focus_button, 1280u32, 720u32)
-        if game.message_left > 0.0 && screen == skull.scene.Screen.Play { skull.ui.notice(mut frame.overlay, game.message, 1280u32, 720u32) }
+        // A look from above is about the place, not what is written over the game.
+        if !above {
+            skull.ui.draw(mut frame.overlay, widgets.view_of(), screen, values, focus_button, 1280u32, 720u32)
+            if game.message_left > 0.0 && screen == skull.scene.Screen.Play { skull.ui.notice(mut frame.overlay, game.message, 1280u32, 720u32) }
+        }
         let pixels = skull.render.pixels(frame)?
         let png = image.png.encode(image.Image { w: 1280u32, h: 720u32, pixels: move pixels })?
         std.sys.Fs.write(out, png)?

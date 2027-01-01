@@ -86,6 +86,7 @@ Check your work without opening a window:
 |---|---|
 | `skull check main.toml` | what is wrong in the map or the scripts |
 | `skull shot main.toml out.png 2` | what it looks like after two seconds; look at the picture |
+| `skull shot main.toml out.png 0 map` | the whole level from above, to see where things are |
 | `skull sim main.toml "right 1, forward+jump 0.5" out.png` | where the player ends up |
 | `skull perf main.toml` | what a step and a frame cost |
 
