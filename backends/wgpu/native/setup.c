@@ -149,8 +149,8 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     shadow_entries[1].binding = 1;
     shadow_entries[1].visibility = WGPUShaderStage_Fragment;
     shadow_entries[1].sampler.type = WGPUSamplerBindingType_Comparison;
-    WGPUBindGroupLayoutEntry post_entries[3] = {0};
-    for (int i = 0; i < 3; i++) {
+    WGPUBindGroupLayoutEntry post_entries[4] = {0};
+    for (int i = 0; i < 4; i++) {
         post_entries[i].binding = (uint32_t)i;
         post_entries[i].visibility = WGPUShaderStage_Fragment;
     }
@@ -159,10 +159,18 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     post_entries[1].sampler.type = WGPUSamplerBindingType_Filtering;
     post_entries[2].texture.sampleType = WGPUTextureSampleType_Float;
     post_entries[2].texture.viewDimension = WGPUTextureViewDimension_2D;
+    post_entries[3].texture.sampleType = WGPUTextureSampleType_Float;
+    post_entries[3].texture.viewDimension = WGPUTextureViewDimension_2D;
+    WGPUBindGroupLayoutEntry depth_entry = {0};
+    depth_entry.visibility = WGPUShaderStage_Fragment;
+    depth_entry.texture.sampleType = WGPUTextureSampleType_Depth;
+    depth_entry.texture.viewDimension = WGPUTextureViewDimension_2D;
+    depth_entry.texture.multisampled = 1;
 
     gpu.layouts[0] = new_layout(frame_entries, 2);
     gpu.layouts[1] = new_layout(shadow_entries, 2);
-    gpu.layouts[2] = new_layout(post_entries, 3);
+    gpu.layouts[2] = new_layout(post_entries, 4);
+    gpu.layouts[4] = new_layout(&depth_entry, 1);
     WGPUBindGroupLayoutEntry image_entries[3] = {0};
     for (int i = 0; i < 3; i++) {
         image_entries[i].binding = (uint32_t)i;
@@ -178,6 +186,7 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     gpu.casting = new_pipeline_layout(gpu.layouts[0], gpu.layouts[3], NULL);
     gpu.lit = new_pipeline_layout(gpu.layouts[0], gpu.layouts[3], gpu.layouts[1]);
     gpu.textured = new_pipeline_layout(gpu.layouts[0], gpu.layouts[2], NULL);
+    gpu.occluding = new_pipeline_layout(gpu.layouts[0], gpu.layouts[4], NULL);
 
     Recipe mesh = {"vs_main", "fs_main", gpu.lit, SCENE_FORMAT, SAMPLES, VERTEX_FLOATS * 4, 3, 1,
                    {WGPUVertexFormat_Float32x3, WGPUVertexFormat_Float32x3, WGPUVertexFormat_Float32x2},
@@ -216,6 +225,8 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     post.fragment = "fs_up";
     post.blend = 2;
     gpu.up = new_pipeline(post);
+    Recipe occlude = {"vs_full", "fs_occlude", gpu.occluding, OCCLUSION_FORMAT, 1, 0, 0, 0, {0}, WGPUCullMode_None, 0, 0, 0, 0};
+    gpu.occlude = new_pipeline(occlude);
 
     gpu.uniforms = gpu_new_buffer(UNIFORM_FLOATS * sizeof(float), WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst);
     if (!gpu_new_target(&gpu.shadow_map, SHADOW_SIZE, SHADOW_SIZE, WGPUTextureFormat_Depth32Float, 1,
@@ -258,7 +269,7 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     gpu.shadow_group = gpu_new_group(gpu.layouts[1], shadow_bindings, 2);
     wgpuSamplerRelease(sampler);
 
-    return gpu.solid && gpu.shadow && gpu.solid_skinned && gpu.shadow_skinned && gpu.sky && gpu.bright && gpu.down && gpu.up && gpu.frame_group && gpu.shadow_group && !gpu.failed;
+    return gpu.solid && gpu.shadow && gpu.solid_skinned && gpu.shadow_skinned && gpu.sky && gpu.bright && gpu.down && gpu.up && gpu.occlude && gpu.frame_group && gpu.shadow_group && !gpu.failed;
 }
 
 Output *gpu_output_for(WGPUTextureFormat format) {
@@ -278,14 +289,16 @@ Output *gpu_output_for(WGPUTextureFormat format) {
     return NULL;
 }
 
-static WGPUBindGroup post_group(WGPUTextureView first, WGPUTextureView second) {
-    WGPUBindGroupEntry entries[3] = {0};
+static WGPUBindGroup post_group(WGPUTextureView first, WGPUTextureView second, WGPUTextureView third) {
+    WGPUBindGroupEntry entries[4] = {0};
     entries[0].textureView = first;
     entries[1].binding = 1;
     entries[1].sampler = gpu.smooth_sampler;
     entries[2].binding = 2;
     entries[2].textureView = second;
-    return gpu_new_group(gpu.layouts[2], entries, 3);
+    entries[3].binding = 3;
+    entries[3].textureView = third;
+    return gpu_new_group(gpu.layouts[2], entries, 4);
 }
 
 int gpu_resize(uint32_t w, uint32_t h) {
@@ -294,6 +307,8 @@ int gpu_resize(uint32_t w, uint32_t h) {
     gpu_drop_target(&gpu.depth);
     gpu_drop_target(&gpu.resolved);
     gpu_drop_target(&gpu.picture);
+    gpu_drop_target(&gpu.occlusion);
+    RELEASE(BindGroup, gpu.occlude_group);
     RELEASE(BindGroup, gpu.present_group);
     for (int i = 0; i < BLOOM_LEVELS; i++) {
         gpu_drop_target(&gpu.bloom[i]);
@@ -305,20 +320,24 @@ int gpu_resize(uint32_t w, uint32_t h) {
 
     WGPUTextureUsage sampled = WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding;
     if (!gpu_new_target(&gpu.color, w, h, SCENE_FORMAT, SAMPLES, WGPUTextureUsage_RenderAttachment)) return 0;
-    if (!gpu_new_target(&gpu.depth, w, h, WGPUTextureFormat_Depth32Float, SAMPLES,
-                    WGPUTextureUsage_RenderAttachment)) return 0;
+    if (!gpu_new_target(&gpu.depth, w, h, WGPUTextureFormat_Depth32Float, SAMPLES, sampled)) return 0;
+    /* Soft shading needs no fine detail, so it is worked out at half size. */
+    if (!gpu_new_target(&gpu.occlusion, w / 2 ? w / 2 : 1, h / 2 ? h / 2 : 1, OCCLUSION_FORMAT, 1, sampled)) return 0;
     if (!gpu_new_target(&gpu.resolved, w, h, SCENE_FORMAT, 1, sampled)) return 0;
     for (int i = 0; i < BLOOM_LEVELS; i++) {
         uint32_t bw = w >> (i + 1), bh = h >> (i + 1);
         if (!gpu_new_target(&gpu.bloom[i], bw ? bw : 1, bh ? bh : 1, SCENE_FORMAT, 1, sampled)) return 0;
     }
-    /* A pass may not read the texture it writes, so the unused second slot takes the scene. */
+    /* A pass may not read the texture it writes, so unused slots take the scene. */
     for (int i = 0; i < BLOOM_LEVELS; i++) {
-        gpu.down_groups[i] = post_group(i ? gpu.bloom[i - 1].view : gpu.resolved.view, gpu.resolved.view);
-        if (i + 1 < BLOOM_LEVELS) gpu.up_groups[i] = post_group(gpu.bloom[i + 1].view, gpu.resolved.view);
+        gpu.down_groups[i] = post_group(i ? gpu.bloom[i - 1].view : gpu.resolved.view, gpu.resolved.view, gpu.resolved.view);
+        if (i + 1 < BLOOM_LEVELS) gpu.up_groups[i] = post_group(gpu.bloom[i + 1].view, gpu.resolved.view, gpu.resolved.view);
     }
-    gpu.present_group = post_group(gpu.resolved.view, gpu.bloom[0].view);
-    if (!gpu.present_group || gpu.failed) return 0;
+    gpu.present_group = post_group(gpu.resolved.view, gpu.bloom[0].view, gpu.occlusion.view);
+    WGPUBindGroupEntry depth_binding = {0};
+    depth_binding.textureView = gpu.depth.view;
+    gpu.occlude_group = gpu_new_group(gpu.layouts[4], &depth_binding, 1);
+    if (!gpu.present_group || !gpu.occlude_group || gpu.failed) return 0;
     gpu.width = w;
     gpu.height = h;
     return 1;

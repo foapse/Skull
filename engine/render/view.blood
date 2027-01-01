@@ -4,6 +4,8 @@ namespace skull.render
 // the same sixteen floats work with column vectors.
 
 const SHADOW_SIZE: f32 = 2048.0
+const NEAR: f32 = 0.1
+const FAR: f32 = 2000.0
 
 /// Pictures `scene` from `camera`. `alpha` blends between the last two simulation steps.
 pub fn frame(scene: skull.world.World, camera: skull.scene.Camera, alpha: f32, width: u32, height: u32) -> Frame {
@@ -13,6 +15,7 @@ pub fn frame(scene: skull.world.World, camera: skull.scene.Camera, alpha: f32, w
     let target = if space { camera.target } else { math.Vec3.new(camera.at.x, camera.at.y, 0.0) }
 
     let (center, radius) = scene.bounds()
+    let lowest = center.y - radius
     // Huge grounds would spread the shadow map too thin, so stay around what the camera looks at.
     let reach = eye.sub(target).length()
     if space && radius > reach {
@@ -22,21 +25,26 @@ pub fn frame(scene: skull.world.World, camera: skull.scene.Camera, alpha: f32, w
     radius = std.num.max(radius, 1.0)
 
     let sun = scene.sun.from.normalize_or_zero()
+    // The shadow map moves in whole texels, or the edges of shadows would crawl.
+    center = snapped(center, sun, radius * 2.0 / SHADOW_SIZE)
     let projection = if space {
-        perspective(camera.fov, aspect, 0.1, 2000.0)
+        perspective(camera.fov, aspect, NEAR, FAR)
     } else {
         orthographic(camera.height * aspect, camera.height, 0.1, 1000.0)
     }
     let bg = scene.background
 
     let matrices = scene.matrices(alpha)
-    let (placed, batches, joints) = instances(scene, matrices)
+    let view = multiply(look_at(eye, target), projection)
+    let casting = if space && scene.sun.intensity > 0.0 { sun } else { math.Vec3 {} }
+    let seen = Seen.new(view, casting, lowest)
+    let (placed, batches, joints) = instances(scene, matrices, seen)
     let sunlight = linear(scene.sun.color).scale(scene.sun.intensity)
     Frame {
         instances: placed
         batches
         joints
-        camera: multiply(look_at(eye, target), projection)
+        camera: view
         light: multiply(
             look_at(center.add(sun.scale(radius * 2.0)), center),
             orthographic(radius * 2.0, radius * 2.0, 0.1, radius * 4.0),
@@ -44,15 +52,35 @@ pub fn frame(scene: skull.world.World, camera: skull.scene.Camera, alpha: f32, w
         eye: [eye.x, eye.y, eye.z]
         sun: [sun.x, sun.y, sun.z]
         sun_color: [sunlight.x, sunlight.y, sunlight.z]
-        lights: lamps(scene, matrices, eye)
+        lights: lamps(scene, matrices, eye, seen)
         background: [bg.r.to_f32() / 255.0, bg.g.to_f32() / 255.0, bg.b.to_f32() / 255.0]
         lit: space
+        lens: lens(camera.fov, aspect)
         shadow_bias: radius / SHADOW_SIZE * 3.5
         fog_start: eye.sub(center).length() + radius
         fog_scale: 1.0 / (radius * 4.0)
         width
         height
     }
+}
+
+// Moves `center` across the view of the sun to the nearest whole texel.
+fn snapped(center: math.Vec3, sun: math.Vec3, texel: f32) -> math.Vec3 {
+    let turned = look_at(sun, math.Vec3 {})
+    let right = math.Vec3.new(turned[0], turned[4], turned[8])
+    let up = math.Vec3.new(turned[1], turned[5], turned[9])
+    let x = center.dot(right)
+    let y = center.dot(up)
+    let dx = std.f32.floor(x / texel + 0.5) * texel - x
+    let dy = std.f32.floor(y / texel + 0.5) * texel - y
+    center.add(right.scale(dx)).add(up.scale(dy))
+}
+
+// What is needed to find a point again from its depth: half the view angles as slopes, then
+// the nearest and farthest distance.
+fn lens(fov: f32, aspect: f32) -> [f32; 4] {
+    let slope = std.f32.tan(fov * 0.00872665)
+    [slope * aspect, slope, NEAR, FAR]
 }
 
 fn look_at(eye: math.Vec3, target: math.Vec3) -> [f32; 16] {

@@ -1,0 +1,62 @@
+namespace skull.render
+
+// What a frame can show, so that everything else is left out before it costs anything.
+
+/// The space in front of a camera. The default holds everything.
+pub struct Seen {
+    // Inward normal and distance of each side. All zero accepts anything.
+    planes: [math.Vec4; 6] = [math.Vec4.new(0.0, 0.0, 0.0, 0.0); 6]
+    // Towards the sun, zero when nothing casts shadows.
+    sun: math.Vec3 = math.Vec3 {}
+    // The lowest anything can be, where shadows end.
+    floor: f32 = 0.0
+}
+
+/// The space `camera` shows, a world to clip matrix as in `Frame`. Things outside are kept
+/// if their shadow, falling away from `sun` down to `floor`, reaches into it.
+pub fn Seen.new(camera: [f32; 16], sun: math.Vec3, floor: f32) -> Seen {
+    let x = column(camera, 0)
+    let y = column(camera, 1)
+    let z = column(camera, 2)
+    let w = column(camera, 3)
+    Seen {
+        planes: [
+            side(w.add(x)), side(w.sub(x)),
+            side(w.add(y)), side(w.sub(y)),
+            side(z), side(w.sub(z)),
+        ]
+        sun
+        floor
+    }
+}
+
+fn column(m: [f32; 16], c: u64) -> math.Vec4 { math.Vec4.new(m[c], m[4 + c], m[8 + c], m[12 + c]) }
+
+fn side(p: math.Vec4) -> math.Vec4 {
+    let length = math.Vec3.new(p.x, p.y, p.z).length()
+    if !(length > 0.0) { return p }
+    math.Vec4.new(p.x / length, p.y / length, p.z / length, p.w / length)
+}
+
+fn depth(plane: math.Vec4, at: math.Vec3) -> f32 { plane.x * at.x + plane.y * at.y + plane.z * at.z + plane.w }
+
+/// Whether any of a ball can be seen.
+pub fn Seen.holds(s: Seen, center: math.Vec3, radius: f32) -> bool {
+    for i in 0..6u64 {
+        if depth(s.planes[i], center) < -radius { return false }
+    }
+    true
+}
+
+/// Whether any of a ball, or of the shadow it throws, can be seen.
+pub fn Seen.shows(s: Seen, center: math.Vec3, radius: f32) -> bool {
+    if s.sun.y == 0.0 && s.sun.x == 0.0 && s.sun.z == 0.0 { return s.holds(center, radius) }
+    // A low sun throws long shadows; past this nothing is worth following.
+    let length: f32 = 500.0
+    if s.sun.y > 0.01 { length = std.num.clamp((center.y + radius - s.floor) / s.sun.y, 0.0, 500.0) }
+    let end = center.sub(s.sun.scale(length))
+    for i in 0..6u64 {
+        if std.num.max(depth(s.planes[i], center), depth(s.planes[i], end)) < -radius { return false }
+    }
+    true
+}

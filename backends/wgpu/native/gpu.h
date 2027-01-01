@@ -25,6 +25,7 @@
 #define SCENE_FORMAT WGPUTextureFormat_RGBA16Float
 #define PICTURE_FORMAT WGPUTextureFormat_RGBA8Unorm
 #define BLOOM_LEVELS 5
+#define OCCLUSION_FORMAT WGPUTextureFormat_R8Unorm
 #define RELEASE(kind, x) do { if (x) { wgpu##kind##Release(x); (x) = NULL; } } while (0)
 
 typedef struct {
@@ -60,9 +61,9 @@ typedef struct {
     WGPUDevice device;
     WGPUQueue queue;
     WGPUShaderModule module;
-    WGPUBindGroupLayout layouts[4];
-    WGPUPipelineLayout frame_only, casting, lit, textured;
-    WGPURenderPipeline solid, shadow, solid_skinned, shadow_skinned, sky, bright, down, up;
+    WGPUBindGroupLayout layouts[5];
+    WGPUPipelineLayout frame_only, casting, lit, textured, occluding;
+    WGPURenderPipeline solid, shadow, solid_skinned, shadow_skinned, sky, bright, down, up, occlude;
     WGPUSampler smooth_sampler, wrap_sampler, block_sampler;
     Image images[MAX_TEXTURES];
     Output outputs[2];
@@ -70,8 +71,8 @@ typedef struct {
     size_t joint_capacity;
     Mesh meshes[MAX_MESHES];
     Stream instances, overlay;
-    WGPUBindGroup frame_group, shadow_group, present_group, down_groups[BLOOM_LEVELS], up_groups[BLOOM_LEVELS];
-    Target shadow_map, color, depth, resolved, picture, bloom[BLOOM_LEVELS];
+    WGPUBindGroup frame_group, shadow_group, occlude_group, present_group, down_groups[BLOOM_LEVELS], up_groups[BLOOM_LEVELS];
+    Target shadow_map, color, depth, resolved, picture, occlusion, bloom[BLOOM_LEVELS];
     WGPUBuffer readback;
     uint32_t width, height, row_bytes;
     WGPUSurface surface;

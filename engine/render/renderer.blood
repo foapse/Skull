@@ -20,6 +20,8 @@ pub struct Frame {
     pub background: [f32; 3]
     /// False draws the vertex colors as they are, used for 2D.
     pub lit: bool
+    /// Of the perspective: sideways and upward slope of the view, nearest and farthest distance.
+    pub lens: [f32; 4] = [1.0, 1.0, 0.1, 2000.0]
     pub shadow_bias: f32
     pub fog_start: f32
     pub fog_scale: f32

@@ -230,7 +230,7 @@ An animated model plays its first clip, or the one named by `animation = "Wave"`
 
 ## Lights
 
-A `[[light]]` shines in all directions up to `range` and can move and attach like any object. The 64 lamps nearest to the camera are used, and only the sun casts shadows. See `maps/gallery.toml`.
+A `[[light]]` shines in all directions up to `range` and can move and attach like any object. Of the lamps that light something in view the 64 nearest are used, and only the sun casts shadows. See `maps/gallery.toml`.
 
 A `[[group]]` is not drawn. It is a pivot that carries whatever is attached to it, as in `maps/orrery.toml`, where a moon circles a planet that circles a sun.
 

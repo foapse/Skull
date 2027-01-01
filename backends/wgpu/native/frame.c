@@ -104,6 +104,12 @@ static void post_pass(WGPUCommandEncoder encoder, WGPURenderPipeline pipeline, W
     finish_pass(pass);
 }
 
+/* Darkens corners and contacts, worked out from the depth of the scene. */
+static void encode_occlusion(WGPUCommandEncoder encoder, const Job *job) {
+    if (job->uniforms[44] <= 0.5f) return;
+    post_pass(encoder, gpu.occlude, gpu.occlude_group, gpu.occlusion.view, WGPULoadOp_Clear);
+}
+
 /* Shrinks the bright parts level by level, then adds them back up into the largest one. */
 static void encode_bloom(WGPUCommandEncoder encoder, const Job *job) {
     if (job->uniforms[44] <= 0.5f) return;
@@ -243,6 +249,7 @@ int32_t skull_wgpu_draw(const uint8_t *shader, size_t shader_len, const float *i
 
     WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(gpu.device, NULL);
     encode_scene(encoder, &job);
+    encode_occlusion(encoder, &job);
     encode_bloom(encoder, &job);
     encode_output(encoder, &job, out, gpu.picture.view);
     WGPUTexelCopyTextureInfo from = {0};
@@ -329,6 +336,7 @@ int32_t skull_wgpu_present(uint64_t window, const uint8_t *shader, size_t shader
     WGPUTextureView view = wgpuTextureCreateView(next.texture, NULL);
     WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(gpu.device, NULL);
     encode_scene(encoder, &job);
+    encode_occlusion(encoder, &job);
     encode_bloom(encoder, &job);
     encode_output(encoder, &job, out, view);
     submit(encoder);

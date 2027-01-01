@@ -58,6 +58,10 @@ fn pack(frame: skull.render.Frame) -> [f32; 572] {
     out[47] = frame.fog_scale
     out[48] = frame.width.to_f32()
     out[49] = frame.height.to_f32()
+    out[50] = frame.lens[0]
+    out[51] = frame.lens[1]
+    out[57] = frame.lens[2]
+    out[58] = frame.lens[3]
     let lamps = std.num.min(frame.lights.len(), 512u64)
     out[56] = (lamps / 8).to_f32()
     for i in 0..lamps { out[60 + i] = frame.lights[i] }

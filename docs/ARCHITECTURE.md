@@ -67,11 +67,17 @@ One step of one walker in a level with 10,000 still solids takes 2 µs (`blood b
 
 A new behaviour is a field in `skull.scene.Logic`, its key in `skull.map`, and a list in `skull.rules` that runs each step.
 
+## Drawing
+
+`skull.render` turns a `World` and a camera into a `Frame`, and leaves out what the camera cannot see (`Seen`): objects outside the view whose shadow does not reach into it, and lamps that light nothing in it. The backend draws the sun's shadow map, then the scene, then darkens corners and contacts from the depth picture (ambient occlusion, worked out at half size), adds the glow and tone maps.
+
+Building the frame for a level of 10,000 boxes takes 1.7 ms when most of it is out of view, of which 1 ms is computing the world matrices, which is still done for everything.
+
 ## Animation
 
 The world holds what each figure is doing and since when. From that the renderer asks the model's skeleton for one matrix per joint, and the graphics card moves the vertices. A sprite sheet works the same way, with a frame in place of the matrices.
 
-Posing 100 figures of 40 joints takes 0.5 ms (`blood bench`). Clips change at once without blending, and every figure is posed each frame whether it is on screen or not.
+Posing 100 figures of 40 joints takes 0.5 ms (`blood bench`). Clips change at once without blending, and and a figure is posed only while it or its shadow is in view.
 
 ## Interface
 
@@ -98,7 +104,7 @@ The editor has no format of its own. Each action rewrites the few lines of the m
 - Textures are decoded and their smaller levels computed on the CPU while loading. A changed file is noticed within a quarter of a second.
 - Model triangles are uploaded without an index buffer, and changing one model file loads all models again.
 - Each shape is uploaded once and drawn instanced, in one draw call per shape and texture, or per model part. All instance data is rebuilt every frame something moves, which is about 2 ms for 10,000 objects.
-- Nothing outside the view is skipped yet, and round shapes have one level of detail.
+- Nothing behind a wall is skipped, only what is outside the view, and round shapes have one level of detail.
 - Every pixel loops over all lamps in the frame, which is fine for dozens and not for thousands. Lamps cast no shadows.
 - While a window is being dragged or resized, Windows holds the program inside its own loop and the picture stands still.
 

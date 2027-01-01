@@ -5,9 +5,9 @@ namespace skull.render
 /// as offset and size.
 pub const INSTANCE_FLOATS: u64 = 28
 
-/// Every visible thing of `scene`, grouped by shape and texture: `instances` and batches of
+/// Every thing of `scene` that `seen` shows, grouped by shape and texture: `instances` and batches of
 /// (shape, texture, first, count), then the joint matrices of rigged models.
-pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>) -> (Vec<f32>, Vec<u32>, Vec<f32>) {
+pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>, seen: Seen) -> (Vec<f32>, Vec<u32>, Vec<f32>) {
     let joints: Vec<f32> = []
     let flat = scene.mode == skull.scene.Mode.Flat
     let shapes = SHAPES.to_u64()
@@ -40,6 +40,7 @@ pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>
         let model = matrices.at(m).mul(math.Mat4.from_scale(size))
         let place = model.w_axis
         if flat { place.z = visual.layer }
+        if !seen.shows(point(place), reach(scene, visual, model)) { continue }
         let columns: [math.Vec4; 4] = [model.x_axis, model.y_axis, model.z_axis, place]
         let red = visual.color.r.to_f32() / 255.0
         let green = visual.color.g.to_f32() / 255.0
@@ -86,6 +87,21 @@ struct Bucket {
     mesh: u32
     texture: u32
     data: Vec<f32> = []
+}
+
+// The radius of a ball around the origin of `visual` that holds all of it, placed by `m`.
+fn reach(scene: skull.world.World, visual: skull.world.Visual, m: math.Mat4) -> f32 {
+    let x = point(m.x_axis).length()
+    let y = point(m.y_axis).length()
+    let z = point(m.z_axis).length()
+    match visual.shape {
+        .Empty => 0.0
+        .Box { size: _ } => 0.5 * std.f32.sqrt(x * x + y * y + z * z)
+        .Ball { radius: _ } => std.num.max(x, std.num.max(y, z))
+        .Pillar { radius: _, height: _ } => std.f32.sqrt(std.num.max(x * x, z * z) + 0.25 * y * y)
+        // A moving skeleton can reach further than the pose the radius was measured in.
+        .Model { scale: _ } => scene.model_radius(visual.model) * std.num.max(x, std.num.max(y, z)) * 1.5
+    }
 }
 
 // The animation frame of a sheet, mirrored if its owner faces left.
@@ -135,16 +151,17 @@ fn add(mut data: Vec<f32>, columns: [math.Vec4; 4], material: [f32; 8], window: 
     for x in window { data.push(x) }
 }
 
-/// Most lamps a frame carries; the ones nearest to the camera win.
+/// Most lamps a frame carries; of those that light something in view, the nearest win.
 pub const MOST_LIGHTS: u64 = 64
 
 /// Position and range, then linear color, for each lamp.
-pub fn lamps(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>, eye: math.Vec3) -> Vec<f32> {
+pub fn lamps(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>, eye: math.Vec3, seen: Seen) -> Vec<f32> {
     let found: Vec<(f32, u64)> = []
     for i in 0..scene.lights.len() {
         if scene.absent(scene.lights.owner(i)) { continue }
         let .Some(m) = matrices.find(scene.lights.owner(i)) else { continue }
         let at = point(matrices.at(m).w_axis)
+        if !seen.holds(at, scene.lights.at(i).range) { continue }
         found.push((at.distance(eye) - scene.lights.at(i).range, i))
     }
     std.Vec.sort_by_key(mut found, { f => f.0.to_i64() })

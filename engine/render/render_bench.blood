@@ -12,8 +12,27 @@ pub fn bench_instances_10k(mut b: std.perf.Bencher) -> u64 {
     }
     let total: u64 = 0
     while b.step() {
-        let (data, _, _) = instances(scene, scene.matrices(1.0))
+        let (data, _, _) = instances(scene, scene.matrices(1.0), Seen {})
         total += data.len()
+    }
+    total
+}
+
+// The same level seen from inside, where most of it is behind the camera or off to the side.
+pub fn bench_frame_10k_near(mut b: std.perf.Bencher) -> u64 {
+    let scene = skull.world.World.new()
+    for i in 0..10000u64 {
+        let at = math.Vec3.new((i % 100).to_f32(), 0.0, (i / 100).to_f32())
+        let e = scene.spawn(skull.world.Transform { position: at })
+        scene.visuals.set(e, skull.world.Visual {
+            shape: skull.scene.Shape.Box { size: math.Vec3.ONE }
+            color: skull.scene.Rgb { r: 200, g: 200, b: 200 }
+        })
+    }
+    let camera = skull.scene.Camera { at: math.Vec3.new(50.0, 4.0, 40.0), target: math.Vec3.new(50.0, 0.0, 50.0), fov: 60.0, height: 10.0 }
+    let total: u64 = 0
+    while b.step() {
+        total += frame(scene, camera, 1.0, 1280u32, 720u32).instances.len()
     }
     total
 }
