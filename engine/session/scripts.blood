@@ -47,7 +47,13 @@ fn think(mut game: skull.rules.Game, world: skull.world.World) needs { skull.scr
     for i in 0..game.scripted() {
         let .Some(ask) = game.ask(world, i) else { continue }
         let memory = ask.memory.view_of().to_vec()
-        let reply = skull.script.run(ask.name, ask.senses, mut memory, heard)
+        let reply = if ask.notes.is_empty() {
+            skull.script.run(ask.name, ask.senses, mut memory, heard)
+        } else {
+            let own = heard.clone()
+            own.push(ask.notes)
+            skull.script.run(ask.name, ask.senses, mut memory, own)
+        }
         game.tell(i, move memory, move reply)
     }
 }

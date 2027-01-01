@@ -69,6 +69,7 @@ pub struct Game {
     clickers: Vec<skull.world.Entity> = []
     named: Vec<Named> = []
     tagged: Vec<Tagged> = []
+    notes: Vec<Note> = []
     strolls: Vec<Stroll> = []
     fallen: Vec<Fallen> = []
     // Seconds until the next knock may be heard.

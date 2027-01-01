@@ -31,11 +31,19 @@ struct Tagged {
     tag: str
 }
 
+// A word one script told an object, heard by its script in the next step.
+struct Note {
+    to: skull.world.Entity
+    word: str
+}
+
 /// What one script is to be run with.
 pub struct Ask {
     pub name: str
     pub senses: skull.script.Senses
     pub memory: Vec<f32>
+    /// What other objects told this one, as lines to add to what all of them hear.
+    pub notes: str
 }
 
 // How far away a scripted object still looks whether it can see the player, and how often.
@@ -126,7 +134,11 @@ pub fn Game.ask(mut g: Game, world: skull.world.World, i: u64) -> Option<Ask> {
             .None => .None
         }
     }
-    .Some(Ask { name: g.minds[i].name.clone(), senses, memory: g.minds[i].memory.view_of().to_vec() })
+    let notes = ""
+    for k in 0..g.notes.len() {
+        if g.notes[k].to == e { notes.push("signal ${g.notes[k].word}\n") }
+    }
+    .Some(Ask { name: g.minds[i].name.clone(), senses, memory: g.minds[i].memory.view_of().to_vec(), notes })
 }
 
 // Whether the player is against it, with the margin that switches use.
@@ -175,6 +187,7 @@ fn Game.roll(mut g: Game) -> f32 {
 // Carries out what each script asked for.
 fn Game.act(mut g: Game, mut world: skull.world.World) {
     let prey = g.position(world) ?? math.Vec3 {}
+    g.notes.clear()
     for i in 0..g.minds.len() {
         let e = g.minds[i].entity
         if !world.alive(e) || world.absent(e) { continue }
@@ -224,8 +237,28 @@ fn Game.speak(mut g: Game, mut world: skull.world.World, i: u64) {
             "set" => if words.len() == 3 { g.change(words[1], std.num.parse_i64(words[2]) ?? 0, true) }
             "add" => if words.len() == 3 { g.change(words[1], std.num.parse_i64(words[2]) ?? 0, false) }
             "spawn" => g.place_copy(mut world, i, words)
+            "tell" => if words.len() == 3 { g.pass(world, words[1], .None, words[2]) }
+            "tellat" => if words.len() == 5 {
+                let offset: [f32; 3] = [0.0; 3]
+                for k in 0..3u64 { offset[k] = (std.num.parse_f64(words[1 + k]) ?? 0.0).to_f32() }
+                let place = g.minds[i].home.add(math.Vec3.new(offset[0], offset[1], offset[2]))
+                g.pass(world, "", .Some(place), words[4])
+            }
             _ => {}
         }
+    }
+}
+
+// Notes a word for the objects with a tag, or for the tagged ones at a place.
+fn Game.pass(mut g: Game, world: skull.world.World, tag: str, place: Option<math.Vec3>, word: str) {
+    for k in 0..g.tagged.len() {
+        let e = g.tagged[k].entity
+        if !world.alive(e) || world.absent(e) { continue }
+        let meant = match place {
+            .Some(at) => world.matrix_of(e, 1.0).transform_point3(math.Vec3 {}).sub(at).length() < 0.5
+            .None => g.tagged[k].tag == tag
+        }
+        if meant { g.notes.push(Note { to: e, word: word.clone() }) }
     }
 }
 

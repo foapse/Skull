@@ -117,6 +117,22 @@ pub fn Me.nearest(me: Me, tag: str) -> Option<(f32, f32, f32)> {
     best
 }
 
+/// How many things have this `tag`.
+pub fn Me.count(me: Me, tag: str) -> i64 {
+    let found = 0
+    for line in me.heard.split("\n") {
+        let words = line.split(" ")
+        if words.len() == 5 && words[0] == "at" && words[1] == tag { found += 1 }
+    }
+    found
+}
+
+/// Say a word to every object with this `tag`; their scripts get it from `heard` in the next step.
+pub fn Me.tell(mut me: Me, tag: str, word: str) { me.said.push("tell $tag $word\n") }
+
+/// The same to the tagged object at a place counted from home, such as one `nearest` found.
+pub fn Me.tell_at(mut me: Me, x: f32, y: f32, z: f32, word: str) { me.said.push("tellat $x $y $z $word\n") }
+
 pub fn Me.die(mut me: Me) { me.dies = true }
 
 /// Put it at a place counted from home, such as a platform that rises.
@@ -173,7 +189,7 @@ pub fn Me.spawn(mut me: Me, id: str) { me.said.push("spawn $id\n") }
 /// The same at a place counted from home.
 pub fn Me.spawn_at(mut me: Me, id: str, x: f32, y: f32, z: f32) { me.said.push("spawn $id $x $y $z\n") }
 
-/// Whether a signal is on.
+/// Whether a signal is on, or this object was told this word.
 pub fn Me.heard(me: Me, signal: str) -> bool {
     let wanted = "signal $signal"
     for line in me.heard.split("\n") {

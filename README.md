@@ -482,6 +482,8 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 | `me.shoot()` | at the player, with the object's `shoot` gun or the usual one |
 | `me.shoot_at(x, y, z)` | at a place, hurting what has health there |
 | `me.nearest("enemy")` | where the nearest thing with `tag = "enemy"` is, if there is one |
+| `me.count("enemy")` | how many things have that tag |
+| `me.tell("door", "open")`, `me.tell_at(x, y, z, "open")` | a word to every script with that tag, or to the one at a place; it gets it with `me.heard("open")` in the next step |
 | `me.move_to(x, y, z)`, `me.turn(degrees)` | for platforms, doors and turrets |
 | `me.label("..")` | write above the object |
 | `me.write("title", "..")`, `me.text("title")` | a text of `[values]`, such as `title = "Wave 1"`, which widgets show as `{title}` |
