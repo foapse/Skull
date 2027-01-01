@@ -236,7 +236,7 @@ area = [60, 60]
 count = 200
 ```
 
-`tree`, `pine`, `bush`, `rock`, `grass` and `flower` are made by the engine, each in four shapes. They take `color`, `scale`, `rotate` and `variant` (0 to 3), trees and pines also `trunk`. Trunks and stones are solid.
+`tree`, `pine`, `bush`, `rock`, `grass` and `flower` are made by the engine, each in four shapes. They take `color`, `scale`, `rotate` and `variant` (0 to 3), trees and pines also `trunk`. Trunks and stones are solid. Everything that grows moves in the wind, and with `clouds` in `[sky]` their shadows pass over the land.
 
 `[[scatter]]` spreads many of one kind, or of a prefab, over an area. It skips water and ground too steep to grow on, and the same map looks the same every time. `maps/valley.toml` is built from six of them.
 

@@ -72,8 +72,20 @@ struct Out {
     @location(7) window: vec4f,
 }
 
+// Plants give way to the wind, the more the higher above their foot.
 fn place(v: In) -> vec4f {
-    return mat4x4f(v.model0, v.model1, v.model2, v.model3) * vec4f(v.pos, 1.0);
+    var p = mat4x4f(v.model0, v.model1, v.model2, v.model3) * vec4f(v.pos, 1.0);
+    let give = -v.surface.w;
+    if (give > 0.0) {
+        let foot = v.model3.xyz;
+        let height = max(p.y - foot.y, 0.0);
+        let time = frame.eye.w;
+        let gust = sin(time * 1.7 + foot.x * 0.31 + foot.z * 0.23) + 0.5 * sin(time * 2.9 - foot.x * 0.17 + foot.z * 0.41);
+        let flutter = 0.12 * sin(time * 5.3 + p.x * 3.1 + p.z * 2.7);
+        let bend = give * height * height * (gust + flutter + 0.4);
+        p = vec4f(p.x + bend * 0.4, p.y, p.z + bend * 0.24, 1.0);
+    }
+    return p;
 }
 
 // Models are only rotated and scaled, so dividing each axis by its squared length gives the normal matrix.
@@ -246,6 +258,20 @@ fn lit_fraction(world: vec3f, n: vec3f) -> f32 {
     return mix(far_fraction(world, n), sum / 25.0, near);
 }
 
+// Clouds that pass over the ground, drifting with those in the sky.
+fn overcast(world: vec3f) -> f32 {
+    let cover = frame.sun.w;
+    if (cover <= 0.0 || frame.sun_color.w < 0.5) {
+        return 1.0;
+    }
+    // Where the light comes through them, high above.
+    let above = world.xz + frame.sun.xz * ((40.0 - world.y) / max(frame.sun.y, 0.2));
+    let p = above * 0.055 + vec2f(frame.far.z, frame.far.z * 0.35) * 0.055;
+    let heap = noise(p) * 0.65 + noise(p * 2.3 + vec2f(7.1, 3.7)) * 0.35;
+    let edge = 0.76 - cover * 0.5;
+    return 1.0 - 0.6 * smoothstep(edge - 0.08, edge + 0.18, heap);
+}
+
 fn sky_top() -> vec3f {
     return pow(frame.sky.rgb * vec3f(0.72, 0.8, 0.94), vec3f(2.2));
 }
@@ -305,7 +331,7 @@ fn shine(n: vec3f, v: vec3f, l: vec3f, diffuse: vec3f, f0: vec3f, roughness: f32
 
     var direct = shine(n, view, frame.sun.xyz, diffuse, f0, roughness);
     if (any(direct > vec3f(0.0))) {
-        direct *= lit_fraction(i.world, n);
+        direct *= lit_fraction(i.world, n) * overcast(i.world);
     }
     var c = direct * frame.sun_color.rgb;
 

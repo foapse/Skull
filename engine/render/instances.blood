@@ -2,7 +2,7 @@ namespace skull.render
 
 /// Per instance: a 4x4 model matrix in columns, then color and roughness, then metallic, glow,
 /// texture tile size and whether the texture is pixelated, then the part of the texture to show
-/// as offset and size.
+/// as offset and size. A negative "pixelated" is how far the thing gives way to the wind.
 pub const INSTANCE_FLOATS: u64 = 28
 
 /// Every thing of `scene` that `seen` shows, grouped by shape and texture: `instances` and batches of
@@ -17,6 +17,9 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
     for texture in 0..groups {
         for mesh in 0..SHAPES { buckets.push(Bucket { mesh, texture: texture.to_u32() }) }
     }
+    // How much each model gives way to the wind.
+    let gives: Vec<f32> = []
+    for id in 0..scene.models().len() { gives.push(give(scene.models()[id])) }
     // One bucket for every part of every model, after the built-in shapes.
     let starts: Vec<u64> = []
     for id in 0..scene.models().len() {
@@ -85,7 +88,7 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
             // A negative tile size tells the shader to use the model's own coordinates, repeating.
             let material: [f32; 8] = [
                 red * part.color.r.to_f32() / 255.0, green * part.color.g.to_f32() / 255.0, blue * part.color.b.to_f32() / 255.0,
-                part.roughness, part.metallic, visual.glow + part.glow, -1.0, 0.0,
+                part.roughness, part.metallic, visual.glow + part.glow, -1.0, -gives[visual.model.to_u64() - 1],
             ]
             add(mut buckets[start + k], columns, material, window, lit)
         }
@@ -143,6 +146,19 @@ struct Bucket {
     data: Vec<f32> = []
     // For each of them, the lamps that reach it.
     lit: Vec<u32> = []
+}
+
+// For the plants the engine grows; stones and everything else stand firm.
+fn give(file: str) -> f32 {
+    let .Some(plant) = skull.scene.Plant.read(file) else { return 0.0 }
+    match plant.growth {
+        .Grass => 0.4
+        .Flower => 0.3
+        .Bush => 0.06
+        .Tree => 0.009
+        .Pine => 0.006
+        .Rock => 0.0
+    }
 }
 
 // The radius of a ball around the origin of `visual` that holds all of it, scaled by `size`.
