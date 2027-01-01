@@ -34,7 +34,7 @@ pub fn Game.driving(g: Game) -> Option<(f32, f32)> {
 }
 
 /// The car the player is in.
-pub fn Game.ride(g: Game) -> Option<skull.world.Entity> {
+pub fn Game.car_taken(g: Game) -> Option<skull.world.Entity> {
     let .Some(n) = g.seat else { return .None }
     .Some(g.rides[n].entity)
 }

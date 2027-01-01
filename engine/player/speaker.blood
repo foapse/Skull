@@ -73,7 +73,7 @@ fn Speaker.update(mut s: Speaker, mut session: skull.session.Session) needs { sk
     let .Some((at, right)) = ears else { return }
     // The motor of the car being driven has its own voice.
     let seated: Option<skull.world.Entity> = .None
-    if session.game is .Some(game) { seated = game.ride() }
+    if session.game is .Some(game) { seated = game.car_taken() }
     if session.world is .Some(world) {
         for i in 0..s.loops.len() {
             let loop_ = s.loops[i]
