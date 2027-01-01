@@ -7,6 +7,7 @@ pub fn build(level: skull.scene.Level) -> World {
     let made: Vec<Entity> = []
     for i in 0..level.items.len() {
         let item = level.items[i]
+        let texture = w.texture(item.texture)
         let e = w.spawn(Transform { position: item.at })
         made.push(e)
         w.animate(e, Motion {
@@ -26,6 +27,9 @@ pub fn build(level: skull.scene.Level) -> World {
                 metallic: item.metallic
                 glow: item.glow
                 layer
+                texture
+                tile: item.tile
+                pixelated: item.pixelated
             })
         }
         if item.light is .Some(light) { w.lights.set(e, light) }

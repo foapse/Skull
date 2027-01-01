@@ -26,10 +26,21 @@ test "instances are grouped by shape and groups are left out" {
     assert scene.count() == 4
     let (data, batches) = instances(scene, scene.matrices(1.0))
     assert data.len() == 3 * INSTANCE_FLOATS
-    assert batches.len() == 6
-    assert batches[0] == BOX && batches[2] == 1u32
-    assert batches[3] == SPHERE && batches[4] == 1u32 && batches[5] == 2u32
+    assert batches.len() == 8
+    assert batches[0] == BOX && batches[3] == 1u32
+    assert batches[4] == SPHERE && batches[6] == 1u32 && batches[7] == 2u32
     assert data[0] == 2.0 && data[5] == 3.0 && data[10] == 4.0
+}
+
+test "each texture gets its own batch" {
+    let text = "[[box]]\ntexture = \"a.png\"\n[[box]]\n[[box]]\ntexture = \"b.png\"\n[[box]]\ntexture = \"a.png\"\n"
+    let scene = skull.world.build(skull.map.parse(text)?)
+    assert scene.textures().len() == 2
+    let (_, batches) = instances(scene, scene.matrices(1.0))
+    assert batches.len() == 12
+    assert batches[1] == 0u32 && batches[3] == 1u32
+    assert batches[5] == 1u32 && batches[7] == 2u32
+    assert batches[9] == 2u32 && batches[11] == 1u32
 }
 
 test "shapes are closed lists of triangles facing outwards" {

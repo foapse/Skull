@@ -37,3 +37,11 @@ test "reports broken links" {
     assert refusal("[[box]]\nname = \"a\"\n[[box]]\nname = \"a\"\n") == "box #2: the name \"a\" is already used"
     assert refusal("[[box]]\nname = \"a\"\nparent = \"b\"\n[[box]]\nname = \"b\"\nparent = \"a\"\n") == "box #1: its parents form a loop"
 }
+
+test "reads texture keys and keeps textured things untinted" {
+    let level = parse("[[box]]\ntexture = \"wall.png\"\ntile = 2\npixelated = true\n[[box]]\n")?
+    assert level.items[0].texture == "wall.png"
+    assert level.items[0].tile == 2.0 && level.items[0].pixelated
+    assert level.items[0].color.b == 255u8 && level.items[1].color.b == 220u8
+    assert refusal("[[box]]\npixelated = 1\n") == "box #1: pixelated must be true or false"
+}

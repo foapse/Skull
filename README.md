@@ -82,6 +82,20 @@ intensity = 5
 range = 9
 ```
 
+## Textures
+
+```toml
+[[box]]
+at = [0, -0.5, 0]
+size = [60, 1, 60]
+texture = "textures/grass.png"
+tile = 3
+```
+
+`texture` names an image file relative to the map. Without `tile` every face shows it once; with `tile` it repeats every so many units. `color` tints it, `pixelated = true` keeps hard pixel edges, and transparent pixels are cut out, which is all a 2D sprite needs. Changed image files are reloaded like the map. See `maps/keep.toml` and `maps/meadow.toml`.
+
+## Lights
+
 A `[[light]]` shines in all directions up to `range` and can move and attach like any object. The 64 lamps nearest to the camera are used, and only the sun casts shadows. See `maps/gallery.toml`.
 
 A `[[group]]` is not drawn. It is a pivot that carries whatever is attached to it, as in `maps/orrery.toml`, where a moon circles a planet that circles a sun.

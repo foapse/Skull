@@ -17,6 +17,7 @@ pub struct World {
     priv nodes: Pool<Node> = Pool<Node> {}
     priv motions: Pool<Motion> = Pool<Motion> {}
     priv names: Map<str, Entity> = Map.new()
+    priv images: Vec<str> = []
     priv tick: u64 = 0
 }
 
@@ -121,6 +122,19 @@ pub fn World.find(w: World, name: str) -> Option<Entity> {
     let e: Entity = found
     if w.alive(e) { .Some(e) } else { .None }
 }
+
+/// The id that visuals use for an image file. The same name always gets the same id.
+pub fn World.texture(mut w: World, file: str) -> u32 {
+    if file.is_empty() { return 0u32 }
+    for i in 0..w.images.len() {
+        if w.images[i] == file { return (i + 1).to_u32() }
+    }
+    w.images.push(file.clone())
+    w.images.len().to_u32()
+}
+
+/// Image files in use; the file with id `n` is at index `n - 1`.
+pub fn World.textures(w: World) -> [str] { w.images.view_of() }
 
 /// Advances the world by one fixed step.
 pub fn World.step(mut w: World) {

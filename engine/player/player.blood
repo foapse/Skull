@@ -45,12 +45,24 @@ pub fn play(path: str, overlay: bool) -> u8 needs { skull.window.Window, skull.r
     let size = (0u32, 0u32)
     let rate = Rate {}
     let status = 0u8
+    let library = skull.assets.Library.new()
+    let checked = 0u64
 
     while true {
         let window = skull.window.Window.poll(handle, mut input)
         if !window.open || input.pressed(skull.input.KEY_ESCAPE) { break }
-        report(skull.session.reload(mut session), path)
+        let change = skull.session.reload(mut session)
+        report(change, path)
         let now = clock.elapsed_ms()
+        // Image files are checked a few times a second, and at once after the map changed.
+        if change is .Loaded { objects: _, ms: _ } || now - checked >= 250 {
+            checked = now
+            let files = skull.session.textures(session)
+            if skull.assets.sync(mut library, files.view_of(), skull.session.folder(session)) {
+                skull.session.touch(mut session)
+                if !library.problem().is_empty() { say("error: ${library.problem()}") }
+            }
+        }
         skull.session.advance(mut session, (now - last).to_f64() / 1000.0)
         last = now
         if window.width == 0u32 || window.height == 0u32 {
@@ -75,9 +87,10 @@ pub fn play(path: str, overlay: bool) -> u8 needs { skull.window.Window, skull.r
             .Some(frame) => frame
             .None => nothing(window.width, window.height)
         }
-        if panel || !session.error.is_empty() {
+        let error = if session.error.is_empty() { library.problem() } else { session.error.clone() }
+        if panel || !error.is_empty() {
             let stats = "${skull.session.objects(session)} objects, ${rate.per_second} fps"
-            hud(mut shot.overlay, session.path, stats, session.error, window.width, window.scale)
+            hud(mut shot.overlay, session.path, stats, error, window.width, window.scale)
         }
         let code = skull.render.Renderer.present(shot, handle)
         if code != 0i32 {

@@ -1,0 +1,10 @@
+Package {
+    name: "skull.assets"
+    caps: [.Fs]
+    test_caps: [.Fs]
+    deps: [
+        Dep { name: "skull.map", caps: [.Fs] }
+        Dep { name: "skull.render" }
+        Dep { name: "image", source: .Blood }
+    ]
+}

@@ -1,0 +1,7 @@
+namespace skull.session
+
+test "files next to a map are found with either separator" {
+    assert folder_of("maps/keep.toml") == "maps"
+    assert folder_of("keep.toml") == "." || folder_of("keep.toml") == ""
+    if std.path.host_flavor() is .Windows { assert folder_of("maps\\keep.toml") == "maps" }
+}

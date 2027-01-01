@@ -1,0 +1,23 @@
+namespace skull.assets
+
+test "a missing file is reported by name" {
+    provide { std.sys.Host } {
+        let files: Vec<str> = ["nothing-here.png"]
+        let problems = check(files.view_of(), ".")
+        assert problems.len() == 1
+        assert problems[0].contains("nothing-here.png")
+    }
+}
+
+test "files are only read again after they change" {
+    provide { std.sys.Host, skull.render.Renderer.Blank } {
+        let files: Vec<str> = ["nothing-here.png"]
+        let lib = Library.new()
+        assert sync(mut lib, files.view_of(), ".")
+        assert !sync(mut lib, files.view_of(), ".")
+        assert !lib.problem().is_empty()
+        let none: Vec<str> = []
+        assert !sync(mut lib, none.view_of(), ".")
+        assert lib.problem().is_empty()
+    }
+}

@@ -11,6 +11,7 @@
 | `skull.window` | `engine/window` | the `Window` service | none |
 | `skull.render` | `engine/render` | meshes, camera math, lighting setup, the `Renderer` service | none |
 | `skull.text` | `engine/text` | pixel font and rectangles for overlays | none |
+| `skull.assets` | `engine/assets` | image files, loaded into the renderer and reloaded when they change | files |
 | `skull.session` | `engine/session` | a running level: reload, camera control, frames | files, clock |
 | `skull.player` | `engine/player` | the main loop, with and without a window | files, output, clock |
 | `skull.win32` | `backends/win32` | `Window` on Win32 with XInput | its C library |
@@ -46,7 +47,7 @@ Not done yet: despawning looks at every entity, and pools of other packages are 
 
 ## Swapping parts
 
-**Renderer.** Write a package with a `layer` for `skull.render.Renderer` and change one line in `app/main.blood`. `skull.render.Frame` is the whole contract. `Renderer.Blank` is a second implementation that only fills the background; a test uses it to run without a GPU.
+**Renderer.** Write a package with a `layer` for `skull.render.Renderer` and change one line in `app/main.blood`. Meshes and textures are handed over once and referred to by id; `skull.render.Frame` carries everything else. `Renderer.Blank` is a second implementation that only fills the background; a test uses it to run without a GPU.
 
 **Window.** The same with `skull.window.Window`: open, poll into a `skull.input.Input`, close. The main loop in `skull.player` knows nothing about the platform. The renderer gets the window handle and presents into it.
 
@@ -56,7 +57,8 @@ Not done yet: despawning looks at every entity, and pools of other packages are 
 
 ## Costs of the current setup
 
-- Each shape is uploaded once and drawn instanced. All instance data is rebuilt every frame something moves, which is about 1.7 ms for 10,000 objects.
+- Textures are decoded and their smaller levels computed on the CPU while loading. A changed file is noticed within a quarter of a second.
+- Each shape is uploaded once and drawn instanced, in one draw call per shape and texture. All instance data is rebuilt every frame something moves, which is about 1.7 ms for 10,000 objects.
 - Nothing outside the view is skipped yet, and round shapes have one level of detail.
 - Every pixel loops over all lamps in the frame, which is fine for dozens and not for thousands. Lamps cast no shadows.
 - While a window is being dragged or resized, Windows holds the program inside its own loop and the picture stands still.

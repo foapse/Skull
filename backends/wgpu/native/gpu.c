@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <webgpu/webgpu.h>
 #include <webgpu/wgpu.h>
@@ -11,6 +12,8 @@
 #define VERTEX_FLOATS 8
 #define INSTANCE_FLOATS 24
 #define MAX_MESHES 4096
+#define MAX_TEXTURES 4096
+#define BATCH_WORDS 4
 #define OVERLAY_FLOATS 6
 #define UNIFORM_FLOATS 572
 #define SAMPLES 4
@@ -34,6 +37,11 @@ typedef struct {
     uint32_t count;
 } Mesh;
 
+typedef struct {
+    Target target;
+    WGPUBindGroup group;
+} Image;
+
 /* The last pass writes to a window or to a readback texture, which may differ in format. */
 typedef struct {
     WGPUTextureFormat format;
@@ -46,10 +54,11 @@ static struct {
     WGPUDevice device;
     WGPUQueue queue;
     WGPUShaderModule module;
-    WGPUBindGroupLayout layouts[3];
-    WGPUPipelineLayout frame_only, lit, textured;
+    WGPUBindGroupLayout layouts[4];
+    WGPUPipelineLayout frame_only, casting, lit, textured;
     WGPURenderPipeline solid, shadow, sky, bright, down, up;
-    WGPUSampler smooth_sampler;
+    WGPUSampler smooth_sampler, wrap_sampler, block_sampler;
+    Image images[MAX_TEXTURES];
     Output outputs[2];
     WGPUBuffer uniforms;
     Mesh meshes[MAX_MESHES];
@@ -253,6 +262,7 @@ static WGPURenderPipeline new_pipeline(Recipe r) {
     descriptor.depthStencil = r.depth ? &depth : NULL;
     descriptor.multisample.count = r.samples;
     descriptor.multisample.mask = 0xFFFFFFFFu;
+    if (r.format == WGPUTextureFormat_Undefined) pixels.targetCount = 0;
     descriptor.fragment = r.fragment ? &pixels : NULL;
     return wgpuDeviceCreateRenderPipeline(g.device, &descriptor);
 }
@@ -272,12 +282,93 @@ static WGPUBindGroupLayout new_layout(const WGPUBindGroupLayoutEntry *entries, s
     return wgpuDeviceCreateBindGroupLayout(g.device, &descriptor);
 }
 
-static WGPUPipelineLayout new_pipeline_layout(WGPUBindGroupLayout first, WGPUBindGroupLayout second) {
-    WGPUBindGroupLayout both[2] = {first, second};
+static WGPUPipelineLayout new_pipeline_layout(WGPUBindGroupLayout first, WGPUBindGroupLayout second,
+                                              WGPUBindGroupLayout third) {
+    WGPUBindGroupLayout all[3] = {first, second, third};
     WGPUPipelineLayoutDescriptor descriptor = {0};
-    descriptor.bindGroupLayouts = both;
-    descriptor.bindGroupLayoutCount = second ? 2 : 1;
+    descriptor.bindGroupLayouts = all;
+    descriptor.bindGroupLayoutCount = third ? 3 : second ? 2 : 1;
     return wgpuDeviceCreatePipelineLayout(g.device, &descriptor);
+}
+
+/* Colors are weighted by alpha, so transparent texels do not darken the edges of smaller levels. */
+static void halve(const uint8_t *from, uint32_t w, uint32_t h, uint8_t *to, uint32_t half_w, uint32_t half_h) {
+    for (uint32_t y = 0; y < half_h; y++) {
+        for (uint32_t x = 0; x < half_w; x++) {
+            uint32_t sum[3] = {0}, plain[3] = {0}, alpha = 0;
+            for (uint32_t k = 0; k < 4; k++) {
+                uint32_t sx = x * 2 + (k & 1), sy = y * 2 + (k >> 1);
+                const uint8_t *p = from + 4 * ((size_t)(sy < h ? sy : h - 1) * w + (sx < w ? sx : w - 1));
+                for (int c = 0; c < 3; c++) {
+                    sum[c] += p[c] * p[3];
+                    plain[c] += p[c];
+                }
+                alpha += p[3];
+            }
+            uint8_t *out = to + 4 * ((size_t)y * half_w + x);
+            for (int c = 0; c < 3; c++)
+                out[c] = (uint8_t)(alpha ? (sum[c] + alpha / 2) / alpha : plain[c] / 4);
+            out[3] = (uint8_t)((alpha + 2) / 4);
+        }
+    }
+}
+
+static void write_level(WGPUTexture texture, uint32_t level, const uint8_t *data, uint32_t w, uint32_t h) {
+    WGPUTexelCopyTextureInfo to = {0};
+    to.texture = texture;
+    to.mipLevel = level;
+    to.aspect = WGPUTextureAspect_All;
+    WGPUTexelCopyBufferLayout layout = {0};
+    layout.bytesPerRow = w * 4;
+    layout.rowsPerImage = h;
+    WGPUExtent3D size = {w, h, 1};
+    wgpuQueueWriteTexture(g.queue, &to, data, (size_t)w * h * 4, &layout, &size);
+}
+
+static int store_image(uint32_t id, uint32_t w, uint32_t h, const uint8_t *pixels) {
+    Image *image = &g.images[id];
+    RELEASE(BindGroup, image->group);
+    drop_target(&image->target);
+
+    uint32_t levels = 1;
+    while ((w >> levels) || (h >> levels)) levels++;
+    WGPUTextureDescriptor descriptor = {0};
+    descriptor.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst;
+    descriptor.dimension = WGPUTextureDimension_2D;
+    descriptor.size.width = w;
+    descriptor.size.height = h;
+    descriptor.size.depthOrArrayLayers = 1;
+    descriptor.format = PICTURE_FORMAT;
+    descriptor.mipLevelCount = levels;
+    descriptor.sampleCount = 1;
+    image->target.texture = wgpuDeviceCreateTexture(g.device, &descriptor);
+    if (!image->target.texture) return 0;
+    image->target.view = wgpuTextureCreateView(image->target.texture, NULL);
+    if (!image->target.view) return 0;
+
+    write_level(image->target.texture, 0, pixels, w, h);
+    uint8_t *owned = NULL;
+    for (uint32_t level = 1; level < levels; level++) {
+        uint32_t half_w = w > 1 ? w / 2 : 1, half_h = h > 1 ? h / 2 : 1;
+        uint8_t *smaller = malloc((size_t)half_w * half_h * 4);
+        if (!smaller) { free(owned); return 0; }
+        halve(owned ? owned : pixels, w, h, smaller, half_w, half_h);
+        write_level(image->target.texture, level, smaller, half_w, half_h);
+        free(owned);
+        owned = smaller;
+        w = half_w;
+        h = half_h;
+    }
+    free(owned);
+
+    WGPUBindGroupEntry entries[3] = {0};
+    entries[0].textureView = image->target.view;
+    entries[1].binding = 1;
+    entries[1].sampler = g.wrap_sampler;
+    entries[2].binding = 2;
+    entries[2].sampler = g.block_sampler;
+    image->group = new_group(g.layouts[3], entries, 3);
+    return image->group != NULL;
 }
 
 static int setup(const uint8_t *shader, size_t shader_len) {
@@ -314,9 +405,21 @@ static int setup(const uint8_t *shader, size_t shader_len) {
     g.layouts[0] = new_layout(&frame_entry, 1);
     g.layouts[1] = new_layout(shadow_entries, 2);
     g.layouts[2] = new_layout(post_entries, 3);
-    g.frame_only = new_pipeline_layout(g.layouts[0], NULL);
-    g.lit = new_pipeline_layout(g.layouts[0], g.layouts[1]);
-    g.textured = new_pipeline_layout(g.layouts[0], g.layouts[2]);
+    WGPUBindGroupLayoutEntry image_entries[3] = {0};
+    for (int i = 0; i < 3; i++) {
+        image_entries[i].binding = (uint32_t)i;
+        image_entries[i].visibility = WGPUShaderStage_Fragment;
+    }
+    image_entries[0].texture.sampleType = WGPUTextureSampleType_Float;
+    image_entries[0].texture.viewDimension = WGPUTextureViewDimension_2D;
+    image_entries[1].sampler.type = WGPUSamplerBindingType_Filtering;
+    image_entries[2].sampler.type = WGPUSamplerBindingType_Filtering;
+    g.layouts[3] = new_layout(image_entries, 3);
+
+    g.frame_only = new_pipeline_layout(g.layouts[0], NULL, NULL);
+    g.casting = new_pipeline_layout(g.layouts[0], g.layouts[3], NULL);
+    g.lit = new_pipeline_layout(g.layouts[0], g.layouts[3], g.layouts[1]);
+    g.textured = new_pipeline_layout(g.layouts[0], g.layouts[2], NULL);
 
     Recipe mesh = {"vs_main", "fs_main", g.lit, SCENE_FORMAT, SAMPLES, VERTEX_FLOATS * 4, 3, 1,
                    {WGPUVertexFormat_Float32x3, WGPUVertexFormat_Float32x3, WGPUVertexFormat_Float32x2},
@@ -324,8 +427,9 @@ static int setup(const uint8_t *shader, size_t shader_len) {
     g.solid = new_pipeline(mesh);
     Recipe caster = mesh;
     caster.vertex = "vs_shadow";
-    caster.fragment = NULL;
-    caster.layout = g.frame_only;
+    caster.fragment = "fs_shadow";
+    caster.layout = g.casting;
+    caster.format = WGPUTextureFormat_Undefined;
     caster.samples = 1;
     caster.cull = WGPUCullMode_None;
     caster.slope_bias = 2.0f;
@@ -359,6 +463,18 @@ static int setup(const uint8_t *shader, size_t shader_len) {
     WGPUSamplerDescriptor smooth = sampler_descriptor;
     smooth.compare = WGPUCompareFunction_Undefined;
     g.smooth_sampler = wgpuDeviceCreateSampler(g.device, &smooth);
+    WGPUSamplerDescriptor wrap = smooth;
+    wrap.addressModeU = wrap.addressModeV = WGPUAddressMode_Repeat;
+    wrap.mipmapFilter = WGPUMipmapFilterMode_Linear;
+    wrap.maxAnisotropy = 8;
+    g.wrap_sampler = wgpuDeviceCreateSampler(g.device, &wrap);
+    WGPUSamplerDescriptor block = wrap;
+    block.magFilter = block.minFilter = WGPUFilterMode_Nearest;
+    block.mipmapFilter = WGPUMipmapFilterMode_Nearest;
+    block.maxAnisotropy = 1;
+    g.block_sampler = wgpuDeviceCreateSampler(g.device, &block);
+    const uint8_t white[4] = {255, 255, 255, 255};
+    if (!store_image(0, 1, 1, white)) return 0;
 
     WGPUBindGroupEntry uniform_entry = {0};
     uniform_entry.buffer = g.uniforms;
@@ -477,10 +593,13 @@ static void finish_pass(WGPURenderPassEncoder pass) {
 
 static void draw_batches(WGPURenderPassEncoder pass, const Job *job) {
     wgpuRenderPassEncoderSetVertexBuffer(pass, 1, g.instances.buffer, 0, WGPU_WHOLE_SIZE);
-    for (size_t i = 0; i + 2 < job->batch_words; i += 3) {
+    for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS) {
         const Mesh *mesh = &g.meshes[job->batches[i]];
+        uint32_t id = job->batches[i + 1];
+        WGPUBindGroup image = id < MAX_TEXTURES && g.images[id].group ? g.images[id].group : g.images[0].group;
+        wgpuRenderPassEncoderSetBindGroup(pass, 1, image, 0, NULL);
         wgpuRenderPassEncoderSetVertexBuffer(pass, 0, mesh->buffer, 0, WGPU_WHOLE_SIZE);
-        wgpuRenderPassEncoderDraw(pass, mesh->count, job->batches[i + 2], 0, job->batches[i + 1]);
+        wgpuRenderPassEncoderDraw(pass, mesh->count, job->batches[i + 3], 0, job->batches[i + 2]);
     }
 }
 
@@ -518,7 +637,7 @@ static void encode_scene(WGPUCommandEncoder encoder, const Job *job) {
     }
     if (job->batch_words) {
         wgpuRenderPassEncoderSetPipeline(pass, g.solid);
-        wgpuRenderPassEncoderSetBindGroup(pass, 1, g.shadow_group, 0, NULL);
+        wgpuRenderPassEncoderSetBindGroup(pass, 2, g.shadow_group, 0, NULL);
         draw_batches(pass, job);
     }
     finish_pass(pass);
@@ -581,9 +700,9 @@ static int prepare(const Job *job) {
     int code = ensure_ready(job->shader, job->shader_len);
     if (code) return code;
     size_t count = job->instance_floats / INSTANCE_FLOATS;
-    for (size_t i = 0; i + 2 < job->batch_words; i += 3) {
+    for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS) {
         if (job->batches[i] >= MAX_MESHES || !g.meshes[job->batches[i]].buffer) return 9;
-        if ((uint64_t)job->batches[i + 1] + job->batches[i + 2] > count) return 1;
+        if ((uint64_t)job->batches[i + 2] + job->batches[i + 3] > count) return 1;
     }
     g.failed = 0;
     if (!resize(job->width, job->height)) return 4;
@@ -604,6 +723,17 @@ int32_t skull_wgpu_mesh(const uint8_t *shader, size_t shader_len, uint32_t id, c
     wgpuQueueWriteBuffer(g.queue, mesh->buffer, 0, verts, floats * sizeof(float));
     mesh->count = (uint32_t)(floats / VERTEX_FLOATS);
     return 0;
+}
+
+int32_t skull_wgpu_texture(const uint8_t *shader, size_t shader_len, uint32_t id, uint32_t w, uint32_t h,
+                           const uint8_t *pixels, size_t pixels_len) {
+    if (!id || id >= MAX_TEXTURES || !w || !h || w > 8192 || h > 8192 || pixels_len < (size_t)w * h * 4)
+        return 1;
+    int code = ensure_ready(shader, shader_len);
+    if (code) return code;
+    g.failed = 0;
+    if (!store_image(id, w, h, pixels)) return 5;
+    return g.failed ? 7 : 0;
 }
 
 static void submit(WGPUCommandEncoder encoder) {

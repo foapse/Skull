@@ -66,6 +66,25 @@ pub fn control(mut s: Session, input: skull.input.Input) {
     }
 }
 
+/// Image files the level uses; see `skull.world.World.textures`.
+pub fn textures(s: Session) -> Vec<str> {
+    let out: Vec<str> = []
+    if s.world is .Some(world) {
+        for file in world.textures() { out.push(file.clone()) }
+    }
+    out
+}
+
+/// The folder that file names in the map are relative to.
+pub fn folder(s: Session) -> str { folder_of(s.path) }
+
+pub fn folder_of(path: str) -> str {
+    std.path.parent_in(std.path.host_flavor(), path) ?? "."
+}
+
+/// Asks for a new picture although the level is unchanged.
+pub fn touch(mut s: Session) { s.dirty = true }
+
 pub fn animated(s: Session) -> bool {
     match s.world {
         .Some(world) => world.animated()

@@ -1,0 +1,62 @@
+# Sprites in 2D: transparent pixels are cut out, `pixelated` keeps the edges hard.
+mode = "2d"
+background = "#a8d8f0"
+
+[camera]
+at = [0, 1]
+height = 11
+
+[[rect]]
+at = [0, -3]
+size = [22, 2]
+texture = "textures/ground.png"
+tile = 1
+pixelated = true
+
+[[rect]]
+at = [-5, 0]
+size = [4, 1]
+texture = "textures/ground.png"
+tile = 1
+pixelated = true
+
+[[rect]]
+at = [4.5, 1.5]
+size = [5, 1]
+texture = "textures/ground.png"
+tile = 1
+pixelated = true
+
+[[rect]]
+at = [-5, 1.25]
+size = [1.5, 1.5]
+texture = "textures/skull.png"
+pixelated = true
+move = [0, 0.6]
+period = 1.2
+
+[[rect]]
+at = [1, -1.25]
+size = [1.5, 1.5]
+texture = "textures/skull.png"
+pixelated = true
+move = [4, 0]
+period = 5
+
+[[rect]]
+at = [3.2, 2.7]
+size = [0.8, 0.8]
+texture = "textures/coin.png"
+pixelated = true
+
+[[rect]]
+at = [4.5, 2.7]
+size = [0.8, 0.8]
+texture = "textures/coin.png"
+pixelated = true
+
+[[rect]]
+at = [5.8, 2.7]
+size = [0.8, 0.8]
+texture = "textures/coin.png"
+pixelated = true

@@ -21,8 +21,12 @@ struct Frame {
 
 @group(0) @binding(0) var<uniform> frame: Frame;
 
-@group(1) @binding(0) var shadow_map: texture_depth_2d;
-@group(1) @binding(1) var shadow_sampler: sampler_comparison;
+@group(2) @binding(0) var shadow_map: texture_depth_2d;
+@group(2) @binding(1) var shadow_sampler: sampler_comparison;
+
+@group(1) @binding(0) var image: texture_2d<f32>;
+@group(1) @binding(1) var blurry: sampler;
+@group(1) @binding(2) var blocky: sampler;
 
 @group(1) @binding(0) var source: texture_2d<f32>;
 @group(1) @binding(1) var smooth_sampler: sampler;
@@ -47,6 +51,8 @@ struct Out {
     @location(2) color: vec4f,
     @location(3) surface: vec4f,
     @location(4) uv: vec2f,
+    @location(5) local: vec3f,
+    @location(6) facing: vec3f,
 }
 
 fn place(v: In) -> vec4f {
@@ -61,13 +67,55 @@ fn turn(v: In) -> vec3f {
     return x * v.normal.x + y * v.normal.y + z * v.normal.z;
 }
 
-@vertex fn vs_main(v: In) -> Out {
-    let world = place(v);
-    return Out(frame.view_proj * world, world.xyz, turn(v), v.color, v.surface, v.uv);
+// `local` is measured in world units from the top left of the shape, so that tiles start at an
+// edge and stick to moving things.
+fn output(v: In, clip: vec4f, world: vec3f) -> Out {
+    let size = vec3f(length(v.model0.xyz), length(v.model1.xyz), length(v.model2.xyz));
+    return Out(clip, world, turn(v), v.color, v.surface, v.uv, (v.pos * vec3f(1.0, -1.0, 1.0) + 0.5) * size, v.normal);
 }
 
-@vertex fn vs_shadow(v: In) -> @builtin(position) vec4f {
-    return frame.light_view_proj * place(v);
+@vertex fn vs_main(v: In) -> Out {
+    let world = place(v);
+    return output(v, frame.view_proj * world, world.xyz);
+}
+
+@vertex fn vs_shadow(v: In) -> Out {
+    let world = place(v);
+    return output(v, frame.light_view_proj * world, world.xyz);
+}
+
+fn texel(uv: vec2f, dx: vec2f, dy: vec2f, pixelated: f32) -> vec4f {
+    if (pixelated > 0.5) {
+        return textureSampleGrad(image, blocky, uv, dx, dy);
+    }
+    return textureSampleGrad(image, blurry, uv, dx, dy);
+}
+
+// Either stretched over the shape's own coordinates, or repeated every `tile` units from three sides.
+fn painted(i: Out) -> vec4f {
+    let tile = i.surface.z;
+    let stretched = vec4f(dpdx(i.uv), dpdy(i.uv));
+    let p = i.local / max(tile, 1e-4);
+    let px = dpdx(p);
+    let py = dpdy(p);
+    if (tile <= 0.0) {
+        // Multisampling can reach just past an edge, which must not wrap around to the other side.
+        let edge = 0.5 / vec2f(textureDimensions(image));
+        return texel(clamp(i.uv, edge, 1.0 - edge), stretched.xy, stretched.zw, i.surface.w);
+    }
+    var weight = pow(abs(normalize(i.facing)), vec3f(8.0));
+    weight /= weight.x + weight.y + weight.z;
+    let side = texel(p.zy, px.zy, py.zy, i.surface.w);
+    let top = texel(p.xz, px.xz, py.xz, i.surface.w);
+    let front = texel(p.xy, px.xy, py.xy, i.surface.w);
+    return side * weight.x + top * weight.y + front * weight.z;
+}
+
+// Transparent parts of a texture are cut out, so sprites and leaves cast their own shape.
+@fragment fn fs_shadow(i: Out) {
+    if (painted(i).a < 0.5) {
+        discard;
+    }
 }
 
 fn lit_fraction(world: vec3f, n: vec3f) -> f32 {
@@ -120,12 +168,17 @@ fn shine(n: vec3f, v: vec3f, l: vec3f, diffuse: vec3f, f0: vec3f, roughness: f32
 }
 
 @fragment fn fs_main(i: Out) -> @location(0) vec4f {
+    let paint = painted(i);
+    if (paint.a < 0.5) {
+        discard;
+    }
+    let base = i.color.rgb * paint.rgb;
     if (frame.options.x < 0.5) {
-        return vec4f(i.color.rgb, 1.0);
+        return vec4f(base, 1.0);
     }
     let n = normalize(i.normal);
     let view = normalize(frame.eye.xyz - i.world);
-    let albedo = pow(i.color.rgb, vec3f(2.2));
+    let albedo = pow(base, vec3f(2.2));
     let roughness = i.color.a;
     let metallic = i.surface.x;
     let diffuse = albedo * (1.0 - metallic);

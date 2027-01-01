@@ -137,6 +137,9 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     let keys: Vec<str> = ["name", "parent", "at", "rotate", "spin", "move", "period"]
     if solid {
         keys.push("color")
+        keys.push("texture")
+        keys.push("tile")
+        keys.push("pixelated")
         if sized { keys.push("size") } else { keys.push("radius") }
         if space {
             keys.push("roughness")
@@ -172,16 +175,22 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     } else {
         .None
     }
+    let texture = word(t, "texture", label)?
+    // A texture shows its own colors unless a tint is given.
+    let plain: u8 = if texture.is_empty() { 220 } else { 255 }
     let travel = if space { vector(t, "move", zero, label)? } else { point(t, "move", zero, label)? }
     skull.scene.Item {
         name: word(t, "name", label)?
         shape
         at: if space { vector(t, "at", zero, label)? } else { point(t, "at", zero, label)? }
-        color: color(t, "color", skull.scene.Rgb { r: 220, g: 220, b: 220 }, label)?
+        color: color(t, "color", skull.scene.Rgb { r: plain, g: plain, b: plain }, label)?
         roughness: within(t, "roughness", 0.6, 1.0, label)?
         metallic: within(t, "metallic", 0.0, 1.0, label)?
         glow: within(t, "glow", 0.0, 50.0, label)?
         light
+        tile: within(t, "tile", 0.0, 10000.0, label)?
+        pixelated: flag(t, "pixelated", label)?
+        texture
         rotate: scalar(t, "rotate", 0.0, label)?
         spin: scalar(t, "spin", 0.0, label)?
         travel
@@ -194,6 +203,12 @@ fn word(t: toml.Value, key: str, label: str) -> str fails { BadLevel } {
     let text = t.get_str(key) ?? ""
     if text.is_empty() { fail BadLevel { why: "$label: $key must be a non-empty text" } }
     text
+}
+
+fn flag(t: toml.Value, key: str, label: str) -> bool fails { BadLevel } {
+    let .Some(v) = t.get(key) else { return false }
+    let .Bool { v: on } = v else { fail BadLevel { why: "$label: $key must be true or false" } }
+    on
 }
 
 fn only(t: toml.Value, keys: [str], label: str) fails { BadLevel } {

@@ -1,0 +1,95 @@
+namespace skull.assets
+
+const LARGEST: u32 = 4096
+
+struct Slot {
+    file: str
+    stamp: skull.map.Stamp
+}
+
+/// Which files currently sit in the renderer's texture ids.
+pub struct Library {
+    priv slots: Vec<Slot> = []
+    priv problems: Vec<str> = []
+}
+
+pub fn Library.new() -> Library { Library {} }
+
+/// The first thing that went wrong, empty if every file loaded.
+pub fn Library.problem(lib: Library) -> str {
+    for i in 0..lib.problems.len() {
+        if !lib.problems[i].is_empty() { return lib.problems[i].clone() }
+    }
+    ""
+}
+
+/// Brings the renderer up to date with `files`, relative to `folder`. The file at index `n`
+/// gets texture id `n + 1`. Only new or changed files are read; true if anything was uploaded.
+pub fn sync(mut lib: Library, files: [str], folder: str) -> bool needs { std.sys.Fs, skull.render.Renderer } {
+    let uploaded = false
+    for i in 0..files.len() {
+        let path = std.path.join_in(std.path.host_flavor(), folder, files[i])
+        let stamp = skull.map.stamp(path)
+        if i < lib.slots.len() {
+            if lib.slots[i].file == path && lib.slots[i].stamp == stamp { continue }
+            lib.slots[i] = Slot { file: path.clone(), stamp }
+        } else {
+            lib.slots.push(Slot { file: path.clone(), stamp })
+            lib.problems.push("")
+        }
+        let id = (i + 1).to_u32()
+        lib.problems[i] = upload(id, path, files[i])
+        uploaded = true
+    }
+    lib.slots.truncate(files.len())
+    lib.problems.truncate(files.len())
+    uploaded
+}
+
+/// Problems with the files, without touching a renderer.
+pub fn check(files: [str], folder: str) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    for i in 0..files.len() {
+        try {
+            let _ = read(std.path.join_in(std.path.host_flavor(), folder, files[i]), files[i])?
+        } catch {
+            Broken { why } => out.push(why.clone())
+        }
+    }
+    out
+}
+
+struct Broken { why: str }
+
+fn read(path: str, name: str) -> image.Image needs { std.sys.Fs } fails { Broken } {
+    let bytes = try { std.sys.Fs.read(path)? } catch {
+        _ => fail Broken { why: "texture \"$name\": cannot read the file" }
+    }
+    let picture = try { image.decode(bytes.view_of(), image.Caps { max_pixels: 16777216 })? } catch {
+        _ => fail Broken { why: "texture \"$name\": not a supported image" }
+    }
+    if picture.w > LARGEST || picture.h > LARGEST {
+        fail Broken { why: "texture \"$name\": larger than $LARGEST pixels" }
+    }
+    picture
+}
+
+fn upload(id: u32, path: str, name: str) -> str needs { std.sys.Fs, skull.render.Renderer } {
+    try {
+        let picture = read(path, name)?
+        let code = skull.render.Renderer.texture(id, picture.w, picture.h, picture.pixels.view_of())
+        if code != 0i32 { return "texture \"$name\": graphics error $code" }
+        ""
+    } catch {
+        Broken { why } => {
+            missing(id)
+            why.clone()
+        }
+    }
+}
+
+// A loud checkerboard, so a broken file is noticed in the picture too.
+fn missing(id: u32) needs { skull.render.Renderer } {
+    let pixels: [u8; 16] = [255, 0, 220, 255, 24, 24, 24, 255, 24, 24, 24, 255, 255, 0, 220, 255]
+    let _ = skull.render.Renderer.texture(id, 2u32, 2u32, pixels)
+}

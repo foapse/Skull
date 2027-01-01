@@ -4,7 +4,7 @@ namespace skull.render
 pub struct Frame {
     /// `INSTANCE_FLOATS` per drawn thing.
     pub instances: Vec<f32>
-    /// Triples of mesh id, first instance and count.
+    /// Four values per batch: mesh id, texture id, first instance and count.
     pub batches: Vec<u32>
     /// World to clip space, row vectors, depth 0 to 1.
     pub camera: [f32; 16]
@@ -32,6 +32,8 @@ pub struct Frame {
 pub service Renderer {
     /// Stores or replaces a mesh, `VERTEX_FLOATS` per vertex, under an id that frames refer to.
     fn mesh(id: u32, vertices: [f32]) -> i32;
+    /// Stores or replaces an RGBA8 image under an id from 1 up; id 0 is plain white.
+    fn texture(id: u32, width: u32, height: u32, pixels: [u8]) -> i32;
     /// Writes RGBA8 rows into `pixels` and returns 0, or a backend specific error code.
     fn draw(frame: Frame, mut pixels: [u8]) -> i32;
     /// Draws into a window and returns 0, or a backend specific error code.
@@ -41,6 +43,8 @@ pub service Renderer {
 /// Fills the background only. Lets the engine run where there is no GPU.
 pub layer Renderer.Blank: Renderer {
     fn mesh(id: u32, vertices: [f32]) -> i32 { 0i32 }
+
+    fn texture(id: u32, width: u32, height: u32, pixels: [u8]) -> i32 { 0i32 }
 
     fn draw(frame: Frame, mut pixels: [u8]) -> i32 {
         for i in 0..frame.width.to_u64() * frame.height.to_u64() {

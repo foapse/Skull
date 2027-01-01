@@ -1,13 +1,17 @@
 namespace skull.render
 
-/// Per instance: a 4x4 model matrix in columns, then color and roughness, then metallic and glow.
+/// Per instance: a 4x4 model matrix in columns, then color and roughness, then metallic, glow,
+/// texture tile size and whether the texture is pixelated.
 pub const INSTANCE_FLOATS: u64 = 24
 
-/// Every visible thing of `scene`, grouped by shape: `instances` and (shape, first, count) triples.
+/// Every visible thing of `scene`, grouped by shape and texture: `instances` and batches of
+/// (shape, texture, first, count).
 pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>) -> (Vec<f32>, Vec<u32>) {
     let flat = scene.mode == skull.scene.Mode.Flat
+    let shapes = SHAPES.to_u64()
+    let groups = scene.textures().len() + 1
     let buckets: Vec<Vec<f32>> = []
-    for _ in 0..SHAPES { buckets.push([]) }
+    for _ in 0..shapes * groups { buckets.push([]) }
     for i in 0..scene.visuals.len() {
         let visual = scene.visuals.at(i)
         let .Some(m) = matrices.find(scene.visuals.owner(i)) else { continue }
@@ -21,7 +25,7 @@ pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>
         let place = model.w_axis
         if flat { place.z = visual.layer }
         let columns: [math.Vec4; 4] = [model.x_axis, model.y_axis, model.z_axis, place]
-        let at = mesh.to_u64()
+        let at = visual.texture.to_u64() * shapes + mesh.to_u64()
         for column in columns {
             buckets[at].push(column.x)
             buckets[at].push(column.y)
@@ -30,19 +34,20 @@ pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>
         }
         let material: [f32; 8] = [
             visual.color.r.to_f32() / 255.0, visual.color.g.to_f32() / 255.0, visual.color.b.to_f32() / 255.0,
-            visual.roughness, visual.metallic, visual.glow, 0.0, 0.0,
+            visual.roughness, visual.metallic, visual.glow, visual.tile, if visual.pixelated { 1.0 } else { 0.0 },
         ]
         for x in material { buckets[at].push(x) }
     }
     let out: Vec<f32> = []
     let batches: Vec<u32> = []
-    for mesh in 0..SHAPES {
-        let count = buckets[mesh.to_u64()].len() / INSTANCE_FLOATS
+    for at in 0..buckets.len() {
+        let count = buckets[at].len() / INSTANCE_FLOATS
         if count == 0 { continue }
-        batches.push(mesh)
+        batches.push((at % shapes).to_u32())
+        batches.push((at / shapes).to_u32())
         batches.push((out.len() / INSTANCE_FLOATS).to_u32())
         batches.push(count.to_u32())
-        for k in 0..buckets[mesh.to_u64()].len() { out.push(buckets[mesh.to_u64()][k]) }
+        for k in 0..buckets[at].len() { out.push(buckets[at][k]) }
     }
     (out, batches)
 }

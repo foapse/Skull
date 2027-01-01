@@ -2,10 +2,12 @@ Package {
     name: "skull.app"
     entry: "skull.app.main"
     deps: [
+        Dep { name: "skull.assets", caps: [.Fs] }
         Dep { name: "skull.map", caps: [.Fs] }
         Dep { name: "skull.player", caps: [.Fs, .Stdio, .Clock] }
         Dep { name: "skull.render" }
         Dep { name: "skull.scene" }
+        Dep { name: "skull.session", caps: [.Fs, .Clock] }
         Dep { name: "skull.world" }
         Dep { name: "skull.wgpu", allow_ffi: true }
         Dep { name: "skull.win32", allow_ffi: true }

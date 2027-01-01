@@ -2,6 +2,7 @@ namespace skull.wgpu
 
 pub extern service Native {
     fn mesh(shader: [u8], id: u32, vertices: [f32]) -> i32 = "skull_wgpu_mesh"
+    fn texture(shader: [u8], id: u32, width: u32, height: u32, pixels: [u8]) -> i32 = "skull_wgpu_texture"
     fn draw(shader: [u8], instances: [f32], batches: [u32], uniforms: [f32], overlay: [f32], width: u32, height: u32, mut out: [u8]) -> i32 = "skull_wgpu_draw"
     fn present(window: u64, shader: [u8], instances: [f32], batches: [u32], uniforms: [f32], overlay: [f32], width: u32, height: u32) -> i32 = "skull_wgpu_present"
 }
@@ -10,6 +11,11 @@ pub layer Wgpu: skull.render.Renderer needs { Native } {
     fn mesh(id: u32, vertices: [f32]) -> i32 {
         let shader = std.bytes.of_str(SHADER)
         Native.mesh(shader.view_of(), id, vertices)
+    }
+
+    fn texture(id: u32, width: u32, height: u32, pixels: [u8]) -> i32 {
+        let shader = std.bytes.of_str(SHADER)
+        Native.texture(shader.view_of(), id, width, height, pixels)
     }
 
     fn draw(frame: skull.render.Frame, mut pixels: [u8]) -> i32 {

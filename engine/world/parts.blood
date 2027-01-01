@@ -47,4 +47,8 @@ pub struct Visual {
     pub glow: f32 = 0.0
     /// Draw order in 2D, higher is closer.
     pub layer: f32 = 0.0
+    /// Id from `World.texture`, 0 for none.
+    pub texture: u32 = 0
+    pub tile: f32 = 0.0
+    pub pixelated: bool = false
 }

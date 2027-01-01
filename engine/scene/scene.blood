@@ -58,6 +58,12 @@ pub struct Item {
     /// How strongly the surface shines by itself.
     pub glow: f32 = 0.0
     pub light: Option<Light> = .None
+    /// Image file next to the map, empty for a plain surface.
+    pub texture: str = ""
+    /// World units one repeat of the texture covers; 0 stretches it once over each face.
+    pub tile: f32 = 0.0
+    /// Keeps hard pixel edges instead of smoothing.
+    pub pixelated: bool = false
 }
 
 pub struct Level {

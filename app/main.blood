@@ -32,6 +32,10 @@ fn check(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
     try {
         let level = skull.map.load(path)?
         let mode = if level.mode == skull.scene.Mode.Space { "3d" } else { "2d" }
+        let world = skull.world.build(level)
+        let problems = skull.assets.check(world.textures(), skull.session.folder_of(path))
+        for i in 0..problems.len() { skull.player.say("error: ${problems[i]}") }
+        if !problems.is_empty() { return 1u8 }
         skull.player.say("ok: $path, $mode, ${level.items.len()} objects")
         0u8
     } catch {
@@ -47,6 +51,9 @@ fn shot(path: str, out: str, seconds: f32) -> u8 needs { std.sys.Fs, std.sys.Std
         for _ in 0..steps { world.step() }
         let frame = skull.render.frame(world, level.camera, 1.0, 1280u32, 720u32)
         skull.render.load_shapes()?
+        let library = skull.assets.Library.new()
+        let _ = skull.assets.sync(mut library, world.textures(), skull.session.folder_of(path))
+        if !library.problem().is_empty() { skull.player.say("error: ${library.problem()}") }
         let pixels = skull.render.pixels(frame)?
         let png = image.png.encode(image.Image { w: 1280u32, h: 720u32, pixels: move pixels })?
         std.sys.Fs.write(out, png)?
