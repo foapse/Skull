@@ -1,8 +1,9 @@
 namespace skull.render
 
 /// Per instance: a 4x4 model matrix in columns, then color and roughness, then metallic, glow,
-/// texture tile size and whether the texture is pixelated.
-pub const INSTANCE_FLOATS: u64 = 24
+/// texture tile size and whether the texture is pixelated, then the part of the texture to show
+/// as offset and size.
+pub const INSTANCE_FLOATS: u64 = 28
 
 /// Every visible thing of `scene`, grouped by shape and texture: `instances` and batches of
 /// (shape, texture, first, count).
@@ -46,7 +47,8 @@ pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>
                 red, green, blue,
                 visual.roughness, visual.metallic, visual.glow, visual.tile, if visual.pixelated { 1.0 } else { 0.0 },
             ]
-            add(mut buckets[visual.texture.to_u64() * shapes + mesh.to_u64()].data, columns, material)
+            let window = window(scene, scene.visuals.owner(i), visual)
+            add(mut buckets[visual.texture.to_u64() * shapes + mesh.to_u64()].data, columns, material, window)
             continue
         }
         for k in 0..scene.part_count(visual.model) {
@@ -57,7 +59,7 @@ pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>
                 red * part.color.r.to_f32() / 255.0, green * part.color.g.to_f32() / 255.0, blue * part.color.b.to_f32() / 255.0,
                 part.roughness, part.metallic, visual.glow + part.glow, -1.0, 0.0,
             ]
-            add(mut buckets[start + k].data, columns, material)
+            add(mut buckets[start + k].data, columns, material, [0.0, 0.0, 1.0, 1.0])
         }
     }
     let out: Vec<f32> = []
@@ -81,7 +83,43 @@ struct Bucket {
     data: Vec<f32> = []
 }
 
-fn add(mut data: Vec<f32>, columns: [math.Vec4; 4], material: [f32; 8]) {
+// The animation frame of a sheet, mirrored if its owner faces left.
+fn window(scene: skull.world.World, e: skull.world.Entity, visual: skull.world.Visual) -> [f32; 4] {
+    let pose: Option<skull.world.Pose> = match scene.poses.find(e) {
+        .Some(i) => .Some(scene.poses.at(i))
+        .None => .None
+    }
+    let out: [f32; 4] = [0.0, 0.0, 1.0, 1.0]
+    if visual.sheet is .Some(sheet) {
+        let (first, last) = (0u32, sheet.columns * sheet.rows - 1u32)
+        let since = 0u64
+        if pose is .Some(p) {
+            since = p.since
+            let clip = match p.action {
+                .Idle => sheet.idle
+                .Walk => sheet.walk
+                .Jump => sheet.jump
+            }
+            first = clip.0
+            last = clip.1
+        }
+        let seconds = (scene.tick() - since).to_f64() * skull.world.STEP
+        let frame = first + (seconds * sheet.fps.to_f64()).to_u32() % (last - first + 1u32)
+        out[2] = 1.0 / sheet.columns.to_f32()
+        out[3] = 1.0 / sheet.rows.to_f32()
+        out[0] = (frame % sheet.columns).to_f32() * out[2]
+        out[1] = (frame / sheet.columns).to_f32() * out[3]
+    }
+    if pose is .Some(p) {
+        if p.left {
+            out[0] = out[0] + out[2]
+            out[2] = -out[2]
+        }
+    }
+    out
+}
+
+fn add(mut data: Vec<f32>, columns: [math.Vec4; 4], material: [f32; 8], window: [f32; 4]) {
     for column in columns {
         data.push(column.x)
         data.push(column.y)
@@ -89,6 +127,7 @@ fn add(mut data: Vec<f32>, columns: [math.Vec4; 4], material: [f32; 8]) {
         data.push(column.w)
     }
     for x in material { data.push(x) }
+    for x in window { data.push(x) }
 }
 
 /// Most lamps a frame carries; the ones nearest to the camera win.

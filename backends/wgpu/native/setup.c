@@ -12,7 +12,7 @@ typedef struct {
 } Recipe;
 
 static WGPURenderPipeline new_pipeline(Recipe r) {
-    WGPUVertexAttribute attributes[9] = {0};
+    WGPUVertexAttribute attributes[16] = {0};
     uint64_t offset = 0;
     uint32_t location = 0;
     for (; location < r.attributes; location++) {

@@ -32,9 +32,11 @@ pub fn build(level: skull.scene.Level) -> World {
                 tile: item.tile
                 pixelated: item.pixelated
                 model
+                sheet: item.sheet
             })
         }
         if item.light is .Some(light) { w.lights.set(e, light) }
+        if item.role == skull.scene.Role.Player { w.poses.set(e, Pose {}) }
         if body(item) is .Some(found) { w.bodies.set(e, found) }
         let name = if item.sound.is_empty() { usual_sound(item.role) } else { item.sound.clone() }
         let sound = w.sound(name)

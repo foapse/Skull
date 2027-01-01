@@ -117,6 +117,19 @@ tile = 3
 
 `texture` names an image file relative to the map. Without `tile` every face shows it once; with `tile` it repeats every so many units. `color` tints it, `pixelated = true` keeps hard pixel edges, and transparent pixels are cut out, which is all a 2D sprite needs. Changed image files are reloaded like the map. See `maps/keep.toml` and `maps/meadow.toml`.
 
+## Animation
+
+```toml
+[[rect]]
+player = true
+texture = "textures/skull_moves.png"
+frames = [7, 1]
+fps = 9
+clips = { idle = [0, 1], walk = [2, 5], jump = [6, 6] }
+```
+
+`frames` cuts a texture into columns and rows, numbered left to right and top to bottom, and `fps` sets the speed. Anything with frames loops through all of them. The player instead plays the clip for what they are doing, and in 2D turns to face the way they walk.
+
 ## Models
 
 ```toml

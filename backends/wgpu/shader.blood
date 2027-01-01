@@ -42,6 +42,7 @@ struct In {
     @location(6) model3: vec4f,
     @location(7) color: vec4f,
     @location(8) surface: vec4f,
+    @location(9) window: vec4f,
 }
 
 struct Out {
@@ -53,6 +54,7 @@ struct Out {
     @location(4) uv: vec2f,
     @location(5) local: vec3f,
     @location(6) facing: vec3f,
+    @location(7) window: vec4f,
 }
 
 fn place(v: In) -> vec4f {
@@ -71,7 +73,7 @@ fn turn(v: In) -> vec3f {
 // edge and stick to moving things.
 fn output(v: In, clip: vec4f, world: vec3f) -> Out {
     let size = vec3f(length(v.model0.xyz), length(v.model1.xyz), length(v.model2.xyz));
-    return Out(clip, world, turn(v), v.color, v.surface, v.uv, (v.pos * vec3f(1.0, -1.0, 1.0) + 0.5) * size, v.normal);
+    return Out(clip, world, turn(v), v.color, v.surface, v.uv, (v.pos * vec3f(1.0, -1.0, 1.0) + 0.5) * size, v.normal, v.window);
 }
 
 @vertex fn vs_main(v: In) -> Out {
@@ -102,9 +104,11 @@ fn painted(i: Out) -> vec4f {
         return texel(i.uv, stretched.xy, stretched.zw, i.surface.w);
     }
     if (tile == 0.0) {
-        // Multisampling can reach just past an edge, which must not wrap around to the other side.
-        let edge = 0.5 / vec2f(textureDimensions(image));
-        return texel(clamp(i.uv, edge, 1.0 - edge), stretched.xy, stretched.zw, i.surface.w);
+        // Multisampling can reach just past an edge, which must not show the neighbouring frame.
+        let scale = i.window.zw;
+        let edge = min(0.5 / (vec2f(textureDimensions(image)) * abs(scale)), vec2f(0.5));
+        let at = i.window.xy + clamp(i.uv, edge, 1.0 - edge) * scale;
+        return texel(at, stretched.xy * scale, stretched.zw * scale, i.surface.w);
     }
     var weight = pow(abs(normalize(i.facing)), vec3f(8.0));
     weight /= weight.x + weight.y + weight.z;

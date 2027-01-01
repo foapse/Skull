@@ -15,6 +15,7 @@ pub struct World {
     pub lights: Pool<skull.scene.Light> = Pool<skull.scene.Light> {}
     pub bodies: Pool<Body> = Pool<Body> {}
     pub noises: Pool<Noise> = Pool<Noise> {}
+    pub poses: Pool<Pose> = Pool<Pose> {}
     /// Sound ids of the music and of falling out of the level, 0 for none.
     pub music: u32 = 0
     pub fall: u32 = 0
@@ -45,6 +46,14 @@ pub fn World.tick(w: World) -> u64 { w.tick }
 
 pub fn World.time(w: World) -> f64 { w.tick.to_f64() * STEP }
 
+/// Changes what an entity is doing; its animation starts over when the action is a new one.
+pub fn World.act(mut w: World, e: Entity, action: Action, left: bool) {
+    let .Some(i) = w.poses.find(e) else { return }
+    let pose = w.poses.at(i)
+    let since = if pose.action == action { pose.since } else { w.tick }
+    w.poses.set(e, Pose { action, left, since })
+}
+
 /// Removes the entity and everything attached to it.
 pub fn World.despawn(mut w: World, e: Entity) {
     if !w.alive(e) { return }
@@ -60,6 +69,7 @@ pub fn World.despawn(mut w: World, e: Entity) {
         let _ = w.motions.remove(other)
         let _ = w.bodies.remove(other)
         let _ = w.noises.remove(other)
+        let _ = w.poses.remove(other)
         let _ = w.entities.despawn(other)
     }
 }
@@ -113,6 +123,9 @@ pub fn World.animate(mut w: World, e: Entity, motion: Motion) {
 }
 
 pub fn World.animated(w: World) -> bool {
+    for i in 0..w.visuals.len() {
+        if w.visuals.items[i].sheet is .Some(_) { return true }
+    }
     for i in 0..w.motions.len() {
         if w.motions.items[i].moves() { return true }
     }

@@ -53,6 +53,19 @@ pub struct Visual {
     pub pixelated: bool = false
     /// Id from `World.model` for a model shape, 0 otherwise.
     pub model: u32 = 0
+    pub sheet: Option<skull.scene.Sheet> = .None
+}
+
+@derive(Copy, Eq)
+pub enum Action { Idle, Walk, Jump }
+
+/// What something that moves on its own is doing, for picking its animation.
+@derive(Copy)
+pub struct Pose {
+    pub action: Action = .Idle
+    pub left: bool = false
+    /// The tick the action began.
+    pub since: u64 = 0
 }
 
 @derive(Copy, Eq)

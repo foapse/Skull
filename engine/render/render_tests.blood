@@ -43,6 +43,18 @@ test "each texture gets its own batch" {
     assert batches[9] == 2u32 && batches[11] == 1u32
 }
 
+test "sheets show one frame and mirror when facing left" {
+    let text = "mode = \"2d\"\n[[rect]]\nplayer = true\ntexture = \"a.png\"\nframes = [4, 2]\nfps = 10\nclips = { walk = [4, 7] }\n"
+    let scene = skull.world.build(skull.map.parse(text)?)
+    let (still, _) = instances(scene, scene.matrices(1.0))
+    assert still[24] == 0.0 && still[26] == 0.25 && still[27] == 0.5
+    let player = scene.visuals.owner(0)
+    scene.act(player, skull.world.Action.Walk, true)
+    scene.seek(scene.tick() + 7u64)
+    let (walking, _) = instances(scene, scene.matrices(1.0))
+    assert walking[24] == 0.5 && walking[25] == 0.5 && walking[26] == -0.25
+}
+
 test "shapes are closed lists of triangles facing outwards" {
     for id in 0..SHAPES {
         let vertices = shape(id)

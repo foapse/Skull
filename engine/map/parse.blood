@@ -150,6 +150,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         keys.push("texture")
         keys.push("tile")
         keys.push("pixelated")
+        for key in ["frames", "fps", "clips"] { keys.push(key.clone()) }
         if sized { keys.push("size") } else { keys.push("radius") }
         if space {
             keys.push("roughness")
@@ -234,6 +235,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         speed: within(t, "speed", 6.0, 100.0, label)?
         sound: word(t, "sound", label)?
         volume: within(t, "volume", 1.0, 4.0, label)?
+        sheet: sheet(t, label)?
         range: if solid || mesh { within(t, "range", 12.0, 10000.0, label)? } else { 12.0 }
         jump: within(t, "jump", 2.2, 100.0, label)?
         rotate: scalar(t, "rotate", 0.0, label)?
@@ -348,4 +350,41 @@ fn color(t: toml.Value, key: str, fallback: skull.scene.Rgb, label: str) -> skul
         g: digits[2] * 16u8 + digits[3]
         b: digits[4] * 16u8 + digits[5]
     }
+}
+
+fn sheet(t: toml.Value, label: str) -> Option<skull.scene.Sheet> fails { BadLevel } {
+    let .Some(grid) = numbers(t, "frames", 2, label)? else {
+        if !(t.get("fps") is .None && t.get("clips") is .None) {
+            fail BadLevel { why: "$label: fps and clips need frames = [columns, rows]" }
+        }
+        return .None
+    }
+    if t.get("texture") is .None || !(t.get("tile") is .None) {
+        fail BadLevel { why: "$label: frames need a texture and no tile" }
+    }
+    if !(grid[0] >= 1.0 && grid[0] <= 256.0 && grid[1] >= 1.0 && grid[1] <= 256.0) {
+        fail BadLevel { why: "$label: frames must be 1 to 256 columns and rows" }
+    }
+    let columns = grid[0].to_u32()
+    let rows = grid[1].to_u32()
+    let all = (0u32, columns * rows - 1u32)
+    let idle = (0u32, 0u32)
+    let walk = all
+    let jump = (0u32, 0u32)
+    if t.get_table("clips") is .Some(clips) {
+        let within = "$label: clips"
+        only(clips, ["idle", "walk", "jump"], within)?
+        idle = clip(clips, "idle", idle, all.1, within)?
+        walk = clip(clips, "walk", walk, all.1, within)?
+        jump = clip(clips, "jump", idle, all.1, within)?
+    }
+    .Some(skull.scene.Sheet { columns, rows, fps: within(t, "fps", 8.0, 120.0, label)?, idle, walk, jump })
+}
+
+fn clip(t: toml.Value, key: str, fallback: (u32, u32), last: u32, label: str) -> (u32, u32) fails { BadLevel } {
+    let .Some(pair) = numbers(t, key, 2, label)? else { return fallback }
+    if !(pair[0] >= 0.0 && pair[0] <= pair[1] && pair[1] <= last.to_f32()) {
+        fail BadLevel { why: "$label: $key must be [first, last] within the sheet" }
+    }
+    (pair[0].to_u32(), pair[1].to_u32())
 }

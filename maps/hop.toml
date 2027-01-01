@@ -12,8 +12,11 @@ player = true
 at = [-9, 0]
 size = [1.5, 1.5]
 hitbox = [0.9, 1.35]
-texture = "textures/skull.png"
+texture = "textures/skull_moves.png"
 pixelated = true
+frames = [7, 1]
+fps = 9
+clips = { idle = [0, 1], walk = [2, 5], jump = [6, 6] }
 jump = 2.6
 
 [[rect]]
@@ -48,22 +51,28 @@ pixelated = true
 [[rect]]
 at = [1.5, 1]
 size = [0.8, 0.8]
-texture = "textures/coin.png"
+texture = "textures/coin_spin.png"
 pixelated = true
+frames = [4, 1]
+fps = 8
 pickup = true
 
 [[rect]]
 at = [-3, 0]
 size = [0.8, 0.8]
-texture = "textures/coin.png"
+texture = "textures/coin_spin.png"
 pixelated = true
+frames = [4, 1]
+fps = 8
 pickup = true
 
 [[rect]]
 at = [13, 2.5]
 size = [0.8, 0.8]
-texture = "textures/coin.png"
+texture = "textures/coin_spin.png"
 pixelated = true
+frames = [4, 1]
+fps = 8
 pickup = true
 
 # Falling in here sends you back.

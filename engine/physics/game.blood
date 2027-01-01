@@ -171,6 +171,21 @@ pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: Controls) 
         transform.rotation = math.Quat.from_axis_angle(math.Vec3.Y, std.f32.atan2(walk.x, walk.z))
     }
     world.place(player, transform)
+    let left = match world.poses.find(player) {
+        .Some(i) => world.poses.at(i).left
+        .None => false
+    }
+    if flat && walk.x < -0.1 { left = true }
+    if flat && walk.x > 0.1 { left = false }
+    let speed = math.Vec3.new(g.velocity.x, 0.0, g.velocity.z).length()
+    let action = if !g.grounded {
+        skull.world.Action.Jump
+    } else if speed > 0.5 {
+        skull.world.Action.Walk
+    } else {
+        skull.world.Action.Idle
+    }
+    world.act(player, action, left)
 
     let lost = center.y < g.floor
     let killer: Option<skull.world.Entity> = .None

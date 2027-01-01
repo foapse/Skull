@@ -37,6 +37,18 @@ pub enum Role {
     Hazard
 }
 
+/// A texture cut into equal cells, numbered left to right and top to bottom.
+@derive(Copy)
+pub struct Sheet {
+    pub columns: u32
+    pub rows: u32
+    pub fps: f32
+    /// First and last cell while standing, walking and jumping; only the player changes.
+    pub idle: (u32, u32)
+    pub walk: (u32, u32)
+    pub jump: (u32, u32)
+}
+
 @derive(Copy)
 pub struct Camera {
     pub at: math.Vec3
@@ -94,6 +106,8 @@ pub struct Item {
     pub volume: f32 = 1.0
     /// How far a sound without a role can be heard.
     pub range: f32 = 12.0
+    /// Set if the texture is a sheet of animation frames.
+    pub sheet: Option<Sheet> = .None
 }
 
 pub struct Level {
