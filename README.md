@@ -207,7 +207,7 @@ toggle = true
 
 A player with `click_walk = true` walks to wherever is clicked and finds the way around walls; any movement key takes over.
 
-With `click = true` the mouse does what touching does: once by default, back and forth with `toggle`, and with `hold` every click counts anew, which makes a button. Scripts hear where was clicked and which number keys are pressed, enough for choosing what to build or use. In `skull sim`, `1` to `9` press those keys and `click:2:-4` clicks the ground at x 2, z -4, in 2D at x 2, y -4.
+With `click = true` the mouse does what touching does: once by default, back and forth with `toggle`, and with `hold` every click counts anew, which makes a button. Dragging draws a rectangle, and scripts of what lies under it hear that, which picks out several units at once. In `skull sim`, `box:-3:2:3:5` drags one from above. Scripts hear where was clicked and which number keys are pressed, enough for choosing what to build or use. In `skull sim`, `1` to `9` press those keys and `click:2:-4` clicks the ground at x 2, z -4, in 2D at x 2, y -4.
 
 ## Doors, switches, crates and enemies
 
@@ -472,6 +472,7 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 | `me.memory[0..16]` | numbers it keeps from step to step |
 | `me.heard("alarm")`, `me.value("score")` | signals and values of the map |
 | `me.clicked`, `me.click`, `me.click_x y z` | the mouse clicked this object, or anything, and where |
+| `me.dragged`, `me.boxed` | a rectangle was dragged, and this object lay under it |
 | `me.number` | the number key from 1 to 9 just pressed, 0 for none |
 
 | A script does | |

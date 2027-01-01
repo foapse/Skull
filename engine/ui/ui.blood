@@ -84,6 +84,18 @@ pub fn letterbox(mut out: Vec<f32>, say: str, width: u32, height: u32) {
 }
 
 /// A box across the bottom with who speaks and what they say.
+/// The rectangle being dragged between two pixels.
+pub fn marquee(mut out: Vec<f32>, a: math.Vec2, b: math.Vec2) {
+    let (x, y) = (std.num.min(a.x, b.x), std.num.min(a.y, b.y))
+    let (w, h) = (std.f32.abs(a.x - b.x), std.f32.abs(a.y - b.y))
+    skull.text.rect(mut out, x, y, w, h, [0.45, 0.8, 1.0, 0.16])
+    let edge: [f32; 4] = [0.6, 0.88, 1.0, 0.9]
+    skull.text.rect(mut out, x, y, w, 2.0, edge)
+    skull.text.rect(mut out, x, y + h - 2.0, w, 2.0, edge)
+    skull.text.rect(mut out, x, y, 2.0, h, edge)
+    skull.text.rect(mut out, x + w - 2.0, y, 2.0, h, edge)
+}
+
 pub fn tag(mut out: Vec<f32>, x: f32, y: f32, text: str, share: f32, height: u32) {
     let s = std.num.max(std.f32.round(2.0 * height.to_f32() / DESIGN_HEIGHT), 1.0)
     let bottom = std.f32.round(y)

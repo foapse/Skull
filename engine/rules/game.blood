@@ -58,6 +58,9 @@ pub struct Game {
     played: f32 = 0.0
     held: Option<skull.world.Entity> = .None
     click: Option<Click> = .None
+    // Whether a rectangle was dragged in this step, and what lay under it.
+    dragged: bool = false
+    boxed: Vec<skull.world.Entity> = []
     number: u8 = 0
     // The signals that buttons of the interface send, and those pressed in this step.
     buttons: Vec<str> = []

@@ -119,6 +119,8 @@ pub fn Game.ask(mut g: Game, world: skull.world.World, i: u64) -> Option<Ask> {
         seed: g.roll()
         clicked: g.picked(e)
         number: g.number
+        dragged: g.dragged
+        boxed: g.was_boxed(e)
         click: match g.click {
             .Some(c) => .Some(c.at.sub(g.minds[i].home))
             .None => .None

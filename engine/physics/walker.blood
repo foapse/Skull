@@ -34,6 +34,11 @@ pub struct Controls {
     pub number: u8 = 0
     /// The `signal_code` of the signal a button of the interface was pressed to send, 0 for none.
     pub press: u32 = 0
+    /// A rectangle was dragged with the mouse. `sides` are the four planes that shut in what lies
+    /// under it, each as a normal and a distance; if all are zero, `click_from` and `click_way`
+    /// name two corners seen from above, or from the side in 2D.
+    pub boxed: bool = false
+    pub sides: [f32; 16] = [0.0; 16]
 }
 
 /// A signal's name as a number, which travels in `Controls`.

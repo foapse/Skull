@@ -135,6 +135,8 @@ pub fn Game.step_all(mut g: Game, mut world: skull.world.World, controls: [skull
     if g.pilots.is_empty() { return }
     g.take(0)
     g.click = .None
+    g.dragged = false
+    g.boxed.clear()
     g.number = 0u8
     g.pulses.clear()
     if g.direct(controls) {

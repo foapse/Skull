@@ -1,6 +1,6 @@
 # Played with the mouse: click the ground to put something up, the red block to score and the
 # blue one to open the wall. The buttons or the keys 1 and 2 choose between posts and blocks. Click the green unit, then a place,
-# to send it there. Posts shoot at the red creeps that come through.
+# to send it there, or drag a frame around several. Posts shoot at the red creeps that come through.
 [camera]
 position = [0, 14, 10]
 target = [0, 0, 0]
@@ -31,7 +31,7 @@ anchor = "bottom"
 offset = [120, -30]
 
 [[text]]
-text = "Click the ground to build. Click the green unit to order it."
+text = "Click the ground to build. Click or frame the green units to order them."
 anchor = "top"
 offset = [0, 56]
 scale = 2
@@ -69,6 +69,18 @@ vanish = true
 
 [[box]]
 at = [0, 0.6, 3]
+size = [0.7, 1.2, 0.7]
+color = "#3fae6a"
+script = "unit"
+
+[[box]]
+at = [1.4, 0.6, 3.6]
+size = [0.7, 1.2, 0.7]
+color = "#3fae6a"
+script = "unit"
+
+[[box]]
+at = [-1.4, 0.6, 3.6]
 size = [0.7, 1.2, 0.7]
 color = "#3fae6a"
 script = "unit"

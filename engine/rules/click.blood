@@ -14,11 +14,58 @@ struct Click {
 fn Game.point(mut g: Game, world: skull.world.World, controls: [skull.physics.Controls]) {
     g.click = .None
     for i in 0..controls.len() {
+        if controls[i].boxed { g.gather_boxed(world, controls[i]) }
+    }
+    for i in 0..controls.len() {
         if !controls[i].click { continue }
         let .Some(found) = g.under(world, controls[i]) else { continue }
         if g.click is .None { g.click = .Some(found) }
         if !g.pressable(found.hit) { g.set_out(world, i, found.at) }
     }
+}
+
+// Everything whose middle lies under a dragged rectangle.
+fn Game.gather_boxed(mut g: Game, world: skull.world.World, asked: skull.physics.Controls) {
+    g.dragged = true
+    let sides = asked.sides
+    let given = false
+    for i in 0..16u64 {
+        if sides[i] != 0.0 { given = true }
+    }
+    if !given {
+        let (a, b) = (asked.click_from, asked.click_way)
+        let (low_x, high_x) = (std.num.min(a.x, b.x), std.num.max(a.x, b.x))
+        let (low, high) = (std.num.min(a.y, b.y), std.num.max(a.y, b.y))
+        // Seen from above the second axis is depth, in a level seen from the side it is height.
+        let up: u64 = if world.mode == skull.scene.Mode.Flat { 1 } else { 2 }
+        sides = [0.0; 16]
+        sides[0] = 1.0
+        sides[3] = low_x
+        sides[4] = -1.0
+        sides[7] = -high_x
+        sides[8 + up] = 1.0
+        sides[11] = low
+        sides[12 + up] = -1.0
+        sides[15] = -high
+    }
+    for k in 0..world.bodies.len() {
+        let e = world.bodies.owner(k)
+        if !world.alive(e) || !world.shown(e) || g.played(e) { continue }
+        let .Some(body) = skull.physics.collider(world, e) else { continue }
+        let at = body.center
+        let within = true
+        for i in 0..4u64 {
+            if sides[i * 4] * at.x + sides[i * 4 + 1] * at.y + sides[i * 4 + 2] * at.z < sides[i * 4 + 3] { within = false }
+        }
+        if within { g.boxed.push(e) }
+    }
+}
+
+fn Game.was_boxed(g: Game, e: skull.world.Entity) -> bool {
+    for i in 0..g.boxed.len() {
+        if g.boxed[i] == e { return true }
+    }
+    false
 }
 
 // The nearest thing along the ray of one click.

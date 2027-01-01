@@ -30,6 +30,16 @@ pub fn plan(command: str) -> Command fails { BadScript } {
             controls.click_from = math.Vec3.new((std.num.parse_f64(place[1]) ?? 0.0).to_f32(), (std.num.parse_f64(place[2]) ?? 0.0).to_f32(), 0.0)
             continue
         }
+        if word.starts_with("box:") {
+            let place = word.split(":")
+            if place.len() != 5 { fail BadScript { why: "a box names two corners, such as box:-2:-2:3:1" } }
+            let n: [f32; 4] = [0.0; 4]
+            for i in 0..4u64 { n[i] = (std.num.parse_f64(place[1 + i]) ?? 0.0).to_f32() }
+            controls.boxed = true
+            controls.click_from = math.Vec3.new(n[0], n[1], 0.0)
+            controls.click_way = math.Vec3.new(n[2], n[3], 0.0)
+            continue
+        }
         if word.starts_with("press:") {
             controls.press = skull.physics.signal_code(word[6..word.len()])
             continue
@@ -78,6 +88,7 @@ pub fn Command.pressed(c: Command, i: u64) -> skull.physics.Controls {
     now.jump = now.jump && i == 0
     now.act = now.act && i == 0
     now.click = now.click && i == 0
+    now.boxed = now.boxed && i == 0
     if i > 0 {
         now.number = 0u8
         now.press = 0u32

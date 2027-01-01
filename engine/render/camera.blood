@@ -25,6 +25,28 @@ pub fn pointed(camera: skull.scene.Camera, mode: skull.scene.Mode, x: f32, y: f3
     (from, ahead)
 }
 
+/// The four planes around what is seen between the pixels `a` and `b`, as `Controls.sides` wants
+/// them.
+pub fn framed(camera: skull.scene.Camera, mode: skull.scene.Mode, a: math.Vec2, b: math.Vec2, width: f32, height: f32) -> [f32; 16] {
+    let corners: [math.Vec2; 4] = [a, math.Vec2.new(b.x, a.y), b, math.Vec2.new(a.x, b.y)]
+    let middle = a.add(b).scale(0.5)
+    let (from, way) = pointed(camera, mode, middle.x, middle.y, width, height)
+    let inside = from.add(way.scale(10.0))
+    let out: [f32; 16] = [0.0; 16]
+    for i in 0..4u64 {
+        let (one, along) = pointed(camera, mode, corners[i].x, corners[i].y, width, height)
+        let next = corners[(i + 1) % 4]
+        let (other, beside) = pointed(camera, mode, next.x, next.y, width, height)
+        let normal = along.cross(other.add(beside).sub(one)).normalize_or_zero()
+        if normal.dot(inside.sub(one)) < 0.0 { normal = normal.scale(-1.0) }
+        out[i * 4] = normal.x
+        out[i * 4 + 1] = normal.y
+        out[i * 4 + 2] = normal.z
+        out[i * 4 + 3] = normal.dot(one)
+    }
+    out
+}
+
 /// Where in a picture this large `at` is drawn with the matrix of a `Frame`, none if behind.
 pub fn projected(m: [f32; 16], at: math.Vec3, width: f32, height: f32) -> Option<math.Vec2> {
     let w = at.x * m[3] + at.y * m[7] + at.z * m[11] + m[15]
