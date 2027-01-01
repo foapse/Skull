@@ -32,6 +32,7 @@ pub struct World {
     pub win: u32 = 0
     pub click: u32 = 0
     pub stomp: u32 = 0
+    pub shot: u32 = 0
     priv clips: Vec<str> = []
     priv entities: Entities = Entities {}
     priv nodes: Pool<Node> = Pool<Node> {}

@@ -72,7 +72,7 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock } {
         if s.editing { camera.follow = false }
         s.camera = .Some(camera)
         let fresh = s.world is .None
-        s.widgets = skull.ui.widgets(next.widgets.view_of(), game.player is .Some(_), !next.next.is_empty())
+        s.widgets = skull.ui.widgets(next.widgets.view_of(), skull.ui.Needs { playable: game.player is .Some(_), has_next: !next.next.is_empty(), hurtable: game.full_health > 1u32 })
         if s.editing { s.widgets.clear() }
         s.next = next.next.clone()
         let titled = !skull.ui.buttons(s.widgets.view_of(), skull.scene.Screen.Title).is_empty()
@@ -131,6 +131,9 @@ fn steer(mut s: Session, input: skull.input.Input) {
     let .Some(mode) = mode_of(s) else { return }
     let actions = skull.input.actions(input, skull.input.Bindings.usual())
     let walk = math.Vec3 {}
+    let aim = math.Vec3 {}
+    // The left button fires while the mouse turns the view; otherwise it drags the camera.
+    let fire = actions.fire || (wants_mouse(s) && input.button(skull.input.MOUSE_LEFT))
     let held = actions.jump_held
     let pressed = actions.jump_pressed
     if mode == skull.scene.Mode.Flat {
@@ -144,10 +147,11 @@ fn steer(mut s: Session, input: skull.input.Input) {
         ahead = ahead.normalize_or_zero()
         let right = ahead.cross(math.Vec3.Y)
         walk = right.scale(actions.walk.x).add(ahead.scale(actions.walk.y))
+        aim = aimed(view, ahead, s.rig)
     }
     // Presses wait here until a simulation step has seen them.
     let jump = s.controls.jump || pressed || (held && !s.controls.jump_held)
-    s.controls = skull.physics.Controls { walk, jump, jump_held: held }
+    s.controls = skull.physics.Controls { walk, jump, jump_held: held, fire: fire || s.controls.fire, aim }
 }
 
 fn mode_of(s: Session) -> Option<skull.scene.Mode> {
@@ -256,6 +260,7 @@ pub fn advance(mut s: Session, seconds: f64) {
             playing.step(mut world, controls)
             controls.jump = false
             s.controls.jump = false
+            s.controls.fire = false
             if playing_now && !playing.won { s.seconds = s.seconds + skull.world.STEP }
             game = .Some(move playing)
         }
@@ -293,6 +298,12 @@ pub fn frame(s: Session, width: u32, height: u32) -> Option<skull.render.Frame> 
                 if s.game is .Some(game) { hidden = game.player }
             }
             let out = skull.render.frame_without(world, view, s.ticker.alpha(), width, height, hidden)
+            // A red flash for a moment after being hurt.
+            if s.game is .Some(game) {
+                if game.grace > 0.7 && s.screen == skull.scene.Screen.Play {
+                    skull.text.rect(mut out.overlay, 0.0, 0.0, width.to_f32(), height.to_f32(), [0.8, 0.05, 0.05, game.grace - 0.7])
+                }
+            }
             if hidden is .Some(_) && s.screen == skull.scene.Screen.Play {
                 let (x, y) = (width.to_f32() * 0.5, height.to_f32() * 0.5)
                 skull.text.rect(mut out.overlay, x - 2.0, y - 2.0, 4.0, 4.0, [1.0, 1.0, 1.0, 0.75])

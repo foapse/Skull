@@ -8,7 +8,7 @@
 | `skull.world` | `engine/world` | the running state: entities, parents, components, fixed time step | none |
 | `skull.model` | `engine/model` | reads glTF models into vertex data, skeletons and clips | none |
 | `skull.physics` | `engine/physics` | collisions and walking, for the player and everyone else | none |
-| `skull.rules` | `engine/rules` | the game: score, signals, doors, enemies, winning, scripted play | none |
+| `skull.rules` | `engine/rules` | the game: score, signals, doors, enemies, health, shooting, winning, scripted play | none |
 | `skull.map` | `engine/map` | TOML maps, loading, change detection | files |
 | `skull.input` | `engine/input` | keys, mouse and gamepad as plain data | none |
 | `skull.window` | `engine/window` | the `Window` service | none |
@@ -64,6 +64,10 @@ One step of one walker in a level with 10,000 still solids takes 2 µs (`blood b
 ## Rules
 
 `skull.rules.Game` is the state of play on top of a `World`, without a window and with the same result every run. Objects talk through named signals: some send one, such as a switch or a defeated enemy, others wait for it, such as a door. Neither side knows the other, so a new kind of sender or reaction touches one place.
+
+Nothing here knows a genre: health, harm, guns and timers are each a key any object can have, and they meet the rest through signals.
+
+Shots are points the rules move and test against what the `Space` finds near them; the world only shows them (`World.trace`), one step at a time.
 
 A new behaviour is a field in `skull.scene.Logic`, its key in `skull.map`, and a list in `skull.rules` that runs each step.
 

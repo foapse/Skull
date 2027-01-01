@@ -94,6 +94,29 @@ pub fn World.burst(mut w: World, spec: skull.scene.Emitter, at: math.Vec3, count
     for _ in 0..count { w.spray(spec, place) }
 }
 
+/// Shows something in flight for one step, such as a projectile, drawn out along `velocity`.
+pub fn World.trace(mut w: World, at: math.Vec3, velocity: math.Vec3, color: skull.scene.Rgb, size: f32) {
+    if w.specks.len() >= MOST_SPECKS { return }
+    let shown = at
+    if w.mode == skull.scene.Mode.Flat { shown.z = 2.0 }
+    let dt = STEP.to_f32()
+    let tint = linear_rgb(color)
+    w.specks.push(Speck {
+        at: shown
+        velocity
+        age: dt * 0.4
+        life: dt * 1.2
+        size: [size, size]
+        from: tint
+        to: tint
+        alpha: 1.0
+        glow: 3.0
+        streak: 0.025
+        gravity: 0.0
+        drag: 0.0
+    })
+}
+
 // Moves what is in the air and lets the emitters add to it.
 fn World.drift(mut w: World, dt: f32) {
     let i = 0u64

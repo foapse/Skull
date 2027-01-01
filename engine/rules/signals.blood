@@ -15,6 +15,15 @@ struct Sender {
     touched: bool = false
 }
 
+// A sender that time switches.
+@derive(Copy)
+struct Clock {
+    sender: u64
+    after: f32
+    every: f32
+    seconds: f32 = 0.0
+}
+
 struct Receiver {
     entity: skull.world.Entity
     signal: str
@@ -29,8 +38,12 @@ struct Receiver {
 fn Game.wire(mut g: Game, level: skull.scene.Level, i: u64, mut world: skull.world.World) {
     let e = world.items[i]
     let role = level.items[i].role
+    g.arm(level, i, e)
     if !level.items[i].logic.sends.is_empty() {
-        let consumed = role == skull.scene.Role.Pickup || level.items[i].logic.stomp
+        let (after, every) = (level.items[i].logic.after, level.items[i].logic.every)
+        let timed = after > 0.0 || every > 0.0
+        if timed { g.clocks.push(Clock { sender: g.senders.len(), after, every }) }
+        let consumed = role == skull.scene.Role.Pickup || level.items[i].logic.stomp || level.items[i].logic.health > 0u32 || timed
         g.senders.push(Sender { entity: e, signal: level.items[i].logic.sends.clone(), trigger: level.items[i].logic.trigger, consumed })
     }
     let effect = level.items[i].logic.effect
@@ -79,6 +92,7 @@ pub fn Game.signals(g: Game) -> Vec<str> {
 // Lets everything that waits for a signal do its thing.
 fn Game.react(mut g: Game, mut world: skull.world.World) {
     let dt = skull.world.STEP.to_f32()
+    for i in 0..g.clocks.len() { g.tick(i, dt) }
     for i in 0..g.receivers.len() {
         let on = g.signal(g.receivers[i].signal)
         let e = g.receivers[i].entity
@@ -103,6 +117,21 @@ fn Game.react(mut g: Game, mut world: skull.world.World) {
             .Nothing => {}
         }
     }
+}
+
+fn Game.tick(mut g: Game, i: u64, dt: f32) {
+    let clock = g.clocks[i]
+    clock.seconds += dt
+    if clock.every > 0.0 {
+        if clock.seconds >= clock.every {
+            clock.seconds -= clock.every
+            let on = g.senders[clock.sender].on
+            g.senders[clock.sender].on = !on
+        }
+    } else if clock.seconds >= clock.after {
+        g.senders[clock.sender].on = true
+    }
+    g.clocks[i] = clock
 }
 
 // Sets the senders the player is touching.

@@ -2,17 +2,29 @@ namespace skull.ui
 
 // What a game shows when its map does not say: a pause menu and a screen for winning.
 
+/// What decides which of the usual widgets a level needs.
+@derive(Copy)
+pub struct Needs {
+    pub playable: bool = false
+    pub has_next: bool = false
+    /// Health is shown unless a text of the map already does.
+    pub hurtable: bool = false
+}
+
 /// The widgets of a level: its own, and the usual pause and won screens where it has none.
-pub fn widgets(own: [skull.scene.Widget], playable: bool, has_next: bool) -> Vec<skull.scene.Widget> {
+pub fn widgets(own: [skull.scene.Widget], needs: Needs) -> Vec<skull.scene.Widget> {
     let out: Vec<skull.scene.Widget> = []
     let pause = false
     let won = false
+    let health = false
     for i in 0..own.len() {
+        if own[i].text.contains("{health}") { health = true }
         if own[i].show == .Some(skull.scene.Screen.Pause) { pause = true }
         if own[i].show == .Some(skull.scene.Screen.Won) { won = true }
         out.push(copy(own[i]))
     }
-    if !playable { return out }
+    if !needs.playable { return out }
+    if needs.hurtable && !health { out.push(health_line()) }
     if !pause {
         menu(mut out, skull.scene.Screen.Pause, "Paused", "")
         out.push(button(skull.scene.Screen.Pause, "Resume", "resume", 0.0))
@@ -22,7 +34,7 @@ pub fn widgets(own: [skull.scene.Widget], playable: bool, has_next: bool) -> Vec
     if !won {
         menu(mut out, skull.scene.Screen.Won, "Level complete", "Time {time}")
         let y = 0.0f32
-        if has_next {
+        if needs.has_next {
             out.push(button(skull.scene.Screen.Won, "Next level", "next", y))
             y = 60.0
         }
@@ -30,6 +42,18 @@ pub fn widgets(own: [skull.scene.Widget], playable: bool, has_next: bool) -> Vec
         out.push(button(skull.scene.Screen.Won, "Quit", "quit", y + 60.0))
     }
     out
+}
+
+fn health_line() -> skull.scene.Widget {
+    skull.scene.Widget {
+        kind: skull.scene.WidgetKind.Text
+        text: "Health {health}"
+        anchor: math.Vec2.new(0.0, 1.0)
+        offset: math.Vec2.new(24.0, -24.0)
+        scale: 3.0
+        color: skull.scene.Rgb { r: 255, g: 120, b: 120 }
+        show: .Some(skull.scene.Screen.Play)
+    }
 }
 
 fn copy(w: skull.scene.Widget) -> skull.scene.Widget {

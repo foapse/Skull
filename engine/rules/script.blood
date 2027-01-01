@@ -6,7 +6,7 @@ pub struct BadScript { pub why: str }
 const LONGEST: f64 = 600.0
 
 /// Plays one command without a window, such as "right 1.5" or "right+jump 0.4". The words are
-/// left, right, forward, back, jump and wait; directions are the world's axes.
+/// left, right, forward, back, jump, fire and wait; directions are the world's axes.
 pub fn Game.drive(mut g: Game, mut world: skull.world.World, command: str) fails { BadScript } {
     let trimmed = command.trim()
     let words = trimmed.split(" ")
@@ -24,10 +24,11 @@ pub fn Game.drive(mut g: Game, mut world: skull.world.World, command: str) fails
                 controls.jump = true
                 controls.jump_held = true
             }
+            "fire" => controls.fire = true
             "wait" => {}
             _ => {
                 let unknown = word.clone()
-                fail BadScript { why: "\"$unknown\" is not one of left, right, forward, back, jump, wait" }
+                fail BadScript { why: "\"$unknown\" is not one of left, right, forward, back, jump, fire, wait" }
             }
         }
     }

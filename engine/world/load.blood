@@ -47,6 +47,7 @@ pub fn build(level: skull.scene.Level) -> World {
         // Scenery hums all the time; everything else is heard when something happens to it.
         let looping = item.role == skull.scene.Role.Scenery && item.logic.sends.is_empty() && !item.logic.walks()
         if sound != 0u32 { w.noises.set(e, Noise { sound, volume: item.volume, range: item.range, looping }) }
+        if item.logic.gun is .Some(_) { w.shot = w.sound("shot") }
         if item.role == skull.scene.Role.Player {
             w.fall = w.sound("hurt")
             w.win = w.sound("win")
@@ -95,7 +96,8 @@ fn body(item: skull.scene.Item) -> Option<Body> {
         }
     }
     // Something to walk through is only worth a body if touching it does something.
-    if item.role == skull.scene.Role.Scenery && !item.solid && item.logic.sends.is_empty() && !item.logic.walks() { return .None }
+    let fights = item.logic.health > 0u32 || item.logic.harm > 0u32 || !(item.logic.gun is .None)
+    if item.role == skull.scene.Role.Scenery && !item.solid && item.logic.sends.is_empty() && !item.logic.walks() && !fights { return .None }
     let lift = 0.0f32
     if item.hitbox is .Some(size) {
         hull = Hull.Box

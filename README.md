@@ -116,7 +116,7 @@ Give one object `player = true` and the level can be played: WASD or the arrows 
 
 `follow = true` under `[camera]` keeps the player in view. Saving the map while playing keeps the player where they are, unless their start was moved.
 
-`skull sim` walks along the world's axes, whatever the view. It takes commands separated by commas: `left`, `right`, `forward`, `back`, `jump` and `wait`, joined with `+`, each followed by seconds. A third argument saves a picture of where it ended up.
+`skull sim` walks along the world's axes, whatever the view. It takes commands separated by commas: `left`, `right`, `forward`, `back`, `jump`, `fire` and `wait`, joined with `+`, each followed by seconds. A third argument saves a picture of where it ended up.
 
 ## Views
 
@@ -154,12 +154,37 @@ Objects talk through signals with names you choose. A signal is on when everythi
 | `slide`, `time` | moves by this offset while the signal is on, in `time` seconds (0.6) |
 | `appear`, `vanish` | is only there, or is gone, while the signal is on |
 | `hidden` | never drawn: trigger zones (with `solid = false`) and invisible walls |
+| `after`, `every` | the signal is switched by time instead of touch: on after so many seconds, or on and off in turns |
 | `push` | can be shoved by walking into it, at `speed` (2.5), and falls; it presses switches too |
 | `chase` | runs after the player who comes this close |
 | `patrol` | list of points to walk to, from `at` and back again |
 | `stomp` | a hazard that is defeated by landing on it |
 
 Anything with `chase` or `patrol` walks like the player, with `speed` and gravity, and needs a `hitbox` if it is a model. Dying puts enemies and crates back where they began. `maps/vault.toml` puts it together.
+
+## Health and shooting
+
+```toml
+[[box]]
+player = true
+at = [0, 0.9, 0]
+health = 6
+shoot = true
+
+[[sphere]]
+at = [4, 1, -6]
+health = 3
+shoot = { wait = 1.4, speed = 13, color = "#ff4a3a" }
+sends = "guards"
+```
+
+| Key | Meaning |
+|---|---|
+| `health` | damage it takes before it is destroyed, or before the player starts over (1); destroyed things switch their `sends` signal on |
+| `harm` | what touching it takes from the player; without it a `hazard` takes everything |
+| `shoot` | `true`, or a table with `damage` (1), `speed` (24), `wait` between shots (0.3), `range` (30), `size` and `color` |
+
+The player shoots with the left mouse button in first and third person, with F or Ctrl, or the right trigger: where the view points, or with the map's own camera the way they last walked. Everything else that can shoot fires at the player when in range and in sight. After being hurt the player cannot be hurt for a second. `maps/arena.toml` puts it together.
 
 ## Prefabs and several files
 
@@ -228,7 +253,7 @@ show = "title"
 
 | Key | Meaning |
 |---|---|
-| `text` | what it says; `{collected}`, `{total}`, `{falls}` and `{time}` are filled in |
+| `text` | what it says; `{collected}`, `{total}`, `{falls}`, `{health}` and `{time}` are filled in |
 | `anchor`, `offset` | `center` (if left out), a side such as `top` or a corner such as `bottom right`, and the distance from there |
 | `size` | `[width, height]` of a panel or button; a button without one fits its text |
 | `scale`, `color`, `opacity` | size of the letters (3), color, and how solid a panel or text is |

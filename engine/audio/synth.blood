@@ -3,7 +3,7 @@ namespace skull.audio
 const RATE: u32 = 44100
 const TAU: f32 = 6.2831853
 
-/// A built-in effect by name: jump, coin, hurt, land, win or click. Games have sound before any file exists.
+/// A built-in effect by name: jump, coin, hurt, land, win, click or shot. Games have sound before any file exists.
 pub fn builtin(name: str) -> Option<Sound> {
     match name {
         "jump" => .Some(sweep(0.16, 260.0, 620.0, 0.5, 0.0))
@@ -12,6 +12,7 @@ pub fn builtin(name: str) -> Option<Sound> {
         "land" => .Some(sweep(0.09, 150.0, 60.0, 0.6, 0.5))
         "win" => .Some(fanfare())
         "click" => .Some(sweep(0.05, 900.0, 520.0, 0.4, 0.15))
+        "shot" => .Some(sweep(0.13, 1300.0, 140.0, 0.45, 0.4))
         _ => .None
     }
 }

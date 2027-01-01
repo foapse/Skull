@@ -90,7 +90,7 @@ fn shot(path: str, out: str, seconds: f32, screen: skull.scene.Screen) -> u8 nee
             world.step()
             game.step(mut world, skull.physics.Controls {})
         }
-        let values = skull.ui.Values { collected: game.collected, total: game.total, falls: game.falls, seconds: steps.to_f64() * skull.world.STEP }
+        let values = skull.ui.Values { collected: game.collected, total: game.total, falls: game.falls, health: game.health.to_u64(), seconds: steps.to_f64() * skull.world.STEP }
         picture(mut world, level, game, path, out, screen, values)
     } catch {
         skull.map.BadLevel { why } => { skull.player.say("error: $why"); 1u8 }
@@ -131,7 +131,7 @@ fn sim(path: str, script: str, out: str) -> u8 needs { std.sys.Fs, std.sys.Stdio
         }
         if out.is_empty() { return 0u8 }
         let screen = if game.won { skull.scene.Screen.Won } else { skull.scene.Screen.Play }
-        let values = skull.ui.Values { collected: game.collected, total: game.total, falls: game.falls, seconds: played }
+        let values = skull.ui.Values { collected: game.collected, total: game.total, falls: game.falls, health: game.health.to_u64(), seconds: played }
         picture(mut world, level, game, path, out, screen, values)
     } catch {
         skull.map.BadLevel { why } => { skull.player.say("error: $why"); 1u8 }
@@ -158,7 +158,7 @@ fn picture(mut world: skull.world.World, level: skull.scene.Level, game: skull.r
             view = skull.session.viewed(level.camera, world.mode, skull.render.Rig {}, focus)
         }
         let frame = skull.render.frame_without(world, view, 1.0, 1280u32, 720u32, hidden)
-        let widgets = skull.ui.widgets(level.widgets.view_of(), game.player is .Some(_), !level.next.is_empty())
+        let widgets = skull.ui.widgets(level.widgets.view_of(), skull.ui.Needs { playable: game.player is .Some(_), has_next: !level.next.is_empty(), hurtable: game.full_health > 1u32 })
         let focus_button: Option<u64> = .None
         let buttons = skull.ui.buttons(widgets.view_of(), screen)
         if screen != skull.scene.Screen.Play && !buttons.is_empty() { focus_button = .Some(buttons[0]) }

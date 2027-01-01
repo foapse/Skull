@@ -11,6 +11,7 @@ pub struct Bindings {
     pub forward: [u8; 2]
     pub back: [u8; 2]
     pub jump: [u8; 1]
+    pub fire: [u8; 2]
     pub pad_jump: u16 = PAD_A
 }
 
@@ -21,6 +22,7 @@ pub fn Bindings.usual() -> Bindings {
         forward: [KEY_W, KEY_UP]
         back: [KEY_S, KEY_DOWN]
         jump: [KEY_SPACE]
+        fire: [KEY_F, KEY_CONTROL]
     }
 }
 
@@ -31,6 +33,7 @@ pub struct Actions {
     pub walk: math.Vec2 = math.Vec2 {}
     pub jump_pressed: bool = false
     pub jump_held: bool = false
+    pub fire: bool = false
 }
 
 pub fn actions(input: Input, bindings: Bindings) -> Actions {
@@ -47,6 +50,7 @@ pub fn actions(input: Input, bindings: Bindings) -> Actions {
         walk
         jump_pressed: input.pressed(key)
         jump_held: input.down(key) || pad
+        fire: amount(input, bindings.fire) > 0.0 || (input.pad.connected && input.pad.right_trigger > 0.5)
     }
 }
 

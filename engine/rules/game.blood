@@ -34,11 +34,25 @@ pub struct Game {
     crates: Vec<Crate> = []
     space: skull.physics.Space = skull.physics.Space.empty()
     stompable: Vec<skull.world.Entity> = []
+    /// What is left of the player's health, and how much there was.
+    pub health: u32 = 0
+    pub full_health: u32 = 0
+    /// Seconds for which the player cannot be hurt again.
+    pub grace: f32 = 0.0
+    gun: Option<skull.scene.Gun> = .None
+    cooling: f32 = 0.0
+    facing: math.Vec3 = math.Vec3 {}
+    targets: Vec<Target> = []
+    stings: Vec<Sting> = []
+    gunners: Vec<Gunner> = []
+    shots: Vec<Shot> = []
+    clocks: Vec<Clock> = []
 }
 
 /// A game on `world`, which must just have been built from `level`.
 pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game {
     let game = Game {}
+    game.facing = if level.mode == skull.scene.Mode.Flat { math.Vec3.X } else { math.Vec3.new(0.0, 0.0, -1.0) }
     for i in 0..world.bodies.len() {
         let body = world.bodies.at(i)
         if body.role == skull.scene.Role.Pickup { game.total += 1 }
@@ -87,6 +101,7 @@ pub fn Game.respawn(mut g: Game, mut world: skull.world.World) {
     g.walker = skull.physics.Walker.new()
     g.send_home(mut world)
     for i in 0..g.crates.len() { g.put_back(mut world, i) }
+    g.recover(mut world)
     let .Some(t) = world.transform(e) else { return }
     let moved = t
     moved.position = g.spawn
@@ -105,7 +120,9 @@ pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: skull.phys
     g.roam(mut world)
     let lost = moved.center.y < g.floor
     if lost { g.add(Event { sound: world.fall, volume: 1.0 }) }
-    let killed = g.touch(mut world, moved)
+    g.touch(mut world, moved)
+    g.fight(mut world, moved, controls)
+    let killed = g.health == 0u32
     if killed { burst_of(mut world, "puff", player, 30u32) }
     if killed || lost {
         g.falls += 1
@@ -114,12 +131,11 @@ pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: skull.phys
     if g.goals == 0 && g.total > 0 && g.collected == g.total { g.win(mut world, .None) }
 }
 
-// Collects, wins, switches and fights; true if the player did not survive.
-fn Game.touch(mut g: Game, mut world: skull.world.World, moved: skull.physics.Moved) -> bool {
+// Collects, wins, switches and runs into hazards.
+fn Game.touch(mut g: Game, mut world: skull.world.World, moved: skull.physics.Moved) {
     g.switch(world, moved)
-    let .Some(player) = g.player else { return false }
+    let .Some(player) = g.player else { return }
     let nearby = g.space.near(world, player, moved.center, moved.half.length() + 1.0)
-    let died = false
     for i in 0..nearby.len() {
         let other = nearby[i]
         if other.role == skull.scene.Role.Scenery { continue }
@@ -128,10 +144,9 @@ fn Game.touch(mut g: Game, mut world: skull.world.World, moved: skull.physics.Mo
             g.win(mut world, .Some(other.entity))
         } else if other.role == skull.scene.Role.Hazard {
             if g.stomps(moved, other) {
-                g.defeat(mut world, other.entity)
+                g.stomp(mut world, other.entity)
             } else {
-                g.hear(world, other.entity)
-                died = true
+                g.run_into(mut world, other.entity)
             }
         } else if world.alive(other.entity) {
             g.hear(world, other.entity)
@@ -141,7 +156,6 @@ fn Game.touch(mut g: Game, mut world: skull.world.World, moved: skull.physics.Mo
             g.collected += 1
         }
     }
-    died
 }
 
 // Coming down on it from above, and it is one that gives way.
@@ -154,15 +168,17 @@ fn Game.stomps(g: Game, moved: skull.physics.Moved, other: skull.physics.Collide
     false
 }
 
-fn Game.defeat(mut g: Game, mut world: skull.world.World, enemy: skull.world.Entity) {
-    g.fired(enemy)
-    if world.noises.find(enemy) is .Some(_) {
-        g.add(Event { sound: world.stomp, volume: 1.0 })
-    }
-    burst_of(mut world, "puff", enemy, 26u32)
-    world.despawn(enemy)
-    g.defeated += 1
+fn Game.stomp(mut g: Game, mut world: skull.world.World, enemy: skull.world.Entity) {
+    if g.sturdy(enemy) { g.hit(mut world, enemy, 1u32) } else { g.destroy(mut world, enemy) }
     g.walker.bounce(STOMP_BOUNCE)
+}
+
+fn Game.destroy(mut g: Game, mut world: skull.world.World, e: skull.world.Entity) {
+    g.fired(e)
+    g.add(Event { sound: world.stomp, volume: 1.0 })
+    burst_of(mut world, "puff", e, 26u32)
+    world.despawn(e)
+    g.defeated += 1
 }
 
 // Only the first time counts.

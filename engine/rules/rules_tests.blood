@@ -196,3 +196,31 @@ test "a wall between two points cuts the sight short" {
     let share = r.game.sight(r.world, head, math.Vec3.new(0.0, 1.5, 8.0))
     assert share > 0.3 && share < 0.5
 }
+
+const TARGET: str = "[[box]]\nat = [5, 0.7, 0]\nsize = [1, 1.4, 1]\nhealth = 2\nsends = \"down\"\n"
+
+test "shots wear a target down until it is gone and sends its signal" {
+    let r = start("${FLOOR}shoot = true\n${TARGET}")
+    hold(mut r, 0.5, skull.physics.Controls {})
+    hold(mut r, 0.25, skull.physics.Controls { fire: true, aim: math.Vec3.X })
+    assert r.game.defeated == 0 && !r.game.signal("down")
+    hold(mut r, 0.5, skull.physics.Controls { fire: true, aim: math.Vec3.X })
+    assert r.game.defeated == 1 && r.game.signal("down")
+}
+
+test "harm and enemy shots take health, and with none left the player starts over" {
+    let r = start("${FLOOR}health = 2\n[[box]]\nat = [5, 0.7, 0]\nsize = [1, 1.4, 1]\nshoot = { wait = 0.2 }\n")
+    // The first shot passes over the player, who is still falling.
+    hold(mut r, 1.0, skull.physics.Controls {})
+    assert r.game.health == 1u32 && r.game.falls == 0
+    hold(mut r, 2.0, skull.physics.Controls {})
+    assert r.game.falls >= 1
+}
+
+test "a timed signal switches on, and one that repeats goes off again" {
+    let r = start("${FLOOR}[[box]]\nat = [5, 0, 0]\nsends = \"late\"\nafter = 1\n[[box]]\nat = [7, 0, 0]\nsends = \"blink\"\nevery = 1\n")
+    hold(mut r, 1.5, skull.physics.Controls {})
+    assert r.game.signal("late") && r.game.signal("blink")
+    hold(mut r, 1.0, skull.physics.Controls {})
+    assert r.game.signal("late") && !r.game.signal("blink")
+}

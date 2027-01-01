@@ -46,6 +46,16 @@ fn eyes(camera: skull.scene.Camera, rig: skull.render.Rig, at: math.Vec3) -> sku
     out
 }
 
+// Where the player fires: through their eyes as they look, over the shoulder as far up or down
+// as the view was turned. A map with its own camera leaves it to the way the player faces.
+fn aimed(view: skull.scene.Camera, ahead: math.Vec3, rig: skull.render.Rig) -> math.Vec3 {
+    match view.view {
+        .First => view.target.sub(view.at).normalize_or_zero()
+        .Third => ahead.scale(std.f32.cos(rig.pitch)).add(math.Vec3.Y.scale(-std.f32.sin(rig.pitch)))
+        .Fixed => math.Vec3 {}
+    }
+}
+
 // Where the camera follows: the player's eyes, or its middle eased after it.
 fn track(mut s: Session, world: skull.world.World, player: skull.world.Entity, seconds: f64) {
     let at = world.matrix_of(player, s.ticker.alpha()).transform_point3(math.Vec3 {})

@@ -41,6 +41,18 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
 
     let stomp = flag(t, "stomp", label)?
     if stomp && role != skull.scene.Role.Hazard { fail BadLevel { why: "$label: only a hazard can be stomped" } }
+
+    let health = whole(t, "health", 0.0, label)?
+    let harm = whole(t, "harm", 0.0, label)?
+    let taken = role == skull.scene.Role.Pickup || role == skull.scene.Role.Goal
+    if health > 0u32 && taken { fail BadLevel { why: "$label: a pickup or goal cannot have health" } }
+    if harm > 0u32 && (taken || role == skull.scene.Role.Player) { fail BadLevel { why: "$label: harm belongs to hazards and scenery" } }
+    let after = within(t, "after", 0.0, 3600.0, label)?
+    let every = within(t, "every", 0.0, 3600.0, label)?
+    if after > 0.0 || every > 0.0 {
+        if sends.is_empty() { fail BadLevel { why: "$label: after and every need sends = \"name\"" } }
+        if hold || toggle || (after > 0.0 && every > 0.0) { fail BadLevel { why: "$label: choose one of hold, toggle, after and every" } }
+    }
     skull.scene.Logic {
         sends
         trigger
@@ -53,7 +65,40 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         patrol: route(t, space, label)?
         stomp
         push: flag(t, "push", label)?
+        health
+        harm
+        gun: gun(t, label)?
+        after
+        every
     }
+}
+
+fn whole(t: toml.Value, key: str, fallback: f32, label: str) -> u32 fails { BadLevel } {
+    let n = within(t, key, fallback, 1000000.0, label)?
+    if n != std.f32.floor(n) { fail BadLevel { why: "$label: $key must be a whole number" } }
+    n.to_u64().to_u32()
+}
+
+// `shoot = true` or a table that changes the usual gun.
+fn gun(t: toml.Value, label: str) -> Option<skull.scene.Gun> fails { BadLevel } {
+    if t.get("shoot") is .None { return .None }
+    let usual = skull.scene.Gun {}
+    let .Some(g) = t.get_table("shoot") else {
+        if flag(t, "shoot", label)? { return .Some(usual) }
+        return .None
+    }
+    let inside = "$label: shoot"
+    only(g, ["damage", "speed", "wait", "range", "size", "color"], inside)?
+    let out = skull.scene.Gun {
+        damage: whole(g, "damage", 1.0, inside)?
+        speed: within(g, "speed", usual.speed, 500.0, inside)?
+        wait: within(g, "wait", usual.wait, 60.0, inside)?
+        range: within(g, "range", usual.range, 10000.0, inside)?
+        size: within(g, "size", usual.size, 5.0, inside)?
+        color: color(g, "color", usual.color, inside)?
+    }
+    if !(out.speed > 0.0) { fail BadLevel { why: "$inside: speed must be positive" } }
+    .Some(out)
 }
 
 // `patrol = [[x, y, z], ...]`, two numbers each in 2D.

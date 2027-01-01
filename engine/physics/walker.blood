@@ -18,6 +18,9 @@ pub struct Controls {
     pub jump_held: bool = false
     /// Moves without turning to face the way, as a pushed crate does.
     pub sliding: bool = false
+    pub fire: bool = false
+    /// Where to fire; straight ahead if zero.
+    pub aim: math.Vec3 = math.Vec3 {}
 }
 
 /// The motion of one figure that walks, falls and jumps: a player or anything else.
