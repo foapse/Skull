@@ -271,6 +271,9 @@ fn picture(mut world: skull.world.World, level: skull.scene.Level, game: skull.r
         } else if !above {
             skull.ui.draw(mut frame.overlay, widgets.view_of(), screen, values, focus_button, 1280u32, 720u32)
             if game.message_left > 0.0 && screen == skull.scene.Screen.Play { skull.ui.notice(mut frame.overlay, game.message, 1280u32, 720u32) }
+            if screen == skull.scene.Screen.Play {
+                if game.speech() is .Some((name, line)) { skull.ui.dialogue(mut frame.overlay, name, line, 1280u32, 720u32) }
+            }
         }
         let pixels = skull.render.pixels(frame)?
         let png = image.png.encode(image.Image { w: 1280u32, h: 720u32, pixels: move pixels })?

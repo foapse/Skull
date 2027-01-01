@@ -57,6 +57,11 @@ pub struct Logic {
     pub patrol: Vec<math.Vec3> = []
     /// Breaks into pieces when destroyed.
     pub shatter: bool = false
+    /// What it says, one line for each press of the use key.
+    pub talk: Vec<str> = []
+    /// The signal it waits for before saying that, and what it says until then.
+    pub wants: str = ""
+    pub waiting: Vec<str> = []
     /// A hazard that is defeated by landing on it.
     pub stomp: bool = false
     /// Can be shoved around and falls.

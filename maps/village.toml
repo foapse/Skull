@@ -83,3 +83,10 @@ at = [0, 1.2, -1]
 effect = "fireflies"
 area = [18, 1.6, 12]
 rate = 7
+
+# Press E next to her to talk.
+[[figure]]
+name = "Mara"
+at = [2.4, 0, 3.4]
+color = "#8a4fb0"
+talk = ["Evening. The red plates by the shrines still work, you know.", "Step on both and see what they raise."]

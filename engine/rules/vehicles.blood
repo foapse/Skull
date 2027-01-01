@@ -39,8 +39,8 @@ pub fn Game.car_taken(g: Game) -> Option<skull.world.Entity> {
     .Some(g.rides[n].entity)
 }
 
-// Out of the car, or down with what is held, or into the car nearby, or else up with
-// something.
+// Out of the car, or down with what is held, or on with a conversation, or into the car
+// nearby, or else up with something.
 fn Game.use_key(mut g: Game, mut world: skull.world.World, player: skull.world.Entity, controls: skull.physics.Controls) {
     if g.seat is .Some(n) {
         g.leave(mut world, player, n)
@@ -50,6 +50,7 @@ fn Game.use_key(mut g: Game, mut world: skull.world.World, player: skull.world.E
         g.held = .None
         return
     }
+    if g.converse(mut world) { return }
     let found = g.nearest_car(world)
     if found is .None {
         g.held = g.within_grasp(world, controls)
@@ -116,8 +117,10 @@ fn Game.leave(mut g: Game, mut world: skull.world.World, player: skull.world.Ent
 
 // Says how to get in while the player stands by a car and nothing else is being said.
 fn Game.offer(mut g: Game, world: skull.world.World) {
-    if g.seat is .Some(_) || g.message_left > 0.0 || g.nearest_car(world) is .None { return }
-    g.message = "E: drive"
+    if g.seat is .Some(_) || g.message_left > 0.0 || !(g.talk is .None) { return }
+    let talker = !(g.someone_to_talk_to(world) is .None)
+    if !talker && g.nearest_car(world) is .None { return }
+    g.message = if talker { "E: talk" } else { "E: drive" }
     g.message_left = skull.world.STEP.to_f32() * 2.0
 }
 

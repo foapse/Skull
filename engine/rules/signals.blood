@@ -52,7 +52,8 @@ fn Game.wire(mut g: Game, level: skull.scene.Level, i: u64, mut world: skull.wor
         let (after, every) = (level.items[i].logic.after, level.items[i].logic.every)
         let timed = after > 0.0 || every > 0.0
         if timed { g.clocks.push(Clock { sender: g.senders.len(), after, every }) }
-        let consumed = role == skull.scene.Role.Pickup || level.items[i].logic.stomp || level.items[i].logic.health > 0u32 || timed
+        let talks = !level.items[i].logic.talk.is_empty()
+        let consumed = talks || role == skull.scene.Role.Pickup || level.items[i].logic.stomp || level.items[i].logic.health > 0u32 || timed
         g.senders.push(Sender { entity: e, signal: level.items[i].logic.sends.clone(), trigger: level.items[i].logic.trigger, consumed, deed })
     }
     let effect = level.items[i].logic.effect
@@ -66,6 +67,7 @@ fn Game.wire(mut g: Game, level: skull.scene.Level, i: u64, mut world: skull.wor
             time: level.items[i].logic.time
         })
     }
+    if !level.items[i].logic.talk.is_empty() { g.give_voice(level, i, e) }
     if level.items[i].logic.stomp { g.stompable.push(e) }
     // A car with a patrol drives it, and is not walked.
     if level.items[i].logic.walks() && level.items[i].logic.drive is .None { g.walkers.push(npc(level, i, e)) }

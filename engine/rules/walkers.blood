@@ -87,7 +87,7 @@ fn Npc.decide(mut n: Npc, world: skull.world.World, prey: math.Vec3, field: skul
 fn Game.roam(mut g: Game, mut world: skull.world.World) {
     for i in 0..g.walkers.len() {
         let e = g.walkers[i].entity
-        if !world.alive(e) || world.absent(e) { continue }
+        if !world.alive(e) || world.absent(e) || g.talking(e) { continue }
         let from = world.transform(e) ?? skull.world.Transform {}
         let (who, prey) = g.quarry(world, from.position) ?? (0u64, math.Vec3 {})
         // The ways are worked out to the first player only; another is run at straight.

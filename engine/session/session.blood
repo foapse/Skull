@@ -390,6 +390,9 @@ pub fn frame(s: Session, width: u32, height: u32) -> Option<skull.render.Frame> 
                 skull.ui.draw(mut out.overlay, s.widgets.view_of(), s.screen, values(s), focused(s), width, height)
                 if s.game is .Some(game) {
                     if game.message_left > 0.0 && s.screen == skull.scene.Screen.Play { skull.ui.notice(mut out.overlay, game.message, width, height) }
+                    if s.screen == skull.scene.Screen.Play {
+                        if game.speech() is .Some((name, line)) { skull.ui.dialogue(mut out.overlay, name, line, width, height) }
+                    }
                 }
             }
             .Some(move out)

@@ -306,6 +306,20 @@ say = "The valley"
 
 The camera flies through `path`, looking at `look`, which is one point or a list of them to pass along as well. Meanwhile the game waits, the screen gets black bars and `say` is written under the picture. `on` is `"start"` (the default) or a signal; each plays once, and E, space or fire cut it short. 3D only.
 
+## Talking
+
+```toml
+[[figure]]
+name = "Mara"
+at = [3, 0, 2]
+talk = ["You found it!", "The gate is open now."]
+wants = "key"
+waiting = ["I lost my key somewhere by the pond."]
+sends = "gate"
+```
+
+E next to someone with `talk` shows one line per press; they turn to the player. When the last line is through, `sends` switches on and `add`, `set`, `say` and the like happen. With `wants`, they say `waiting` until that signal is on.
+
 ## Physics
 
 ```toml

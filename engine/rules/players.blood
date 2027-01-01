@@ -157,6 +157,7 @@ pub fn Game.step_all(mut g: Game, mut world: skull.world.World, controls: [skull
     g.take(0)
     g.shove_crates(mut world, turns.view_of())
     g.chauffeur(world)
+    g.drift_off(world)
     g.tumble(mut world, turns.view_of())
     g.take(g.local)
     g.offer(world)

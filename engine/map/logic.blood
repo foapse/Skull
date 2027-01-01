@@ -70,6 +70,9 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         push: flag(t, "push", label)?
         loose: loose(t, label)?
         pins: points(t, "pin", 3, label)?
+        talk: lines(t, "talk", label)?
+        wants: identifier(t, "wants", label)?
+        waiting: lines(t, "waiting", label)?
         health
         shatter: flag(t, "shatter", label)?
         harm
@@ -155,6 +158,25 @@ fn points(t: toml.Value, key: str, width: u64, label: str) -> Vec<math.Vec3> fai
     out
 }
 
+// A list of things to say, or a single one.
+fn lines(t: toml.Value, key: str, label: str) -> Vec<str> fails { BadLevel } {
+    let out: Vec<str> = []
+    if t.get(key) is .None { return out }
+    let one = t.get_str(key) ?? ""
+    if !one.is_empty() {
+        out.push(one.clone())
+        return out
+    }
+    let list = t.get_array(key) ?? []
+    for i in 0..list.len() {
+        let entry = list[i].clone()
+        let .Str { v } = entry else { fail BadLevel { why: "$label: $key must be a list of texts" } }
+        if !v.is_empty() { out.push(v.clone()) }
+    }
+    if out.is_empty() { fail BadLevel { why: "$label: $key must be a text or a list of texts" } }
+    out
+}
+
 // The name becomes a function call in the scripts' code.
 // A name that Blood code can write, as scripts and what they ask for have.
 fn identifier(t: toml.Value, key: str, label: str) -> str fails { BadLevel } {
@@ -172,6 +194,12 @@ fn identifier(t: toml.Value, key: str, label: str) -> str fails { BadLevel } {
 // Figures that walk on their own need a body and may not also be moved by something else.
 fn walker_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLevel } {
     loose_rules(t, item, label)?
+    if item.logic.talk.is_empty() && (!item.logic.wants.is_empty() || !item.logic.waiting.is_empty()) {
+        fail BadLevel { why: "$label: wants and waiting belong to talk" }
+    }
+    if !item.logic.talk.is_empty() && (item.role == skull.scene.Role.Player || item.logic.loose is .Some(_) || item.logic.drive is .Some(_)) {
+        fail BadLevel { why: "$label: only what stands there or walks about can talk" }
+    }
     if item.logic.shatter {
         if item.logic.health == 0u32 { fail BadLevel { why: "$label: shatter needs health, as it breaks when that is gone" } }
         if !(item.shape is .Box { size: _ }) { fail BadLevel { why: "$label: only boxes shatter" } }
@@ -239,6 +267,13 @@ fn signals_connect(level: skull.scene.Level, labels: [str]) fails { BadLevel } {
         let wanted = level.spawners[i].on.clone()
         if !wanted.is_empty() && sent.get_view_str(wanted) is .None {
             fail BadLevel { why: "spawn #${i + 1}: nothing sends \"$wanted\"" }
+        }
+    }
+    for i in 0..level.items.len() {
+        let wanted = level.items[i].logic.wants.clone()
+        if !wanted.is_empty() && sent.get_view_str(wanted) is .None {
+            let label = labels[i].clone()
+            fail BadLevel { why: "$label: nothing sends \"$wanted\"" }
         }
     }
     for i in 0..level.cutscenes.len() {

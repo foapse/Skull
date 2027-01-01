@@ -70,6 +70,37 @@ pub fn letterbox(mut out: Vec<f32>, say: str, width: u32, height: u32) {
     skull.text.draw(mut out, say, std.f32.round((w - long) * 0.5), std.f32.round(h - bar * 0.5 - skull.text.HEIGHT * s * 0.5), s, [1.0, 0.95, 0.85, 1.0])
 }
 
+/// A box across the bottom with who speaks and what they say.
+pub fn dialogue(mut out: Vec<f32>, name: str, line: str, width: u32, height: u32) {
+    let (w, h) = (width.to_f32(), height.to_f32())
+    let s = std.num.max(std.f32.round(3.0 * h / DESIGN_HEIGHT), 1.0)
+    let row = (skull.text.HEIGHT + 3.0) * s
+    let wide = std.num.min(w * 0.8, 260.0 * skull.text.ADVANCE * s)
+    // Broken between words into rows that fit.
+    let rows: Vec<str> = []
+    let current = ""
+    for word in line.split(" ") {
+        let longer = if current.is_empty() { word.clone() } else { "$current $word" }
+        if !current.is_empty() && skull.text.cells(longer).to_f32() * skull.text.ADVANCE * s > wide - 40.0 {
+            rows.push(current.clone())
+            current = word.clone()
+        } else {
+            current = longer
+        }
+    }
+    rows.push(current)
+    let named: f32 = if name.is_empty() { 0.0 } else { 1.0 }
+    let tall = (rows.len().to_f32() + named) * row + 10.0 * s
+    let (x, y) = (std.f32.round((w - wide) * 0.5), std.f32.round(h - tall - 24.0))
+    skull.text.rect(mut out, x, y, wide, tall, [0.05, 0.06, 0.09, 0.82])
+    let at = y + 6.0 * s
+    if !name.is_empty() {
+        skull.text.draw(mut out, name, x + 20.0, at, s, [1.0, 0.82, 0.4, 1.0])
+        at += row
+    }
+    for i in 0..rows.len() { skull.text.draw(mut out, rows[i], x + 20.0, at + i.to_f32() * row, s, [0.95, 0.96, 1.0, 1.0]) }
+}
+
 // Window pixels per font pixel; whole numbers keep the letters sharp.
 fn pixel(widget: skull.scene.Widget, zoom: f32) -> f32 {
     std.num.max(std.f32.round(widget.scale * zoom), 1.0)

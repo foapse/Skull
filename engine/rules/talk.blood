@@ -1,0 +1,110 @@
+namespace skull.rules
+
+// Someone with `talk` speaks when the use key is pressed next to them, a line a press. What they
+// send is switched on once they have said it all.
+
+const HEARING: f32 = 2.6
+// Walking this far off ends it.
+const LEFT: f32 = 4.5
+
+struct Talker {
+    entity: skull.world.Entity
+    name: str
+    lines: Vec<str>
+    wants: str
+    waiting: Vec<str>
+}
+
+@derive(Copy)
+struct Talk {
+    who: u64
+    line: u64
+    // Whether what they want was already there when they began.
+    ready: bool
+}
+
+fn Game.give_voice(mut g: Game, level: skull.scene.Level, i: u64, e: skull.world.Entity) {
+    let lines: Vec<str> = []
+    for k in 0..level.items[i].logic.talk.len() { lines.push(level.items[i].logic.talk[k].clone()) }
+    let waiting: Vec<str> = []
+    for k in 0..level.items[i].logic.waiting.len() { waiting.push(level.items[i].logic.waiting[k].clone()) }
+    g.talkers.push(Talker { entity: e, name: level.items[i].name.clone(), lines, wants: level.items[i].logic.wants.clone(), waiting })
+}
+
+fn Game.within_earshot(g: Game, world: skull.world.World, who: u64, reach: f32) -> bool {
+    let e = g.talkers[who].entity
+    if !world.alive(e) || world.absent(e) { return false }
+    let .Some(at) = g.position(world) else { return false }
+    let .Some(t) = world.transform(e) else { return false }
+    let d = t.position.sub(at)
+    d.x * d.x + d.z * d.z < reach * reach && std.f32.abs(d.y) < 2.5
+}
+
+fn Game.someone_to_talk_to(g: Game, world: skull.world.World) -> Option<u64> {
+    for i in 0..g.talkers.len() {
+        if g.within_earshot(world, i, HEARING) { return .Some(i) }
+    }
+    .None
+}
+
+// What the use key does to a conversation. False if there is none to have.
+fn Game.converse(mut g: Game, mut world: skull.world.World) -> bool {
+    if g.talk is .Some(talk) {
+        let said = talk
+        said.line += 1
+        let lines = if said.ready { g.talkers[said.who].lines.len() } else { g.talkers[said.who].waiting.len() }
+        if said.line < lines {
+            g.talk = .Some(said)
+        } else {
+            g.talk = .None
+            if said.ready { g.finish_talk(mut world, said.who) }
+        }
+        return true
+    }
+    let .Some(who) = g.someone_to_talk_to(world) else { return false }
+    let wants = g.talkers[who].wants.clone()
+    let ready = wants.is_empty() || g.signal(wants)
+    // Nothing to say while waiting: the key is left for other things.
+    if !ready && g.talkers[who].waiting.is_empty() { return false }
+    g.talk = .Some(Talk { who, line: 0, ready })
+    g.face_player(mut world, who)
+    true
+}
+
+fn Game.finish_talk(mut g: Game, mut world: skull.world.World, who: u64) {
+    let e = g.talkers[who].entity
+    for i in 0..g.senders.len() {
+        if g.senders[i].entity == e { g.turn(mut world, i, true) }
+    }
+}
+
+fn Game.face_player(mut g: Game, mut world: skull.world.World, who: u64) {
+    let e = g.talkers[who].entity
+    let .Some(at) = g.position(world) else { return }
+    let .Some(t) = world.transform(e) else { return }
+    let moved = t
+    moved.rotation = math.Quat.from_axis_angle(math.Vec3.Y, std.f32.atan2(at.x - t.position.x, at.z - t.position.z))
+    world.place(e, moved)
+}
+
+// Whether `e` is in the middle of saying something, and so stands still.
+fn Game.talking(g: Game, e: skull.world.Entity) -> bool {
+    match g.talk {
+        .Some(talk) => g.talkers[talk.who].entity == e
+        .None => false
+    }
+}
+
+// Ends a conversation that was walked away from.
+fn Game.drift_off(mut g: Game, world: skull.world.World) {
+    if g.talk is .Some(talk) {
+        if !g.within_earshot(world, talk.who, LEFT) { g.talk = .None }
+    }
+}
+
+/// Who is speaking and what they are saying.
+pub fn Game.speech(g: Game) -> Option<(str, str)> {
+    let .Some(talk) = g.talk else { return .None }
+    let line = if talk.ready { g.talkers[talk.who].lines[talk.line].clone() } else { g.talkers[talk.who].waiting[talk.line].clone() }
+    .Some((g.talkers[talk.who].name.clone(), line))
+}
