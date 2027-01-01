@@ -19,12 +19,29 @@ struct Npc {
     chase: f32
     // Whether it is after the player at the moment.
     keen: bool = false
+    // How high it jumps to follow, 0 for not at all.
+    height: f32 = 0.0
+    leap: Leap = Leap {}
+}
+
+// Carries a jump through: what took off toward a ledge keeps heading there until it lands.
+@derive(Copy)
+struct Leap {
+    heading: math.Vec3 = math.Vec3 {}
+    flying: bool = false
+}
+
+fn Leap.steer(mut l: Leap, grounded: bool, way: skull.nav.Way) -> skull.physics.Controls {
+    if l.flying && !grounded { return skull.physics.Controls { walk: l.heading, jump_held: true } }
+    l.flying = way.jump && grounded
+    l.heading = way.walk
+    skull.physics.Controls { walk: way.walk, jump: l.flying, jump_held: l.flying }
 }
 
 fn npc(level: skull.scene.Level, i: u64, e: skull.world.Entity) -> Npc {
     let route: Vec<math.Vec3> = [level.items[i].at]
     for k in 0..level.items[i].logic.patrol.len() { route.push(level.items[i].logic.patrol[k]) }
-    Npc { entity: e, walker: skull.physics.Walker.new(), route, chase: level.items[i].logic.chase }
+    Npc { entity: e, walker: skull.physics.Walker.new(), route, chase: level.items[i].logic.chase, height: level.items[i].logic.leap }
 }
 
 // Where to walk from `at`, in the plane the level is walked in.
@@ -35,8 +52,15 @@ fn towards(at: math.Vec3, goal: math.Vec3, flat: bool) -> math.Vec3 {
     way
 }
 
+fn feet_of(world: skull.world.World, e: skull.world.Entity, at: math.Vec3) -> f32 {
+    match skull.physics.collider(world, e) {
+        .Some(body) => body.center.y - body.half.y
+        .None => at.y
+    }
+}
+
 // Runs after the player if near, else follows the route, which for a pure chaser is just home.
-fn Npc.decide(mut n: Npc, world: skull.world.World, prey: math.Vec3, field: skull.nav.Field) -> skull.physics.Controls {
+fn Npc.decide(mut n: Npc, world: skull.world.World, prey: math.Vec3, field: skull.nav.Field, high: skull.nav.Field) -> skull.physics.Controls {
     let flat = world.mode == skull.scene.Mode.Flat
     let .Some(t) = world.transform(n.entity) else { return skull.physics.Controls {} }
     if n.chase > 0.0 {
@@ -45,8 +69,11 @@ fn Npc.decide(mut n: Npc, world: skull.world.World, prey: math.Vec3, field: skul
         let limit = if n.keen { n.chase * GIVES_UP } else { n.chase }
         n.keen = way.length() < limit && std.f32.abs(prey.y - t.position.y) < n.chase
         if n.keen {
-            let round: Option<math.Vec3> = if flat { .None } else { field.way(t.position) }
-            return skull.physics.Controls { walk: round ?? way.normalize_or_zero() }
+            let straight = skull.nav.Way { walk: way.normalize_or_zero(), jump: false }
+            if flat { return skull.physics.Controls { walk: straight.walk } }
+            let feet = feet_of(world, n.entity, t.position)
+            let round = if n.height > 0.0 { high.way(t.position, feet) } else { field.way(t.position, feet) }
+            return n.leap.steer(n.walker.grounded, round ?? straight)
         }
     }
     let way = towards(t.position, n.route[n.next], flat)
@@ -62,7 +89,7 @@ fn Game.roam(mut g: Game, mut world: skull.world.World) {
     for i in 0..g.walkers.len() {
         let e = g.walkers[i].entity
         if !world.alive(e) || world.absent(e) { continue }
-        let controls = g.walkers[i].decide(world, prey, g.field)
+        let controls = g.walkers[i].decide(world, prey, g.field, g.high)
         let walker = g.walkers[i].walker
         if walker.walk(mut world, g.space, e, controls) is .Some(moved) {
             if moved.center.y < g.floor { g.remove(mut world, e) }
@@ -71,7 +98,8 @@ fn Game.roam(mut g: Game, mut world: skull.world.World) {
     }
 }
 
-// Works out the ways to the player, once for all who are after it.
+// Works out the ways to the player, once for all who are after it, and once more for those
+// who jump.
 fn Game.chart(mut g: Game, world: skull.world.World, moved: skull.physics.Moved) {
     let .Some(player) = g.player else { return }
     if world.mode == skull.scene.Mode.Flat { return }
@@ -79,17 +107,25 @@ fn Game.chart(mut g: Game, world: skull.world.World, moved: skull.physics.Moved)
     if g.walker.grounded { g.footing = moved.center.y - moved.half.y }
     g.chart_age += skull.world.STEP.to_f32()
     let reach = 0.0f32
+    // The lowest jump among those who jump, so that none is led where it cannot get.
+    let climb = 0.0f32
     for i in 0..g.walkers.len() {
         let chase = g.walkers[i].chase
         if chase <= 0.0 { continue }
         let .Some(t) = world.transform(g.walkers[i].entity) else { continue }
-        if towards(t.position, moved.center, false).length() < chase * GIVES_UP { reach = std.num.max(reach, chase * GIVES_UP) }
+        if towards(t.position, moved.center, false).length() < chase * GIVES_UP {
+            reach = std.num.max(reach, chase * GIVES_UP)
+            climb = lower(climb, g.walkers[i].height)
+        }
     }
     for i in 0..g.minds.len() {
         if !g.minds[i].chasing { continue }
         let .Some(t) = world.transform(g.minds[i].entity) else { continue }
         let far = towards(t.position, moved.center, false).length()
-        if far < CHART_REACH { reach = std.num.max(reach, far * GIVES_UP + 4.0) }
+        if far < CHART_REACH {
+            reach = std.num.max(reach, far * GIVES_UP + 4.0)
+            climb = lower(climb, g.minds[i].height)
+        }
     }
     if reach == 0.0 { return }
     if g.chart_age < CHART_LASTS && towards(g.charted, moved.center, false).length() < 1.0 { return }
@@ -101,7 +137,14 @@ fn Game.chart(mut g: Game, world: skull.world.World, moved: skull.physics.Moved)
     for i in 0..nearby.len() {
         if nearby[i].solid { solids.push(nearby[i]) }
     }
-    g.field.build(solids.view_of(), moved.center, g.footing, reach, 0.4)
+    g.field.build(solids.view_of(), moved.center, g.footing, reach, 0.4, 0.0)
+    if climb > 0.0 { g.high.build(solids.view_of(), moved.center, g.footing, reach, 0.4, climb) }
+}
+
+// The lower of two jump heights, where 0 stands for none.
+fn lower(climb: f32, height: f32) -> f32 {
+    if height <= 0.0 { return climb }
+    if climb <= 0.0 { height } else { std.num.min(climb, height) }
 }
 
 // After the player lost, everyone starts over where they began.
@@ -110,6 +153,7 @@ fn Game.send_home(mut g: Game, mut world: skull.world.World) {
         g.walkers[i].walker = skull.physics.Walker.new()
         g.walkers[i].next = 0
         g.walkers[i].keen = false
+        g.walkers[i].leap = Leap {}
         let e = g.walkers[i].entity
         if world.transform(e) is .Some(t) {
             let moved = t

@@ -62,6 +62,7 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         time
         hidden: flag(t, "hidden", label)?
         chase: within(t, "chase", 0.0, 1000.0, label)?
+        leap: if role == skull.scene.Role.Player || t.get("jump") is .None { 0.0 } else { within(t, "jump", 0.0, 100.0, label)? }
         patrol: route(t, space, label)?
         stomp
         push: flag(t, "push", label)?

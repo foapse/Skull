@@ -1,16 +1,28 @@
 namespace skull.nav
 
 // The way around obstacles for any number of followers at once: a grid around one goal that
-// holds for every cell how far it is to walk from there.
+// holds for every floor of every cell how far it is to walk from there.
 
 const CELL: f32 = 0.5
 const MOST_SIDE: u64 = 192
+// Floors over one another that a cell remembers.
+const LEVELS: u64 = 4
 // What can be stepped over, and how much room a walker needs above the floor.
 const STEP: f32 = 0.35
 const TALL: f32 = 1.5
-// The deepest drop that still counts as floor.
+// The deepest way down, for those who cannot jump and for those who can.
 const DROP: f32 = 1.5
+const LEAP_DROP: f32 = 4.0
+// Floors farther than this below or above the goal are not looked at.
+const BELOW: f32 = 8.0
+const ABOVE: f32 = 6.0
+// Cells a jump or a drop may cross, since nothing stands right against a ledge.
+const SPAN: i64 = 3
+const NONE: f32 = -1000000.0
 const NEVER: u32 = 4294967295
+// What a jump costs on top of the distance, and more than the dearest single step.
+const JUMP_COST: u32 = 15
+const QUEUES: u32 = 64
 // Steps looked ahead along the field for the farthest one in plain sight.
 const AHEAD: u32 = 8
 
@@ -20,68 +32,112 @@ pub struct Field {
     low_x: f32 = 0.0
     low_z: f32 = 0.0
     side: u64 = 0
+    // `LEVELS` per cell: the height of each floor, and whether there is room to stand on it.
+    floor: Vec<f32> = []
     open: Vec<bool> = []
+    // The highest thing in each cell.
+    rise: Vec<f32> = []
     // Ten for a straight step, fourteen for a diagonal one.
     far: Vec<u32> = []
     goal: math.Vec3 = math.Vec3 {}
+    feet: f32 = 0.0
+    climb: f32 = 0.35
+    fall: f32 = 1.5
 }
 
-/// Works out the ways to `goal`, whose feet are at height `feet`, for walkers of `radius`
-/// that are no farther than `reach` from it. `solids` is what is in the way and underfoot.
-pub fn Field.build(mut f: Field, solids: [skull.physics.Collider], goal: math.Vec3, feet: f32, reach: f32, radius: f32) {
+/// Where to head, and whether to jump now.
+@derive(Copy)
+pub struct Way {
+    pub walk: math.Vec3
+    pub jump: bool
+}
+
+// Another floor next to one, how long the step there is and how much higher it lies.
+@derive(Copy)
+struct Link {
+    to: u64
+    cost: u32
+    rise: f32
+}
+
+/// Works out the ways to `goal`, whose feet are at height `feet`, for walkers of `radius` that
+/// are no farther than `reach` from it and jump `climb` high, 0 for those who do not.
+/// `solids` is what is in the way and underfoot.
+pub fn Field.build(mut f: Field, solids: [skull.physics.Collider], goal: math.Vec3, feet: f32, reach: f32, radius: f32, climb: f32) {
     f.side = std.num.clamp(std.f32.ceil(reach * 2.0 / CELL).to_u64(), 1, MOST_SIDE)
     let half = f.side.to_f32() * CELL * 0.5
     f.low_x = std.f32.floor((goal.x - half) / CELL) * CELL
     f.low_z = std.f32.floor((goal.z - half) / CELL) * CELL
     f.goal = goal
-    let cells = f.side * f.side
-    let floor: Vec<f32> = []
-    let solid_below: Vec<bool> = []
+    f.feet = feet
+    f.climb = std.num.max(climb, STEP)
+    f.fall = if climb > STEP { LEAP_DROP } else { DROP }
+    f.floor.clear()
     f.open.clear()
-    for _ in 0..cells {
-        floor.push(feet)
-        solid_below.push(false)
-        f.open.push(true)
-    }
-    // First what can be stood on, which on hills also says how high each cell is.
-    for i in 0..solids.len() {
-        let body = solids[i]
-        let (a0, a1, b0, b1) = f.covered(body, 0.0)
-        for b in b0..b1 {
-            for a in a0..a1 {
-                let at = b * f.side + a
-                let spot = f.middle(a, b)
-                if body.hull is .Land { ground } {
-                    let (x, z) = (spot.x - body.center.x, spot.z - body.center.z)
-                    if std.f32.abs(x) > ground.width * 0.5 || std.f32.abs(z) > ground.depth * 0.5 { continue }
-                    floor[at] = body.center.y + ground.height(x, z)
-                    solid_below[at] = true
-                } else {
-                    let probe = math.Vec3.new(spot.x, feet + (STEP - DROP) * 0.5, spot.z)
-                    let size = math.Vec3.new(0.01, (STEP + DROP) * 0.5, 0.01)
-                    if skull.physics.overlap(probe, size, body) is .Some(_) { solid_below[at] = true }
-                }
-            }
+    f.rise.clear()
+    for _ in 0..f.side * f.side {
+        f.rise.push(NONE)
+        for _ in 0..LEVELS {
+            f.floor.push(NONE)
+            f.open.push(false)
         }
     }
-    for at in 0..cells {
-        if !solid_below[at] { f.open[at] = false }
-    }
-    let size = math.Vec3.new(radius, (TALL - STEP) * 0.5, radius)
-    for i in 0..solids.len() {
-        let body = solids[i]
-        if body.hull is .Land { ground: _ } { continue }
-        let (a0, a1, b0, b1) = f.covered(body, radius)
-        for b in b0..b1 {
-            for a in a0..a1 {
-                let at = b * f.side + a
-                let spot = f.middle(a, b)
-                let probe = math.Vec3.new(spot.x, floor[at] + (STEP + TALL) * 0.5, spot.z)
-                if skull.physics.overlap(probe, size, body) is .Some(_) { f.open[at] = false }
-            }
-        }
-    }
+    for i in 0..solids.len() { f.stand_on(solids[i]) }
+    for i in 0..solids.len() { f.block(solids[i], radius) }
     f.spread()
+}
+
+// Notes where `body` can be stood on.
+fn Field.stand_on(mut f: Field, body: skull.physics.Collider) {
+    let (a0, a1, b0, b1) = f.covered(body, 0.0)
+    for b in b0..b1 {
+        for a in a0..a1 {
+            let cell = b * f.side + a
+            let spot = f.middle(a, b)
+            if body.hull is .Land { ground } {
+                let (x, z) = (spot.x - body.center.x, spot.z - body.center.z)
+                if std.f32.abs(x) > ground.width * 0.5 || std.f32.abs(z) > ground.depth * 0.5 { continue }
+                f.add(cell, body.center.y + ground.height(x, z))
+                continue
+            }
+            let top = body.center.y + body.half.y
+            if top < f.feet - BELOW || top > f.feet + ABOVE { continue }
+            let probe = math.Vec3.new(spot.x, top - 0.01, spot.z)
+            let whole = math.Vec3.new(CELL * 0.5, 0.005, CELL * 0.5)
+            if skull.physics.overlap(probe, whole, body) is .Some(_) { f.rise[cell] = std.num.max(f.rise[cell], top) }
+            if body.hull is .Ball { continue }
+            if skull.physics.overlap(probe, math.Vec3.new(0.01, 0.005, 0.01), body) is .Some(_) { f.add(cell, top) }
+        }
+    }
+}
+
+fn Field.add(mut f: Field, cell: u64, height: f32) {
+    for k in 0..LEVELS {
+        let node = cell * LEVELS + k
+        if f.floor[node] == NONE || std.f32.abs(f.floor[node] - height) < 0.1 {
+            f.floor[node] = std.num.max(f.floor[node], height)
+            f.open[node] = true
+            return
+        }
+    }
+}
+
+// Closes the floors above which `body` leaves no room.
+fn Field.block(mut f: Field, body: skull.physics.Collider, radius: f32) {
+    if body.hull is .Land { ground: _ } { return }
+    let size = math.Vec3.new(radius, (TALL - STEP) * 0.5, radius)
+    let (a0, a1, b0, b1) = f.covered(body, radius)
+    for b in b0..b1 {
+        for a in a0..a1 {
+            let spot = f.middle(a, b)
+            for k in 0..LEVELS {
+                let node = (b * f.side + a) * LEVELS + k
+                if !f.open[node] { continue }
+                let probe = math.Vec3.new(spot.x, f.floor[node] + (STEP + TALL) * 0.5, spot.z)
+                if skull.physics.overlap(probe, size, body) is .Some(_) { f.open[node] = false }
+            }
+        }
+    }
 }
 
 // The cells a body may reach into, as column and row ranges.
@@ -104,6 +160,11 @@ fn Field.middle(f: Field, a: u64, b: u64) -> math.Vec3 {
     math.Vec3.new(f.low_x + (a.to_f32() + 0.5) * CELL, 0.0, f.low_z + (b.to_f32() + 0.5) * CELL)
 }
 
+fn Field.spot(f: Field, node: u64) -> math.Vec3 {
+    let cell = node / LEVELS
+    f.middle(cell % f.side, cell / f.side)
+}
+
 fn Field.cell_of(f: Field, at: math.Vec3) -> Option<u64> {
     let x = (at.x - f.low_x) / CELL
     let z = (at.z - f.low_z) / CELL
@@ -111,55 +172,117 @@ fn Field.cell_of(f: Field, at: math.Vec3) -> Option<u64> {
     .Some(z.to_u64() * f.side + x.to_u64())
 }
 
-// The cell one step from `at`, if that step can be taken; diagonals do not cut corners.
-fn Field.beside(f: Field, at: u64, k: u32) -> Option<u64> {
-    let (dx, dz): (i64, i64) = match k {
-        0 => (1, 0)
-        1 => (-1, 0)
-        2 => (0, 1)
-        3 => (0, -1)
-        4 => (1, 1)
-        5 => (-1, 1)
-        6 => (1, -1)
-        _ => (-1, -1)
+// The floor of a cell that feet at this height are on, open or not.
+fn Field.under(f: Field, cell: u64, feet: f32) -> Option<u64> {
+    let found: Option<u64> = .None
+    let gap = 1.0f32
+    for k in 0..LEVELS {
+        let node = cell * LEVELS + k
+        if f.floor[node] == NONE { break }
+        let off = std.f32.abs(f.floor[node] - feet)
+        if off < gap {
+            gap = off
+            found = .Some(node)
+        }
     }
-    let side = f.side.to_i64()
-    let a = (at % f.side).to_i64() + dx
-    let b = (at / f.side).to_i64() + dz
-    if a < 0 || b < 0 || a >= side || b >= side { return .None }
-    let to = (b * side + a).to_u64()
-    if !f.open[to] { return .None }
-    if k >= 4u32 && (!f.open[(b * side + a - dx).to_u64()] || !f.open[((b - dz) * side + a).to_u64()]) { return .None }
-    .Some(to)
+    found
 }
 
-// Dijkstra with one queue per remainder, which the two step costs make enough.
+// An open floor of a cell that can be walked onto from `height`.
+fn Field.level(f: Field, cell: u64, height: f32) -> Option<u64> {
+    for k in 0..LEVELS {
+        let node = cell * LEVELS + k
+        if f.open[node] && std.f32.abs(f.floor[node] - height) <= STEP { return .Some(node) }
+    }
+    .None
+}
+
+// The floors next to `node` in all eight directions. A direction is followed past cells without
+// room, to find what can be jumped to or dropped to.
+fn Field.links(f: Field, node: u64, mut out: Vec<Link>) {
+    out.clear()
+    let side = f.side.to_i64()
+    let cell = node / LEVELS
+    let (a, b) = ((cell % f.side).to_i64(), (cell / f.side).to_i64())
+    let height = f.floor[node]
+    let tallest = std.num.max(f.climb, f.fall)
+    for k in 0..8u32 {
+        let (dx, dz): (i64, i64) = match k {
+            0 => (1, 0)
+            1 => (-1, 0)
+            2 => (0, 1)
+            3 => (0, -1)
+            4 => (1, 1)
+            5 => (-1, 1)
+            6 => (1, -1)
+            _ => (-1, -1)
+        }
+        let length = if k < 4u32 { 10u32 } else { 14u32 }
+        for j in 1..SPAN + 1 {
+            let (x, z) = (a + dx * j, b + dz * j)
+            if x < 0 || z < 0 || x >= side || z >= side { break }
+            let there = (z * side + x).to_u64()
+            let stands = false
+            for n in 0..LEVELS {
+                let to = there * LEVELS + n
+                if !f.open[to] { continue }
+                stands = true
+                let rise = f.floor[to] - height
+                if std.f32.abs(rise) <= STEP {
+                    if j != 1 { continue }
+                    // Diagonals do not cut corners.
+                    if k >= 4u32 && (f.level((b * side + x).to_u64(), height) is .None || f.level((z * side + a).to_u64(), height) is .None) { continue }
+                } else {
+                    if std.f32.abs(rise) > tallest { continue }
+                    // No wall in between that stands higher than both ends.
+                    let limit = std.num.max(height, f.floor[to]) + STEP
+                    let walled = false
+                    for m in 1..j {
+                        if f.rise[((b + dz * m) * side + a + dx * m).to_u64()] > limit { walled = true }
+                    }
+                    if walled { continue }
+                }
+                out.push(Link { to, cost: length * j.to_u64().to_u32(), rise })
+            }
+            if stands { break }
+        }
+    }
+}
+
+// Dijkstra from the goal backwards, with one queue per remainder.
 fn Field.spread(mut f: Field) {
     f.far.clear()
-    for _ in 0..f.side * f.side { f.far.push(NEVER) }
-    let .Some(start) = f.cell_of(f.goal) else { return }
+    for _ in 0..f.side * f.side * LEVELS { f.far.push(NEVER) }
+    let .Some(cell) = f.cell_of(f.goal) else { return }
+    if f.under(cell, f.feet) is .None { f.add(cell, f.feet) }
+    let .Some(start) = f.under(cell, f.feet) else { return }
     // The goal counts even if it leans against a wall.
     f.open[start] = true
     f.far[start] = 0u32
     let waiting: Vec<Vec<u64>> = []
-    for _ in 0..15u32 { waiting.push([]) }
+    for _ in 0..QUEUES { waiting.push([]) }
     waiting[0].push(start)
+    let around: Vec<Link> = []
     let left = 1u64
     let reached = 0u32
     while left > 0 {
-        let turn = (reached % 15u32).to_u64()
+        let turn = (reached % QUEUES).to_u64()
         let i = 0u64
         while i < waiting[turn].len() {
             let at = waiting[turn][i]
             i += 1
             left -= 1
             if f.far[at] != reached { continue }
-            for k in 0..8u32 {
-                let .Some(to) = f.beside(at, k) else { continue }
-                let cost = reached + if k < 4u32 { 10u32 } else { 14u32 }
-                if cost >= f.far[to] { continue }
-                f.far[to] = cost
-                waiting[(cost % 15u32).to_u64()].push(to)
+            f.links(at, mut around)
+            for n in 0..around.len() {
+                let link = around[n]
+                // The way leads from the other floor to this one.
+                let up = -link.rise
+                if up > f.climb || link.rise > f.fall { continue }
+                let cost = reached + link.cost + if up > STEP { JUMP_COST } else { 0u32 }
+                if cost >= f.far[link.to] { continue }
+                f.far[link.to] = cost
+                waiting[(cost % QUEUES).to_u64()].push(link.to)
                 left += 1
             }
         }
@@ -168,45 +291,61 @@ fn Field.spread(mut f: Field) {
     }
 }
 
-// Whether the straight line between two places crosses nothing that is in the way.
-fn Field.clear(f: Field, from: math.Vec3, to: math.Vec3) -> bool {
+// Whether walking straight from `from` leads to `to` on the floor at `height`.
+fn Field.clear(f: Field, from: math.Vec3, feet: f32, to: math.Vec3, height: f32) -> bool {
     let way = to.sub(from)
     way.y = 0.0
     let steps = (way.length() / (CELL * 0.5)).to_u64() + 1
+    let at = feet
     for i in 1..steps + 1 {
-        if f.cell_of(from.add(way.scale(i.to_f32() / steps.to_f32()))) is .Some(at) {
-            if !f.open[at] { return false }
+        if f.cell_of(from.add(way.scale(i.to_f32() / steps.to_f32()))) is .Some(cell) {
+            let .Some(node) = f.level(cell, at) else { return false }
+            at = f.floor[node]
         }
     }
-    true
+    std.f32.abs(at - height) <= STEP
 }
 
-/// Which way to head from `from` to get around what is in between. None if walking straight at
-/// the goal is right, or if no way is known.
-pub fn Field.way(f: Field, from: math.Vec3) -> Option<math.Vec3> {
-    let .Some(at) = f.cell_of(from) else { return .None }
-    if f.clear(from, f.goal) { return .None }
+/// Which way to head from `from`, with feet at height `feet`, to get around what is in between.
+/// None if walking straight at the goal is right, or if no way is known.
+pub fn Field.way(f: Field, from: math.Vec3, feet: f32) -> Option<Way> {
+    let .Some(cell) = f.cell_of(from) else { return .None }
+    let .Some(at) = f.under(cell, feet) else { return .None }
+    if f.clear(from, feet, f.goal, f.feet) { return .None }
     let current = at
     let aim: Option<math.Vec3> = .None
+    let jump = false
+    let around: Vec<Link> = []
     for _ in 0..AHEAD {
-        let best = current
-        let nearest = f.far[current]
-        for k in 0..8u32 {
-            let .Some(to) = f.beside(current, k) else { continue }
-            if f.far[to] < nearest {
-                best = to
-                nearest = f.far[to]
+        f.links(current, mut around)
+        let best: Option<Link> = .None
+        let shortest = NEVER
+        for n in 0..around.len() {
+            let link = around[n]
+            if link.rise > f.climb || -link.rise > f.fall || f.far[link.to] >= f.far[current] { continue }
+            let total = f.far[link.to] + link.cost + if link.rise > STEP { JUMP_COST } else { 0u32 }
+            if total < shortest {
+                shortest = total
+                best = .Some(link)
             }
         }
-        if best == current { break }
-        current = best
-        let spot = f.middle(current % f.side, current / f.side)
-        // The first step is taken even if a corner is in the way of seeing it.
-        if !(aim is .None) && !f.clear(from, spot) { break }
-        aim = .Some(spot)
+        let .Some(link) = best else { break }
+        let spot = f.spot(link.to)
+        let level = std.f32.abs(link.rise) <= STEP
+        if aim is .None {
+            // The first step is taken even if a corner is in the way of seeing it.
+            aim = .Some(spot)
+            let near = math.Vec2.new(spot.x - from.x, spot.z - from.z).length()
+            jump = link.rise > STEP && near < 1.4
+        } else {
+            if !level || !f.clear(from, feet, spot, f.floor[link.to]) { break }
+            aim = .Some(spot)
+        }
+        if !level { break }
+        current = link.to
     }
     let .Some(spot) = aim else { return .None }
     let way = spot.sub(from)
     way.y = 0.0
-    .Some(way.normalize_or_zero())
+    .Some(Way { walk: way.normalize_or_zero(), jump })
 }

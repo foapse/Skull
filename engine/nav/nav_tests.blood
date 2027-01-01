@@ -13,13 +13,16 @@ test "leads around a wall and says nothing where the way is straight" {
     if solid(mut world, math.Vec3.new(0.0, 1.0, 0.0), math.Vec3.new(1.0, 2.0, 6.0)) is .Some(wall) { solids.push(wall) }
     let goal = math.Vec3.new(3.0, 0.5, 0.0)
     let field = Field {}
-    field.build(solids.view_of(), goal, 0.0, 12.0, 0.4)
-    assert field.way(math.Vec3.new(4.0, 0.5, 4.0)) is .None
+    field.build(solids.view_of(), goal, 0.0, 12.0, 0.4, 0.0)
+    assert field.way(math.Vec3.new(4.0, 0.5, 4.0), 0.0) is .None
 
     let at = math.Vec3.new(-3.0, 0.5, 0.0)
     let widest = 0.0f32
     for _ in 0..400 {
-        let way = field.way(at) ?? goal.sub(at).normalize_or_zero()
+        let way = match field.way(at, 0.0) {
+            .Some(found) => found.walk
+            .None => goal.sub(at).normalize_or_zero()
+        }
         at = at.add(way.scale(0.05))
         // Never into the wall.
         assert std.f32.abs(at.x) > 0.5 || std.f32.abs(at.z) > 3.0

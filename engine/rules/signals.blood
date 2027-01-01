@@ -75,6 +75,7 @@ fn Game.wire(mut g: Game, level: skull.scene.Level, i: u64, mut world: skull.wor
             home: level.items[i].at
             angle: level.items[i].rotate
             gun: level.items[i].logic.gun ?? skull.scene.Gun {}
+            height: level.items[i].logic.leap
         })
     }
     if level.items[i].logic.push { g.crates.push(Crate { entity: e, walker: skull.physics.Walker.new(), home: level.items[i].at }) }

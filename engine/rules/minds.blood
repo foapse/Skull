@@ -15,6 +15,8 @@ struct Mind {
     walker: Option<skull.physics.Walker> = .None
     displaced: bool = false
     chasing: bool = false
+    height: f32 = 0.0
+    leap: Leap = Leap {}
     cooling: f32 = 0.0
     age: f32 = 0.0
     health: u32 = 0
@@ -221,6 +223,7 @@ fn Game.stride(mut g: Game, mut world: skull.world.World, i: u64, prey: math.Vec
     let e = g.minds[i].entity
     let legs = g.minds[i].orders.legs
     let jump = g.minds[i].orders.jump
+    let held = jump
     g.minds[i].chasing = legs is .Chase
     if g.minds[i].walker is .None {
         if legs is .Still && !jump { return }
@@ -233,8 +236,17 @@ fn Game.stride(mut g: Game, mut world: skull.world.World, i: u64, prey: math.Vec
     let way = match legs {
         .Still => math.Vec3 {}
         .Chase => {
-            let round: Option<math.Vec3> = if flat { .None } else { g.field.way(t.position) }
-            round ?? towards(t.position, prey, flat).normalize_or_zero()
+            let straight = skull.nav.Way { walk: towards(t.position, prey, flat).normalize_or_zero(), jump: false }
+            if flat {
+                straight.walk
+            } else {
+                let feet = feet_of(world, e, t.position)
+                let round = if g.minds[i].height > 0.0 { g.high.way(t.position, feet) } else { g.field.way(t.position, feet) }
+                let steered = g.minds[i].leap.steer(walker.grounded, round ?? straight)
+                jump = jump || steered.jump
+                held = held || steered.jump_held
+                steered.walk
+            }
         }
         .Flee => towards(prey, t.position, flat).normalize_or_zero()
         .Home => arrive(towards(t.position, home, flat))
@@ -244,7 +256,7 @@ fn Game.stride(mut g: Game, mut world: skull.world.World, i: u64, prey: math.Vec
             if wanted.length() > 1.0 { wanted.normalize_or_zero() } else { wanted }
         }
     }
-    if walker.walk(mut world, g.space, e, skull.physics.Controls { walk: way, jump, jump_held: jump }) is .Some(moved) {
+    if walker.walk(mut world, g.space, e, skull.physics.Controls { walk: way, jump, jump_held: held }) is .Some(moved) {
         if moved.center.y < g.floor { g.remove(mut world, e) }
     }
     g.minds[i].walker = .Some(walker)
@@ -284,6 +296,7 @@ fn Game.reset_mind(mut g: Game, mut world: skull.world.World, i: u64) {
     g.minds[i].walker = .None
     g.minds[i].displaced = false
     g.minds[i].chasing = false
+    g.minds[i].leap = Leap {}
     g.minds[i].cooling = 0.0
     g.minds[i].age = 0.0
     g.minds[i].health = 0u32

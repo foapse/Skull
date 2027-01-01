@@ -16,6 +16,7 @@ fn perf(path: str, frames: u64) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys
         let _ = skull.assets.sync(mut library, mut world, skull.session.folder_of(path))
         if !library.problem().is_empty() { skull.player.say("error: ${library.problem()}") }
         let (stepping, building, drawing) = (0u64, 0u64, 0u64)
+        let slowest = 0u64
         let drawn = 0u32
         for i in 0..WARMUP + frames {
             let clock = std.time.Timer.start()
@@ -29,11 +30,12 @@ fn perf(path: str, frames: u64) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys
             let _ = skull.render.pixels(frame)?
             if i < WARMUP { continue }
             stepping += stepped
+            slowest = std.num.max(slowest, stepped)
             building += built - stepped
             drawing += clock.elapsed_ns() - built
         }
         skull.player.say("$path: ${world.count()} objects, $drawn drawn")
-        skull.player.say("per frame: step ${millis(stepping, frames)} ms, build ${millis(building, frames)} ms, draw and read back ${millis(drawing, frames)} ms")
+        skull.player.say("per frame: step ${millis(stepping, frames)} ms (at worst ${millis(slowest, 1u64)}), build ${millis(building, frames)} ms, draw and read back ${millis(drawing, frames)} ms")
         0u8
     } catch {
         skull.map.BadLevel { why } => { skull.player.say("error: $why"); 1u8 }

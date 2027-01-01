@@ -42,6 +42,8 @@ pub struct Logic {
     pub hidden: bool = false
     /// Runs after the player within this distance.
     pub chase: f32 = 0.0
+    /// Jump height of what walks, if the map gives one: such a one also follows up ledges.
+    pub leap: f32 = 0.0
     /// Walks from its start to each of these and back again.
     pub patrol: Vec<math.Vec3> = []
     /// A hazard that is defeated by landing on it.

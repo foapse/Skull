@@ -41,6 +41,7 @@ pub struct Game {
     dice: u64 = 0x9e3779b97f4a7c15
     // The ways to the player for those who chase, and where and how long ago they led.
     field: skull.nav.Field = skull.nav.Field {}
+    high: skull.nav.Field = skull.nav.Field {}
     charted: math.Vec3 = math.Vec3 {}
     chart_age: f32 = 100.0
     footing: f32 = 0.0
