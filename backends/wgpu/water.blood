@@ -2,6 +2,27 @@ namespace skull.wgpu
 
 // Water: a surface that heaves, mirrors the sky and lets a little through.
 const WATER: str = r#"
+@group(3) @binding(0) var behind: texture_2d<f32>;
+@group(3) @binding(1) var behind_sampler: sampler;
+@group(3) @binding(2) var under: texture_depth_multisampled_2d;
+
+// How far along the view a depth of the picture is.
+fn reach(depth: f32) -> f32 {
+    let near = frame.counts.y;
+    if (frame.projection.x > 0.5) {
+        return mix(near, frame.counts.z, depth);
+    }
+    let stretch = frame.counts.z / (frame.counts.z - near);
+    return near * stretch / max(stretch - depth, 1e-7);
+}
+
+// The water a ray crosses below the surface at a pixel, straight down.
+fn below(pixel: vec2i, surface: f32, steep: f32) -> f32 {
+    let size = vec2i(textureDimensions(under));
+    let there = textureLoad(under, clamp(pixel, vec2i(0), size - 1), 0);
+    return (reach(there) - surface) * steep;
+}
+
 // Height and slope of three waves crossing each other.
 fn swell(p: vec2f, t: f32) -> vec3f {
     var ways = array<vec4f, 3>(vec4f(0.8, 0.6, 1.3, 0.05), vec4f(-0.5, 0.866, 2.1, 0.03), vec4f(0.96, -0.28, 3.7, 0.015));
@@ -49,7 +70,29 @@ fn ripples(p: vec2f, t: f32) -> vec2f {
     let tint = pow(i.color.rgb, vec3f(2.2));
     let shade = lit_fraction(i.world, vec3f(0.0, 1.0, 0.0));
     let sunlight = frame.sun_color.rgb * saturate(frame.sun.y) * shade;
-    var c = mix(tint * (sunlight * 0.7 + surroundings(vec3f(0.0, 1.0, 0.0)) * 0.6), above, fresnel);
+    let size = vec2f(textureDimensions(behind));
+    let pixel = vec2i(i.pos.xy);
+    let surface = reach(i.pos.z);
+    // From below, or edge-on as in a level seen from the side, there is no depth to speak of.
+    let from_above = view.y > 0.03 && frame.eye.y > i.world.y;
+    let depth = select(0.0, max(below(pixel, surface, view.y), 0.0), from_above);
+    // Ripples bend what is seen through them, but not what stands in front.
+    var bent = (i.pos.xy + slope * saturate(depth * 1.5) * 26.0) / size;
+    if (below(vec2i(bent * size), surface, 1.0) < 0.0) {
+        bent = i.pos.xy / size;
+    }
+    let seen = textureSampleLevel(behind, behind_sampler, bent, 0.0).rgb;
+    let body = tint * (sunlight * 0.55 + surroundings(vec3f(0.0, 1.0, 0.0)) * 0.5);
+    // The deeper, the more of the water's own color, red going first.
+    let clear = exp(-depth * vec3f(0.95, 0.55, 0.4));
+    let through = mix(body, seen * mix(vec3f(1.0), tint * 1.6, 0.35), clear);
+    var c = mix(through, above, fresnel);
+    if (from_above) {
+        let churn = noise(i.world.xz * 5.0 + vec2f(t * 0.6, -t * 0.45)) + noise(i.world.xz * 11.0 - vec2f(t * 0.9, t * 0.3)) * 0.5;
+        let shore = 1.0 - smoothstep(0.02, 0.22, depth + sin(t * 1.4 + churn * 4.0) * 0.04);
+        let froth = shore * smoothstep(0.55, 0.95, churn + shore * 0.35);
+        c = mix(c, sunlight * 0.75 + surroundings(vec3f(0.0, 1.0, 0.0)) * 0.7, froth * 0.65);
+    }
     c += frame.sun_color.rgb * pow(saturate(dot(mirrored, frame.sun.xyz)), 260.0) * 4.0 * shade;
 
     for (var k = 0u; k < u32(frame.counts.x); k++) {
@@ -65,6 +108,6 @@ fn ripples(p: vec2f, t: f32) -> vec2f {
     }
 
     c = mix(c, pow(frame.sky.rgb, vec3f(2.2)), fogged(away));
-    return vec4f(c, mix(0.68, 0.97, fresnel));
+    return vec4f(c, 1.0);
 }
 "#

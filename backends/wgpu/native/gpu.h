@@ -79,8 +79,8 @@ typedef struct {
     WGPUDevice device;
     WGPUQueue queue;
     WGPUShaderModule module;
-    WGPUBindGroupLayout layouts[6];
-    WGPUPipelineLayout frame_only, casting, lamp_casting, lit, textured, occluding;
+    WGPUBindGroupLayout layouts[7];
+    WGPUPipelineLayout frame_only, casting, lamp_casting, lit, textured, occluding, watery;
     WGPURenderPipeline solid, shadow, solid_skinned, shadow_skinned, lamp, lamp_skinned, far_sun, far_sun_skinned, sky, bright, down, up, occlude, speck, water;
     WGPUSampler smooth_sampler, wrap_sampler, block_sampler;
     Image images[MAX_TEXTURES];
@@ -91,6 +91,9 @@ typedef struct {
     Stream instances, overlay, specks;
     WGPUBindGroup frame_group, shadow_group, occlude_group, present_group, down_groups[BLOOM_LEVELS], up_groups[BLOOM_LEVELS];
     Target shadow_map, color, depth, resolved, picture, occlusion, bloom[BLOOM_LEVELS];
+    /* The scene as it was before the water, which the water looks through to. */
+    Target behind;
+    WGPUBindGroup behind_group;
     Target lamp_maps, far_map;
     WGPUTextureView lamp_faces[LAMP_FACES];
     WGPUBuffer face_buffer;

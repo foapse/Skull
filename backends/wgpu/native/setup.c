@@ -236,6 +236,23 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     image_entries[2].sampler.type = WGPUSamplerBindingType_Filtering;
     gpu.layouts[3] = new_layout(image_entries, 3);
 
+    WGPUBindGroupLayoutEntry behind_entries[3] = {0};
+    for (int i = 0; i < 3; i++) {
+        behind_entries[i].binding = (uint32_t)i;
+        behind_entries[i].visibility = WGPUShaderStage_Fragment;
+    }
+    behind_entries[0].texture.sampleType = WGPUTextureSampleType_Float;
+    behind_entries[0].texture.viewDimension = WGPUTextureViewDimension_2D;
+    behind_entries[1].sampler.type = WGPUSamplerBindingType_Filtering;
+    behind_entries[2] = depth_entry;
+    behind_entries[2].binding = 2;
+    gpu.layouts[6] = new_layout(behind_entries, 3);
+    WGPUBindGroupLayout watery[4] = {gpu.layouts[0], gpu.layouts[3], gpu.layouts[1], gpu.layouts[6]};
+    WGPUPipelineLayoutDescriptor watery_layout = {0};
+    watery_layout.bindGroupLayouts = watery;
+    watery_layout.bindGroupLayoutCount = 4;
+    gpu.watery = wgpuDeviceCreatePipelineLayout(gpu.device, &watery_layout);
+
     gpu.frame_only = new_pipeline_layout(gpu.layouts[0], NULL, NULL);
     gpu.casting = new_pipeline_layout(gpu.layouts[0], gpu.layouts[3], NULL);
     gpu.lamp_casting = new_pipeline_layout(gpu.layouts[0], gpu.layouts[3], gpu.layouts[5]);
@@ -304,6 +321,7 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     Recipe water = mesh;
     water.vertex = "vs_water";
     water.fragment = "fs_water";
+    water.layout = gpu.watery;
     water.cull = WGPUCullMode_None;
     water.depth_test = 2;
     water.blend = 1;
@@ -402,6 +420,8 @@ int gpu_resize(uint32_t w, uint32_t h) {
     gpu_drop_target(&gpu.depth);
     gpu_drop_target(&gpu.resolved);
     gpu_drop_target(&gpu.occlusion);
+    gpu_drop_target(&gpu.behind);
+    RELEASE(BindGroup, gpu.behind_group);
     RELEASE(BindGroup, gpu.occlude_group);
     RELEASE(BindGroup, gpu.present_group);
     for (int i = 0; i < BLOOM_LEVELS; i++) {
@@ -416,7 +436,9 @@ int gpu_resize(uint32_t w, uint32_t h) {
     if (!gpu_new_target(&gpu.depth, w, h, WGPUTextureFormat_Depth32Float, SAMPLES, sampled)) return 0;
     /* Soft shading needs no fine detail, so it is worked out at half size. */
     if (!gpu_new_target(&gpu.occlusion, w / 2 ? w / 2 : 1, h / 2 ? h / 2 : 1, OCCLUSION_FORMAT, 1, sampled)) return 0;
-    if (!gpu_new_target(&gpu.resolved, w, h, SCENE_FORMAT, 1, sampled)) return 0;
+    if (!gpu_new_target(&gpu.resolved, w, h, SCENE_FORMAT, 1, sampled | WGPUTextureUsage_CopySrc)) return 0;
+    if (!gpu_new_target(&gpu.behind, w, h, SCENE_FORMAT, 1,
+                        WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst)) return 0;
     for (int i = 0; i < BLOOM_LEVELS; i++) {
         uint32_t bw = w >> (i + 1), bh = h >> (i + 1);
         if (!gpu_new_target(&gpu.bloom[i], bw ? bw : 1, bh ? bh : 1, SCENE_FORMAT, 1, sampled)) return 0;
@@ -430,7 +452,14 @@ int gpu_resize(uint32_t w, uint32_t h) {
     WGPUBindGroupEntry depth_binding = {0};
     depth_binding.textureView = gpu.depth.view;
     gpu.occlude_group = gpu_new_group(gpu.layouts[4], &depth_binding, 1);
-    if (!gpu.present_group || !gpu.occlude_group || gpu.failed) return 0;
+    WGPUBindGroupEntry behind_bindings[3] = {0};
+    behind_bindings[0].textureView = gpu.behind.view;
+    behind_bindings[1].binding = 1;
+    behind_bindings[1].sampler = gpu.smooth_sampler;
+    behind_bindings[2].binding = 2;
+    behind_bindings[2].textureView = gpu.depth.view;
+    gpu.behind_group = gpu_new_group(gpu.layouts[6], behind_bindings, 3);
+    if (!gpu.present_group || !gpu.occlude_group || !gpu.behind_group || gpu.failed) return 0;
     gpu.width = w;
     gpu.height = h;
     return 1;

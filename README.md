@@ -153,7 +153,7 @@ rain = 0.0      # up to 1; darkens and polishes the ground and is heard
 snow = 0.0      # up to 1; lies on everything that faces the sky
 ```
 
-`water = true` makes a box water: its top is drawn as a waving surface that mirrors the sky, and anything that walks into it wades or floats. Holding jump swims up, and pressing it near the surface jumps out. `maps/pool.toml` shows it.
+`water = true` makes a box water: its top is drawn as a waving surface that mirrors the sky, darkens with depth, bends what lies under it and foams where it meets something, and anything that walks into it wades or floats. Holding jump swims up, and pressing it near the surface jumps out. `maps/pool.toml` shows it.
 
 ## Playing
 
