@@ -42,7 +42,10 @@ pub fn build(level: skull.scene.Level) -> World {
         let name = if item.sound.is_empty() { usual_sound(item.role) } else { item.sound.clone() }
         let sound = w.sound(name)
         if sound != 0u32 { w.noises.set(e, Noise { sound, volume: item.volume, range: item.range }) }
-        if item.role == skull.scene.Role.Player { w.fall = w.sound("hurt") }
+        if item.role == skull.scene.Role.Player {
+            w.fall = w.sound("hurt")
+            w.win = w.sound("win")
+        }
         if !item.name.is_empty() { let _ = w.name(e, item.name) }
     }
     w.music = w.sound(level.music)
@@ -57,6 +60,7 @@ fn usual_sound(role: skull.scene.Role) -> str {
         .Player => "jump"
         .Pickup => "coin"
         .Hazard => "hurt"
+        .Goal => ""
         .Scenery => ""
     }
 }

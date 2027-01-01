@@ -2,6 +2,7 @@
 mode = "2d"
 background = "#a8d8f0"
 music = "sounds/hop.wav"
+next = "trail.toml"
 
 [camera]
 height = 12
@@ -81,3 +82,13 @@ at = [2, -4]
 size = [40, 1]
 color = "#e0603c"
 hazard = true
+
+[[text]]
+text = "Coins {collected}/{total}   Falls {falls}"
+anchor = "top"
+offset = [0, 20]
+
+[[text]]
+text = "{time}"
+anchor = "top right"
+offset = [-20, 20]

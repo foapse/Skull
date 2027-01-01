@@ -1,0 +1,9 @@
+Package {
+    name: "skull.ui"
+    caps: []
+    deps: [
+        Dep { name: "skull.scene" }
+        Dep { name: "skull.text" }
+        Dep { name: "math", source: .Blood }
+    ]
+}

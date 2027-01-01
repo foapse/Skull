@@ -1,0 +1,53 @@
+namespace skull.ui
+
+fn label(text: str, x: f32, y: f32) -> skull.scene.Widget {
+    skull.scene.Widget { kind: skull.scene.WidgetKind.Button, text: text.clone(), anchor: math.Vec2.new(x, y), action: "quit" }
+}
+
+test "numbers are filled into texts" {
+    let values = Values { collected: 2, total: 5, falls: 1, seconds: 65.43 }
+    assert fill("{collected}/{total}, {falls} falls, {time}", values) == "2/5, 1 falls, 1:05.4"
+}
+
+test "widgets sit at their corner and grow with the window" {
+    let small = place(label("ab", 1.0, 1.0), "ab", 1280u32, 720u32)
+    assert small.x + small.w == 1280.0 && small.y + small.h == 720.0
+    let large = place(label("ab", 1.0, 1.0), "ab", 2560u32, 1440u32)
+    assert large.w == small.w * 2.0 && large.h == small.h * 2.0
+    let middle = place(label("ab", 0.5, 0.5), "ab", 1280u32, 720u32)
+    assert middle.holds(math.Vec2.new(640.0, 360.0))
+}
+
+test "a pointer finds the button on the current screen" {
+    let own: Vec<skull.scene.Widget> = []
+    own.push(label("go", 0.5, 0.5))
+    let centre = math.Vec2.new(640.0, 360.0)
+    assert button_at(own.view_of(), skull.scene.Screen.Play, Values {}, centre, 1280u32, 720u32) == .Some(0u64)
+    assert button_at(own.view_of(), skull.scene.Screen.Pause, Values {}, centre, 1280u32, 720u32) == .None
+    assert button_at(own.view_of(), skull.scene.Screen.Play, Values {}, math.Vec2.new(5.0, 5.0), 1280u32, 720u32) == .None
+}
+
+test "levels without menus get the usual ones" {
+    let none: Vec<skull.scene.Widget> = []
+    let made = widgets(none.view_of(), true, true)
+    assert buttons(made.view_of(), skull.scene.Screen.Pause).len() == 3
+    assert buttons(made.view_of(), skull.scene.Screen.Won).len() == 3
+    assert buttons(made.view_of(), skull.scene.Screen.Play).is_empty()
+    assert widgets(none.view_of(), false, false).is_empty()
+
+    let own: Vec<skull.scene.Widget> = []
+    own.push(skull.scene.Widget { kind: skull.scene.WidgetKind.Button, text: "x", action: "quit", show: .Some(skull.scene.Screen.Pause) })
+    let kept = widgets(own.view_of(), true, false)
+    assert buttons(kept.view_of(), skull.scene.Screen.Pause).len() == 1
+    assert buttons(kept.view_of(), skull.scene.Screen.Won).len() == 2
+}
+
+test "drawing only touches the current screen" {
+    let own: Vec<skull.scene.Widget> = []
+    own.push(label("go", 0.5, 0.5))
+    let out: Vec<f32> = []
+    draw(mut out, own.view_of(), skull.scene.Screen.Pause, Values {}, .None, 1280u32, 720u32)
+    assert out.is_empty()
+    draw(mut out, own.view_of(), skull.scene.Screen.Play, Values {}, .Some(0u64), 1280u32, 720u32)
+    assert !out.is_empty() && out.len() % 36 == 0
+}

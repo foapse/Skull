@@ -1,0 +1,108 @@
+namespace skull.session
+
+// Which screen is up and what its buttons do.
+
+fn go(mut s: Session, screen: skull.scene.Screen) {
+    s.screen = screen
+    s.choice = 0
+    s.dirty = true
+}
+
+pub fn values(s: Session) -> skull.ui.Values {
+    let out = skull.ui.Values { seconds: s.seconds }
+    if s.game is .Some(game) {
+        out.collected = game.collected
+        out.total = game.total
+        out.falls = game.falls
+    }
+    out
+}
+
+// The widget index of the button that Enter would press.
+fn focused(s: Session) -> Option<u64> {
+    if s.screen == skull.scene.Screen.Play { return .None }
+    let buttons = skull.ui.buttons(s.widgets.view_of(), s.screen)
+    if s.choice < buttons.len() { .Some(buttons[s.choice]) } else { .None }
+}
+
+/// Presses the button that does `action`.
+pub fn activate(mut s: Session, action: str) {
+    match action {
+        "start" => go(mut s, skull.scene.Screen.Play)
+        "resume" => go(mut s, skull.scene.Screen.Play)
+        "restart" => {
+            s.rig = skull.render.Rig {}
+            s.restart = true
+            s.dirty = true
+        }
+        "quit" => s.quit = true
+        "next" => {
+            let next = s.next.clone()
+            open_level(mut s, next)
+        }
+        file => open_level(mut s, file.clone())
+    }
+}
+
+// The new map is read by the next `reload`.
+fn open_level(mut s: Session, file: str) {
+    if file.is_empty() { return }
+    let path = std.path.join_in(std.path.host_flavor(), folder(s), file)
+    s.path = path
+    s.world = .None
+    s.game = .None
+    s.rig = skull.render.Rig {}
+    s.restart = true
+    s.dirty = true
+}
+
+// Handles menus; true if the input is used up and must not also steer the player.
+fn menus(mut s: Session, input: skull.input.Input) -> bool {
+    let taps = skull.input.menu(input, s.pad)
+    s.pad = input.pad.buttons
+    let click = input.button(skull.input.MOUSE_LEFT) && !s.mouse_down
+    s.mouse_down = input.button(skull.input.MOUSE_LEFT)
+
+    if taps.back {
+        match s.screen {
+            .Play => if s.game is .Some(_) { go(mut s, skull.scene.Screen.Pause) } else { s.quit = true }
+            .Pause => go(mut s, skull.scene.Screen.Play)
+            _ => s.quit = true
+        }
+        return true
+    }
+
+    let buttons = skull.ui.buttons(s.widgets.view_of(), s.screen)
+    let width = s.view_width.to_u32()
+    let height = s.view_height.to_u32()
+    let under = skull.ui.button_at(s.widgets.view_of(), s.screen, values(s), input.mouse, width, height)
+    if under is .Some(widget) {
+        if input.moved.x != 0.0 || input.moved.y != 0.0 || click {
+            for i in 0..buttons.len() {
+                if buttons[i] == widget && s.choice != i {
+                    s.choice = i
+                    s.dirty = true
+                }
+            }
+        }
+        if click {
+            let action = s.widgets[widget].action.clone()
+            activate(mut s, action)
+            return true
+        }
+    }
+    if s.screen == skull.scene.Screen.Play { return false }
+
+    let count = buttons.len()
+    if count > 0 {
+        if taps.up || taps.down {
+            s.choice = (s.choice + if taps.up { count - 1 } else { 1 }) % count
+            s.dirty = true
+        }
+        if taps.confirm && s.choice < count {
+            let action = s.widgets[buttons[s.choice]].action.clone()
+            activate(mut s, action)
+        }
+    }
+    true
+}

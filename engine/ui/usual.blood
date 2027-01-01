@@ -1,0 +1,87 @@
+namespace skull.ui
+
+// What a game shows when its map does not say: a pause menu and a screen for winning.
+
+/// The widgets of a level: its own, and the usual pause and won screens where it has none.
+pub fn widgets(own: [skull.scene.Widget], playable: bool, has_next: bool) -> Vec<skull.scene.Widget> {
+    let out: Vec<skull.scene.Widget> = []
+    let pause = false
+    let won = false
+    for i in 0..own.len() {
+        if own[i].show == .Some(skull.scene.Screen.Pause) { pause = true }
+        if own[i].show == .Some(skull.scene.Screen.Won) { won = true }
+        out.push(copy(own[i]))
+    }
+    if !playable { return out }
+    if !pause {
+        menu(mut out, skull.scene.Screen.Pause, "Paused", "")
+        out.push(button(skull.scene.Screen.Pause, "Resume", "resume", 0.0))
+        out.push(button(skull.scene.Screen.Pause, "Restart", "restart", 60.0))
+        out.push(button(skull.scene.Screen.Pause, "Quit", "quit", 120.0))
+    }
+    if !won {
+        menu(mut out, skull.scene.Screen.Won, "Level complete", "Time {time}")
+        let y = 0.0f32
+        if has_next {
+            out.push(button(skull.scene.Screen.Won, "Next level", "next", y))
+            y = 60.0
+        }
+        out.push(button(skull.scene.Screen.Won, "Play again", "restart", y))
+        out.push(button(skull.scene.Screen.Won, "Quit", "quit", y + 60.0))
+    }
+    out
+}
+
+fn copy(w: skull.scene.Widget) -> skull.scene.Widget {
+    skull.scene.Widget {
+        kind: w.kind
+        text: w.text.clone()
+        anchor: w.anchor
+        offset: w.offset
+        size: w.size
+        scale: w.scale
+        color: w.color
+        opacity: w.opacity
+        show: w.show
+        action: w.action.clone()
+    }
+}
+
+// A panel with a headline and an optional second line.
+fn menu(mut out: Vec<skull.scene.Widget>, screen: skull.scene.Screen, title: str, line: str) {
+    out.push(skull.scene.Widget {
+        kind: skull.scene.WidgetKind.Panel
+        size: math.Vec2.new(440.0, 360.0)
+        color: skull.scene.Rgb { r: 16, g: 20, b: 32 }
+        opacity: 0.88
+        show: .Some(screen)
+    })
+    out.push(skull.scene.Widget {
+        kind: skull.scene.WidgetKind.Text
+        text: title.clone()
+        offset: math.Vec2.new(0.0, -125.0)
+        scale: 5.0
+        show: .Some(screen)
+    })
+    if line.is_empty() { return }
+    out.push(skull.scene.Widget {
+        kind: skull.scene.WidgetKind.Text
+        text: line.clone()
+        offset: math.Vec2.new(0.0, -70.0)
+        scale: 2.0
+        color: skull.scene.Rgb { r: 190, g: 198, b: 214 }
+        show: .Some(screen)
+    })
+}
+
+fn button(screen: skull.scene.Screen, text: str, action: str, y: f32) -> skull.scene.Widget {
+    skull.scene.Widget {
+        kind: skull.scene.WidgetKind.Button
+        text: text.clone()
+        offset: math.Vec2.new(0.0, y - 20.0)
+        size: math.Vec2.new(280.0, 46.0)
+        color: skull.scene.Rgb { r: 52, g: 64, b: 96 }
+        show: .Some(screen)
+        action: action.clone()
+    }
+}

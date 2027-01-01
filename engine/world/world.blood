@@ -18,9 +18,10 @@ pub struct World {
     pub poses: Pool<Pose> = Pool<Pose> {}
     /// Clip names asked for by the map.
     pub clips_wanted: Pool<str> = Pool<str> {}
-    /// Sound ids of the music and of falling out of the level, 0 for none.
+    /// Sound ids of the music, of falling out of the level and of winning, 0 for none.
     pub music: u32 = 0
     pub fall: u32 = 0
+    pub win: u32 = 0
     priv clips: Vec<str> = []
     priv entities: Entities = Entities {}
     priv nodes: Pool<Node> = Pool<Node> {}

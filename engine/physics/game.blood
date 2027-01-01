@@ -36,6 +36,9 @@ pub struct Game {
     pub collected: u64 = 0
     pub total: u64 = 0
     pub falls: u64 = 0
+    pub goals: u64 = 0
+    /// A goal was touched, or without goals everything was collected.
+    pub won: bool = false
     pub spawn: math.Vec3 = math.Vec3 {}
     /// What happened since whoever plays the sounds last cleared this.
     pub events: Vec<Event> = []
@@ -50,6 +53,7 @@ pub fn Game.new(world: skull.world.World) -> Game {
     for i in 0..world.bodies.len() {
         let body = world.bodies.at(i)
         if body.role == skull.scene.Role.Pickup { game.total += 1 }
+        if body.role == skull.scene.Role.Goal { game.goals += 1 }
         if body.role == skull.scene.Role.Player {
             let e = world.bodies.owner(i)
             game.player = .Some(e)
@@ -191,9 +195,11 @@ pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: Controls) 
     let killer: Option<skull.world.Entity> = .None
     for i in 0..nearby.len() {
         let other = nearby[i]
-        if other.role != skull.scene.Role.Pickup && other.role != skull.scene.Role.Hazard { continue }
+        if other.role == skull.scene.Role.Scenery { continue }
         if overlap(center, half, other) is .None { continue }
-        if other.role == skull.scene.Role.Hazard {
+        if other.role == skull.scene.Role.Goal {
+            g.win(world, .Some(other.entity))
+        } else if other.role == skull.scene.Role.Hazard {
             lost = true
             killer = .Some(other.entity)
         } else if world.alive(other.entity) {
@@ -211,6 +217,20 @@ pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: Controls) 
         }
         g.respawn(mut world)
     }
+    if g.goals == 0 && g.total > 0 && g.collected == g.total { g.win(world, .None) }
+}
+
+// Only the first time counts.
+fn Game.win(mut g: Game, world: skull.world.World, goal: Option<skull.world.Entity>) {
+    if g.won { return }
+    g.won = true
+    if goal is .Some(e) {
+        if world.noises.find(e) is .Some(_) {
+            g.hear(world, e)
+            return
+        }
+    }
+    g.add(Event { sound: world.win, volume: 1.0 })
 }
 
 fn Game.hear(mut g: Game, world: skull.world.World, e: skull.world.Entity) {

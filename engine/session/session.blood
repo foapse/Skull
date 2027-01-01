@@ -15,6 +15,17 @@ pub struct Session {
     controls: skull.physics.Controls = skull.physics.Controls {}
     focus: math.Vec3 = math.Vec3 {}
     restart: bool = false
+    pub screen: skull.scene.Screen = .Play
+    pub widgets: Vec<skull.scene.Widget> = []
+    /// Set once the game asked to be closed.
+    pub quit: bool = false
+    pub view_width: f32 = 1280.0
+    next: str = ""
+    choice: u64 = 0
+    /// Time played, without pauses and menus.
+    pub seconds: f64 = 0.0
+    mouse_down: bool = false
+    pad: u16 = 0
 }
 
 pub enum Change {
@@ -48,6 +59,16 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock } {
         }
         if s.game is .None || restart { s.focus = game.spawn }
         s.camera = .Some(next.camera)
+        let fresh = s.world is .None
+        s.widgets = skull.ui.widgets(next.widgets.view_of(), game.player is .Some(_), !next.next.is_empty())
+        s.next = next.next.clone()
+        let titled = !skull.ui.buttons(s.widgets.view_of(), skull.scene.Screen.Title).is_empty()
+        if fresh || restart { s.seconds = 0.0 }
+        if fresh && titled {
+            go(mut s, skull.scene.Screen.Title)
+        } else if fresh || restart || s.screen == skull.scene.Screen.Won || (s.screen == skull.scene.Screen.Title && !titled) {
+            go(mut s, skull.scene.Screen.Play)
+        }
         s.game = if game.player is .Some(_) { .Some(move game) } else { .None }
         s.world = .Some(move built)
         s.error = ""
@@ -60,8 +81,13 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock } {
     }
 }
 
-/// Camera and player controls: drag to look, wheel to zoom, R to start over.
+/// Menus, camera and player controls: drag to look, wheel to zoom, R to start over.
 pub fn control(mut s: Session, input: skull.input.Input) {
+    if menus(mut s, input) {
+        // A held jump key must not count as a new press once play goes on.
+        s.controls = skull.physics.Controls { jump_held: true }
+        return
+    }
     if input.pressed(skull.input.KEY_R) {
         s.rig = skull.render.Rig {}
         s.restart = true
@@ -136,6 +162,7 @@ pub fn folder_of(path: str) -> str {
 pub fn touch(mut s: Session) { s.dirty = true }
 
 pub fn animated(s: Session) -> bool {
+    if s.screen == skull.scene.Screen.Pause { return false }
     match s.world {
         .Some(world) => world.animated() || s.game is .Some(_)
         .None => false
@@ -158,6 +185,9 @@ pub fn take_dirty(mut s: Session) -> bool {
 
 /// Runs as many fixed steps as the elapsed time asks for.
 pub fn advance(mut s: Session, seconds: f64) {
+    if s.screen == skull.scene.Screen.Pause { return }
+    let playing_now = s.screen == skull.scene.Screen.Play
+    let controls = if playing_now { s.controls } else { skull.physics.Controls {} }
     let steps = s.ticker.advance(seconds)
     let .Some(world) = s.world.take() else { return }
     let game = s.game.take()
@@ -165,8 +195,10 @@ pub fn advance(mut s: Session, seconds: f64) {
         world.step()
         if game is .Some(_) {
             let .Some(playing) = game.take() else { break }
-            playing.step(mut world, s.controls)
+            playing.step(mut world, controls)
+            controls.jump = false
             s.controls.jump = false
+            if playing_now && !playing.won { s.seconds = s.seconds + skull.world.STEP }
             game = .Some(move playing)
         }
     }
@@ -176,6 +208,7 @@ pub fn advance(mut s: Session, seconds: f64) {
             // The camera eases after the player instead of copying every bump.
             s.focus = s.focus.lerp(at, (1.0 - std.f64.exp(-14.0 * seconds)).to_f32())
         }
+        if playing_now && playing.won { go(mut s, skull.scene.Screen.Won) }
     }
     s.game = move game
     s.world = .Some(move world)
@@ -198,7 +231,9 @@ pub fn frame(s: Session, width: u32, height: u32) -> Option<skull.render.Frame> 
     match s.world {
         .Some(world) => {
             let view = skull.render.aim(follow(camera, world.mode, s.focus), world.mode, s.rig)
-            .Some(skull.render.frame(world, view, s.ticker.alpha(), width, height))
+            let out = skull.render.frame(world, view, s.ticker.alpha(), width, height)
+            skull.ui.draw(mut out.overlay, s.widgets.view_of(), s.screen, values(s), focused(s), width, height)
+            .Some(move out)
         }
         .None => .None
     }

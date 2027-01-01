@@ -24,7 +24,7 @@ pub fn parse(text: str) -> skull.scene.Level fails { BadLevel } {
         kinds.push("circle")
     }
     kinds.push("group")
-    let known: Vec<str> = ["mode", "background", "camera", "music"]
+    let known: Vec<str> = ["mode", "background", "camera", "music", "next", "panel", "text", "button"]
     if mode == skull.scene.Mode.Space { known.push("sun") }
     for i in 0..kinds.len() { known.push(kinds[i].clone()) }
     only(doc, known.view_of(), "the map")?
@@ -36,7 +36,9 @@ pub fn parse(text: str) -> skull.scene.Level fails { BadLevel } {
         sun: sun(doc)?
         music: word(doc, "music", "the map")?
         items: []
+        next: word(doc, "next", "the map")?
     }
+    level.widgets = widgets(doc, level.next)?
 
     let parents: Vec<str> = []
     let player = false
@@ -172,7 +174,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         keys.push("animation")
     }
     if solid || mesh {
-        for key in ["player", "pickup", "hazard", "solid", "hitbox", "sound", "volume"] { keys.push(key.clone()) }
+        for key in ["player", "pickup", "hazard", "goal", "solid", "hitbox", "sound", "volume"] { keys.push(key.clone()) }
         if !(t.get("sound") is .None) { keys.push("range") }
         if flag(t, "player", label)? {
             keys.push("speed")
@@ -272,7 +274,11 @@ fn role(t: toml.Value, label: str) -> skull.scene.Role fails { BadLevel } {
         found = skull.scene.Role.Hazard
         count += 1
     }
-    if count > 1 { fail BadLevel { why: "$label: choose one of player, pickup and hazard" } }
+    if flag(t, "goal", label)? {
+        found = skull.scene.Role.Goal
+        count += 1
+    }
+    if count > 1 { fail BadLevel { why: "$label: choose one of player, pickup, hazard and goal" } }
     found
 }
 

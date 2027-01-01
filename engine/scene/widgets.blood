@@ -1,0 +1,28 @@
+namespace skull.scene
+
+/// Which part of a game is showing.
+@derive(Copy, Eq)
+pub enum Screen { Title, Play, Pause, Won }
+
+@derive(Copy, Eq)
+pub enum WidgetKind { Text, Button, Panel }
+
+/// A piece of the game's interface. Sizes and offsets are in pixels of a 720 pixel high window.
+pub struct Widget {
+    pub kind: WidgetKind
+    /// What it says. `{collected}`, `{total}`, `{falls}` and `{time}` are filled in.
+    pub text: str = ""
+    /// Where it sits, from (0, 0) at the top left to (1, 1). The widget's matching point goes there.
+    pub anchor: math.Vec2 = math.Vec2 { x: 0.5, y: 0.5 }
+    pub offset: math.Vec2 = math.Vec2 {}
+    /// Of a panel or button; a button with zero fits its text.
+    pub size: math.Vec2 = math.Vec2 {}
+    /// Of the text.
+    pub scale: f32 = 3.0
+    pub color: Rgb = Rgb { r: 255, g: 255, b: 255 }
+    pub opacity: f32 = 1.0
+    /// The screen it is on, every screen if none.
+    pub show: Option<Screen> = .Some(Screen.Play)
+    /// What a button does: "start", "resume", "restart", "next", "quit" or a map file to load.
+    pub action: str = ""
+}

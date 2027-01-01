@@ -3,13 +3,14 @@ namespace skull.audio
 const RATE: u32 = 44100
 const TAU: f32 = 6.2831853
 
-/// A built-in effect by name: jump, coin, hurt or land. Games have sound before any file exists.
+/// A built-in effect by name: jump, coin, hurt, land or win. Games have sound before any file exists.
 pub fn builtin(name: str) -> Option<Sound> {
     match name {
         "jump" => .Some(sweep(0.16, 260.0, 620.0, 0.5, 0.0))
         "coin" => .Some(chime())
         "hurt" => .Some(sweep(0.35, 420.0, 70.0, 0.55, 0.35))
         "land" => .Some(sweep(0.09, 150.0, 60.0, 0.6, 0.5))
+        "win" => .Some(fanfare())
         _ => .None
     }
 }
@@ -43,6 +44,22 @@ fn chime() -> Sound {
         let note = if seconds < 0.07 { 988.0 } else { 1319.0 }
         let fade = std.num.min(seconds * 300.0, 1.0) * (1.0 - i.to_f32() / count.to_f32())
         let wave = std.f32.sin(seconds * note * TAU) * 0.8 + std.f32.sin(seconds * note * 2.0 * TAU) * 0.2
+        out.samples.push(wave * fade * 0.45)
+    }
+    out
+}
+
+// A rising chord, one note after the other, the last one held.
+fn fanfare() -> Sound {
+    let notes: [f32; 4] = [523.25, 659.25, 783.99, 1046.5]
+    let count = (0.9 * RATE.to_f32()).to_u64()
+    let out = Sound { rate: RATE }
+    for i in 0..count {
+        let seconds = i.to_f32() / RATE.to_f32()
+        let at = std.num.min((seconds / 0.12).to_u64(), 3)
+        let since = seconds - at.to_f32() * 0.12
+        let fade = std.num.min(since * 200.0, 1.0) * (1.0 - i.to_f32() / count.to_f32())
+        let wave = std.f32.sin(seconds * notes[at] * TAU) * 0.75 + std.f32.sin(seconds * notes[at] * 2.0 * TAU) * 0.25
         out.samples.push(wave * fade * 0.45)
     }
     out

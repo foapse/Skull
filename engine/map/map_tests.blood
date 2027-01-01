@@ -63,3 +63,18 @@ test "a model as the player needs a hitbox" {
     let level = parse("[[model]]\nfile = \"a.glb\"\nanimation = \"Wave\"\n")?
     assert level.items[0].animation == "Wave"
 }
+
+test "reads the interface of a game" {
+    let level = parse("next = \"b.toml\"\n[[text]]\ntext = \"{time}\"\nanchor = \"top right\"\n[[button]]\ntext = \"Go\"\nshow = \"title\"\naction = \"start\"\n[[panel]]\nsize = [10, 20]\nshow = \"always\"\n")?
+    assert level.next == "b.toml" && level.widgets.len() == 3
+    assert level.widgets[0].kind == skull.scene.WidgetKind.Panel && level.widgets[0].show == .None
+    assert level.widgets[1].anchor.x == 1.0 && level.widgets[1].anchor.y == 0.0
+    assert level.widgets[2].show == .Some(skull.scene.Screen.Title)
+}
+
+test "checks the interface of a game" {
+    assert refusal("[[text]]\n") == "text #1: text is missing"
+    assert refusal("[[panel]]\n") == "panel #1: size = [width, height] is missing"
+    assert refusal("[[button]]\ntext = \"a\"\n") == "button #1: action must be start, resume, restart, next, quit or a .toml file"
+    assert refusal("[[button]]\ntext = \"a\"\naction = \"next\"\n") == "button #1: action \"next\" needs next = \"level.toml\" at the top"
+}

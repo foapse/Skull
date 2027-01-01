@@ -5,3 +5,51 @@ test "files next to a map are found with either separator" {
     assert folder_of("keep.toml") == "." || folder_of("keep.toml") == ""
     if std.path.host_flavor() is .Windows { assert folder_of("maps\\keep.toml") == "maps" }
 }
+
+// A session on a map written to a scratch file, driven by single key taps.
+fn opened(name: str, text: str) -> Session needs { std.sys.Fs, std.sys.Clock } {
+    let path = "target/$name.toml"
+    try {
+        std.sys.Fs.make_dir_all("target")?
+        std.sys.Fs.write(path, std.bytes.of_str(text))?
+    } catch {
+        _ => { assert false }
+    }
+    let s = open(path)
+    let _ = reload(mut s)
+    s
+}
+
+fn tap(mut s: Session, key: u8) {
+    let input = skull.input.Input {}
+    input.keys[key.to_u64()] = skull.input.HELD | skull.input.WENT_DOWN
+    control(mut s, input)
+}
+
+const LEVEL: str = "next = \"after.toml\"\n[[button]]\ntext = \"Start\"\nshow = \"title\"\naction = \"start\"\n[[box]]\nat = [0, -0.5, 0]\nsize = [20, 1, 20]\n[[box]]\nplayer = true\nat = [0, 0.5, 0]\n[[sphere]]\nat = [0, 0.5, 0]\npickup = true\n"
+
+test "goes from the title through pause to winning and the next level" {
+    provide { std.sys.Host } {
+        let after = opened("after", "[[box]]\n")
+        assert after.screen == skull.scene.Screen.Play
+
+        let s = opened("first", LEVEL)
+        assert s.screen == skull.scene.Screen.Title
+        advance(mut s, 0.05)
+        assert s.seconds == 0.0
+
+        tap(mut s, skull.input.KEY_ENTER)
+        assert s.screen == skull.scene.Screen.Play
+        tap(mut s, skull.input.KEY_ESCAPE)
+        assert s.screen == skull.scene.Screen.Pause && !s.quit
+        tap(mut s, skull.input.KEY_ESCAPE)
+        assert s.screen == skull.scene.Screen.Play
+
+        advance(mut s, 0.05)
+        assert s.screen == skull.scene.Screen.Won
+        // The first button of the won screen leads on.
+        tap(mut s, skull.input.KEY_ENTER)
+        assert reload(mut s) is .Loaded { objects: _, ms: _ }
+        assert s.path.ends_with("after.toml") && s.screen == skull.scene.Screen.Play
+    }
+}

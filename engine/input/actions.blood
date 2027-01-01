@@ -57,3 +57,29 @@ fn amount(input: Input, keys: [u8; 2]) -> f32 {
     }
     0.0
 }
+
+// XInput button bits.
+pub const PAD_UP: u16 = 1
+pub const PAD_DOWN: u16 = 2
+pub const PAD_START: u16 = 16
+
+/// Taps that move through menus.
+@derive(Copy)
+pub struct Menu {
+    pub up: bool = false
+    pub down: bool = false
+    pub confirm: bool = false
+    /// Escape or the start button: open the menu, or leave it.
+    pub back: bool = false
+}
+
+/// `pad_before` are the pad's buttons at the previous poll, so that holding one counts once.
+pub fn menu(input: Input, pad_before: u16) -> Menu {
+    let fresh: u16 = if input.pad.connected { input.pad.buttons & (input.pad.buttons ^ pad_before) } else { 0u16 }
+    Menu {
+        up: input.pressed(KEY_UP) || input.pressed(KEY_W) || fresh & PAD_UP != 0u16
+        down: input.pressed(KEY_DOWN) || input.pressed(KEY_S) || input.pressed(KEY_TAB) || fresh & PAD_DOWN != 0u16
+        confirm: input.pressed(KEY_ENTER) || input.pressed(KEY_SPACE) || fresh & PAD_A != 0u16
+        back: input.pressed(KEY_ESCAPE) || fresh & PAD_START != 0u16
+    }
+}

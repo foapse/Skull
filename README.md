@@ -21,12 +21,13 @@ skull run maps/courtyard.toml              open a window, reload on save
 skull run maps/courtyard.toml --no-ui      same, without the overlay
 skull run maps/courtyard.toml --headless   no window, just load and report
 skull shot maps/courtyard.toml out.png 2   render the frame at 2 seconds to a PNG
+skull shot maps/trail.toml out.png 0 title the same with the title, pause or won screen
 skull check maps/courtyard.toml            validate a map
 skull sim maps/hop.toml "right 1, right+jump 0.5"
                                            play without a window, report where the player is
 ```
 
-In the window, drag with the left button to look around, use the wheel to zoom, press R to reset the camera, H to hide the overlay and Esc to quit.
+In the window, drag with the left button to look around, use the wheel to zoom, press R to start over, H to hide the overlay and Esc to pause a game or close anything else.
 
 ## Maps
 
@@ -94,6 +95,7 @@ Give one object `player = true` and the level can be played: WASD or the arrows 
 | `speed`, `jump` | of the player: units per second (6) and jump height (2.2) |
 | `pickup` | disappears and is counted when touched |
 | `hazard` | sends the player back to the start, as does falling out of the level |
+| `goal` | wins the level when touched; without a goal, collecting every pickup wins |
 | `solid` | `false` lets the player pass through |
 | `hitbox` | size used for collisions instead of the shape's own; a model is solid only if it has one |
 
@@ -101,9 +103,38 @@ Give one object `player = true` and the level can be played: WASD or the arrows 
 
 `skull sim` takes commands separated by commas: `left`, `right`, `forward`, `back`, `jump` and `wait`, joined with `+`, each followed by seconds. A third argument saves a picture of where it ended up.
 
+## Interface
+
+```toml
+next = "level2.toml"
+
+[[text]]
+text = "Gold {collected}/{total}"
+anchor = "top"
+offset = [0, 20]
+
+[[button]]
+text = "Start"
+action = "start"
+show = "title"
+```
+
+`[[text]]`, `[[button]]` and `[[panel]]` build the interface of a game. Sizes are in pixels of a 720 pixel high window and scale with it.
+
+| Key | Meaning |
+|---|---|
+| `text` | what it says; `{collected}`, `{total}`, `{falls}` and `{time}` are filled in |
+| `anchor`, `offset` | `center` (if left out), a side such as `top` or a corner such as `bottom right`, and the distance from there |
+| `size` | `[width, height]` of a panel or button; a button without one fits its text |
+| `scale`, `color`, `opacity` | size of the letters (3), color, and how solid a panel or text is |
+| `show` | `play` (if left out), `title`, `pause`, `won` or `always` |
+| `action` | of a button: `start`, `resume`, `restart`, `next`, `quit` or a map file to load |
+
+A level with a button on the title screen starts there. A game gets a pause menu and a screen for winning without asking; widgets with `show = "pause"` or `show = "won"` replace them. `next` names the map that follows, and `skull check` makes sure it loads. Menus work with mouse, keyboard and gamepad.
+
 ## Sound
 
-Jumping, collecting and dying make a sound out of the box. Set `sound` on the player, a pickup or a hazard to change it: `jump`, `coin`, `hurt`, `land`, `none`, or a WAV file next to the map. On any other object the sound loops and is heard up to `range` units away, quieter with distance and from the side it is on. `music = "theme.wav"` at the top of a map loops a track, `volume` scales a sound, and M mutes.
+Jumping, collecting and dying make a sound out of the box. Set `sound` on the player, a pickup or a hazard to change it: `jump`, `coin`, `hurt`, `land`, `win`, `none`, or a WAV file next to the map. On any other object the sound loops and is heard up to `range` units away, quieter with distance and from the side it is on. `music = "theme.wav"` at the top of a map loops a track, `volume` scales a sound, and M mutes.
 
 ## Textures
 

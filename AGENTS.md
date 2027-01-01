@@ -15,7 +15,7 @@ For people and coding agents who change this repository.
 |---|---|
 | `blood check` | after every edit, it takes a fraction of a second |
 | `blood test` and `blood lint` | before a commit |
-| `skull shot <map> out.png` | for anything visible, then look at the picture |
+| `skull shot <map> out.png` | for anything visible, then look at the picture; add a time and `title`, `pause` or `won` for menus |
 | `skull sim <map> "right 1, right+jump 0.5"` | for anything that moves or collides |
 
 Build with `blood build skull.app.main --opt 2 -o skull.exe` from PowerShell or cmd. `blood guide` explains the language.

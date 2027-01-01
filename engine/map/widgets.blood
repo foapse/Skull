@@ -1,0 +1,103 @@
+namespace skull.map
+
+// The game's interface: `[[panel]]`, `[[text]]` and `[[button]]`, drawn in that order.
+fn widgets(doc: toml.Value, next: str) -> Vec<skull.scene.Widget> fails { BadLevel } {
+    let out: Vec<skull.scene.Widget> = []
+    for name in ["panel", "text", "button"] {
+        let list = doc.get_array(name.clone()) ?? []
+        for i in 0..list.len() {
+            let entry = list[i].clone()
+            let label = "$name #${i + 1}"
+            let made = widget(entry, name, label)?
+            if made.action == "next" && next.is_empty() {
+                fail BadLevel { why: "$label: action \"next\" needs next = \"level.toml\" at the top" }
+            }
+            out.push(move made)
+        }
+    }
+    out
+}
+
+fn widget(t: toml.Value, name: str, label: str) -> skull.scene.Widget fails { BadLevel } {
+    let kind = match name {
+        "panel" => skull.scene.WidgetKind.Panel
+        "text" => skull.scene.WidgetKind.Text
+        _ => skull.scene.WidgetKind.Button
+    }
+    let keys: Vec<str> = ["anchor", "offset", "color", "show"]
+    if kind != skull.scene.WidgetKind.Panel {
+        keys.push("text")
+        keys.push("scale")
+    }
+    if kind != skull.scene.WidgetKind.Text { keys.push("size") }
+    if kind != skull.scene.WidgetKind.Button { keys.push("opacity") }
+    if kind == skull.scene.WidgetKind.Button { keys.push("action") }
+    only(t, keys.view_of(), label)?
+
+    let usual = match kind {
+        .Panel => skull.scene.Rgb { r: 16, g: 20, b: 32 }
+        .Text => skull.scene.Rgb { r: 255, g: 255, b: 255 }
+        .Button => skull.scene.Rgb { r: 52, g: 64, b: 96 }
+    }
+    let flat = math.Vec3 {}
+    let offset = point(t, "offset", flat, label)?
+    let size = point(t, "size", flat, label)?
+    let opacity: f32 = if kind == skull.scene.WidgetKind.Panel { 0.8 } else { 1.0 }
+    let out = skull.scene.Widget {
+        kind
+        text: word(t, "text", label)?
+        anchor: anchor(t, label)?
+        offset: math.Vec2.new(offset.x, offset.y)
+        size: math.Vec2.new(size.x, size.y)
+        scale: within(t, "scale", 3.0, 40.0, label)?
+        color: color(t, "color", usual, label)?
+        opacity: within(t, "opacity", opacity, 1.0, label)?
+        show: show(t, label)?
+        action: word(t, "action", label)?
+    }
+    if kind == skull.scene.WidgetKind.Panel {
+        if !(out.size.x > 0.0 && out.size.y > 0.0) { fail BadLevel { why: "$label: size = [width, height] is missing" } }
+    } else if out.text.is_empty() {
+        fail BadLevel { why: "$label: text is missing" }
+    }
+    if kind == skull.scene.WidgetKind.Button && !known_action(out.action) {
+        fail BadLevel { why: "$label: action must be start, resume, restart, next, quit or a .toml file" }
+    }
+    out
+}
+
+fn known_action(action: str) -> bool {
+    action == "start" || action == "resume" || action == "restart" || action == "next" || action == "quit"
+        || action.ends_with(".toml")
+}
+
+fn anchor(t: toml.Value, label: str) -> math.Vec2 fails { BadLevel } {
+    let text = word(t, "anchor", label)?
+    let (x, y): (f32, f32) = match text {
+        "" => (0.5, 0.5)
+        "center" => (0.5, 0.5)
+        "top left" => (0.0, 0.0)
+        "top" => (0.5, 0.0)
+        "top right" => (1.0, 0.0)
+        "left" => (0.0, 0.5)
+        "right" => (1.0, 0.5)
+        "bottom left" => (0.0, 1.0)
+        "bottom" => (0.5, 1.0)
+        "bottom right" => (1.0, 1.0)
+        _ => fail BadLevel { why: "$label: anchor must be center, a side such as \"top\" or a corner such as \"top left\"" }
+    }
+    math.Vec2.new(x, y)
+}
+
+fn show(t: toml.Value, label: str) -> Option<skull.scene.Screen> fails { BadLevel } {
+    let text = word(t, "show", label)?
+    match text {
+        "" => .Some(skull.scene.Screen.Play)
+        "play" => .Some(skull.scene.Screen.Play)
+        "title" => .Some(skull.scene.Screen.Title)
+        "pause" => .Some(skull.scene.Screen.Pause)
+        "won" => .Some(skull.scene.Screen.Won)
+        "always" => .None
+        _ => fail BadLevel { why: "$label: show must be title, play, pause, won or always" }
+    }
+}

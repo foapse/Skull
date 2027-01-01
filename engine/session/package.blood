@@ -8,6 +8,7 @@ Package {
         Dep { name: "skull.world" }
         Dep { name: "skull.map", caps: [.Fs] }
         Dep { name: "skull.render" }
+        Dep { name: "skull.ui" }
         Dep { name: "math", source: .Blood }
     ]
 }

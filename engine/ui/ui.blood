@@ -1,0 +1,139 @@
+namespace skull.ui
+
+// Positions are worked out for a 720 pixel high window and scaled to the real one.
+const DESIGN_HEIGHT: f32 = 720.0
+
+/// The numbers a text may mention.
+@derive(Copy)
+pub struct Values {
+    pub collected: u64 = 0
+    pub total: u64 = 0
+    pub falls: u64 = 0
+    /// Time played.
+    pub seconds: f64 = 0.0
+}
+
+/// A rectangle in window pixels.
+@derive(Copy)
+pub struct Area {
+    pub x: f32
+    pub y: f32
+    pub w: f32
+    pub h: f32
+}
+
+pub fn Area.holds(a: Area, point: math.Vec2) -> bool {
+    point.x >= a.x && point.y >= a.y && point.x < a.x + a.w && point.y < a.y + a.h
+}
+
+/// `text` with `{collected}`, `{total}`, `{falls}` and `{time}` filled in.
+pub fn fill(text: str, values: Values) -> str {
+    let tenths = (values.seconds * 10.0).to_u64()
+    let minutes = tenths / 600
+    let seconds = tenths / 10 % 60
+    let tenth = tenths % 10
+    let pad = if seconds < 10 { "0" } else { "" }
+    let time = "$minutes:$pad$seconds.$tenth"
+    text.replace("{collected}", "${values.collected}")
+        .replace("{total}", "${values.total}")
+        .replace("{falls}", "${values.falls}")
+        .replace("{time}", time)
+}
+
+// Window pixels per font pixel; whole numbers keep the letters sharp.
+fn pixel(widget: skull.scene.Widget, zoom: f32) -> f32 {
+    std.num.max(std.f32.round(widget.scale * zoom), 1.0)
+}
+
+/// Where `widget` is in a window of `width` by `height` while it reads `label`.
+pub fn place(widget: skull.scene.Widget, label: str, width: u32, height: u32) -> Area {
+    let zoom = height.to_f32() / DESIGN_HEIGHT
+    let s = pixel(widget, zoom)
+    let text = (skull.text.cells(label).to_f32() * skull.text.ADVANCE - 1.0) * s
+    let line = skull.text.HEIGHT * s
+    let (w, h) = match widget.kind {
+        .Text => (text, line)
+        .Panel => (widget.size.x * zoom, widget.size.y * zoom)
+        .Button => {
+            let w = if widget.size.x > 0.0 { widget.size.x * zoom } else { text + 14.0 * s }
+            let h = if widget.size.y > 0.0 { widget.size.y * zoom } else { line + 8.0 * s }
+            (w, h)
+        }
+    }
+    Area {
+        x: std.f32.round(widget.anchor.x * (width.to_f32() - w) + widget.offset.x * zoom)
+        y: std.f32.round(widget.anchor.y * (height.to_f32() - h) + widget.offset.y * zoom)
+        w
+        h
+    }
+}
+
+pub fn visible(widget: skull.scene.Widget, screen: skull.scene.Screen) -> bool {
+    match widget.show {
+        .Some(on) => on == screen
+        .None => true
+    }
+}
+
+/// The buttons on `screen`, as indices into `widgets`.
+pub fn buttons(widgets: [skull.scene.Widget], screen: skull.scene.Screen) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for i in 0..widgets.len() {
+        if widgets[i].kind == skull.scene.WidgetKind.Button && visible(widgets[i], screen) { out.push(i) }
+    }
+    out
+}
+
+/// The button under `point`, the topmost if they overlap.
+pub fn button_at(widgets: [skull.scene.Widget], screen: skull.scene.Screen, values: Values, point: math.Vec2, width: u32, height: u32) -> Option<u64> {
+    let found: Option<u64> = .None
+    for i in 0..widgets.len() {
+        if widgets[i].kind != skull.scene.WidgetKind.Button || !visible(widgets[i], screen) { continue }
+        let label = fill(widgets[i].text, values)
+        if place(widgets[i], label, width, height).holds(point) { found = .Some(i) }
+    }
+    found
+}
+
+/// Appends the triangles of everything on `screen`. The button at `focus` is lit up.
+pub fn draw(mut out: Vec<f32>, widgets: [skull.scene.Widget], screen: skull.scene.Screen, values: Values, focus: Option<u64>, width: u32, height: u32) {
+    let zoom = height.to_f32() / DESIGN_HEIGHT
+    for i in 0..widgets.len() {
+        if !visible(widgets[i], screen) { continue }
+        let label = fill(widgets[i].text, values)
+        let area = place(widgets[i], label, width, height)
+        let s = pixel(widgets[i], zoom)
+        let color = widgets[i].color
+        let opacity = widgets[i].opacity
+        match widgets[i].kind {
+            .Panel => skull.text.rect(mut out, area.x, area.y, area.w, area.h, tint(color, 1.0, opacity))
+            .Text => {
+                // A shadow keeps text readable over any picture.
+                skull.text.draw(mut out, label, area.x + s, area.y + s, s, [0.0, 0.0, 0.0, 0.65 * opacity])
+                skull.text.draw(mut out, label, area.x, area.y, s, tint(color, 1.0, opacity))
+            }
+            .Button => {
+                let lit = focus == .Some(i)
+                if lit {
+                    let edge = std.num.max(std.f32.round(3.0 * zoom), 2.0)
+                    skull.text.rect(mut out, area.x - edge, area.y - edge, area.w + edge * 2.0, area.h + edge * 2.0, [1.0, 0.86, 0.45, 1.0])
+                }
+                let bright: f32 = if lit { 1.35 } else { 1.0 }
+                skull.text.rect(mut out, area.x, area.y, area.w, area.h, tint(color, bright, 1.0))
+                let text = (skull.text.cells(label).to_f32() * skull.text.ADVANCE - 1.0) * s
+                let x = std.f32.round(area.x + (area.w - text) * 0.5)
+                let y = std.f32.round(area.y + (area.h - skull.text.HEIGHT * s) * 0.5)
+                skull.text.draw(mut out, label, x, y, s, [1.0, 1.0, 1.0, 1.0])
+            }
+        }
+    }
+}
+
+fn tint(c: skull.scene.Rgb, bright: f32, opacity: f32) -> [f32; 4] {
+    [
+        std.num.min(c.r.to_f32() / 255.0 * bright, 1.0),
+        std.num.min(c.g.to_f32() / 255.0 * bright, 1.0),
+        std.num.min(c.b.to_f32() / 255.0 * bright, 1.0),
+        opacity,
+    ]
+}

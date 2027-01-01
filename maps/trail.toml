@@ -1,5 +1,6 @@
 # Walk around, jump on the crates and collect the gold. The camera follows; drag to turn it.
 background = "#a9cbe8"
+next = "hop.toml"
 
 [camera]
 position = [0, 6, 10]
@@ -98,3 +99,45 @@ hitbox = [1.8, 0.9, 1.8]
 # Heard only nearby, from the side the rock is on.
 sound = "sounds/crickets.wav"
 range = 9
+
+[[text]]
+text = "Gold {collected}/{total}"
+anchor = "top"
+offset = [0, 20]
+color = "#ffd24a"
+
+[[text]]
+text = "{time}"
+anchor = "top right"
+offset = [-20, 20]
+
+[[panel]]
+size = [520, 320]
+show = "title"
+
+[[text]]
+text = "SKULL TRAIL"
+offset = [0, -90]
+scale = 7
+color = "#ffd24a"
+show = "title"
+
+[[text]]
+text = "Find the three pieces of gold"
+offset = [0, -30]
+scale = 2
+show = "title"
+
+[[button]]
+text = "Start"
+action = "start"
+offset = [0, 40]
+size = [260, 46]
+show = "title"
+
+[[button]]
+text = "Quit"
+action = "quit"
+offset = [0, 100]
+size = [260, 46]
+show = "title"

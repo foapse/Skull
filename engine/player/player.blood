@@ -52,9 +52,9 @@ pub fn play(path: str, overlay: bool) -> u8 needs { skull.window.Window, skull.r
 
     while true {
         let window = skull.window.Window.poll(handle, mut input)
-        if !window.open || input.pressed(skull.input.KEY_ESCAPE) { break }
+        if !window.open { break }
         let change = skull.session.reload(mut session)
-        report(change, path)
+        report(change, session.path)
         let now = clock.elapsed_ms()
         // Image files are checked a few times a second, and at once after the map changed.
         if change is .Loaded { objects: _, ms: _ } || now - checked >= 250 {
@@ -74,8 +74,10 @@ pub fn play(path: str, overlay: bool) -> u8 needs { skull.window.Window, skull.r
             std.time.sleep(std.time.millis(30))
             continue
         }
+        session.view_width = window.width.to_f32()
         session.view_height = window.height.to_f32()
         skull.session.control(mut session, input)
+        if session.quit { break }
         speaker.update(mut session)
         if input.pressed(skull.input.KEY_M) { speaker.mute() }
         let redraw = skull.session.take_dirty(mut session) || skull.session.animated(session)

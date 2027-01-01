@@ -35,6 +35,8 @@ pub enum Role {
     Pickup
     /// Sends the player back to the start.
     Hazard
+    /// Wins the level when the player touches it.
+    Goal
 }
 
 /// A texture cut into equal cells, numbered left to right and top to bottom.
@@ -120,4 +122,7 @@ pub struct Level {
     /// A WAV file that loops while the level runs.
     pub music: str = ""
     pub items: Vec<Item>
+    pub widgets: Vec<Widget> = []
+    /// The map that follows once this one is won, empty for none.
+    pub next: str = ""
 }

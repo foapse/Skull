@@ -15,6 +15,7 @@
 | `skull.audio` | `engine/audio` | the `Audio` service, WAV files, built-in effects, loudness by distance | none |
 | `skull.text` | `engine/text` | pixel font and rectangles for overlays | none |
 | `skull.assets` | `engine/assets` | images and models, loaded into the renderer and reloaded when they change | files |
+| `skull.ui` | `engine/ui` | texts, buttons and panels of a game: placing, drawing, clicking, the usual menus | none |
 | `skull.session` | `engine/session` | a running level: reload, camera control, frames | files, clock |
 | `skull.player` | `engine/player` | the main loop, with and without a window | files, output, clock |
 | `skull.win32` | `backends/win32` | `Window` on Win32 with XInput | its C library |
@@ -61,6 +62,10 @@ One step in a level with 10,000 solids takes 0.4 ms (`blood bench`). Every step 
 The world holds what each figure is doing and since when. From that the renderer asks the model's skeleton for one matrix per joint, and the graphics card moves the vertices. A sprite sheet works the same way, with a frame in place of the matrices.
 
 Posing 100 figures of 40 joints takes 0.5 ms (`blood bench`). Clips change at once without blending, and every figure is posed each frame whether it is on screen or not.
+
+## Interface
+
+A map describes widgets, `skull.ui` turns the ones of the current screen into triangles, and the session decides which screen is up and what a button does. Nothing in it needs a window, so `skull shot` can picture any screen and tests can press keys. `--no-ui` only hides the engine's own overlay, never a game's interface. The font is built in and covers ASCII.
 
 ## Swapping parts
 

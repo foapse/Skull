@@ -69,10 +69,12 @@ test "collects pickups and restarts after a hazard" {
     hold(mut r, 0.4, Controls { walk: math.Vec3.new(1.0, 0.0, 0.0) })
     assert r.game.falls == 1
     assert at(r).x < 2.0
+    // The only pickup is also the last one, so taking it wins.
     let sounds = r.world.sounds()
-    assert r.game.events.len() == 2
+    assert r.game.won && r.game.events.len() == 3
     assert sounds[r.game.events[0].sound.to_u64() - 1] == "coin"
-    assert sounds[r.game.events[1].sound.to_u64() - 1] == "hurt"
+    assert sounds[r.game.events[1].sound.to_u64() - 1] == "win"
+    assert sounds[r.game.events[2].sound.to_u64() - 1] == "hurt"
 }
 
 test "a moving platform carries the player" {
@@ -146,4 +148,12 @@ test "scripts drive the player and refuse unknown words" {
     assert at(r).x > 2.0 && at(r).y > 0.6
     assert refusal(mut r, "fly 1").contains("fly")
     assert refusal(mut r, "right soon").contains("seconds")
+}
+
+test "touching a goal wins, whatever is left to collect" {
+    let r = start("${FLOOR}[[sphere]]\nat = [2, 0.5, 0]\nradius = 0.3\ngoal = true\n[[sphere]]\nat = [-3, 0.5, 0]\nradius = 0.3\npickup = true\n")
+    hold(mut r, 0.5, Controls {})
+    assert !r.game.won
+    hold(mut r, 0.6, Controls { walk: math.Vec3.new(1.0, 0.0, 0.0) })
+    assert r.game.won && r.game.collected == 0
 }
