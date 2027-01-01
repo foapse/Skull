@@ -154,7 +154,7 @@ fn bend(v: In, s: Skin) -> In {
 }
 
 fn texel(uv: vec2f, dx: vec2f, dy: vec2f, pixelated: f32) -> vec4f {
-    if (pixelated > 0.5) {
+    if (pixelated > 0.5 && pixelated < 1.5) {
         return textureSampleGrad(image, blocky, uv, dx, dy);
     }
     return textureSampleGrad(image, blurry, uv, dx, dy);
@@ -326,6 +326,13 @@ fn shine(n: vec3f, v: vec3f, l: vec3f, diffuse: vec3f, f0: vec3f, roughness: f32
     var albedo = pow(base, vec3f(2.2));
     var roughness = i.color.a;
     let metallic = i.surface.x;
+    // Land is broken up by patches, some of them drier, so that wide slopes do not look painted.
+    if (i.surface.w > 1.5) {
+        let at = i.world.xz;
+        let shade = (noise(at * 0.13) - 0.5) * 0.5 + (noise(at * 0.8) - 0.5) * 0.28 + (noise(at * 4.5) - 0.5) * 0.18;
+        albedo *= 1.0 + shade;
+        albedo *= mix(vec3f(1.0), vec3f(1.22, 1.04, 0.72), smoothstep(0.55, 0.8, noise(at * 0.07 + 3.1)));
+    }
     // Rain darkens and polishes what faces the sky, snow lies on it.
     let upward = smoothstep(0.55, 0.9, n.y);
     let wet = frame.projection.z * upward;

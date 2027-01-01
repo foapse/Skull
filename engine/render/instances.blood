@@ -148,8 +148,10 @@ struct Bucket {
     lit: Vec<u32> = []
 }
 
-// For the plants the engine grows; stones and everything else stand firm.
+// For the plants the engine grows; stones and everything else stand firm. Land is marked
+// with a number below zero, which gives it patches.
 fn give(file: str) -> f32 {
+    if file.starts_with("terrain:") { return -2.0 }
     let .Some(plant) = skull.scene.Plant.read(file) else { return 0.0 }
     match plant.growth {
         .Grass => 0.4
