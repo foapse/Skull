@@ -1,0 +1,49 @@
+namespace skull.render
+
+/// Per instance: a 4x4 model matrix in columns, then color and roughness, then metallic and glow.
+pub const INSTANCE_FLOATS: u64 = 24
+
+/// Every visible thing of `scene`, grouped by shape: `instances` and (shape, first, count) triples.
+pub fn instances(scene: skull.world.World, alpha: f32) -> (Vec<f32>, Vec<u32>) {
+    let matrices = scene.matrices(alpha)
+    let flat = scene.mode == skull.scene.Mode.Flat
+    let buckets: Vec<Vec<f32>> = []
+    for _ in 0..SHAPES { buckets.push([]) }
+    for i in 0..scene.visuals.len() {
+        let visual = scene.visuals.at(i)
+        let .Some(m) = matrices.find(scene.visuals.owner(i)) else { continue }
+        let (mesh, size) = match visual.shape {
+            .Empty => continue
+            .Box { size } => (if flat { QUAD } else { BOX }, size)
+            .Ball { radius } => (if flat { DISC } else { SPHERE }, math.Vec3.splat(radius))
+            .Pillar { radius, height } => (CYLINDER, math.Vec3.new(radius, height, radius))
+        }
+        let model = matrices.at(m).mul(math.Mat4.from_scale(size))
+        let place = model.w_axis
+        if flat { place.z = visual.layer }
+        let columns: [math.Vec4; 4] = [model.x_axis, model.y_axis, model.z_axis, place]
+        let at = mesh.to_u64()
+        for column in columns {
+            buckets[at].push(column.x)
+            buckets[at].push(column.y)
+            buckets[at].push(column.z)
+            buckets[at].push(column.w)
+        }
+        let material: [f32; 8] = [
+            visual.color.r.to_f32() / 255.0, visual.color.g.to_f32() / 255.0, visual.color.b.to_f32() / 255.0,
+            0.6, 0.0, 0.0, 0.0, 0.0,
+        ]
+        for x in material { buckets[at].push(x) }
+    }
+    let out: Vec<f32> = []
+    let batches: Vec<u32> = []
+    for mesh in 0..SHAPES {
+        let count = buckets[mesh.to_u64()].len() / INSTANCE_FLOATS
+        if count == 0 { continue }
+        batches.push(mesh)
+        batches.push((out.len() / INSTANCE_FLOATS).to_u32())
+        batches.push(count.to_u32())
+        for k in 0..buckets[mesh.to_u64()].len() { out.push(buckets[mesh.to_u64()][k]) }
+    }
+    (out, batches)
+}

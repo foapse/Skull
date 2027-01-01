@@ -46,6 +46,7 @@ fn shot(path: str, out: str, seconds: f32) -> u8 needs { std.sys.Fs, std.sys.Std
         let steps = (std.num.max(seconds, 0.0).to_f64() / skull.world.STEP + 0.5).to_u64()
         for _ in 0..steps { world.step() }
         let frame = skull.render.frame(world, level.camera, 1.0, 1280u32, 720u32)
+        skull.render.load_shapes()?
         let pixels = skull.render.pixels(frame)?
         let png = image.png.encode(image.Image { w: 1280u32, h: 720u32, pixels: move pixels })?
         std.sys.Fs.write(out, png)?

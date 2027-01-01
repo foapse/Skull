@@ -2,6 +2,7 @@ namespace skull.wgpu
 
 test "draws a rect in the middle" {
     provide { Backend } {
+        skull.render.load_shapes()?
         let level = skull.map.parse("mode = \"2d\"\nbackground = \"#000000\"\n[[rect]]\nsize = [2, 2]\ncolor = \"#ff0000\"\n")?
         let out = skull.render.pixels(skull.render.frame(skull.world.build(level), level.camera, 1.0, 100u32, 100u32))?
         assert out[(50 * 100 + 50) * 4] == 255u8
@@ -11,6 +12,7 @@ test "draws a rect in the middle" {
 
 test "near faces hide far ones" {
     provide { Backend } {
+        skull.render.load_shapes()?
         let text = "[camera]\nposition = [0, 0, 10]\n[[box]]\nat = [0, 0, 3]\ncolor = \"#00ff00\"\n[[box]]\nsize = [4, 4, 1]\ncolor = \"#ff0000\"\n"
         let level = skull.map.parse(text)?
         let out = skull.render.pixels(skull.render.frame(skull.world.build(level), level.camera, 1.0, 100u32, 100u32))?

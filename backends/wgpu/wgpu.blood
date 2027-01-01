@@ -1,21 +1,27 @@
 namespace skull.wgpu
 
 pub extern service Native {
-    fn draw(shader: [u8], verts: [f32], uniforms: [f32], overlay: [f32], width: u32, height: u32, mut out: [u8]) -> i32 = "skull_wgpu_draw"
-    fn present(window: u64, shader: [u8], verts: [f32], uniforms: [f32], overlay: [f32], width: u32, height: u32) -> i32 = "skull_wgpu_present"
+    fn mesh(shader: [u8], id: u32, vertices: [f32]) -> i32 = "skull_wgpu_mesh"
+    fn draw(shader: [u8], instances: [f32], batches: [u32], uniforms: [f32], overlay: [f32], width: u32, height: u32, mut out: [u8]) -> i32 = "skull_wgpu_draw"
+    fn present(window: u64, shader: [u8], instances: [f32], batches: [u32], uniforms: [f32], overlay: [f32], width: u32, height: u32) -> i32 = "skull_wgpu_present"
 }
 
 pub layer Wgpu: skull.render.Renderer needs { Native } {
+    fn mesh(id: u32, vertices: [f32]) -> i32 {
+        let shader = std.bytes.of_str(SHADER)
+        Native.mesh(shader.view_of(), id, vertices)
+    }
+
     fn draw(frame: skull.render.Frame, mut pixels: [u8]) -> i32 {
         let shader = std.bytes.of_str(SHADER)
         let uniforms = pack(frame)
-        Native.draw(shader.view_of(), frame.vertices.view_of(), uniforms, frame.overlay.view_of(), frame.width, frame.height, mut pixels)
+        Native.draw(shader.view_of(), frame.instances.view_of(), frame.batches.view_of(), uniforms, frame.overlay.view_of(), frame.width, frame.height, mut pixels)
     }
 
     fn present(frame: skull.render.Frame, window: u64) -> i32 {
         let shader = std.bytes.of_str(SHADER)
         let uniforms = pack(frame)
-        Native.present(window, shader.view_of(), frame.vertices.view_of(), uniforms, frame.overlay.view_of(), frame.width, frame.height)
+        Native.present(window, shader.view_of(), frame.instances.view_of(), frame.batches.view_of(), uniforms, frame.overlay.view_of(), frame.width, frame.height)
     }
 }
 

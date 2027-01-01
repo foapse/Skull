@@ -29,8 +29,10 @@ pub fn frame(scene: skull.world.World, camera: skull.scene.Camera, alpha: f32, w
     }
     let bg = scene.background
 
+    let (placed, batches) = instances(scene, alpha)
     Frame {
-        vertices: mesh(scene, alpha)
+        instances: placed
+        batches
         camera: multiply(look_at(eye, target), projection)
         light: multiply(
             look_at(center.add(sun.scale(radius * 2.0)), center),

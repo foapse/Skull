@@ -15,16 +15,37 @@ test "the camera target lands in the middle of the screen" {
 test "moving things move" {
     let scene = skull.world.build(skull.map.parse("[[box]]\nmove = [4, 0, 0]\nperiod = 2\n")?)
     assert scene.animated()
-    let start = mesh(scene, 1.0)
+    let (start, _) = instances(scene, 1.0)
     scene.seek(60u64)
-    let half = mesh(scene, 1.0)
-    assert half[0] - start[0] > 3.9
+    let (half, _) = instances(scene, 1.0)
+    assert half[12] - start[12] > 3.9
 }
 
-test "groups are not drawn" {
-    let scene = skull.world.build(skull.map.parse("[[group]]\nname = \"a\"\n")?)
-    assert scene.count() == 1
-    assert mesh(scene, 1.0).is_empty()
+test "instances are grouped by shape and groups are left out" {
+    let scene = skull.world.build(skull.map.parse("[[sphere]]\n[[box]]\nsize = [2, 3, 4]\n[[sphere]]\n[[group]]\n")?)
+    assert scene.count() == 4
+    let (data, batches) = instances(scene, 1.0)
+    assert data.len() == 3 * INSTANCE_FLOATS
+    assert batches.len() == 6
+    assert batches[0] == BOX && batches[2] == 1u32
+    assert batches[3] == SPHERE && batches[4] == 1u32 && batches[5] == 2u32
+    assert data[0] == 2.0 && data[5] == 3.0 && data[10] == 4.0
+}
+
+test "shapes are closed lists of triangles facing outwards" {
+    for id in 0..SHAPES {
+        let vertices = shape(id)
+        assert !vertices.is_empty()
+        assert vertices.len() % (VERTEX_FLOATS * 3) == 0
+        for t in 0..vertices.len() / (VERTEX_FLOATS * 3) {
+            let at = t * VERTEX_FLOATS * 3
+            let a = math.Vec3.new(vertices[at], vertices[at + 1], vertices[at + 2])
+            let b = math.Vec3.new(vertices[at + 8], vertices[at + 9], vertices[at + 10])
+            let c = math.Vec3.new(vertices[at + 16], vertices[at + 17], vertices[at + 18])
+            let normal = math.Vec3.new(vertices[at + 3], vertices[at + 4], vertices[at + 5])
+            assert b.sub(a).cross(c.sub(a)).dot(normal) >= 0.0
+        }
+    }
 }
 
 test "dragging orbits without changing the distance" {

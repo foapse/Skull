@@ -40,7 +40,7 @@ A level describes a starting state, and `skull.world.build` turns it into a runn
 - Transforms are relative to the parent. Loops are refused, and despawning takes the children along.
 - Time moves in steps of 1/60 s. Rendering blends between the last two steps, and the same input gives the same result every run.
 
-With 10,000 turning entities in chains of four, one step takes 0.2 ms and computing all world matrices takes 1.3 ms (`blood bench`). Building and uploading their meshes would cost far more and is the renderer's job to solve.
+With 10,000 turning entities in chains of four, one step takes 0.2 ms and computing all world matrices takes 1.3 ms (`blood bench`).
 
 Not done yet: despawning looks at every entity, and pools of other packages are not told about it.
 
@@ -56,7 +56,8 @@ Not done yet: despawning looks at every entity, and pools of other packages are 
 
 ## Costs of the current setup
 
-- The whole mesh is rebuilt and uploaded every frame something moves. Instancing is the next thing to fix.
+- Each shape is uploaded once and drawn instanced. All instance data is rebuilt every frame something moves, which is about 1.7 ms for 10,000 objects.
+- Nothing outside the view is skipped yet, and round shapes have one level of detail.
 - While a window is being dragged or resized, Windows holds the program inside its own loop and the picture stands still.
 
 ## Size

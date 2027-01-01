@@ -8,7 +8,9 @@
 #include <webgpu/wgpu.h>
 
 #define SHADOW_SIZE 2048
-#define VERTEX_FLOATS 9
+#define VERTEX_FLOATS 8
+#define INSTANCE_FLOATS 24
+#define MAX_MESHES 4096
 #define OVERLAY_FLOATS 6
 #define UNIFORM_FLOATS 52
 #define SAMPLES 4
@@ -24,6 +26,11 @@ typedef struct {
     WGPUBuffer buffer;
     uint64_t capacity;
 } Stream;
+
+typedef struct {
+    WGPUBuffer buffer;
+    uint32_t count;
+} Mesh;
 
 /* The last pass writes to a window or to a readback texture, which may differ in format. */
 typedef struct {
@@ -42,7 +49,8 @@ static struct {
     WGPURenderPipeline solid, shadow, sky;
     Output outputs[2];
     WGPUBuffer uniforms;
-    Stream vertices, overlay;
+    Mesh meshes[MAX_MESHES];
+    Stream instances, overlay;
     WGPUBindGroup frame_group, shadow_group, scene_group;
     Target shadow_map, color, depth, resolved, picture;
     WGPUBuffer readback;
@@ -57,8 +65,10 @@ static struct {
 typedef struct {
     const uint8_t *shader;
     size_t shader_len;
-    const float *verts;
-    size_t floats;
+    const float *instances;
+    size_t instance_floats;
+    const uint32_t *batches;
+    size_t batch_words;
     const float *uniforms;
     size_t uniform_len;
     const float *overlay;
@@ -169,7 +179,7 @@ typedef struct {
     const char *vertex, *fragment;
     WGPUPipelineLayout layout;
     WGPUTextureFormat format;
-    uint32_t samples, stride, attributes;
+    uint32_t samples, stride, attributes, instanced;
     WGPUVertexFormat formats[3];
     WGPUCullMode cull;
     int depth, depth_test, blend;
@@ -177,19 +187,30 @@ typedef struct {
 } Recipe;
 
 static WGPURenderPipeline new_pipeline(Recipe r) {
-    WGPUVertexAttribute attributes[3] = {0};
+    WGPUVertexAttribute attributes[9] = {0};
     uint64_t offset = 0;
-    for (uint32_t i = 0; i < r.attributes; i++) {
-        attributes[i].format = r.formats[i];
-        attributes[i].offset = offset;
-        attributes[i].shaderLocation = i;
-        offset += r.formats[i] == WGPUVertexFormat_Float32x2 ? 8 : r.formats[i] == WGPUVertexFormat_Float32x3 ? 12 : 16;
+    uint32_t location = 0;
+    for (; location < r.attributes; location++) {
+        attributes[location].format = r.formats[location];
+        attributes[location].offset = offset;
+        attributes[location].shaderLocation = location;
+        offset += r.formats[location] == WGPUVertexFormat_Float32x2 ? 8
+                : r.formats[location] == WGPUVertexFormat_Float32x3 ? 12 : 16;
     }
-    WGPUVertexBufferLayout buffer = {0};
-    buffer.stepMode = WGPUVertexStepMode_Vertex;
-    buffer.arrayStride = r.stride;
-    buffer.attributeCount = r.attributes;
-    buffer.attributes = attributes;
+    for (uint32_t i = 0; r.instanced && i < INSTANCE_FLOATS / 4; i++, location++) {
+        attributes[location].format = WGPUVertexFormat_Float32x4;
+        attributes[location].offset = (uint64_t)i * 16;
+        attributes[location].shaderLocation = location;
+    }
+    WGPUVertexBufferLayout buffers[2] = {0};
+    buffers[0].stepMode = WGPUVertexStepMode_Vertex;
+    buffers[0].arrayStride = r.stride;
+    buffers[0].attributeCount = r.attributes;
+    buffers[0].attributes = attributes;
+    buffers[1].stepMode = WGPUVertexStepMode_Instance;
+    buffers[1].arrayStride = INSTANCE_FLOATS * 4;
+    buffers[1].attributeCount = location - r.attributes;
+    buffers[1].attributes = attributes + r.attributes;
 
     WGPUBlendState over = {
         {WGPUBlendOperation_Add, WGPUBlendFactor_SrcAlpha, WGPUBlendFactor_OneMinusSrcAlpha},
@@ -217,8 +238,8 @@ static WGPURenderPipeline new_pipeline(Recipe r) {
     descriptor.layout = r.layout;
     descriptor.vertex.module = g.module;
     descriptor.vertex.entryPoint = text(r.vertex);
-    descriptor.vertex.bufferCount = r.attributes ? 1 : 0;
-    descriptor.vertex.buffers = r.attributes ? &buffer : NULL;
+    descriptor.vertex.bufferCount = r.instanced ? 2 : r.attributes ? 1 : 0;
+    descriptor.vertex.buffers = r.attributes ? buffers : NULL;
     descriptor.primitive.topology = WGPUPrimitiveTopology_TriangleList;
     descriptor.primitive.frontFace = WGPUFrontFace_CCW;
     descriptor.primitive.cullMode = r.cull;
@@ -252,11 +273,11 @@ static WGPUPipelineLayout new_pipeline_layout(WGPUBindGroupLayout first, WGPUBin
     return wgpuDeviceCreatePipelineLayout(g.device, &descriptor);
 }
 
-static int setup(const Job *job) {
+static int setup(const uint8_t *shader, size_t shader_len) {
     WGPUShaderSourceWGSL source = {0};
     source.chain.sType = WGPUSType_ShaderSourceWGSL;
-    source.code.data = (const char *)job->shader;
-    source.code.length = job->shader_len;
+    source.code.data = (const char *)shader;
+    source.code.length = shader_len;
     WGPUShaderModuleDescriptor module_descriptor = {0};
     module_descriptor.nextInChain = &source.chain;
     g.module = wgpuDeviceCreateShaderModule(g.device, &module_descriptor);
@@ -284,8 +305,8 @@ static int setup(const Job *job) {
     g.lit = new_pipeline_layout(g.layouts[0], g.layouts[1]);
     g.textured = new_pipeline_layout(g.layouts[0], g.layouts[2]);
 
-    Recipe mesh = {"vs_main", "fs_main", g.lit, SCENE_FORMAT, SAMPLES, VERTEX_FLOATS * 4, 3,
-                   {WGPUVertexFormat_Float32x3, WGPUVertexFormat_Float32x3, WGPUVertexFormat_Float32x3},
+    Recipe mesh = {"vs_main", "fs_main", g.lit, SCENE_FORMAT, SAMPLES, VERTEX_FLOATS * 4, 3, 1,
+                   {WGPUVertexFormat_Float32x3, WGPUVertexFormat_Float32x3, WGPUVertexFormat_Float32x2},
                    WGPUCullMode_Back, 1, 1, 0, 0};
     g.solid = new_pipeline(mesh);
     Recipe caster = mesh;
@@ -296,7 +317,7 @@ static int setup(const Job *job) {
     caster.cull = WGPUCullMode_None;
     caster.slope_bias = 2.0f;
     g.shadow = new_pipeline(caster);
-    Recipe sky = {"vs_full", "fs_sky", g.frame_only, SCENE_FORMAT, SAMPLES, 0, 0, {0},
+    Recipe sky = {"vs_full", "fs_sky", g.frame_only, SCENE_FORMAT, SAMPLES, 0, 0, 0, {0},
                   WGPUCullMode_Back, 1, 0, 0, 0};
     g.sky = new_pipeline(sky);
 
@@ -336,8 +357,8 @@ static Output *output_for(WGPUTextureFormat format) {
         Output *out = &g.outputs[i];
         if (out->blit && out->format == format) return out;
         if (out->blit) continue;
-        Recipe blit = {"vs_full", "fs_blit", g.textured, format, 1, 0, 0, {0}, WGPUCullMode_None, 0, 0, 0, 0};
-        Recipe overlay = {"vs_overlay", "fs_overlay", g.frame_only, format, 1, OVERLAY_FLOATS * 4, 2,
+        Recipe blit = {"vs_full", "fs_blit", g.textured, format, 1, 0, 0, 0, {0}, WGPUCullMode_None, 0, 0, 0, 0};
+        Recipe overlay = {"vs_overlay", "fs_overlay", g.frame_only, format, 1, OVERLAY_FLOATS * 4, 2, 0,
                           {WGPUVertexFormat_Float32x2, WGPUVertexFormat_Float32x4},
                           WGPUCullMode_None, 0, 0, 1, 0};
         out->format = format;
@@ -409,20 +430,27 @@ static void finish_pass(WGPURenderPassEncoder pass) {
     wgpuRenderPassEncoderRelease(pass);
 }
 
+static void draw_batches(WGPURenderPassEncoder pass, const Job *job) {
+    wgpuRenderPassEncoderSetVertexBuffer(pass, 1, g.instances.buffer, 0, WGPU_WHOLE_SIZE);
+    for (size_t i = 0; i + 2 < job->batch_words; i += 3) {
+        const Mesh *mesh = &g.meshes[job->batches[i]];
+        wgpuRenderPassEncoderSetVertexBuffer(pass, 0, mesh->buffer, 0, WGPU_WHOLE_SIZE);
+        wgpuRenderPassEncoderDraw(pass, mesh->count, job->batches[i + 2], 0, job->batches[i + 1]);
+    }
+}
+
 static void encode_scene(WGPUCommandEncoder encoder, const Job *job) {
     const float *u = job->uniforms;
     int space = u[44] > 0.5f;
-    uint32_t count = (uint32_t)(job->floats / VERTEX_FLOATS);
 
     WGPURenderPassDepthStencilAttachment depth = depth_attachment(g.shadow_map.view);
     WGPURenderPassDescriptor shadow_pass = {0};
     shadow_pass.depthStencilAttachment = &depth;
     WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &shadow_pass);
-    if (space && count) {
+    if (space && job->batch_words) {
         wgpuRenderPassEncoderSetPipeline(pass, g.shadow);
         wgpuRenderPassEncoderSetBindGroup(pass, 0, g.frame_group, 0, NULL);
-        wgpuRenderPassEncoderSetVertexBuffer(pass, 0, g.vertices.buffer, 0, WGPU_WHOLE_SIZE);
-        wgpuRenderPassEncoderDraw(pass, count, 1, 0, 0);
+        draw_batches(pass, job);
     }
     finish_pass(pass);
 
@@ -443,11 +471,10 @@ static void encode_scene(WGPUCommandEncoder encoder, const Job *job) {
         wgpuRenderPassEncoderSetPipeline(pass, g.sky);
         wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
     }
-    if (count) {
+    if (job->batch_words) {
         wgpuRenderPassEncoderSetPipeline(pass, g.solid);
         wgpuRenderPassEncoderSetBindGroup(pass, 1, g.shadow_group, 0, NULL);
-        wgpuRenderPassEncoderSetVertexBuffer(pass, 0, g.vertices.buffer, 0, WGPU_WHOLE_SIZE);
-        wgpuRenderPassEncoderDraw(pass, count, 1, 0, 0);
+        draw_batches(pass, job);
     }
     finish_pass(pass);
 }
@@ -471,19 +498,42 @@ static void encode_output(WGPUCommandEncoder encoder, const Job *job, const Outp
     finish_pass(pass);
 }
 
+static int ensure_ready(const uint8_t *shader, size_t shader_len) {
+    if (g.ready) return 0;
+    if (!g.device && !request_device()) return 2;
+    if (!setup(shader, shader_len)) return 3;
+    g.ready = 1;
+    return 0;
+}
+
 static int prepare(const Job *job) {
     if (job->uniform_len != UNIFORM_FLOATS || !job->width || !job->height ||
         job->width > 8192 || job->height > 8192) return 1;
-    if (!g.ready) {
-        if (!g.device && !request_device()) return 2;
-        if (!setup(job)) return 3;
-        g.ready = 1;
+    int code = ensure_ready(job->shader, job->shader_len);
+    if (code) return code;
+    size_t count = job->instance_floats / INSTANCE_FLOATS;
+    for (size_t i = 0; i + 2 < job->batch_words; i += 3) {
+        if (job->batches[i] >= MAX_MESHES || !g.meshes[job->batches[i]].buffer) return 9;
+        if ((uint64_t)job->batches[i + 1] + job->batches[i + 2] > count) return 1;
     }
     g.failed = 0;
     if (!resize(job->width, job->height)) return 4;
-    if (!upload(&g.vertices, job->verts, job->floats)) return 5;
+    if (!upload(&g.instances, job->instances, job->instance_floats)) return 5;
     if (!upload(&g.overlay, job->overlay, job->overlay_floats)) return 5;
     wgpuQueueWriteBuffer(g.queue, g.uniforms, 0, job->uniforms, UNIFORM_FLOATS * sizeof(float));
+    return 0;
+}
+
+int32_t skull_wgpu_mesh(const uint8_t *shader, size_t shader_len, uint32_t id, const float *verts, size_t floats) {
+    if (id >= MAX_MESHES || !floats || floats % VERTEX_FLOATS) return 1;
+    int code = ensure_ready(shader, shader_len);
+    if (code) return code;
+    Mesh *mesh = &g.meshes[id];
+    RELEASE(Buffer, mesh->buffer);
+    mesh->buffer = new_buffer((uint64_t)floats * sizeof(float), WGPUBufferUsage_Vertex | WGPUBufferUsage_CopyDst);
+    if (!mesh->buffer) return 5;
+    wgpuQueueWriteBuffer(g.queue, mesh->buffer, 0, verts, floats * sizeof(float));
+    mesh->count = (uint32_t)(floats / VERTEX_FLOATS);
     return 0;
 }
 
@@ -514,10 +564,12 @@ static int read_back(uint8_t *out) {
     return 1;
 }
 
-int32_t skull_wgpu_draw(const uint8_t *shader, size_t shader_len, const float *verts, size_t floats,
-                        const float *uniforms, size_t uniform_len, const float *overlay, size_t overlay_floats,
-                        uint32_t w, uint32_t h, uint8_t *pixels, size_t pixels_len) {
-    Job job = {shader, shader_len, verts, floats, uniforms, uniform_len, overlay, overlay_floats, w, h};
+int32_t skull_wgpu_draw(const uint8_t *shader, size_t shader_len, const float *instances, size_t instance_floats,
+                        const uint32_t *batches, size_t batch_words, const float *uniforms, size_t uniform_len,
+                        const float *overlay, size_t overlay_floats, uint32_t w, uint32_t h,
+                        uint8_t *pixels, size_t pixels_len) {
+    Job job = {shader, shader_len, instances, instance_floats, batches, batch_words,
+               uniforms, uniform_len, overlay, overlay_floats, w, h};
     if (pixels_len < (size_t)w * h * 4) return 1;
     int code = prepare(&job);
     if (code) return code;
@@ -592,10 +644,12 @@ static void configure(uint32_t w, uint32_t h) {
     g.surface_height = h;
 }
 
-int32_t skull_wgpu_present(uint64_t window, const uint8_t *shader, size_t shader_len, const float *verts,
-                           size_t floats, const float *uniforms, size_t uniform_len, const float *overlay,
+int32_t skull_wgpu_present(uint64_t window, const uint8_t *shader, size_t shader_len, const float *instances,
+                           size_t instance_floats, const uint32_t *batches, size_t batch_words,
+                           const float *uniforms, size_t uniform_len, const float *overlay,
                            size_t overlay_floats, uint32_t w, uint32_t h) {
-    Job job = {shader, shader_len, verts, floats, uniforms, uniform_len, overlay, overlay_floats, w, h};
+    Job job = {shader, shader_len, instances, instance_floats, batches, batch_words,
+               uniforms, uniform_len, overlay, overlay_floats, w, h};
     int code = prepare(&job);
     if (code) return code;
     if (!attach_window(window)) return 8;

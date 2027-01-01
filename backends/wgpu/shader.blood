@@ -19,22 +19,43 @@ struct Frame {
 struct In {
     @location(0) pos: vec3f,
     @location(1) normal: vec3f,
-    @location(2) color: vec3f,
+    @location(2) uv: vec2f,
+    @location(3) model0: vec4f,
+    @location(4) model1: vec4f,
+    @location(5) model2: vec4f,
+    @location(6) model3: vec4f,
+    @location(7) color: vec4f,
+    @location(8) surface: vec4f,
 }
 
 struct Out {
     @builtin(position) pos: vec4f,
     @location(0) world: vec3f,
     @location(1) normal: vec3f,
-    @location(2) color: vec3f,
+    @location(2) color: vec4f,
+    @location(3) surface: vec4f,
+    @location(4) uv: vec2f,
+}
+
+fn place(v: In) -> vec4f {
+    return mat4x4f(v.model0, v.model1, v.model2, v.model3) * vec4f(v.pos, 1.0);
+}
+
+// Models are only rotated and scaled, so dividing each axis by its squared length gives the normal matrix.
+fn turn(v: In) -> vec3f {
+    let x = v.model0.xyz / max(dot(v.model0.xyz, v.model0.xyz), 1e-12);
+    let y = v.model1.xyz / max(dot(v.model1.xyz, v.model1.xyz), 1e-12);
+    let z = v.model2.xyz / max(dot(v.model2.xyz, v.model2.xyz), 1e-12);
+    return x * v.normal.x + y * v.normal.y + z * v.normal.z;
 }
 
 @vertex fn vs_main(v: In) -> Out {
-    return Out(frame.view_proj * vec4f(v.pos, 1.0), v.pos, v.normal, v.color);
+    let world = place(v);
+    return Out(frame.view_proj * world, world.xyz, turn(v), v.color, v.surface, v.uv);
 }
 
 @vertex fn vs_shadow(v: In) -> @builtin(position) vec4f {
-    return frame.light_view_proj * vec4f(v.pos, 1.0);
+    return frame.light_view_proj * place(v);
 }
 
 fn lit_fraction(world: vec3f, n: vec3f) -> f32 {
@@ -55,10 +76,10 @@ fn lit_fraction(world: vec3f, n: vec3f) -> f32 {
 
 @fragment fn fs_main(i: Out) -> @location(0) vec4f {
     if (frame.options.x < 0.5) {
-        return vec4f(i.color, 1.0);
+        return vec4f(i.color.rgb, 1.0);
     }
     let n = normalize(i.normal);
-    let albedo = pow(i.color, vec3f(2.2));
+    let albedo = pow(i.color.rgb, vec3f(2.2));
     let horizon = pow(frame.sky.rgb, vec3f(2.2));
     let ambient = mix(vec3f(0.16, 0.13, 0.11), horizon * 0.75 + 0.08, n.y * 0.5 + 0.5);
     var direct = saturate(dot(n, frame.sun.xyz));

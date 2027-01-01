@@ -30,6 +30,14 @@ pub fn play(path: str, overlay: bool) -> u8 needs { skull.window.Window, skull.r
         return 1u8
     }
     let session = skull.session.open(path)
+    try {
+        skull.render.load_shapes()?
+    } catch {
+        skull.render.NoFrame { code } => {
+            say("error: graphics error $code")
+            return 1u8
+        }
+    }
     let input = skull.input.Input {}
     let panel = overlay
     let clock = std.time.Timer.start()

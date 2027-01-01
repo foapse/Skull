@@ -2,89 +2,80 @@ namespace skull.render
 
 const TAU: f32 = 6.2831853
 
-struct Pose { world: math.Mat4, flat: bool, layer: f32, color: skull.scene.Rgb }
+// Built-in shapes, all of size 1 (radius 1 for round ones). Instances scale them.
+pub const BOX: u32 = 0
+pub const SPHERE: u32 = 1
+pub const CYLINDER: u32 = 2
+pub const QUAD: u32 = 3
+pub const DISC: u32 = 4
+pub const SHAPES: u32 = 5
 
-/// Triangle list with position, normal and color for every vertex.
-pub fn mesh(scene: skull.world.World, alpha: f32) -> Vec<f32> {
+/// Position, normal and texture coordinate per vertex.
+pub const VERTEX_FLOATS: u64 = 8
+
+@derive(Copy)
+struct Point { at: math.Vec3, normal: math.Vec3, u: f32 = 0.0, v: f32 = 0.0 }
+
+/// Triangle list of one built-in shape, counter-clockwise around the normals.
+pub fn shape(id: u32) -> Vec<f32> {
     let out: Vec<f32> = []
-    let matrices = scene.matrices(alpha)
-    let flat = scene.mode == skull.scene.Mode.Flat
-    for i in 0..scene.visuals.len() {
-        let visual = scene.visuals.at(i)
-        let .Some(m) = matrices.find(scene.visuals.owner(i)) else { continue }
-        let pose = Pose { world: matrices.at(m), flat, layer: visual.layer, color: visual.color }
-        match visual.shape {
-            .Empty => {}
-            .Box { size } => {
-                if flat { rect(pose, size, mut out) } else { cuboid(pose, size, mut out) }
-            }
-            .Ball { radius } => {
-                if flat { disc(pose, radius, mut out) } else { sphere(pose, radius, mut out) }
-            }
-            .Pillar { radius, height } => cylinder(pose, radius, height, mut out)
-        }
+    match id {
+        0u32 => cube(mut out)
+        1u32 => sphere(mut out)
+        2u32 => cylinder(mut out)
+        3u32 => face(math.Vec3 {}, math.Vec3.new(0.5, 0.0, 0.0), math.Vec3.new(0.0, 0.5, 0.0), math.Vec3.Z, mut out)
+        4u32 => disc(mut out)
+        _ => {}
     }
     out
 }
 
-fn vertex(pose: Pose, p: math.Vec3, normal: math.Vec3, mut out: Vec<f32>) {
-    let w = pose.world.transform_point3(p)
-    if pose.flat { w.z = pose.layer }
-    let n = pose.world.transform_vector3(normal)
-    out.push(w.x)
-    out.push(w.y)
-    out.push(w.z)
-    out.push(n.x)
-    out.push(n.y)
-    out.push(n.z)
-    out.push(pose.color.r.to_f32() / 255.0)
-    out.push(pose.color.g.to_f32() / 255.0)
-    out.push(pose.color.b.to_f32() / 255.0)
+fn push(p: Point, mut out: Vec<f32>) {
+    out.push(p.at.x)
+    out.push(p.at.y)
+    out.push(p.at.z)
+    out.push(p.normal.x)
+    out.push(p.normal.y)
+    out.push(p.normal.z)
+    out.push(p.u)
+    out.push(p.v)
 }
 
-// Every triangle is wound counter-clockwise around its normal so the GPU can drop back faces.
-fn smooth(pose: Pose, a: math.Vec3, b: math.Vec3, c: math.Vec3, na: math.Vec3, nb: math.Vec3, nc: math.Vec3, mut out: Vec<f32>) {
-    vertex(pose, a, na, mut out)
-    if b.sub(a).cross(c.sub(a)).dot(na.add(nb).add(nc)) >= 0.0 {
-        vertex(pose, b, nb, mut out)
-        vertex(pose, c, nc, mut out)
+// Winds the triangle counter-clockwise around its normals so the GPU can drop back faces.
+fn triangle(a: Point, b: Point, c: Point, mut out: Vec<f32>) {
+    push(a, mut out)
+    let facing = b.at.sub(a.at).cross(c.at.sub(a.at)).dot(a.normal.add(b.normal).add(c.normal))
+    if facing >= 0.0 {
+        push(b, mut out)
+        push(c, mut out)
     } else {
-        vertex(pose, c, nc, mut out)
-        vertex(pose, b, nb, mut out)
+        push(c, mut out)
+        push(b, mut out)
     }
 }
 
-fn triangle(pose: Pose, a: math.Vec3, b: math.Vec3, c: math.Vec3, n: math.Vec3, mut out: Vec<f32>) {
-    smooth(pose, a, b, c, n, n, n, mut out)
+fn face(center: math.Vec3, u: math.Vec3, v: math.Vec3, normal: math.Vec3, mut out: Vec<f32>) {
+    let a = Point { at: center.sub(u).sub(v), normal, u: 0.0, v: 1.0 }
+    let b = Point { at: center.add(u).sub(v), normal, u: 1.0, v: 1.0 }
+    let c = Point { at: center.add(u).add(v), normal, u: 1.0, v: 0.0 }
+    let d = Point { at: center.sub(u).add(v), normal, u: 0.0, v: 0.0 }
+    triangle(a, b, c, mut out)
+    triangle(a, c, d, mut out)
 }
 
-fn face(pose: Pose, center: math.Vec3, u: math.Vec3, v: math.Vec3, n: math.Vec3, mut out: Vec<f32>) {
-    let a = center.sub(u).sub(v)
-    let b = center.add(u).sub(v)
-    let c = center.add(u).add(v)
-    let d = center.sub(u).add(v)
-    triangle(pose, a, b, c, n, mut out)
-    triangle(pose, a, c, d, n, mut out)
-}
-
-fn rect(pose: Pose, size: math.Vec3, mut out: Vec<f32>) {
-    let x = math.Vec3.new(size.x * 0.5, 0.0, 0.0)
-    let y = math.Vec3.new(0.0, size.y * 0.5, 0.0)
-    face(pose, math.Vec3 {}, x, y, math.Vec3.new(0.0, 0.0, 1.0), mut out)
-}
-
-fn cuboid(pose: Pose, size: math.Vec3, mut out: Vec<f32>) {
-    let h = size.scale(0.5)
-    let x = math.Vec3.new(h.x, 0.0, 0.0)
-    let y = math.Vec3.new(0.0, h.y, 0.0)
-    let z = math.Vec3.new(0.0, 0.0, h.z)
-    let zero = math.Vec3 {}
-    face(pose, x, y, z, math.Vec3.new(1.0, 0.0, 0.0), mut out)
-    face(pose, zero.sub(x), y, z, math.Vec3.new(-1.0, 0.0, 0.0), mut out)
-    face(pose, y, x, z, math.Vec3.new(0.0, 1.0, 0.0), mut out)
-    face(pose, zero.sub(y), x, z, math.Vec3.new(0.0, -1.0, 0.0), mut out)
-    face(pose, z, x, y, math.Vec3.new(0.0, 0.0, 1.0), mut out)
-    face(pose, zero.sub(z), x, y, math.Vec3.new(0.0, 0.0, -1.0), mut out)
+fn cube(mut out: Vec<f32>) {
+    let x = math.Vec3.new(0.5, 0.0, 0.0)
+    let y = math.Vec3.new(0.0, 0.5, 0.0)
+    let z = math.Vec3.new(0.0, 0.0, 0.5)
+    let back = x.neg()
+    let down = y.neg()
+    let far = z.neg()
+    face(x, far, y, math.Vec3.X, mut out)
+    face(back, z, y, math.Vec3.NEG_X, mut out)
+    face(y, x, far, math.Vec3.Y, mut out)
+    face(down, x, z, math.Vec3.NEG_Y, mut out)
+    face(z, x, y, math.Vec3.Z, mut out)
+    face(far, back, y, math.Vec3.NEG_Z, mut out)
 }
 
 // Neighbouring triangles must reuse bit-identical points, or hairline gaps show up between them.
@@ -99,19 +90,19 @@ fn ring(steps: u32) -> Vec<math.Vec3> {
     out
 }
 
-fn disc(pose: Pose, radius: f32, mut out: Vec<f32>) {
-    let n = math.Vec3.new(0.0, 0.0, 1.0)
+fn disc(mut out: Vec<f32>) {
     let points = ring(64u32)
+    let middle = Point { at: math.Vec3 {}, normal: math.Vec3.Z, u: 0.5, v: 0.5 }
     for i in 0..64u64 {
-        let a = points[i]
-        let b = points[i + 1]
-        let p = math.Vec3.new(a.x * radius, a.z * radius, 0.0)
-        let q = math.Vec3.new(b.x * radius, b.z * radius, 0.0)
-        triangle(pose, math.Vec3 {}, p, q, n, mut out)
+        triangle(middle, flat(points[i]), flat(points[i + 1]), mut out)
     }
 }
 
-fn sphere(pose: Pose, radius: f32, mut out: Vec<f32>) {
+fn flat(turned: math.Vec3) -> Point {
+    Point { at: math.Vec3.new(turned.x, turned.z, 0.0), normal: math.Vec3.Z, u: 0.5 + turned.x * 0.5, v: 0.5 - turned.z * 0.5 }
+}
+
+fn sphere(mut out: Vec<f32>) {
     let around = ring(40u32)
     let rings = 24u32
     let profile: Vec<math.Vec3> = []
@@ -122,34 +113,48 @@ fn sphere(pose: Pose, radius: f32, mut out: Vec<f32>) {
     }
     for i in 0..24u64 {
         for j in 0..40u64 {
-            let a = on_sphere(profile[i], around[j])
-            let b = on_sphere(profile[i + 1], around[j])
-            let c = on_sphere(profile[i + 1], around[j + 1])
-            let d = on_sphere(profile[i], around[j + 1])
-            smooth(pose, a.scale(radius), b.scale(radius), c.scale(radius), a, b, c, mut out)
-            smooth(pose, a.scale(radius), c.scale(radius), d.scale(radius), a, c, d, mut out)
+            let top = i.to_f32() / 24.0
+            let bottom = (i + 1).to_f32() / 24.0
+            let left = j.to_f32() / 40.0
+            let right = (j + 1).to_f32() / 40.0
+            let a = on_sphere(profile[i], around[j], left, top)
+            let b = on_sphere(profile[i + 1], around[j], left, bottom)
+            let c = on_sphere(profile[i + 1], around[j + 1], right, bottom)
+            let d = on_sphere(profile[i], around[j + 1], right, top)
+            triangle(a, b, c, mut out)
+            triangle(a, c, d, mut out)
         }
     }
 }
 
-fn on_sphere(level: math.Vec3, turned: math.Vec3) -> math.Vec3 {
-    math.Vec3.new(turned.x * level.x, level.y, turned.z * level.x)
+fn on_sphere(level: math.Vec3, turned: math.Vec3, u: f32, v: f32) -> Point {
+    let at = math.Vec3.new(turned.x * level.x, level.y, turned.z * level.x)
+    Point { at, normal: at, u, v }
 }
 
-fn cylinder(pose: Pose, radius: f32, height: f32, mut out: Vec<f32>) {
-    let up = math.Vec3.new(0.0, height * 0.5, 0.0)
-    let down = math.Vec3.new(0.0, -height * 0.5, 0.0)
+fn cylinder(mut out: Vec<f32>) {
     let points = ring(48u32)
+    let up = math.Vec3.new(0.0, 0.5, 0.0)
+    let down = up.neg()
+    let top = Point { at: up, normal: math.Vec3.Y, u: 0.5, v: 0.5 }
+    let bottom = Point { at: down, normal: math.Vec3.NEG_Y, u: 0.5, v: 0.5 }
     for i in 0..48u64 {
         let a = points[i]
         let b = points[i + 1]
-        let low_a = a.scale(radius).add(down)
-        let low_b = b.scale(radius).add(down)
-        let high_a = a.scale(radius).add(up)
-        let high_b = b.scale(radius).add(up)
-        smooth(pose, low_a, low_b, high_b, a, b, b, mut out)
-        smooth(pose, low_a, high_b, high_a, a, b, a, mut out)
-        triangle(pose, up, high_a, high_b, math.Vec3.new(0.0, 1.0, 0.0), mut out)
-        triangle(pose, down, low_a, low_b, math.Vec3.new(0.0, -1.0, 0.0), mut out)
+        let left = i.to_f32() / 48.0
+        let right = (i + 1).to_f32() / 48.0
+        let low_a = Point { at: a.add(down), normal: a, u: left, v: 1.0 }
+        let low_b = Point { at: b.add(down), normal: b, u: right, v: 1.0 }
+        let high_a = Point { at: a.add(up), normal: a, u: left, v: 0.0 }
+        let high_b = Point { at: b.add(up), normal: b, u: right, v: 0.0 }
+        triangle(low_a, low_b, high_b, mut out)
+        triangle(low_a, high_b, high_a, mut out)
+        triangle(top, cap(a, up), cap(b, up), mut out)
+        triangle(bottom, cap(a, down), cap(b, down), mut out)
     }
+}
+
+fn cap(turned: math.Vec3, height: math.Vec3) -> Point {
+    let normal = if height.y > 0.0 { math.Vec3.Y } else { math.Vec3.NEG_Y }
+    Point { at: turned.add(height), normal, u: 0.5 + turned.x * 0.5, v: 0.5 + turned.z * 0.5 }
 }
