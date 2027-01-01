@@ -380,7 +380,7 @@ bounce = 0.6
 
 In 2D, `rect` and `circle` do the same and stay in their plane (`maps/stack.toml`). Not together with anything else that moves the object, such as `move`, `spin`, `parent` or `chase`. Stacks placed in a map should sit flush. `maps/tumble.toml` has a pyramid, a wall, balls and logs in a pool.
 
-`pin` holds points of a free body, counted from its `at`. Bodies that name the same place hang on each other; a place only one body names stays where it is.
+`pin` holds points of a free body, counted from its `at`, with two numbers each in 2D. Bodies that name the same place hang on each other; a place only one body names stays where it is.
 
 ```toml
 [[sphere]]

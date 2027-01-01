@@ -73,7 +73,7 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         tag: identifier(t, "tag", label)?
         push: flag(t, "push", label)?
         loose: loose(t, label)?
-        pins: points(t, "pin", 3, label)?
+        pins: points(t, "pin", if space { 3 } else { 2 }, label)?
         talk: lines(t, "talk", label)?
         wants: identifier(t, "wants", label)?
         waiting: lines(t, "waiting", label)?
