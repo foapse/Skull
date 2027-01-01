@@ -64,6 +64,10 @@ color = "#cfc8b8"
 | `spin` | degrees per second |
 | `move` | offset the object travels to and back |
 | `period` | seconds for one round trip, 4 if left out |
+| `name` | lets other objects attach to this one |
+| `parent` | name of the object to hang on; `at`, `rotate` and `move` are then relative to it |
+
+A `[[group]]` is not drawn. It is a pivot that carries whatever is attached to it, as in `maps/orrery.toml`, where a moon circles a planet that circles a sun.
 
 With `mode = "2d"` you place `[[rect]]` and `[[circle]]` entries using two coordinates, and the camera takes `at` and `height`. See `maps/ledge.toml`. Y points up in both modes.
 
@@ -77,4 +81,5 @@ The engine is split into packages, and the renderer and window can be replaced w
 
 ```
 blood test
+blood bench
 ```

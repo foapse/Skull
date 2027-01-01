@@ -1,0 +1,58 @@
+# Sun, two planets and a moon. Groups are invisible pivots that carry whatever is attached to them.
+background = "#141a2b"
+
+[camera]
+position = [0, 9, 13]
+target = [0, 1, 0]
+fov = 45
+
+[[box]]
+at = [0, -0.6, 0]
+size = [300, 0.2, 300]
+color = "#2b3047"
+
+[[sphere]]
+at = [0, 2, 0]
+radius = 1.2
+color = "#f0b43c"
+
+[[group]]
+name = "inner-orbit"
+at = [0, 2, 0]
+spin = 40
+
+[[sphere]]
+name = "earth"
+parent = "inner-orbit"
+at = [3.5, 0, 0]
+radius = 0.55
+color = "#3f7fd9"
+
+[[group]]
+name = "moon-orbit"
+parent = "earth"
+spin = 150
+
+[[sphere]]
+parent = "moon-orbit"
+at = [1.1, 0, 0]
+radius = 0.18
+color = "#d9d4c7"
+
+[[group]]
+name = "outer-orbit"
+at = [0, 2, 0]
+rotate = 130
+spin = 18
+
+[[sphere]]
+parent = "outer-orbit"
+at = [6, 0, 0]
+radius = 0.75
+color = "#c9583f"
+
+[[cylinder]]
+at = [0, 0.2, 0]
+radius = 0.15
+height = 1.4
+color = "#8a8f9e"
