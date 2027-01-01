@@ -6,11 +6,13 @@ This is an early start. It draws 2D and 3D scenes with simple animation, and run
 
 ## Build
 
-You need Blood 0.0.30, Clang, the MSVC build tools and the Windows SDK. Rendering uses Direct3D 11.
+You need Blood 0.0.30, Clang, the MSVC build tools and the Windows SDK. Rendering uses [wgpu](https://github.com/gfx-rs/wgpu-native), which Blood downloads on the first build.
 
 ```
-blood build skull.main --opt 2 -o skull.exe
+blood build skull.app.main --opt 2 -o skull.exe
 ```
+
+Run the first build from PowerShell or cmd. In Git Bash the download fails to unpack, because its `tar` cannot read zip files.
 
 ## Use
 
@@ -67,8 +69,12 @@ With `mode = "2d"` you place `[[rect]]` and `[[circle]]` entries using two coord
 
 Unknown keys are errors, so a typo never fails silently.
 
+## Code
+
+The engine is split into packages, and the renderer and window can be replaced without touching the rest. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ## Tests
 
 ```
-blood test skull
+blood test
 ```
