@@ -308,7 +308,7 @@ dynamic = true
 bounce = 0.6
 ```
 
-`dynamic = true` makes a box or sphere a free body: it falls, tumbles, stacks, rolls, floats in water and can be stood on. Walking into it pushes it, the lighter the faster, and shots knock it about. What falls out of the level starts over, and so does everything when the player does.
+`dynamic = true` makes a box or sphere a free body: it falls, tumbles, stacks, rolls, floats in water and can be stood on. Walking into it pushes it, the lighter the faster, and shots knock it about. E picks up what weighs 60 or less and lets it go again; fire throws it. What falls out of the level starts over, and so does everything when the player does.
 
 | Key | Meaning |
 |---|---|

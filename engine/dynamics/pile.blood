@@ -142,6 +142,15 @@ pub fn Pile.put(mut p: Pile, mut world: skull.world.World, e: skull.world.Entity
     p.rest(mut world, i)
 }
 
+/// Makes `e` move at `velocity`, as something held or thrown does.
+pub fn Pile.carry(mut p: Pile, e: skull.world.Entity, velocity: math.Vec3) {
+    let .Some(i) = p.index(e) else { return }
+    p.bodies[i].velocity = velocity
+    p.bodies[i].spin = p.bodies[i].spin.scale(0.85)
+    p.bodies[i].asleep = false
+    p.bodies[i].still = 0.0
+}
+
 /// Keeps `e` still and out of the way until it is laid somewhere.
 pub fn Pile.stow(mut p: Pile, e: skull.world.Entity) {
     let .Some(i) = p.index(e) else { return }

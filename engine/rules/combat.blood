@@ -81,6 +81,7 @@ fn Game.recover(mut g: Game, mut world: skull.world.World) {
         g.pilots[i].grace = 0.0
         g.pilots[i].walker = skull.physics.Walker.new()
         g.pilots[i].seat = .None
+        g.pilots[i].held = .None
         if i == g.taken { continue }
         let e = g.pilots[i].player
         world.set_invisible(e, false)

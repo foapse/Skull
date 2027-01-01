@@ -39,12 +39,22 @@ pub fn Game.car_taken(g: Game) -> Option<skull.world.Entity> {
     .Some(g.rides[n].entity)
 }
 
-fn Game.get_in_or_out(mut g: Game, mut world: skull.world.World, player: skull.world.Entity) {
+// Out of the car, or down with what is held, or into the car nearby, or else up with
+// something.
+fn Game.use_key(mut g: Game, mut world: skull.world.World, player: skull.world.Entity, controls: skull.physics.Controls) {
     if g.seat is .Some(n) {
         g.leave(mut world, player, n)
         return
     }
+    if !(g.held is .None) {
+        g.held = .None
+        return
+    }
     let found = g.nearest_car(world)
+    if found is .None {
+        g.held = g.within_grasp(world, controls)
+        return
+    }
     // Nobody is pulled from behind the wheel.
     for i in 0..g.pilots.len() {
         if i != g.taken && found is .Some(n) && g.pilots[i].seat == .Some(n) { return }

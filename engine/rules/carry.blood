@@ -1,0 +1,88 @@
+namespace skull.rules
+
+// The use key picks up a free body that is not too heavy; it is carried in front of the player
+// and let go with the same key, or thrown with fire.
+
+const LIFTS: f32 = 60.0
+// How far in front of the player's middle something is taken from, and held at.
+const GRASP: f32 = 1.2
+const HOLD: f32 = 1.1
+// A carried thing this far from where it belongs has been torn away.
+const TORN: f32 = 2.5
+const THROW: f32 = 15.0
+
+// Which way the player reaches: where they look, if the view says, or where they last walked.
+fn Game.reaching(g: Game, controls: skull.physics.Controls) -> math.Vec3 {
+    let way = if controls.aim.length() > 0.5 { controls.aim.normalize_or_zero() } else { g.facing }
+    // Held too low it would be stood on, and carry the one who carries it.
+    way.y = std.num.clamp(way.y, -0.35, 0.8)
+    way
+}
+
+// The lightest-to-hand body before the player.
+fn Game.within_grasp(g: Game, world: skull.world.World, controls: skull.physics.Controls) -> Option<skull.world.Entity> {
+    let .Some(player) = g.player else { return .None }
+    let .Some(body) = skull.physics.collider(world, player) else { return .None }
+    let spot = body.center.add(g.reaching(controls).scale(GRASP))
+    let nearby = g.space.near(world, player, spot, 1.6)
+    let best: Option<skull.world.Entity> = .None
+    let closest = 1.3f32
+    for i in 0..nearby.len() {
+        let other = nearby[i]
+        let .Some((_, _, mass)) = g.pile.weigh(other.entity) else { continue }
+        // What the player stands on stays where it is.
+        if mass > LIFTS || g.carried(other.entity) || other.center.y + other.half.y < body.center.y - body.half.y + 0.12 { continue }
+        let far = std.num.max(other.center.distance(spot) - other.half.length() * 0.5, 0.0)
+        if far < closest {
+            closest = far
+            best = .Some(other.entity)
+        }
+    }
+    best
+}
+
+// Whether any player holds `e`.
+fn Game.carried(g: Game, e: skull.world.Entity) -> bool {
+    for i in 0..g.pilots.len() {
+        let held = if i == g.taken { g.held } else { g.pilots[i].held }
+        if held == .Some(e) { return true }
+    }
+    false
+}
+
+// Moves what the player holds along. True if they threw it just now.
+fn Game.carry(mut g: Game, world: skull.world.World, moved: skull.physics.Moved, controls: skull.physics.Controls) -> bool {
+    let .Some(e) = g.held else { return false }
+    let .Some((at, _, mass)) = g.pile.weigh(e) else {
+        g.held = .None
+        return false
+    }
+    let way = g.reaching(controls)
+    if world.absent(e) {
+        g.held = .None
+        return false
+    }
+    if controls.fire {
+        g.held = .None
+        g.cooling = 0.4
+        g.pile.carry(e, way.scale(THROW).add(math.Vec3.new(0.0, 2.5, 0.0)))
+        return true
+    }
+    let wide = match skull.physics.collider(world, e) {
+        .Some(body) => std.num.max(body.half.x, body.half.z)
+        .None => 0.5f32
+    }
+    let place = moved.center.add(way.scale(HOLD + wide)).add(math.Vec3.new(0.0, 0.3, 0.0))
+    let off = place.sub(at)
+    if off.length() > TORN + wide {
+        g.held = .None
+        return false
+    }
+    // Heavier things follow more lazily.
+    let eager = 16.0 / (1.0 + mass * 0.02)
+    let pull = off.scale(eager)
+    let fast = pull.length()
+    if fast > 12.0 { pull = pull.scale(12.0 / fast) }
+    g.pile.carry(e, pull.add(math.Vec3.new(g.walker.velocity.x, 0.0, g.walker.velocity.z)))
+    false
+}

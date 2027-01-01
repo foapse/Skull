@@ -83,6 +83,7 @@ fn Game.barge(mut g: Game, world: skull.world.World, player: skull.world.Entity,
         let other = nearby[i]
         if skull.physics.overlap(ahead, reach, other) is .None { continue }
         let .Some((at, velocity, mass)) = g.pile.weigh(other.entity) else { continue }
+        if g.carried(other.entity) { continue }
         // Standing on it is not pushing it.
         if other.center.y + other.half.y < moved.center.y - moved.half.y + 0.12 { continue }
         let toward = way.normalize_or_zero()

@@ -13,6 +13,7 @@ struct Pilot {
     cooling: f32
     facing: math.Vec3
     seat: Option<u64>
+    held: Option<skull.world.Entity>
     // Where this one starts, counted from the spawn point.
     beside: math.Vec3
 }
@@ -51,6 +52,7 @@ fn Game.take(mut g: Game, i: u64) {
         cooling: g.cooling
         facing: g.facing
         seat: g.seat
+        held: g.held
         beside: g.pilots[g.taken].beside
     }
     let next = g.pilots[i]
@@ -61,6 +63,7 @@ fn Game.take(mut g: Game, i: u64) {
     g.cooling = next.cooling
     g.facing = next.facing
     g.seat = next.seat
+    g.held = next.held
     g.taken = i
 }
 
@@ -69,7 +72,7 @@ fn Game.seat_players(mut g: Game, world: skull.world.World, players: [skull.worl
     for i in 0..players.len() {
         let beside = math.Vec3 {}
         if world.transform(players[i]) is .Some(t) { beside = t.position.sub(g.start) }
-        g.pilots.push(Pilot { player: players[i], walker: skull.physics.Walker.new(), health: g.health, grace: 0.0, cooling: 0.0, facing: g.facing, seat: .None, beside })
+        g.pilots.push(Pilot { player: players[i], walker: skull.physics.Walker.new(), health: g.health, grace: 0.0, cooling: 0.0, facing: g.facing, seat: .None, held: .None, beside })
     }
 }
 
@@ -104,7 +107,7 @@ fn Game.pilot_of(g: Game, e: skull.world.Entity) -> Option<u64> {
 fn Game.advance(mut g: Game, mut world: skull.world.World, controls: skull.physics.Controls) -> Turn {
     let turn = Turn { there: false, moved: nobody(), walk: math.Vec3 {}, asked: controls }
     let .Some(player) = g.player else { return turn }
-    if controls.act { g.get_in_or_out(mut world, player) }
+    if controls.act { g.use_key(mut world, player, controls) }
     if g.seat is .Some(n) {
         turn.moved = g.ride(mut world, player, n, controls)
         turn.asked.fire = false
@@ -137,6 +140,15 @@ pub fn Game.step_all(mut g: Game, mut world: skull.world.World, controls: [skull
         g.take(i)
         let asked = if i < controls.len() { controls[i] } else { skull.physics.Controls {} }
         turns.push(g.advance(mut world, asked))
+    }
+    for i in 0..g.pilots.len() {
+        if !turns[i].there || g.pilots.is_empty() { continue }
+        g.take(i)
+        let turn = turns[i]
+        if g.seat is .None && g.carry(world, turn.moved, turn.asked) {
+            turn.asked.fire = false
+            turns[i] = turn
+        }
     }
     g.take(0)
     g.shove_crates(mut world, turns.view_of())

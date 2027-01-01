@@ -51,6 +51,7 @@ pub struct Game {
     pile: skull.dynamics.Pile = skull.dynamics.Pile {}
     rides: Vec<Ride> = []
     routes: Vec<Route> = []
+    held: Option<skull.world.Entity> = .None
     fallen: Vec<Fallen> = []
     // Seconds until the next knock may be heard.
     quiet: f32 = 0.0
@@ -168,6 +169,7 @@ pub fn Game.respawn(mut g: Game, mut world: skull.world.World) {
     g.walker = skull.physics.Walker.new()
     g.age = 0.0
     g.seat = .None
+    g.held = .None
     g.send_home(mut world)
     g.restart_routes()
     g.pile.reset(mut world)
