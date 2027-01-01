@@ -2,6 +2,9 @@ namespace skull.rules
 
 // Carrying out what a script asked for beyond moving and shooting.
 
+// How far around the named place a blow still reaches.
+const SMITE: f32 = 0.4
+
 // Messages, signals and changes of values, once each.
 fn Game.speak(mut g: Game, mut world: skull.world.World, i: u64) {
     if g.minds[i].orders.lines.is_empty() { return }
@@ -38,6 +41,7 @@ fn Game.speak(mut g: Game, mut world: skull.world.World, i: u64) {
             "spawn" => g.place_copy(mut world, i, words)
             "color" | "glow" => g.paint(mut world, i, words[0], words[1])
             "push" => if words.len() == 4 { g.shove(i, words) }
+            "harm" => if words.len() == 5 { g.smite(mut world, i, words) }
             "sound" => g.play(world, i, words[1])
             "burst" => g.scatter_from(mut world, i, words)
             "shown" => g.conceal(mut world, i, words[1] == "0")
@@ -79,6 +83,31 @@ fn Game.paint(mut g: Game, mut world: skull.world.World, i: u64, what: str, to: 
         if g.minds[i].lamp is .None { g.minds[i].lamp = .Some(light) }
         if what == "glow" { light.intensity = glow } else { light.color = color ?? light.color }
         world.lights.set(e, light)
+    }
+}
+
+// Takes health from whatever has some at a place counted from home, the players included.
+fn Game.smite(mut g: Game, mut world: skull.world.World, i: u64, words: Vec<str>) {
+    let offset: [f32; 3] = [0.0; 3]
+    for k in 0..3u64 { offset[k] = (std.num.parse_f64(words[1 + k]) ?? 0.0).to_f32() }
+    let at = g.minds[i].home.add(math.Vec3.new(offset[0], offset[1], offset[2]))
+    let amount = std.num.clamp(std.num.parse_i64(words[4]) ?? 0, 0, 1000000).to_u32()
+    if amount == 0u32 { return }
+    let half = math.Vec3.splat(SMITE)
+    let struck: Vec<skull.world.Entity> = []
+    for k in 0..g.targets.len() {
+        let e = g.targets[k].entity
+        if e == g.minds[i].entity || !world.alive(e) || world.absent(e) { continue }
+        if skull.physics.collider(world, e) is .Some(body) && skull.physics.overlap(at, half, body) is .Some(_) { struck.push(e) }
+    }
+    for k in 0..struck.len() { g.hit(mut world, struck[k], amount) }
+    for k in 0..g.pilots.len() {
+        let e = g.pilots[k].player
+        if !(skull.physics.collider(world, e) is .Some(body) && skull.physics.overlap(at, half, body) is .Some(_)) { continue }
+        let taken = g.taken
+        g.take(k)
+        if g.wound(mut world, amount) { g.add(Event { sound: world.fall, volume: 0.8 }) }
+        g.take(taken)
     }
 }
 

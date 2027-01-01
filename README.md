@@ -494,6 +494,7 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 | `me.go(x, z)`, `me.walk(x, z)`, `me.jump()` | |
 | `me.shoot()` | at the player, with the object's `shoot` gun or the usual one |
 | `me.shoot_at(x, y, z)` | at a place, hurting what has health there |
+| `me.harm(x, y, z, 2)` | takes health at a place at once, from anything or the player |
 | `me.nearest("enemy")` | where the nearest thing with `tag = "enemy"` is, if there is one |
 | `me.count("enemy")` | how many things have that tag |
 | `me.tell("door", "open")`, `me.tell_at(x, y, z, "open")` | a word to every script with that tag, or to the one at a place; it gets it with `me.heard("open")` in the next step |
