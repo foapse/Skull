@@ -1,0 +1,53 @@
+namespace skull.edit
+
+const SHELL: [f32; 4] = [0.105, 0.115, 0.138, 1.0]
+const DOCK: [f32; 4] = [0.069, 0.080, 0.103, 1.0]
+const DIVIDER: [f32; 4] = [0.17, 0.19, 0.24, 1.0]
+const TEXT: [f32; 4] = [0.94, 0.95, 0.97, 1.0]
+const MUTED: [f32; 4] = [0.67, 0.72, 0.80, 1.0]
+const ACCENT: [f32; 4] = [1.0, 0.82, 0.3, 1.0]
+
+const PLAY_WIDTH: f32 = 76.0
+const PLAY_HEIGHT: f32 = 20.0
+
+fn editor_scale(view: View) -> f32 {
+    let available = std.num.min(view.height.to_f32() / 460.0, view.width.to_f32() / 740.0)
+    std.num.clamp(std.f32.floor(available * 2.0) / 2.0, 1.0, 3.0)
+}
+
+fn toolbar_height(view: View) -> f32 { std.f32.floor(std.num.min(32.0 * editor_scale(view), view.height.to_f32() * 0.4)) }
+fn footer_height(view: View) -> f32 { std.f32.floor(std.num.min(17.0 * editor_scale(view), view.height.to_f32() * 0.2)) }
+fn workspace_bottom(view: View) -> f32 { view.height.to_f32() - footer_height(view) }
+fn dock_bottom(view: View) -> f32 {
+    let reserved = if view.assets_open { std.f32.floor(std.num.min(152.0 * editor_scale(view), view.height.to_f32() * 0.34)) } else { 0.0 }
+    workspace_bottom(view) - reserved
+}
+fn play_button_left(view: View) -> f32 { view.width.to_f32() - (8.0 + PLAY_WIDTH) * editor_scale(view) }
+fn play_button_top(view: View) -> f32 { (toolbar_height(view) - PLAY_HEIGHT * editor_scale(view)) * 0.5 }
+
+fn play_button_at(view: View, point: math.Vec2) -> bool {
+    let scale = editor_scale(view)
+    let top = play_button_top(view)
+    view.width >= 300u32 && top >= 0.0 && point.x >= play_button_left(view) && point.x < view.width.to_f32() - 8.0 * scale &&
+        point.y >= top && point.y < top + PLAY_HEIGHT * scale
+}
+
+/// The scene has its own projection and pointer coordinates, even as the side panels change.
+pub fn Editor.viewport(e: Editor, width: u32, height: u32) -> skull.render.Viewport {
+    let view = e.window_view([0.0; 16], width, height, .None)
+    let tree = TreePanel.new(view)
+    let inspector = Inspector.new(view)
+    let x = if !e.viewport_only && !e.hierarchy.hidden && tree.slots > 0 { tree.right().to_u32() } else { 0u32 }
+    let right = if !e.viewport_only && inspector.width > 0.0 { inspector.x.to_u32() } else { width }
+    let y = toolbar_height(view).to_u32()
+    skull.render.Viewport { x, y, width: right - x, height: dock_bottom(view).to_u32() - y }
+}
+
+pub fn Editor.window_view(e: Editor, camera: [f32; 16], width: u32, height: u32, area: Option<skull.render.Viewport>) -> View {
+    View { camera, width, height, area, assets_open: e.assets.open && !e.viewport_only && width >= 300u32 && height >= 220u32 }
+}
+
+fn fitted(text: str, pixels: f32, scale: f32) -> str {
+    let cells = (std.num.max(pixels, 0.0) / (skull.text.ADVANCE * scale)).to_u64()
+    text[0..text.floor_char_boundary(std.num.min(cells, text.len()))].clone()
+}

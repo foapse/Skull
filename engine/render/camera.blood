@@ -1,5 +1,8 @@
 namespace skull.render
 
+@derive(Copy, Eq)
+pub enum EditorAngle { Perspective, Top, Front, Right }
+
 /// What the mouse has changed on top of the camera from the map.
 @derive(Copy)
 pub struct Rig {
@@ -8,6 +11,7 @@ pub struct Rig {
     pub zoom: f32 = 1.0
     pub pan_x: f32 = 0.0
     pub pan_y: f32 = 0.0
+    pub lift: f32 = 0.0
 }
 
 pub fn aim(base: skull.scene.Camera, mode: skull.scene.Mode, rig: Rig) -> skull.scene.Camera {
@@ -19,8 +23,9 @@ pub fn aim(base: skull.scene.Camera, mode: skull.scene.Mode, rig: Rig) -> skull.
         return cam
     }
     // Panning slides what is looked at along the ground.
-    cam.target = base.target.add(math.Vec3.new(rig.pan_x, 0.0, rig.pan_y))
-    cam.at = base.at.add(math.Vec3.new(rig.pan_x, 0.0, rig.pan_y))
+    let pan = math.Vec3.new(rig.pan_x, rig.lift, rig.pan_y)
+    cam.target = base.target.add(pan)
+    cam.at = base.at.add(pan)
     let offset = base.at.sub(base.target)
     let reach = offset.length()
     if !(reach > 0.0) { return cam }

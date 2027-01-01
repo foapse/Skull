@@ -1,0 +1,36 @@
+namespace skull.edit
+
+fn absolute(v: math.Vec3) -> math.Vec3 {
+    math.Vec3.new(std.f32.abs(v.x), std.f32.abs(v.y), std.f32.abs(v.z))
+}
+
+/// A selection includes its children and all parts of the same prefab placement.
+pub fn Editor.focus_bounds(e: Editor, world: skull.world.World) -> Option<(math.Vec3, f32)> {
+    let .Some(selected) = e.selected else { return .None }
+    if selected >= world.items.len() { return .None }
+    let selected_nodes = e.selection_nodes()
+    let at = world.matrix_of(world.items[selected], 1.0).transform_point3(math.Vec3 {})
+    let lo = at
+    let hi = at
+    let count = std.num.min(e.level.items.len(), world.items.len())
+    let matrices = world.matrices(1.0)
+    for i in 0..count {
+        let entity = world.items[i]
+        let node = e.hierarchy.by_item[i]
+        while node != 0 && !selected_nodes.contains(node) { node = e.hierarchy.nodes[node].parent }
+        if node == 0 { continue }
+        let .Some(slot) = matrices.find(entity) else { continue }
+        let transform = matrices.at(slot)
+        let shape = shell(e.level, i, world)
+        let center = transform.transform_point3(shape.center)
+        let x = absolute(transform.transform_vector3(math.Vec3.X.scale(shape.half.x)))
+        let y = absolute(transform.transform_vector3(math.Vec3.Y.scale(shape.half.y)))
+        let z = absolute(transform.transform_vector3(math.Vec3.Z.scale(shape.half.z)))
+        let extent = x.add(y).add(z)
+        lo = lo.min(center.sub(extent))
+        hi = hi.max(center.add(extent))
+    }
+    let size = hi.sub(lo)
+    if e.level.mode == skull.scene.Mode.Flat { size.z = 0.0 }
+    .Some((lo.add(hi).scale(0.5), size.length() * 0.5))
+}

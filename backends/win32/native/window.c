@@ -15,12 +15,16 @@ typedef struct {
     float mouse_x, mouse_y, wheel, scale;
     float left_x, left_y, right_x, right_y, left_trigger, right_trigger;
     float look_x, look_y;
+    uint32_t text_count;
+    uint8_t text[64];
 } State;
 
 static struct {
     HWND hwnd;
     int closed;
     uint8_t keys[256];
+    uint32_t text_count;
+    uint8_t text[64];
     uint32_t buttons, tapped;
     float mouse_x, mouse_y, wheel;
     float look_x, look_y;
@@ -81,12 +85,19 @@ static LRESULT CALLBACK handle(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
     case WM_CLOSE: g.closed = 1; return 0;
     case WM_KEYDOWN: key(w, l, 1); return 0;
     case WM_KEYUP: key(w, l, 0); return 0;
+    case WM_CHAR:
+        if (w == 8 || (w >= 32 && w <= 126)) {
+            uint32_t repeats = LOWORD(l);
+            while (repeats-- && g.text_count < sizeof(g.text)) g.text[g.text_count++] = (uint8_t)w;
+        }
+        return 0;
     case WM_SYSKEYDOWN: key(w, l, 1); break;
     case WM_SYSKEYUP: key(w, l, 0); break;
     case WM_INPUT: motion(l); break;
     case WM_KILLFOCUS:
         hold(0);
         memset(g.keys, 0, sizeof(g.keys));
+        g.text_count = 0;
         g.buttons = 0;
         return 0;
     case WM_LBUTTONDOWN: button(hwnd, 1, 1); return 0;
@@ -175,6 +186,7 @@ void skull_win_poll(uint64_t handle_value, State *state, uint8_t *keys, size_t k
     if (!g.hwnd || handle_value != (uint64_t)(uintptr_t)g.hwnd) return;
 
     for (int i = 0; i < 256; i++) g.keys[i] &= HELD;
+    g.text_count = 0;
     g.tapped = 0;
     g.wheel = 0;
     g.look_x = g.look_y = 0;
@@ -198,6 +210,8 @@ void skull_win_poll(uint64_t handle_value, State *state, uint8_t *keys, size_t k
     state->wheel = g.wheel;
     state->look_x = g.look_x;
     state->look_y = g.look_y;
+    state->text_count = g.text_count;
+    memcpy(state->text, g.text, g.text_count);
     read_pad(state);
     memcpy(keys, g.keys, key_count < 256 ? key_count : 256);
 }

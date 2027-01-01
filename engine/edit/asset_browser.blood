@@ -1,0 +1,245 @@
+namespace skull.edit
+
+const ASSET_BUTTON: f32 = 65.0
+const ASSET_HEADER: f32 = 24.0
+const ASSET_ROW: f32 = 17.0
+const ASSET_TABS: [AssetKind; 3] = [.Texture, .Model, .Prefab]
+const ASSET_TAB_LABELS: [str; 3] = ["Textures", "Models", "Prefabs"]
+
+@derive(Copy, Eq)
+enum AssetKind { Texture, Model, Prefab }
+
+struct AssetChoice { kind: AssetKind, name: str }
+
+struct AssetBrowser {
+    open: bool = false
+    tab: AssetKind = .Texture
+    textures: Vec<str> = []
+    models: Vec<str> = []
+    pending: Option<AssetChoice> = .None
+    search: str = ""
+    searching: bool = false
+    matches: Vec<u64> = []
+    offset: u64 = 0
+    problem: bool = false
+}
+
+/// Discovers regular asset files below the map folder without following directory links.
+pub fn Editor.scan_assets(mut e: Editor, folder: str) needs { std.sys.Fs } {
+    let root = if folder.is_empty() { "." } else { folder.clone() }
+    let folders: Vec<str> = [""]
+    let models: Vec<str> = []
+    let textures: Vec<str> = []
+    let problem = false
+    let next = 0u64
+    while next < folders.len() {
+        let relative = folders[next].clone()
+        next += 1
+        let path = if relative.is_empty() { root.clone() } else { std.path.join_in(std.path.host_flavor(), root, relative) }
+        let entries = try { std.sys.Fs.list(path)? } catch {
+            std.sys.IoError { .. } => { problem = true; continue }
+        }
+        for i in 0..entries.len() {
+            let entry: view std.sys.DirEntry = entries[i]
+            if entry.hidden || entry.name.starts_with(".") { continue }
+            let name = entry.name.clone()
+            let child = if relative.is_empty() { name.clone() } else { "$relative/$name" }
+            if entry.kind == std.sys.FileKind.Dir { folders.push(move child) }
+            else if entry.kind == std.sys.FileKind.File {
+                let lower = std.text.ascii_lower_str(name)
+                if lower.ends_with(".png") { textures.push(move child) }
+                else if lower.ends_with(".glb") { models.push(move child) }
+            }
+        }
+    }
+    e.assets.textures = move textures
+    e.assets.models = move models
+    e.assets.problem = problem
+    e.filter_assets(false)
+}
+
+fn Editor.asset_names(e: Editor) -> [str] {
+    match e.assets.tab {
+        .Texture => e.assets.textures.view_of()
+        .Model => e.assets.models.view_of()
+        .Prefab => e.level.prefab_names.view_of()
+    }
+}
+
+fn Editor.filter_assets(mut e: Editor, reset_offset: bool) {
+    let names = e.asset_names()
+    let matches: Vec<u64> = []
+    let query = std.text.ascii_lower_str(e.assets.search)
+    for i in 0..names.len() {
+        if query.is_empty() || std.text.ascii_lower_str(names[i]).contains(query) { matches.push(i) }
+    }
+    e.assets.matches = move matches
+    if reset_offset { e.assets.offset = 0 }
+}
+
+fn Editor.toggle_assets(mut e: Editor, view: View) -> Step {
+    e.assets.searching = false
+    if view.assets_open { e.assets.open = false; return .Redraw }
+    if view.width < 300u32 || view.height < 220u32 {
+        e.message = "Enlarge the window to open Assets"
+        return .Redraw
+    }
+    e.viewport_only = false
+    e.assets.open = true
+    .ScanAssets
+}
+
+fn Editor.search_assets(mut e: Editor, input: skull.input.Input) -> Step {
+    if input.pressed(skull.input.KEY_ENTER) || input.pressed(skull.input.KEY_ESCAPE) {
+        e.assets.searching = false
+        return .Redraw
+    }
+    let query = if input.down(skull.input.KEY_CONTROL) && input.pressed(skull.input.KEY_A) { "" } else { e.assets.search.clone() }
+    for i in 0..input.text.len() {
+        let c = input.text.byte(i)
+        if c == 8u8 && !query.is_empty() { query = query[0..query.len() - 1].clone() }
+        else if c >= 32u8 && c <= 126u8 && query.len() < 96 { query.push(input.text[i..i + 1]) }
+    }
+    if query == e.assets.search { return .Idle }
+    e.assets.search = move query
+    e.filter_assets(true)
+    .Redraw
+}
+
+fn asset_button_left(view: View) -> f32 { play_button_left(view) - (ASSET_BUTTON + 6.0) * editor_scale(view) }
+
+fn asset_button_at(view: View, point: math.Vec2) -> bool {
+    let k = editor_scale(view)
+    let y = play_button_top(view)
+    view.width >= 300u32 && y >= 0.0 && point.x >= asset_button_left(view) && point.x < asset_button_left(view) + ASSET_BUTTON * k &&
+        point.y >= y && point.y < y + PLAY_HEIGHT * k
+}
+
+fn Editor.draw_asset_button(e: Editor, view: View, mut out: Vec<f32>) {
+    if view.width < 300u32 || play_button_top(view) < 0.0 { return }
+    let k = editor_scale(view)
+    let x = asset_button_left(view)
+    let y = play_button_top(view)
+    skull.text.rect(mut out, x, y, ASSET_BUTTON * k, PLAY_HEIGHT * k, if view.assets_open { DIVIDER } else { DOCK })
+    skull.text.draw(mut out, "Assets B", x + 8.0 * k, y + 7.0 * k, k, if e.ready { TEXT } else { MUTED })
+}
+
+@derive(Copy)
+struct AssetPanel {
+    y: f32
+    width: f32
+    bottom: f32
+    scale: f32
+    slots: u64
+}
+
+fn AssetPanel.new(view: View) -> AssetPanel {
+    let scale = editor_scale(view)
+    let bottom = workspace_bottom(view)
+    let y = dock_bottom(view)
+    let room = std.num.max(bottom - y - ASSET_HEADER * scale, 0.0)
+    AssetPanel { y, width: view.width.to_f32(), bottom, scale, slots: (room / (ASSET_ROW * scale)).to_u64() }
+}
+
+fn AssetPanel.holds(p: AssetPanel, point: math.Vec2) -> bool {
+    point.x >= 0.0 && point.x < p.width && point.y >= p.y && point.y < p.bottom
+}
+
+fn AssetPanel.list_top(p: AssetPanel) -> f32 { p.y + ASSET_HEADER * p.scale }
+fn AssetPanel.refresh_left(p: AssetPanel) -> f32 { p.width - 68.0 * p.scale }
+fn AssetPanel.search_left(p: AssetPanel) -> f32 { 222.0 * p.scale }
+fn AssetPanel.search_room(p: AssetPanel) -> f32 { p.refresh_left() - 9.0 * p.scale - p.search_left() }
+fn AssetPanel.last_offset(p: AssetPanel, count: u64) -> u64 { count - std.num.min(count, p.slots) }
+
+fn Editor.over_assets(e: Editor, view: View, point: math.Vec2) -> bool {
+    view.assets_open && e.assets.open && AssetPanel.new(view).holds(point)
+}
+
+fn Editor.scroll_assets(mut e: Editor, view: View, point: math.Vec2, wheel: f32) -> bool {
+    if !e.over_assets(view, point) { return false }
+    let last = AssetPanel.new(view).last_offset(e.assets.matches.len())
+    let current = std.num.min(e.assets.offset, last)
+    let steps = std.num.max(std.f32.round(std.f32.abs(wheel) * 3.0).to_u64(), 1u64)
+    e.assets.offset = if wheel > 0.0 { current - std.num.min(current, steps) } else { std.num.min(current + steps, last) }
+    true
+}
+
+fn Editor.press_assets(mut e: Editor, view: View, point: math.Vec2) -> Step {
+    let p = AssetPanel.new(view)
+    e.assets.searching = false
+    if point.y < p.list_top() {
+        if point.x >= p.refresh_left() { return .ScanAssets }
+        if p.search_room() >= 78.0 * p.scale && point.x >= p.search_left() && point.x < p.search_left() + p.search_room() {
+            e.assets.searching = true
+            return .Redraw
+        }
+        for i in 0..ASSET_TABS.len() {
+            let x = (8.0 + i.to_f32() * 69.0) * p.scale
+            if point.x < x || point.x >= x + 65.0 * p.scale { continue }
+            if ASSET_TABS[i] == .Model && e.level.mode == skull.scene.Mode.Flat { return .Redraw }
+            e.assets.tab = ASSET_TABS[i]
+            e.filter_assets(true)
+            break
+        }
+    } else {
+        let row = ((point.y - p.list_top()) / (ASSET_ROW * p.scale)).to_u64()
+        let index = row + std.num.min(e.assets.offset, p.last_offset(e.assets.matches.len()))
+        if row >= p.slots || index >= e.assets.matches.len() { return .Redraw }
+        let names = e.asset_names()
+        let name = names[e.assets.matches[index]].clone()
+        e.assets.pending = .Some(AssetChoice { kind: e.assets.tab, name: move name })
+        e.placing = .None
+        e.message = ""
+    }
+    .Redraw
+}
+
+fn Editor.draw_assets(e: Editor, view: View, mut out: Vec<f32>) {
+    if !view.assets_open { return }
+    let p = AssetPanel.new(view)
+    let k = p.scale
+    skull.text.rect(mut out, 0.0, p.y, p.width, p.bottom - p.y, DOCK)
+    skull.text.rect(mut out, 0.0, p.y, p.width, ASSET_HEADER * k, SHELL)
+    skull.text.rect(mut out, 0.0, p.y, p.width, 1.0, DIVIDER)
+    for i in 0..ASSET_TABS.len() {
+        let x = (8.0 + i.to_f32() * 69.0) * k
+        let active = e.assets.tab == ASSET_TABS[i]
+        let disabled = ASSET_TABS[i] == .Model && e.level.mode == skull.scene.Mode.Flat
+        skull.text.rect(mut out, x, p.y + 4.0 * k, 65.0 * k, 16.0 * k, if active { DIVIDER } else { DOCK })
+        skull.text.draw(mut out, ASSET_TAB_LABELS[i], x + 6.0 * k, p.y + 8.0 * k, k, if active { ACCENT } else if disabled { [0.44, 0.49, 0.56, 1.0] } else { TEXT })
+    }
+    let refresh = p.refresh_left()
+    skull.text.rect(mut out, refresh, p.y + 4.0 * k, 60.0 * k, 16.0 * k, DOCK)
+    skull.text.draw(mut out, "Refresh", refresh + 8.0 * k, p.y + 8.0 * k, k, MUTED)
+    if p.search_room() >= 78.0 * k {
+        let x = p.search_left()
+        let room = p.search_room()
+        let query = if e.assets.searching {
+            let cells = ((room - 12.0 * k) / (skull.text.ADVANCE * k)).to_u64()
+            let long = e.assets.search.len()
+            let start = long - std.num.min(long, cells - 1)
+            "${e.assets.search[start..long]}_"
+        } else if e.assets.search.is_empty() { "Filter assets" } else { e.assets.search.clone() }
+        skull.text.rect(mut out, x, p.y + 4.0 * k, room, 16.0 * k, if e.assets.searching { DIVIDER } else { DOCK })
+        skull.text.draw(mut out, fitted(query, room - 12.0 * k, k), x + 6.0 * k, p.y + 8.0 * k, k, if e.assets.searching { TEXT } else { MUTED })
+    }
+    let count = e.assets.matches.len()
+    let start = std.num.min(e.assets.offset, p.last_offset(count))
+    let names = e.asset_names()
+    for row in start..std.num.min(start + p.slots, count) {
+        let name = names[e.assets.matches[row]].clone()
+        let y = p.list_top() + (row - start).to_f32() * ASSET_ROW * k
+        let chosen = if e.assets.pending is .Some(armed) { armed.kind == e.assets.tab && armed.name == name } else { false }
+        if chosen { skull.text.rect(mut out, 1.0, y, p.width - 7.0 * k, ASSET_ROW * k, DIVIDER) }
+        skull.text.draw(mut out, fitted(name, p.width - 25.0 * k, k), 12.0 * k, y + 5.0 * k, k, if chosen { ACCENT } else { TEXT })
+    }
+    if count == 0 {
+        let label = if e.assets.problem && e.assets.tab != .Prefab { "Could not read all asset folders" } else if e.assets.search.is_empty() { "No assets in this category" } else { "No matching assets" }
+        skull.text.draw(mut out, fitted(label, p.width - 24.0 * k, k), 12.0 * k, p.list_top() + 5.0 * k, k, MUTED)
+    } else if count > p.slots {
+        let height = p.bottom - p.list_top()
+        let thumb = std.num.max(8.0 * k, height * p.slots.to_f32() / count.to_f32())
+        let y = p.list_top() + (height - thumb) * start.to_f32() / p.last_offset(count).to_f32()
+        skull.text.rect(mut out, p.width - 4.0 * k, y, 2.0 * k, thumb, MUTED)
+    }
+}

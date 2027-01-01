@@ -1,0 +1,179 @@
+namespace skull.script
+
+// Compiled together with the scripts of a map. `host.blood` fills and reads the numbers in the
+// same order.
+pub const SDK: str = r#"namespace scripts
+
+/// What one object senses this step, and what it wants to do.
+pub struct Me {
+    /// How far away the player is, and whether nothing is in between.
+    pub distance: f32
+    pub sees: bool
+    pub health: f32
+    pub hurt: bool
+    pub player_health: f32
+    /// Seconds this object has been there, and the length of one step.
+    pub time: f32
+    pub dt: f32
+    /// Where it and the player are, counted from where the map put it.
+    pub x: f32
+    pub y: f32
+    pub z: f32
+    pub player_x: f32
+    pub player_y: f32
+    pub player_z: f32
+    /// Kept from step to step.
+    pub memory: [f32; 16]
+    heard: str
+    said: str
+    seed: u64
+    legs: f32 = 0.0
+    legs_x: f32 = 0.0
+    legs_z: f32 = 0.0
+    jumps: bool = false
+    shoots: bool = false
+    dies: bool = false
+    moves: bool = false
+    to_x: f32 = 0.0
+    to_y: f32 = 0.0
+    to_z: f32 = 0.0
+    turns: bool = false
+    angle: f32 = 0.0
+}
+
+/// Walk after the player, around what is in the way.
+pub fn Me.chase(mut me: Me) { me.legs = 1.0 }
+
+pub fn Me.flee(mut me: Me) { me.legs = 2.0 }
+
+/// Walk back to where the map put it.
+pub fn Me.go_home(mut me: Me) { me.legs = 3.0 }
+
+/// Walk to a place counted from home.
+pub fn Me.go(mut me: Me, x: f32, z: f32) {
+    me.legs = 4.0
+    me.legs_x = x
+    me.legs_z = z
+}
+
+/// Walk in a direction; shorter than 1 walks slower.
+pub fn Me.walk(mut me: Me, x: f32, z: f32) {
+    me.legs = 5.0
+    me.legs_x = x
+    me.legs_z = z
+}
+
+pub fn Me.jump(mut me: Me) { me.jumps = true }
+
+/// Fire its gun at the player, as often as the gun allows.
+pub fn Me.shoot(mut me: Me) { me.shoots = true }
+
+pub fn Me.die(mut me: Me) { me.dies = true }
+
+/// Put it at a place counted from home, such as a platform that rises.
+pub fn Me.move_to(mut me: Me, x: f32, y: f32, z: f32) {
+    me.moves = true
+    me.to_x = x
+    me.to_y = y
+    me.to_z = z
+}
+
+/// Degrees to turn from how the map placed it.
+pub fn Me.turn(mut me: Me, degrees: f32) {
+    me.turns = true
+    me.angle = degrees
+}
+
+/// Show a message to the player.
+pub fn Me.say(mut me: Me, text: str) {
+    let line = text.replace("\n", " ")
+    me.said.push("say $line\n")
+}
+
+/// Switch a signal on, as `sends` in a map does.
+pub fn Me.send(mut me: Me, signal: str) { me.said.push("send $signal\n") }
+
+pub fn Me.set(mut me: Me, name: str, value: i64) { me.said.push("set $name $value\n") }
+
+pub fn Me.add(mut me: Me, name: str, amount: i64) { me.said.push("add $name $amount\n") }
+
+/// Whether a signal is on.
+pub fn Me.heard(me: Me, signal: str) -> bool {
+    let wanted = "signal $signal"
+    for line in me.heard.split("\n") {
+        if line == wanted { return true }
+    }
+    false
+}
+
+/// A value of the map, or one of health, collected, defeated, falls and seconds.
+pub fn Me.value(me: Me, name: str) -> i64 {
+    for line in me.heard.split("\n") {
+        let words = line.split(" ")
+        if words.len() == 3 && words[0] == "value" && words[1] == name { return std.num.parse_i64(words[2]) ?? 0 }
+    }
+    0
+}
+
+/// True once every `seconds`.
+pub fn Me.every(me: Me, seconds: f32) -> bool {
+    if !(seconds > 0.0) { return true }
+    std.f32.floor(me.time / seconds) != std.f32.floor((me.time - me.dt) / seconds)
+}
+
+/// True in the one step in which `seconds` have passed.
+pub fn Me.after(me: Me, seconds: f32) -> bool { me.time >= seconds && me.time - me.dt < seconds }
+
+/// A number from 0 up to 1.
+@overflow(wrap)
+pub fn Me.random(mut me: Me) -> f32 {
+    me.seed = me.seed * 6364136223846793005u64 + 1442695040888963407u64
+    (me.seed >> 40).to_f32() / 16777216.0
+}
+
+fn read(data: [f32], heard: str) -> Me {
+    let memory: [f32; 16] = [0.0; 16]
+    for i in 0..16u64 { memory[i] = data[28u64 + i] }
+    Me {
+        distance: data[0]
+        sees: data[1] > 0.5
+        health: data[2]
+        hurt: data[3] > 0.5
+        player_health: data[4]
+        time: data[5]
+        dt: data[6]
+        x: data[7]
+        y: data[8]
+        z: data[9]
+        player_x: data[10]
+        player_y: data[11]
+        player_z: data[12]
+        memory
+        heard: heard.clone()
+        said: ""
+        seed: (data[13] * 16777216.0).to_u64() + 1u64
+    }
+}
+
+fn flag(on: bool) -> f32 { if on { 1.0 } else { 0.0 } }
+
+fn write(me: Me, mut data: [f32], mut said: [u8]) {
+    data[14] = me.legs
+    data[15] = me.legs_x
+    data[16] = me.legs_z
+    data[17] = flag(me.jumps)
+    data[18] = flag(me.shoots)
+    data[19] = flag(me.dies)
+    data[20] = flag(me.moves)
+    data[21] = me.to_x
+    data[22] = me.to_y
+    data[23] = me.to_z
+    data[24] = flag(me.turns)
+    data[25] = me.angle
+    for i in 0..16u64 { data[28u64 + i] = me.memory[i] }
+    let text = std.bytes.of_str(me.said)
+    let length = std.num.min(text.len(), said.len())
+    for i in 0..length { said[i] = text[i] }
+    data[26] = length.to_f32()
+}
+"#

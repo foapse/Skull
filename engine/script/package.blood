@@ -1,0 +1,11 @@
+Package {
+    name: "skull.script"
+    caps: []
+    deps: [
+        Dep { name: "math", source: .Blood }
+    ]
+    ffi: .Some { value: Ffi {
+        symbols: ["skull_script_*"]
+        windows: Link { c_sources: ["native/library.c"] }
+    } }
+}

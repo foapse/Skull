@@ -6,6 +6,7 @@ Package {
         Dep { name: "skull.nav" }
         Dep { name: "skull.physics" }
         Dep { name: "skull.scene" }
+        Dep { name: "skull.script", allow_ffi: true }
         Dep { name: "skull.world" }
         Dep { name: "math", source: .Blood }
     ]

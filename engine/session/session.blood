@@ -32,9 +32,12 @@ pub struct Session {
     pad: u16 = 0
     /// Shows the level as it starts, without playing it.
     pub editing: bool = false
+    editor_angle: skull.render.EditorAngle = .Perspective
     // The folder of the first map, and where the progress goes.
     home: str = ""
     save_file: str = ""
+    // Play-in-editor keeps its checkpoint here for the lifetime of the test.
+    test_save: Option<str> = .None
     // Asked to continue; and the progress waiting for its level to be loaded.
     resume: bool = false
     pending: str = ""
@@ -50,8 +53,14 @@ pub fn open(path: str) -> Session {
     Session { path: path.clone(), home: folder_of(path), save_file: save_of(path) }
 }
 
+pub fn preview(path: str) -> Session {
+    let s = open(path)
+    s.test_save = .Some("")
+    s
+}
+
 /// Loads the map again if the file changed. A broken file keeps the last good level.
-pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock } {
+pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock, std.sys.Process, skull.script.Library } {
     if s.resume { resume(mut s) }
     let now = skull.map.stamp_all(s.path, s.included.view_of())
     if now == s.seen && !s.restart { return .Same }
@@ -60,6 +69,10 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock } {
     let timer = std.time.Timer.start()
     // Noted before loading, so that mending a broken included file is seen.
     s.included = skull.map.included(s.path)
+    // The folder too, so that a new script file is noticed.
+    s.included.push(std.path.join_in(std.path.host_flavor(), folder(s), "scripts"))
+    let scripts = skull.compiler.sources(folder(s))
+    for i in 0..scripts.len() { s.included.push(scripts[i].clone()) }
     s.seen = skull.map.stamp_all(s.path, s.included.view_of())
     try {
         let next = skull.map.load(s.path)?
@@ -85,7 +98,10 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock } {
         }
         if s.game is .None || restart { s.focus = game.spawn }
         let camera = next.camera
-        if s.editing { camera.follow = false }
+        if s.editing {
+            camera.follow = false
+            camera.view = .Fixed
+        }
         s.camera = .Some(camera)
         let fresh = s.world is .None
         s.widgets = widgets_of(next, game)
@@ -101,6 +117,7 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock } {
         s.game = if game.player is .Some(_) { .Some(move game) } else { .None }
         s.world = .Some(move built)
         s.error = ""
+        if s.game is .Some(playing) { s.error = load_scripts(playing, folder(s)) }
         .Loaded { objects, ms: timer.elapsed_ms() }
     } catch {
         skull.map.BadLevel { why } => {
@@ -185,6 +202,10 @@ pub fn look(mut s: Session, input: skull.input.Input, dragging: bool, seconds: f
         s.rig.wheel(-input.wheel)
         s.dirty = true
     }
+    if s.editing && mode == skull.scene.Mode.Space && s.editor_angle != skull.render.EditorAngle.Perspective {
+        look_parallel(mut s, camera, input, dragging, seconds)
+        return
+    }
     if dragging && (input.moved.x != 0.0 || input.moved.y != 0.0) {
         s.rig.drag(mode, camera.height, input.moved.x, input.moved.y, s.view_height)
         s.dirty = true
@@ -258,7 +279,7 @@ pub fn take_dirty(mut s: Session) -> bool {
 }
 
 /// Runs as many fixed steps as the elapsed time asks for.
-pub fn advance(mut s: Session, seconds: f64) {
+pub fn advance(mut s: Session, seconds: f64) needs { skull.script.Library } {
     if s.screen == skull.scene.Screen.Pause || s.editing { return }
     let playing_now = s.screen == skull.scene.Screen.Play
     if playing_now && (s.stick.x != 0.0 || s.stick.y != 0.0) {
@@ -270,10 +291,10 @@ pub fn advance(mut s: Session, seconds: f64) {
     let .Some(world) = s.world.take() else { return }
     let game = s.game.take()
     for _ in 0..steps {
-        world.step()
+        if game is .None { world.step() }
         if game is .Some(_) {
             let .Some(playing) = game.take() else { break }
-            playing.step(mut world, controls)
+            step(mut playing, mut world, controls)
             controls.jump = false
             s.controls.jump = false
             s.controls.fire = false
@@ -307,7 +328,7 @@ pub fn frame(s: Session, width: u32, height: u32) -> Option<skull.render.Frame> 
     let .Some(camera) = s.camera else { return .None }
     match s.world {
         .Some(world) => {
-            let view = unblocked(s, viewed(camera, world.mode, s.rig, s.focus))
+            let view = unblocked(s, camera_view(s, camera, world.mode))
             // Seen through their own eyes, the player is not drawn.
             let hidden: Option<skull.world.Entity> = .None
             if view.view == skull.scene.View.First {

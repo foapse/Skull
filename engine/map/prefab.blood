@@ -44,10 +44,11 @@ struct Around {
 }
 
 // Every object of the map and of what it includes, in the order they are drawn in 2D.
-fn unfold(doc: toml.Value, parts: Parts, kinds: [str], flat: bool) -> Vec<Entry> fails { BadLevel } {
+fn unfold(doc: toml.Value, parts: Parts, kinds: [str], flat: bool) -> (Vec<Entry>, Vec<str>, Vec<str>) fails { BadLevel } {
     let prefabs: Map<str, toml.Value> = Map.new()
-    for i in 0..parts.docs.len() { collect(parts.docs[i], mut prefabs)? }
-    collect(doc, mut prefabs)?
+    let definitions: Vec<str> = []
+    for i in 0..parts.docs.len() { collect(parts.docs[i], mut prefabs, mut definitions)? }
+    collect(doc, mut prefabs, mut definitions)?
 
     let out: Vec<Entry> = []
     for k in 0..kinds.len() {
@@ -72,6 +73,12 @@ fn unfold(doc: toml.Value, parts: Parts, kinds: [str], flat: bool) -> Vec<Entry>
     }
     let uses = doc.get_array("use") ?? []
     place_uses(uses.view_of(), prefabs, kinds, Around { main: true }, flat, mut out)?
+    let names: Vec<str> = []
+    for i in 0..uses.len() {
+        let name = uses[i].get_str("name") ?? ""
+        let prefab = uses[i].get_str("prefab") ?? ""
+        names.push(if name.is_empty() { "$prefab #${i + 1}" } else { name.clone() })
+    }
     let list = doc.get_array("spawn") ?? []
     for i in 0..list.len() {
         let label = "spawn #${i + 1}"
@@ -80,16 +87,17 @@ fn unfold(doc: toml.Value, parts: Parts, kinds: [str], flat: bool) -> Vec<Entry>
         let around = Around { called: label.clone(), spawned: .Some(skull.scene.Spawned { spawner: i, copy: 0 }) }
         place_uses(block.view_of(), prefabs, kinds, around, flat, mut out)?
     }
-    out
+    (move out, move names, move definitions)
 }
 
-fn collect(doc: toml.Value, mut prefabs: Map<str, toml.Value>) fails { BadLevel } {
+fn collect(doc: toml.Value, mut prefabs: Map<str, toml.Value>, mut definitions: Vec<str>) fails { BadLevel } {
     let .Some(table) = doc.get("prefab") else { return }
     let .Table { entries } = table else { fail BadLevel { why: "prefabs are written as [prefab.name]" } }
     for i in 0..entries.len() {
         let name = entries[i].key.clone()
         if prefabs.get_view_str(name) is .Some(_) { fail BadLevel { why: "there are two prefabs called \"$name\"" } }
         prefabs.insert(name.clone(), entries[i].value.clone())
+        definitions.push(move name)
     }
 }
 
@@ -144,7 +152,7 @@ fn place_uses(uses: [toml.Value], prefabs: Map<str, toml.Value>, kinds: [str], a
         let nested: Vec<toml.Value> = prefab.get_array("use") ?? []
 
         let placed = around.placed
-        if around.main { placed = .Some(skull.scene.Placed { block: i, at, turn }) }
+        if around.main { placed = .Some(skull.scene.Placed { block: i, at, turn, scale }) }
         let (nx, ny, nz) = (counts.x.to_u64(), counts.y.to_u64(), counts.z.to_u64())
         let outer = around.prefix.clone()
         for n in 0..nx * ny * nz {

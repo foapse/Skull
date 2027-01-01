@@ -36,6 +36,9 @@ pub struct Game {
     senders: Vec<Sender> = []
     receivers: Vec<Receiver> = []
     walkers: Vec<Npc> = []
+    minds: Vec<Mind> = []
+    // For the random numbers of scripts.
+    dice: u64 = 0x9e3779b97f4a7c15
     // The ways to the player for those who chase, and where and how long ago they led.
     field: skull.nav.Field = skull.nav.Field {}
     charted: math.Vec3 = math.Vec3 {}
@@ -97,6 +100,7 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
     let movers: Vec<skull.world.Entity> = []
     if game.player is .Some(e) { movers.push(e) }
     for i in 0..game.walkers.len() { movers.push(game.walkers[i].entity) }
+    for i in 0..game.minds.len() { movers.push(game.minds[i].entity) }
     for i in 0..game.crates.len() { movers.push(game.crates[i].entity) }
     for i in 0..game.receivers.len() { movers.push(game.receivers[i].entity) }
     game.space = skull.physics.Space.new(world, movers.view_of())
@@ -133,6 +137,7 @@ pub fn Game.respawn(mut g: Game, mut world: skull.world.World) {
     for i in 0..g.crates.len() { g.put_back(mut world, i) }
     g.recover(mut world)
     g.unhatch(mut world)
+    for i in 0..g.minds.len() { g.reset_mind(mut world, i) }
     let .Some(t) = world.transform(e) else { return }
     let moved = t
     moved.position = g.spawn
@@ -152,6 +157,7 @@ pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: skull.phys
     g.shove_crates(mut world, moved, controls.walk)
     g.chart(world, moved)
     g.roam(mut world)
+    g.act(mut world)
     let lost = moved.center.y < g.floor
     if lost { g.add(Event { sound: world.fall, volume: 1.0 }) }
     g.touch(mut world, moved)

@@ -3,11 +3,26 @@ namespace skull.edit
 // Between the mouse on the screen and the objects in the world.
 
 /// The camera matrix and size of the picture the mouse is pointing at.
-@derive(Copy)
 pub struct View {
     pub camera: [f32; 16]
     pub width: u32
     pub height: u32
+    pub area: Option<skull.render.Viewport> = .None
+    assets_open: bool = false
+}
+
+fn View.scene(view: View) -> skull.render.Viewport { view.area ?? skull.render.Viewport { width: view.width, height: view.height } }
+
+fn View.in_scene(view: View, point: math.Vec2) -> bool {
+    let area = view.scene()
+    let x = point.x - area.x.to_f32()
+    let y = point.y - area.y.to_f32()
+    x >= 0.0 && x < area.width.to_f32() && y >= 0.0 && y < area.height.to_f32()
+}
+
+fn View.center(view: View) -> math.Vec2 {
+    let area = view.scene()
+    math.Vec2.new(area.x.to_f32() + area.width.to_f32() * 0.5, area.y.to_f32() + area.height.to_f32() * 0.5)
 }
 
 @derive(Copy)
@@ -38,10 +53,11 @@ fn unproject(back: math.Mat4, x: f32, y: f32, depth: f32) -> math.Vec3 {
 }
 
 fn ray(view: View, point: math.Vec2) -> Option<Ray> {
-    if view.width == 0u32 || view.height == 0u32 { return .None }
+    let area = view.scene()
+    if area.width == 0u32 || area.height == 0u32 { return .None }
     let .Some(back) = matrix(view.camera).try_inverse() else { return .None }
-    let x = point.x / view.width.to_f32() * 2.0 - 1.0
-    let y = 1.0 - point.y / view.height.to_f32() * 2.0
+    let x = (point.x - area.x.to_f32()) / area.width.to_f32() * 2.0 - 1.0
+    let y = 1.0 - (point.y - area.y.to_f32()) / area.height.to_f32() * 2.0
     let near = unproject(back, x, y, 0.0)
     let far = unproject(back, x, y, 1.0)
     .Some(Ray { from: near, towards: far.sub(near).normalize_or_zero() })
@@ -51,7 +67,11 @@ fn ray(view: View, point: math.Vec2) -> Option<Ray> {
 fn project(view: View, point: math.Vec3) -> Option<math.Vec2> {
     let p = matrix(view.camera).mul_vec4(math.Vec4.new(point.x, point.y, point.z, 1.0))
     if !(p.w > 0.0001) { return .None }
-    .Some(math.Vec2.new((p.x / p.w + 1.0) * 0.5 * view.width.to_f32(), (1.0 - p.y / p.w) * 0.5 * view.height.to_f32()))
+    let area = view.scene()
+    .Some(math.Vec2.new(
+        area.x.to_f32() + (p.x / p.w + 1.0) * 0.5 * area.width.to_f32(),
+        area.y.to_f32() + (1.0 - p.y / p.w) * 0.5 * area.height.to_f32(),
+    ))
 }
 
 fn on_plane(ray: Ray, through: math.Vec3, normal: math.Vec3) -> Option<math.Vec3> {
@@ -64,7 +84,11 @@ fn on_plane(ray: Ray, through: math.Vec3, normal: math.Vec3) -> Option<math.Vec3
 
 fn shell(level: skull.scene.Level, i: u64, world: skull.world.World) -> Shell {
     let center = math.Vec3 {}
-    let half = match level.items[i].shape {
+    let shape = level.items[i].shape
+    if !(shape is .Terrain { ground: _, rock: _ }) {
+        if world.visuals.find(world.items[i]) is .Some(at) { shape = world.visuals.at(at).shape }
+    }
+    let half = match shape {
         .Box { size } => size.scale(0.5)
         .Ball { radius } => math.Vec3.splat(radius)
         .Pillar { radius, height } => math.Vec3.new(radius, height * 0.5, radius)
@@ -112,6 +136,7 @@ fn hit(ray: Ray, place: math.Mat4, shell: Shell) -> Option<f32> {
 
 /// The item under `point`: in 3D the nearest one, in 2D the one drawn on top.
 pub fn pick(level: skull.scene.Level, world: skull.world.World, view: View, point: math.Vec2) -> Option<u64> {
+    if !view.in_scene(point) { return .None }
     let .Some(cast) = ray(view, point) else { return .None }
     let found: Option<u64> = .None
     let best = 1000000000.0f32

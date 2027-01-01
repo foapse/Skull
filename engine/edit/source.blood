@@ -8,6 +8,11 @@ const ESCAPE: u8 = 92
 const OPEN: u8 = 91
 const CLOSE: u8 = 93
 
+fn quoted(value: str) -> str {
+    let escaped = value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+    "\"$escaped\""
+}
+
 /// The lines of one `[[table]]` block: from its header to just after its last own line.
 @derive(Copy)
 pub struct Block { pub first: u64, pub end: u64 }
@@ -129,17 +134,37 @@ pub fn Source.set(mut s: Source, block: Block, key: str, value: str) {
     }
 }
 
+// Removes a single-line assignment, leaving any comment as a line of its own.
+fn Source.unset(mut s: Source, block: Block, key: str) -> bool {
+    for i in block.first + 1..block.end {
+        if key_of(s.lines[i]) != key { continue }
+        let line = s.lines[i].clone()
+        let (comment, _) = scan(line)
+        if comment == line.len() { let _ = s.lines.try_remove(i) }
+        else { s.lines[i] = line[comment..line.len()].clone() }
+        return true
+    }
+    false
+}
+
 /// Takes the block out, together with the comment lines right above it.
 pub fn Source.remove(mut s: Source, block: Block) {
-    let first = block.first
-    while first > 0 && s.lines[first - 1].trim().starts_with("#") { first -= 1 }
-    let end = block.end
-    // Do not leave two blank lines where there was a block.
-    if (first == 0 || s.lines[first - 1].trim().is_empty()) && end < s.lines.len() && s.lines[end].trim().is_empty() { end += 1 }
+    s.remove_blocks([block])
+}
+
+fn Source.remove_blocks(mut s: Source, blocks: [Block]) {
+    let drop = Vec.filled(s.lines.len(), false)
+    for block in blocks {
+        let first = block.first
+        while first > 0 && s.lines[first - 1].trim().starts_with("#") { first -= 1 }
+        let end = block.end
+        // Do not leave two blank lines where there was a block.
+        if (first == 0 || s.lines[first - 1].trim().is_empty()) && end < s.lines.len() && s.lines[end].trim().is_empty() { end += 1 }
+        for i in first..end { drop[i] = true }
+    }
     let out: Vec<str> = []
     for i in 0..s.lines.len() {
-        if i >= first && i < end { continue }
-        out.push(s.lines[i].clone())
+        if !drop[i] { out.push(s.lines[i].clone()) }
     }
     s.lines = move out
 }

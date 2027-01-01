@@ -1,6 +1,6 @@
 Package {
     name: "skull.session"
-    caps: [.Fs, .Clock]
+    caps: [.Fs, .Clock, .Process]
     deps: [
         Dep { name: "skull.input" }
         Dep { name: "skull.physics" }
@@ -9,7 +9,9 @@ Package {
         Dep { name: "skull.world" }
         Dep { name: "skull.map", caps: [.Fs] }
         Dep { name: "skull.render" }
-        Dep { name: "skull.rules" }
+        Dep { name: "skull.rules", allow_ffi: true }
+        Dep { name: "skull.script", allow_ffi: true }
+        Dep { name: "skull.compiler", caps: [.Fs, .Process], allow_ffi: true }
         Dep { name: "skull.ui" }
         Dep { name: "math", source: .Blood }
     ]

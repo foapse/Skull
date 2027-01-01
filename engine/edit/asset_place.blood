@@ -1,0 +1,97 @@
+namespace skull.edit
+
+fn Editor.place_asset(mut e: Editor, point: math.Vec2, view: View, world: skull.world.World, alternate: bool) -> Step {
+    let .Some(choice) = e.assets.pending.take() else { return .Idle }
+    e.message = ""
+    let flat = e.level.mode == skull.scene.Mode.Flat
+    let result = if choice.kind == .Model && alternate {
+        e.replace_model(pick(e.level, world, view, point), choice.name, view)
+    } else if choice.kind == .Texture && !(flat && alternate) {
+        if pick(e.level, world, view, point) is .Some(i) { e.apply_texture(i, choice.name, view) }
+        else if flat { e.append_asset(choice, point, view) }
+        else {
+            e.message = "Click a shape in the viewport to apply this texture"
+            .Redraw
+        }
+    } else { e.append_asset(choice, point, view) }
+    if result != .Write && !e.message.is_empty() { e.assets.pending = .Some(move choice) }
+    result
+}
+
+fn Editor.replace_model(mut e: Editor, target: Option<u64>, file: str, view: View) -> Step {
+    let .Some(i) = target else {
+        e.message = "Shift-click an existing model to replace its file"
+        return .Redraw
+    }
+    let item: view skull.scene.Item = e.level.items[i]
+    if !(item.shape is .Model { scale: _ }) || item.placed is .Some(_) || item.block is .None {
+        e.message = "Choose an editable model in this map"
+        return .Redraw
+    }
+    let changed = item.model != file
+    if changed && !e.set(i, "file", quoted(file)) { return .Redraw }
+    e.select_only(.Some(i))
+    e.reveal_selection(view)
+    done(changed)
+}
+
+fn Editor.apply_texture(mut e: Editor, i: u64, name: str, view: View) -> Step {
+    let item: view skull.scene.Item = e.level.items[i]
+    if item.placed is .Some(_) || item.block is .None {
+        e.message = "Change this texture in the object's source file or prefab"
+        return .Redraw
+    }
+    if item.shape is .Empty || item.shape is .Model { scale: _ } {
+        e.message = "This object cannot take a map texture"
+        return .Redraw
+    }
+    let changed = item.texture != name
+    if changed && !e.set(i, "texture", quoted(name)) { return .Redraw }
+    e.select_only(.Some(i))
+    e.reveal_selection(view)
+    done(changed)
+}
+
+fn Editor.append_asset(mut e: Editor, choice: AssetChoice, point: math.Vec2, view: View) -> Step {
+    if choice.kind == .Model && e.level.mode == skull.scene.Mode.Flat {
+        e.message = "Models can be placed in 3D maps"
+        return .Redraw
+    }
+    let (table, key) = match choice.kind {
+        .Texture => ("rect", "texture")
+        .Model => ("model", "file")
+        .Prefab => ("use", "prefab")
+    }
+    let place = list(e.spot(point, view, table), e.level.mode)
+    let value = quoted(choice.name)
+    let lines: Vec<str> = ["[[$table]]", "$key = $value", "at = $place"]
+    if choice.kind == .Texture {
+        lines.push("pixelated = true")
+        lines.push("solid = false")
+    }
+    let block = e.level.prefab_labels.len()
+    let source = Source.new(e.text)
+    source.append(lines.view_of())
+    if !e.commit(source.text()) { return .Redraw }
+    if choice.kind == .Prefab {
+        e.select_only(.None)
+        for i in 0..e.level.items.len() {
+            if e.level.items[i].placed is .Some(placement) {
+                if placement.block == block { e.selected = .Some(i); break }
+            }
+        }
+    } else { e.select_last(table) }
+    e.inspector_offset = 0
+    e.reveal_selection(view)
+    .Write
+}
+
+fn Editor.asset_hint(e: Editor) -> str {
+    let .Some(choice) = e.assets.pending else { return "" }
+    if choice.kind == .Texture {
+        if e.level.mode == skull.scene.Mode.Flat { return "Click a shape to texture it   Shift-click to add a sprite   Esc cancel" }
+        return "Click a shape to apply ${choice.name}   Esc cancel"
+    }
+    if choice.kind == .Model { return "Click to place ${choice.name}   Shift-click a model to replace it" }
+    "Click the viewport to place ${choice.name}   Esc cancel"
+}

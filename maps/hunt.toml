@@ -1,0 +1,51 @@
+# Scripts: a hunter that rests now and then, a turning turret and a lift, see scripts/hunt.blood.
+background = "#1c2236"
+
+[camera]
+position = [10, 14, 16]
+target = [0, 0, 0]
+
+[values]
+score = 0
+
+[[box]]
+at = [0, -0.5, 0]
+size = [24, 1, 24]
+
+[[box]]
+at = [0, 1, -3]
+size = [10, 2, 0.6]
+
+[[box]]
+name = "me"
+player = true
+at = [0, 0.9, 3]
+size = [0.7, 1.7, 0.7]
+health = 10
+
+[[cylinder]]
+at = [-2, 0.8, -8]
+radius = 0.4
+height = 1.6
+color = "#ff8a30"
+hazard = true
+harm = 1
+speed = 3
+script = "hunter"
+
+[[box]]
+at = [7, 0.6, 3]
+size = [1, 1.2, 1]
+color = "#6a7fd0"
+script = "turret"
+shoot = { wait = 0.8 }
+
+[[box]]
+at = [-7, 0.2, 4]
+size = [2, 0.4, 2]
+color = "#50ff90"
+script = "lift"
+
+[[text]]
+text = "Health {health}  Score {score}"
+anchor = "top"

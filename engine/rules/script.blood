@@ -5,9 +5,16 @@ pub struct BadScript { pub why: str }
 
 const LONGEST: f64 = 600.0
 
-/// Plays one command without a window, such as "right 1.5" or "right+jump 0.4". The words are
+/// What one command of a scripted run asks for.
+@derive(Copy)
+pub struct Command {
+    pub controls: skull.physics.Controls
+    pub steps: u64
+}
+
+/// Reads a command for a run without a window, such as "right 1.5" or "right+jump 0.4". The words are
 /// left, right, forward, back, jump, fire and wait; directions are the world's axes.
-pub fn Game.drive(mut g: Game, mut world: skull.world.World, command: str) fails { BadScript } {
+pub fn plan(command: str) -> Command fails { BadScript } {
     let trimmed = command.trim()
     let words = trimmed.split(" ")
     if trimmed.is_empty() || words.len() > 2 { fail BadScript { why: "\"$trimmed\" is not a command like \"right 1.5\"" } }
@@ -32,11 +39,16 @@ pub fn Game.drive(mut g: Game, mut world: skull.world.World, command: str) fails
             }
         }
     }
-    let steps = (seconds / skull.world.STEP + 0.5).to_u64()
-    for i in 0..steps {
+    Command { controls, steps: (seconds / skull.world.STEP + 0.5).to_u64() }
+}
+
+/// Plays one command.
+pub fn Game.drive(mut g: Game, mut world: skull.world.World, command: str) fails { BadScript } {
+    let asked = plan(command)?
+    for i in 0..asked.steps {
         world.step()
-        let now = controls
-        now.jump = controls.jump && i == 0
+        let now = asked.controls
+        now.jump = asked.controls.jump && i == 0
         g.step(mut world, now)
     }
 }

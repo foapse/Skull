@@ -72,6 +72,7 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         every
         does: does(t, label)?
         ammo: ammo(t, label)?
+        script: script(t, label)?
     }
 }
 
@@ -132,8 +133,25 @@ fn route(t: toml.Value, space: bool, label: str) -> Vec<math.Vec3> fails { BadLe
     out
 }
 
+// The name becomes a function call in the scripts' code.
+fn script(t: toml.Value, label: str) -> str fails { BadLevel } {
+    let name = word(t, "script", label)?
+    for i in 0..name.len() {
+        let c = name.byte(i)
+        let letter = (c >= 97u8 && c <= 122u8) || (c >= 65u8 && c <= 90u8) || c == 95u8
+        if !(letter || (i > 0 && c >= 48u8 && c <= 57u8)) {
+            fail BadLevel { why: "$label: script must be the name of a function, such as \"guard\"" }
+        }
+    }
+    name
+}
+
 // Figures that walk on their own need a body and may not also be moved by something else.
 fn walker_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLevel } {
+    if !item.logic.script.is_empty() {
+        if item.role == skull.scene.Role.Player { fail BadLevel { why: "$label: the player cannot have a script" } }
+        if item.logic.walks() || item.logic.push { fail BadLevel { why: "$label: choose one of script, chase, patrol and push" } }
+    }
     if item.logic.push {
         if item.role != skull.scene.Role.Scenery || !item.solid { fail BadLevel { why: "$label: only solid scenery can be pushed" } }
         if item.logic.walks() { fail BadLevel { why: "$label: choose one of push, chase and patrol" } }

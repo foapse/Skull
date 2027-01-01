@@ -1,0 +1,65 @@
+namespace skull.edit
+
+const TREE_MAP: str = "[[group]]\nname = \"mount\"\n[[box]]\nparent = \"lantern/frame\"\n[[box]]\nname = \"free\"\n[prefab.lamp]\n[[prefab.lamp.box]]\nname = \"frame\"\n[[prefab.lamp.light]]\nparent = \"frame\"\n[[use]]\nname = \"lantern\"\nprefab = \"lamp\"\nparent = \"mount\"\n[[use]]\nprefab = \"lamp\"\nrepeat = [8, 1, 1]\n"
+
+fn tree_stage() -> Stage fails { skull.map.BadLevel } {
+    let level = skull.map.parse(TREE_MAP)?
+    let world = skull.world.build(level)
+    let width = 1280u32
+    let height = 720u32
+    let frame = skull.render.frame(world, level.camera, 1.0, width, height)
+    let editor = Editor.new()
+    editor.load(TREE_MAP, skull.map.Parts {})
+    Stage { editor, world, view: View { camera: frame.camera, width, height } }
+}
+
+fn click_tree(mut s: Stage, x: f32, row: u64) -> Step {
+    let p = TreePanel.new(s.view)
+    let y = p.top() + (row.to_f32() + 0.5) * TREE_ROW * p.scale
+    let step = s.editor.update(pointer(x, y, true), mut s.world, s.view)
+    let _ = s.editor.update(pointer(x, y, false), mut s.world, s.view)
+    step
+}
+
+test "hierarchy follows parents and coalesces repeated placements" {
+    let s = tree_stage()?
+    let h: view Hierarchy = s.editor.hierarchy
+    assert h.rows.len() == 5
+    assert s.editor.hierarchy_label(h.nodes[h.rows[0].node].item) == "free [box]"
+    assert s.editor.hierarchy_label(h.nodes[h.rows[1].node].item) == "mount [group]"
+    assert s.editor.hierarchy_label(h.nodes[h.rows[2].node].item) == "lantern [prefab]"
+    assert s.editor.hierarchy_label(h.nodes[h.rows[3].node].item) == "box #1"
+    assert s.editor.hierarchy_label(h.nodes[h.rows[4].node].item) == "lamp #2 [prefab]"
+    assert h.rows[1].depth == 0 && h.rows[2].depth == 1 && h.rows[3].depth == 2 && h.rows[4].depth == 0
+    assert h.selected_node(.Some(s.editor.level.items.len() - 1)) == h.rows[4].node
+}
+
+test "hierarchy selection opens the inspector and accepts collapse without writing" {
+    let s = tree_stage()?
+    let p = TreePanel.new(s.view)
+    assert click_tree(mut s, p.branch_x(1) + 35.0, 2) == .Redraw
+    let .Some(selected) = s.editor.selected else { assert false; return }
+    assert s.editor.fields(selected)[2].key == "scale"
+    assert click_tree(mut s, p.branch_x(0) + 2.0, 1) == .Redraw
+    assert s.editor.hierarchy.rows.len() == 3
+    assert s.editor.hierarchy.selected_node(s.editor.selected) == s.editor.hierarchy.rows[1].node
+    assert s.editor.text == TREE_MAP
+    assert click_tree(mut s, p.branch_x(0) + 2.0, 1) == .Redraw
+    assert s.editor.hierarchy.rows.len() == 5
+    assert s.editor.update(tap(skull.input.KEY_TAB, false), mut s.world, s.view) == .Redraw
+    assert !s.editor.over_hierarchy(math.Vec2.new(50.0, p.top()), s.view)
+}
+
+test "wheel over the hierarchy scrolls rows and blocks camera zoom" {
+    let s = tree_stage()?
+    s.view.height = 134u32
+    let p = TreePanel.new(s.view)
+    assert p.slots == 3
+    let input = pointer(55.0, p.top() + 5.0, false)
+    input.wheel = -1.0
+    assert s.editor.blocks_camera(input.mouse, s.view)
+    assert s.editor.update(input, mut s.world, s.view) == .Redraw
+    assert s.editor.hierarchy.offset == 2
+    assert click_tree(mut s, p.branch_x(0) + 30.0, 0) == .Redraw
+    assert s.editor.hierarchy.selected_node(s.editor.selected) == s.editor.hierarchy.rows[2].node
+}

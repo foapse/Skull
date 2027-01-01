@@ -1,0 +1,43 @@
+namespace skull.session
+
+// Running the scripts of a level. The rules only say what each object senses and take back
+// what it wants.
+
+/// Builds and loads the scripts next to the map in `folder`, if the game has any. The text says
+/// what is wrong, and is empty if nothing is.
+pub fn load_scripts(game: skull.rules.Game, folder: str) -> str needs { std.sys.Fs, std.sys.Process, skull.script.Library } {
+    let wanted = game.script_names()
+    if wanted.is_empty() { return "" }
+    try {
+        let there = skull.compiler.prepare(folder)?
+        for i in 0..wanted.len() {
+            let name = wanted[i].clone()
+            let found = false
+            for k in 0..there.len() {
+                if there[k] == name { found = true }
+            }
+            if !found { return "there is no script \"$name\": write `pub fn $name(mut me: Me)` in a file in `scripts`" }
+        }
+        ""
+    } catch {
+        skull.compiler.BuildFailed { why } => why.clone()
+    }
+}
+
+/// One step of the world and the game, scripts included.
+pub fn step(mut game: skull.rules.Game, mut world: skull.world.World, controls: skull.physics.Controls) needs { skull.script.Library } {
+    world.step()
+    think(mut game, world)
+    game.step(mut world, controls)
+}
+
+fn think(mut game: skull.rules.Game, world: skull.world.World) needs { skull.script.Library } {
+    if game.scripted() == 0 { return }
+    let heard = game.heard()
+    for i in 0..game.scripted() {
+        let .Some(ask) = game.ask(world, i) else { continue }
+        let memory = ask.memory.view_of().to_vec()
+        let reply = skull.script.run(ask.name, ask.senses, mut memory, heard)
+        game.tell(i, move memory, move reply)
+    }
+}

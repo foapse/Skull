@@ -1,0 +1,272 @@
+namespace skull.rules
+
+// Objects with a script. The rules do not run code themselves: whoever drives the game asks
+// what each one senses, runs its script and tells the game what it wants, before the step.
+
+struct Mind {
+    entity: skull.world.Entity
+    name: str
+    home: math.Vec3
+    angle: f32
+    gun: skull.scene.Gun
+    memory: Vec<f32> = []
+    orders: skull.script.Orders = skull.script.Orders {}
+    // Only once it has been told to walk, so that what never walks does not fall.
+    walker: Option<skull.physics.Walker> = .None
+    displaced: bool = false
+    chasing: bool = false
+    cooling: f32 = 0.0
+    age: f32 = 0.0
+    health: u32 = 0
+    broken: bool = false
+    // Looking is costly, so it is done a few times a second, each object at its own moment.
+    saw: bool = false
+    look_in: f32 = -1.0
+}
+
+/// What one script is to be run with.
+pub struct Ask {
+    pub name: str
+    pub senses: skull.script.Senses
+    pub memory: Vec<f32>
+}
+
+// How far away a scripted object still looks whether it can see the player, and how often.
+const SIGHT: f32 = 60.0
+const LOOK_EVERY: f32 = 0.1
+
+/// How many objects have a script.
+pub fn Game.scripted(g: Game) -> u64 { g.minds.len() }
+
+/// The names of their scripts, each once.
+pub fn Game.script_names(g: Game) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0..g.minds.len() {
+        let name = g.minds[i].name.clone()
+        let known = false
+        for k in 0..out.len() {
+            if out[k] == name { known = true }
+        }
+        if !known { out.push(name.clone()) }
+    }
+    out
+}
+
+/// The signals that are on and the numbers of the game, as every script hears them.
+pub fn Game.heard(g: Game) -> str {
+    let out = ""
+    let signals = g.signals()
+    for i in 0..signals.len() { out.push("signal ${signals[i]}\n") }
+    for name in ["health", "collected", "defeated", "falls", "seconds"] { out.push("value $name ${g.value(name)}\n") }
+    for i in 0..g.vars.len() { out.push("value ${g.vars[i].name} ${g.vars[i].value}\n") }
+    out
+}
+
+/// What the script of object `i` senses now, none if it is not to run.
+pub fn Game.ask(mut g: Game, world: skull.world.World, i: u64) -> Option<Ask> {
+    let e = g.minds[i].entity
+    if g.minds[i].broken || !world.alive(e) || world.absent(e) { return .None }
+    let .Some(prey) = g.position(world) else { return .None }
+    let .Some(t) = world.transform(e) else { return .None }
+    let center = match skull.physics.collider(world, e) {
+        .Some(body) => body.center
+        .None => world.matrix_of(e, 1.0).transform_point3(math.Vec3 {})
+    }
+    let distance = prey.sub(center).length()
+    let health = 0u32
+    for k in 0..g.targets.len() {
+        if g.targets[k].entity == e { health = g.targets[k].left }
+    }
+    let dt = skull.world.STEP.to_f32()
+    let hurt = health < g.minds[i].health
+    g.minds[i].health = health
+    g.minds[i].age += dt
+    g.minds[i].look_in -= dt
+    if g.minds[i].look_in <= 0.0 {
+        // The first wait differs, so that not all look in the same step.
+        let first = g.minds[i].age <= dt
+        g.minds[i].look_in = if first { (i % 12).to_f32() * dt + dt } else { LOOK_EVERY }
+        g.minds[i].saw = distance < SIGHT && g.open_way(world, e, center, prey) >= 1.0
+    }
+    let senses = skull.script.Senses {
+        distance
+        sees: g.minds[i].saw
+        health: health.to_f32()
+        hurt
+        player_health: g.health.to_f32()
+        time: g.minds[i].age
+        dt
+        at: t.position.sub(g.minds[i].home)
+        player: prey.sub(g.minds[i].home)
+        seed: g.roll()
+    }
+    .Some(Ask { name: g.minds[i].name.clone(), senses, memory: g.minds[i].memory.view_of().to_vec() })
+}
+
+/// What came of running the script of object `i`.
+pub fn Game.tell(mut g: Game, i: u64, move memory: Vec<f32>, move reply: skull.script.Reply) {
+    match move reply {
+        .Did { orders } => {
+            g.minds[i].memory = move memory
+            g.minds[i].orders = move orders
+        }
+        .Silent => {}
+        .Missing => {
+            g.minds[i].broken = true
+            let name = g.minds[i].name.clone()
+            g.complain("there is no script \"$name\"")
+        }
+        .Crashed { why } => {
+            g.minds[i].broken = true
+            let name = g.minds[i].name.clone()
+            g.complain("script \"$name\" stopped: $why")
+        }
+    }
+}
+
+/// Shows a problem of a script to whoever is playing.
+pub fn Game.complain(mut g: Game, text: str) {
+    g.message = text.clone()
+    g.message_left = 6.0
+}
+
+@overflow(wrap)
+fn Game.roll(mut g: Game) -> f32 {
+    g.dice = g.dice * 6364136223846793005u64 + 1442695040888963407u64
+    (g.dice >> 40).to_f32() / 16777216.0
+}
+
+// Carries out what each script asked for.
+fn Game.act(mut g: Game, mut world: skull.world.World) {
+    let prey = g.position(world) ?? math.Vec3 {}
+    for i in 0..g.minds.len() {
+        let e = g.minds[i].entity
+        if !world.alive(e) || world.absent(e) { continue }
+        g.speak(mut world, i)
+        if g.minds[i].orders.die {
+            g.destroy(mut world, e)
+            continue
+        }
+        g.reposition(mut world, i)
+        g.stride(mut world, i, prey)
+        g.aim_and_fire(mut world, i, prey)
+    }
+}
+
+// Messages, signals and changes of values, once each.
+fn Game.speak(mut g: Game, mut world: skull.world.World, i: u64) {
+    if g.minds[i].orders.lines.is_empty() { return }
+    let lines = g.minds[i].orders.lines.split("\n")
+    g.minds[i].orders.lines = ""
+    for n in 0..lines.len() {
+        let words = lines[n].split(" ")
+        if words.len() < 2 { continue }
+        match words[0] {
+            "say" => {
+                g.message = lines[n][4..lines[n].len()].clone()
+                g.message_left = 3.0
+            }
+            "send" => {
+                let signal = words[1].clone()
+                let known = false
+                for k in 0..g.raised.len() {
+                    if g.raised[k] == signal { known = true }
+                }
+                if !known { g.raised.push(move signal) }
+            }
+            "set" => if words.len() == 3 { g.change(words[1], std.num.parse_i64(words[2]) ?? 0, true) }
+            "add" => if words.len() == 3 { g.change(words[1], std.num.parse_i64(words[2]) ?? 0, false) }
+            _ => {}
+        }
+    }
+}
+
+fn Game.reposition(mut g: Game, mut world: skull.world.World, i: u64) {
+    let e = g.minds[i].entity
+    let .Some(t) = world.transform(e) else { return }
+    let moved = t
+    if g.minds[i].orders.move_to is .Some(offset) {
+        moved.position = g.minds[i].home.add(offset)
+        g.minds[i].displaced = true
+    }
+    if g.minds[i].orders.turn is .Some(degrees) {
+        let axis = if world.mode == skull.scene.Mode.Flat { math.Vec3.Z } else { math.Vec3.Y }
+        moved.rotation = math.Quat.from_axis_angle(axis, (g.minds[i].angle + degrees) * 0.01745329252)
+        g.minds[i].displaced = true
+    }
+    if g.minds[i].orders.move_to is .Some(_) || g.minds[i].orders.turn is .Some(_) { world.place(e, moved) }
+}
+
+fn Game.stride(mut g: Game, mut world: skull.world.World, i: u64, prey: math.Vec3) {
+    let e = g.minds[i].entity
+    let legs = g.minds[i].orders.legs
+    let jump = g.minds[i].orders.jump
+    g.minds[i].chasing = legs is .Chase
+    if g.minds[i].walker is .None {
+        if legs is .Still && !jump { return }
+        g.minds[i].walker = .Some(skull.physics.Walker.new())
+    }
+    let .Some(walker) = g.minds[i].walker else { return }
+    let .Some(t) = world.transform(e) else { return }
+    let flat = world.mode == skull.scene.Mode.Flat
+    let home = g.minds[i].home
+    let way = match legs {
+        .Still => math.Vec3 {}
+        .Chase => {
+            let round: Option<math.Vec3> = if flat { .None } else { g.field.way(t.position) }
+            round ?? towards(t.position, prey, flat).normalize_or_zero()
+        }
+        .Flee => towards(prey, t.position, flat).normalize_or_zero()
+        .Home => arrive(towards(t.position, home, flat))
+        .Go { x, z } => arrive(towards(t.position, home.add(math.Vec3.new(x, 0.0, z)), flat))
+        .Walk { x, z } => {
+            let wanted = math.Vec3.new(x, 0.0, if flat { 0.0 } else { z })
+            if wanted.length() > 1.0 { wanted.normalize_or_zero() } else { wanted }
+        }
+    }
+    if walker.walk(mut world, g.space, e, skull.physics.Controls { walk: way, jump, jump_held: jump }) is .Some(moved) {
+        if moved.center.y < g.floor { g.remove(mut world, e) }
+    }
+    g.minds[i].walker = .Some(walker)
+}
+
+// Stops once there instead of stepping back and forth over the spot.
+fn arrive(way: math.Vec3) -> math.Vec3 {
+    if way.length() < NEAR { math.Vec3 {} } else { way.normalize_or_zero() }
+}
+
+fn Game.aim_and_fire(mut g: Game, mut world: skull.world.World, i: u64, prey: math.Vec3) {
+    g.minds[i].cooling = std.num.max(g.minds[i].cooling - skull.world.STEP.to_f32(), 0.0)
+    if !g.minds[i].orders.shoot || g.minds[i].cooling > 0.0 { return }
+    let e = g.minds[i].entity
+    let gun = g.minds[i].gun
+    let .Some(body) = skull.physics.collider(world, e) else { return }
+    let way = prey.sub(body.center)
+    if way.length() < 0.01 { return }
+    g.shoot(mut world, Shot { at: body.center, velocity: way.normalize_or_zero().scale(gun.speed), far: gun.range, by: e, gun, friendly: false })
+    g.minds[i].cooling = gun.wait
+}
+
+// Back to how the map has it, with nothing remembered.
+fn Game.reset_mind(mut g: Game, mut world: skull.world.World, i: u64) {
+    let e = g.minds[i].entity
+    if g.minds[i].displaced || !(g.minds[i].walker is .None) {
+        world.shift(e, g.minds[i].home)
+        if world.transform(e) is .Some(t) {
+            let turned = t
+            let axis = if world.mode == skull.scene.Mode.Flat { math.Vec3.Z } else { math.Vec3.Y }
+            turned.rotation = math.Quat.from_axis_angle(axis, g.minds[i].angle * 0.01745329252)
+            world.place(e, turned)
+        }
+    }
+    g.minds[i].memory.clear()
+    g.minds[i].orders = skull.script.Orders {}
+    g.minds[i].walker = .None
+    g.minds[i].displaced = false
+    g.minds[i].chasing = false
+    g.minds[i].cooling = 0.0
+    g.minds[i].age = 0.0
+    g.minds[i].health = 0u32
+    g.minds[i].saw = false
+    g.minds[i].look_in = -1.0
+}

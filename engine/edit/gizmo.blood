@@ -1,0 +1,114 @@
+namespace skull.edit
+
+const GIZMO_AXES: [math.Vec3; 3] = [math.Vec3.X, math.Vec3.Y, math.Vec3.Z]
+const GIZMO_NAMES: [str; 3] = ["X", "Y", "Z"]
+const GIZMO_COLORS: [[f32; 4]; 3] = [
+    [1.0, 0.33, 0.29, 1.0],
+    [0.42, 0.91, 0.47, 1.0],
+    [0.36, 0.67, 1.0, 1.0],
+]
+
+@derive(Copy)
+struct AxisHandle { from: math.Vec2, tip: math.Vec2, along: math.Vec2, length: f32 }
+
+fn Editor.gizmo_item(e: Editor) -> Option<u64> {
+    if e.placing is .Some(_) || e.assets.pending is .Some(_) { return .None }
+    let .Some(i) = e.selected else { return .None }
+    if i < e.level.items.len() && (e.fields_writable(i) || !e.additional.is_empty()) { .Some(i) } else { .None }
+}
+
+fn Editor.gizmo_pivot(e: Editor, world: skull.world.World, i: u64) -> math.Vec3 {
+    if e.drag is .Some(Gesture.Move { drag }) { if drag.item == i { return drag.pivot.add(drag.delta) } }
+    let .Some(placed) = e.level.items[i].placed else {
+        return world.matrix_of(world.items[i], 1.0).transform_point3(math.Vec3 {})
+    }
+    let root = e.placement_root(i)
+    let at = placed.at
+    if e.level.items[root].before_ground is .Some(original) { at.y += e.level.items[root].at.y - original.y }
+    if e.level.items[root].parent is .Some(parent) { return world.matrix_of(world.items[parent], 1.0).transform_point3(at) }
+    at
+}
+
+// Measures a screen-space handle at the pivot's depth so it stays usable while zooming.
+fn gizmo_span(view: View, pivot: math.Vec3) -> Option<f32> {
+    let area = view.scene()
+    if area.width == 0u32 { return .None }
+    let pose = matrix(view.camera)
+    let clip = pose.mul_vec4(math.Vec4.new(pivot.x, pivot.y, pivot.z, 1.0))
+    if !(clip.w > 0.0001 && clip.z >= 0.0 && clip.z <= clip.w) { return .None }
+    let .Some(back) = pose.try_inverse() else { return .None }
+    let x = clip.x / clip.w + 112.0 * editor_scale(view) / area.width.to_f32()
+    let end = unproject(back, x, clip.y / clip.w, clip.z / clip.w)
+    let length = end.sub(pivot).length()
+    if std.f32.is_finite(length) && length > 0.0 { .Some(length) } else { .None }
+}
+
+fn gizmo_handle(view: View, center: math.Vec2, point: math.Vec3, span: f32, direction: math.Vec3) -> Option<AxisHandle> {
+    let .Some(tip) = project(view, point.add(direction.scale(span))) else { return .None }
+    let line = tip.sub(center)
+    let length = line.length()
+    let k = editor_scale(view)
+    if !(length > 15.0 * k) { return .None }
+    let along = line.scale(1.0 / length)
+    let limited = std.num.min(length, 65.0 * k)
+    .Some(AxisHandle { from: center.add(along.scale(10.0 * k)), tip: center.add(along.scale(limited)), along, length: limited - 10.0 * k })
+}
+
+fn Editor.press_gizmo(mut e: Editor, mouse: math.Vec2, world: skull.world.World, view: View) -> bool {
+    let .Some(i) = e.gizmo_item() else { return false }
+    let point = e.gizmo_pivot(world, i)
+    let .Some(center) = project(view, point) else { return false }
+    if !view.in_scene(center) { return false }
+    let mode = e.effective_gizmo()
+    if mode == .Rotate { return e.press_turn(i, mouse, center, view) }
+    let .Some(span) = gizmo_span(view, point) else { return false }
+    if mode == .Scale { return e.press_scale(i, mouse, center, point, span, world, view) }
+    let nearest = 7.0 * editor_scale(view)
+    let chosen: Option<math.Vec3> = .None
+    let count = if e.level.mode == skull.scene.Mode.Flat { 2u64 } else { 3u64 }
+    for axis in 0..count {
+        let .Some(handle) = gizmo_handle(view, center, point, span, GIZMO_AXES[axis]) else { continue }
+        let offset = mouse.sub(handle.from)
+        let distance = std.num.clamp(offset.dot(handle.along), 0.0, handle.length)
+        let miss = offset.sub(handle.along.scale(distance)).length()
+        if miss < nearest {
+            nearest = miss
+            chosen = .Some(GIZMO_AXES[axis])
+        }
+    }
+    let .Some(direction) = chosen else { return false }
+    let .Some(cast) = ray(view, mouse) else { return false }
+    let normal = cast.towards.sub(direction.scale(cast.towards.dot(direction))).normalize_or_zero()
+    let .Some(grab) = on_plane(cast, point, normal) else { return false }
+    let axis = AxisDrag { direction, origin: point.dot(direction) }
+    if e.prepare_move(world) {
+        e.drag = .Some(Gesture.Move { drag: Drag { item: i, press: mouse, grab, normal, pivot: point, axis: .Some(axis) } })
+    }
+    true
+}
+
+fn Editor.draw_gizmo(e: Editor, world: skull.world.World, view: View, mut out: Vec<f32>) {
+    let .Some(i) = e.gizmo_item() else { return }
+    let point = e.gizmo_pivot(world, i)
+    let .Some(center) = project(view, point) else { return }
+    if !view.in_scene(center) { return }
+    let mode = e.effective_gizmo()
+    if mode == .Rotate { e.draw_turn(i, center, view, mut out); return }
+    let .Some(span) = gizmo_span(view, point) else { return }
+    if mode == .Scale { e.draw_scale(i, center, point, span, world, view, mut out); return }
+    let k = editor_scale(view)
+    let count = if e.level.mode == skull.scene.Mode.Flat { 2u64 } else { 3u64 }
+    let working: Option<AxisDrag> = if e.drag is .Some(Gesture.Move { drag }) { drag.axis } else { .None }
+    for axis in 0..count {
+        let .Some(handle) = gizmo_handle(view, center, point, span, GIZMO_AXES[axis]) else { continue }
+        let active = if working is .Some(drag) { drag.direction.dot(GIZMO_AXES[axis]) > 0.99 } else { false }
+        let color = if active { ACCENT } else { GIZMO_COLORS[axis] }
+        let neck = handle.tip.sub(handle.along.scale(6.0 * k))
+        let side = math.Vec2.new(-handle.along.y, handle.along.x).scale(3.0 * k)
+        line(mut out, handle.from, handle.tip, 2.0 * k, color)
+        line(mut out, neck.add(side), handle.tip, 2.0 * k, color)
+        line(mut out, neck.sub(side), handle.tip, 2.0 * k, color)
+        let at = handle.tip.add(handle.along.scale(8.0 * k))
+        if view.in_scene(at) { skull.text.draw(mut out, GIZMO_NAMES[axis], at.x - 3.0 * k, at.y - 3.0 * k, k, color) }
+    }
+}

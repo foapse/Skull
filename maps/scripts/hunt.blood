@@ -1,0 +1,17 @@
+namespace scripts
+
+// Runs after the player, and rests for a moment every few seconds.
+pub fn hunter(mut me: Me) {
+    if me.every(6.0) { me.say("The hunter has noticed you") }
+    if me.time % 5.0 < 4.0 { me.chase() }
+}
+
+pub fn turret(mut me: Me) {
+    me.turn(me.time * 45.0)
+    if me.sees && me.distance < 14.0 { me.shoot() }
+    if me.every(1.0) { me.add("score", 1) }
+}
+
+pub fn lift(mut me: Me) {
+    me.move_to(0.0, std.f32.sin(me.time) * 1.5 + 1.5, 0.0)
+}

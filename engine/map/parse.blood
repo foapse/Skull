@@ -67,7 +67,9 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
     let rests: Vec<Option<math.Vec3>> = []
     let named: Map<str, u64> = Map.new()
     let flat = mode == skull.scene.Mode.Flat
-    let entries = unfold(doc, parts, kinds.view_of(), flat)?
+    let (entries, prefab_labels, prefab_names) = unfold(doc, parts, kinds.view_of(), flat)?
+    level.prefab_labels = move prefab_labels
+    level.prefab_names = move prefab_names
     for i in 0..entries.len() {
         let kind = entries[i].kind.clone()
         let label = entries[i].label.clone()
@@ -229,10 +231,11 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         }
     }
     keys.push("on")
+    keys.push("script")
     for key in ["slide", "time", "appear", "vanish", "hidden"] { keys.push(key.clone()) }
     if solid || mesh {
         for key in ["sends", "hold", "toggle", "stomp", "chase", "patrol", "push", "health", "harm", "shoot", "after", "every", "add", "set", "say", "win", "lose", "save"] { keys.push(key.clone()) }
-        if !(t.get("chase") is .None && t.get("patrol") is .None && t.get("push") is .None) {
+        if !(t.get("chase") is .None && t.get("patrol") is .None && t.get("push") is .None && t.get("script") is .None) {
             keys.push("speed")
             keys.push("jump")
         }

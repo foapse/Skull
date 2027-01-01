@@ -45,8 +45,8 @@ fn source() -> Vec<u8> {
 }
 
 // Same order as the uniform block in the shader.
-fn pack(frame: skull.render.Frame) -> [f32; 592] {
-    let out: [f32; 592] = [0.0; 592]
+fn pack(frame: skull.render.Frame) -> [f32; 600] {
+    let out: [f32; 600] = [0.0; 600]
     for i in 0..16u64 {
         out[i] = frame.camera[i]
         out[16 + i] = frame.light[i]
@@ -61,8 +61,9 @@ fn pack(frame: skull.render.Frame) -> [f32; 592] {
     out[45] = frame.shadow_bias
     out[46] = frame.fog_start
     out[47] = frame.fog_scale
-    out[48] = frame.width.to_f32()
-    out[49] = frame.height.to_f32()
+    let area = frame.scene_area()
+    out[48] = area.width.to_f32()
+    out[49] = area.height.to_f32()
     out[50] = frame.lens[0]
     out[51] = frame.lens[1]
     out[57] = frame.lens[2]
@@ -76,5 +77,10 @@ fn pack(frame: skull.render.Frame) -> [f32; 592] {
         out[588] = 1.0
         out[589] = frame.far_bias
     }
+    out[592] = area.x.to_f32()
+    out[593] = area.y.to_f32()
+    out[594] = frame.width.to_f32()
+    out[595] = frame.height.to_f32()
+    out[596] = if frame.parallel { 1.0 } else { 0.0 }
     out
 }

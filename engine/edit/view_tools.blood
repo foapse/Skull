@@ -1,0 +1,49 @@
+namespace skull.edit
+
+const VIEW_ANGLES: [skull.render.EditorAngle; 4] = [.Perspective, .Top, .Front, .Right]
+const VIEW_LABELS: [str; 4] = ["Persp", "Top", "Front", "Right"]
+const VIEW_WIDTH: f32 = 39.0
+const VIEW_STEP: f32 = 43.0
+
+fn Editor.change_angle(mut e: Editor, angle: skull.render.EditorAngle) -> Step {
+    e.angle = angle
+    .ViewAngle { angle }
+}
+
+fn Editor.view_buttons_left(e: Editor, view: View) -> f32 {
+    let start = if e.show_tools(view) { ADD_START + (ADD_WIDTH + ADD_GAP) * tool_count(e.level.mode).to_f32() + 10.0 } else { ADD_START }
+    start * editor_scale(view)
+}
+
+fn Editor.show_view_buttons(e: Editor, view: View) -> bool {
+    e.level.mode == skull.scene.Mode.Space && play_button_top(view) >= 0.0 &&
+        e.view_buttons_left(view) + VIEW_STEP * VIEW_ANGLES.len().to_f32() * editor_scale(view) <= asset_button_left(view)
+}
+
+fn Editor.view_button_at(e: Editor, view: View, point: math.Vec2) -> Option<skull.render.EditorAngle> {
+    if !e.show_view_buttons(view) { return .None }
+    let k = editor_scale(view)
+    let y = play_button_top(view)
+    if point.y < y || point.y >= y + PLAY_HEIGHT * k { return .None }
+    let start = e.view_buttons_left(view)
+    for i in 0..VIEW_ANGLES.len() {
+        let x = start + i.to_f32() * VIEW_STEP * k
+        if point.x >= x && point.x < x + VIEW_WIDTH * k { return .Some(VIEW_ANGLES[i]) }
+    }
+    .None
+}
+
+fn Editor.draw_view_buttons(e: Editor, view: View, mut out: Vec<f32>) {
+    if !e.show_view_buttons(view) { return }
+    let k = editor_scale(view)
+    let y = play_button_top(view)
+    let start = e.view_buttons_left(view)
+    for i in 0..VIEW_ANGLES.len() {
+        let x = start + i.to_f32() * VIEW_STEP * k
+        let label = VIEW_LABELS[i].clone()
+        let margin = (VIEW_WIDTH - skull.text.cells(label).to_f32() * skull.text.ADVANCE) * 0.5 * k
+        let active = e.angle == VIEW_ANGLES[i]
+        skull.text.rect(mut out, x, y, VIEW_WIDTH * k, PLAY_HEIGHT * k, if active { DIVIDER } else { DOCK })
+        skull.text.draw(mut out, label, x + margin, y + 7.0 * k, k, if active { ACCENT } else { TEXT })
+    }
+}

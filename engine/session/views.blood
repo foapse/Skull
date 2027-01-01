@@ -9,6 +9,91 @@ const STICK: f32 = 2.6
 // Eyes sit this far below the top of the body.
 const BELOW_TOP: f32 = 0.18
 
+pub fn set_editor_angle(mut s: Session, angle: skull.render.EditorAngle) {
+    if !s.editing { return }
+    s.editor_angle = angle
+    s.dirty = true
+}
+
+fn editor_axes(angle: skull.render.EditorAngle) -> (math.Vec3, math.Vec3, math.Vec3) {
+    match angle {
+        .Top => (math.Vec3.Y, math.Vec3.X, math.Vec3.Z.scale(-1.0))
+        .Right => (math.Vec3.X, math.Vec3.Z.scale(-1.0), math.Vec3.Y)
+        _ => (math.Vec3.Z, math.Vec3.X, math.Vec3.Y)
+    }
+}
+
+fn parallel_height(camera: skull.scene.Camera) -> f32 {
+    let reach = std.num.max(camera.at.sub(camera.target).length(), 1.0)
+    2.0 * reach * std.f32.tan(camera.fov * 0.00872665)
+}
+
+fn camera_view(s: Session, camera: skull.scene.Camera, mode: skull.scene.Mode) -> skull.scene.Camera {
+    if !s.editing || mode == skull.scene.Mode.Flat || s.editor_angle == skull.render.EditorAngle.Perspective {
+        return viewed(camera, mode, s.rig, s.focus)
+    }
+    let (eye, _, _) = editor_axes(s.editor_angle)
+    let pan = math.Vec3.new(s.rig.pan_x, s.rig.lift, s.rig.pan_y)
+    let view = camera
+    view.target = camera.target.add(pan)
+    view.at = view.target.add(eye.scale(850.0))
+    view.height = parallel_height(camera) * s.rig.zoom
+    view.parallel = true
+    view
+}
+
+fn look_parallel(mut s: Session, camera: skull.scene.Camera, input: skull.input.Input, dragging: bool, seconds: f64) {
+    let (_, right, up) = editor_axes(s.editor_angle)
+    let height = parallel_height(camera) * s.rig.zoom
+    let delta = math.Vec3 {}
+    if dragging && s.view_height > 0.0 {
+        delta = right.scale(-input.moved.x).add(up.scale(input.moved.y)).scale(height / s.view_height)
+    }
+    if !input.down(skull.input.KEY_CONTROL) {
+        let x = input.axis(skull.input.KEY_A, skull.input.KEY_D)
+        let y = input.axis(skull.input.KEY_S, skull.input.KEY_W)
+        delta = delta.add(right.scale(x).add(up.scale(y)).scale(height * 0.8 * seconds.to_f32()))
+    }
+    if delta.length_sq() == 0.0 { return }
+    s.rig.pan_x += delta.x
+    s.rig.lift += delta.y
+    s.rig.pan_y += delta.z
+    s.dirty = true
+}
+
+/// Frames an editor selection using the current viewing angle.
+pub fn frame_editor_target(mut s: Session, center: math.Vec3, radius: f32, aspect: f32) {
+    let .Some(base) = s.camera else { return }
+    let .Some(mode) = mode_of(s) else { return }
+    if !s.editing { return }
+    let span = std.num.max(radius, 0.35) * 1.2
+    let narrow = std.num.clamp(aspect, 0.01, 1.0)
+    if mode == skull.scene.Mode.Flat {
+        s.rig.pan_x = center.x - base.at.x
+        s.rig.pan_y = center.y - base.at.y
+        s.rig.zoom = std.num.clamp(2.0 * span / (base.height * narrow), 0.1, 10.0)
+    } else {
+        let pan = center.sub(base.target)
+        s.rig.pan_x = pan.x
+        s.rig.lift = pan.y
+        s.rig.pan_y = pan.z
+        let zoom = if s.editor_angle == skull.render.EditorAngle.Perspective {
+            let reach = std.num.max(base.at.sub(base.target).length(), 0.1)
+            let slope = std.f32.tan(base.fov * 0.00872665) * narrow
+            span * std.f32.sqrt(1.0 + slope * slope) / (slope * reach)
+        } else { 2.0 * span / (parallel_height(base) * narrow) }
+        s.rig.zoom = std.num.clamp(zoom, 0.1, 10.0)
+    }
+    s.dirty = true
+}
+
+pub fn reset_editor_view(mut s: Session) {
+    if !s.editing { return }
+    s.editor_angle = .Perspective
+    s.rig = skull.render.Rig {}
+    s.dirty = true
+}
+
 /// The camera for a picture: the map's own, following `focus` if asked to, turned by `rig`.
 /// Third and first person views need the world to know what is in the way.
 pub fn viewed(camera: skull.scene.Camera, mode: skull.scene.Mode, rig: skull.render.Rig, focus: math.Vec3) -> skull.scene.Camera {

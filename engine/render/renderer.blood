@@ -1,5 +1,9 @@
 namespace skull.render
 
+/// A scene rectangle within the output, in pixels from the top left.
+@derive(Copy)
+pub struct Viewport { pub x: u32 = 0, pub y: u32 = 0, pub width: u32, pub height: u32 }
+
 /// The whole contract with a backend: plain data for one picture.
 pub struct Frame {
     /// `INSTANCE_FLOATS` per drawn thing.
@@ -24,13 +28,15 @@ pub struct Frame {
     pub background: [f32; 3]
     /// False draws the vertex colors as they are, used for 2D.
     pub lit: bool
-    /// Of the perspective: sideways and upward slope of the view, nearest and farthest distance.
+    pub parallel: bool = false
+    /// Half slopes or half spans of the view, followed by its nearest and farthest distance.
     pub lens: [f32; 4] = [1.0, 1.0, 0.1, 2000.0]
     pub shadow_bias: f32
     pub fog_start: f32
     pub fog_scale: f32
     pub width: u32
     pub height: u32
+    pub viewport: Option<Viewport> = .None
     /// 2D triangles drawn last, in pixels: x, y, r, g, b, a per vertex.
     pub overlay: Vec<f32> = []
     /// Sixteen floats per joint matrix, for skinned meshes.
@@ -40,6 +46,8 @@ pub struct Frame {
     /// Six matrices for each of the first lamps, which throw shadows; see `lamp_faces`.
     pub faces: Vec<f32> = []
 }
+
+pub fn Frame.scene_area(f: Frame) -> Viewport { f.viewport ?? Viewport { width: f.width, height: f.height } }
 
 pub service Renderer {
     /// Stores or replaces a mesh, `VERTEX_FLOATS` per vertex, under an id that frames refer to.

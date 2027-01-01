@@ -13,46 +13,69 @@ fn report(change: skull.session.Change, path: str) needs { std.sys.Stdio } {
 }
 
 /// Reloads on save without any window, for servers, CI and agents.
-pub fn watch(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock } {
+pub fn watch(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.sys.Process, skull.script.Library } {
     let session = skull.session.open(path)
     while true {
-        report(skull.session.reload(mut session), path)
+        let change = skull.session.reload(mut session)
+        report(change, path)
+        if change is .Loaded { objects: _, ms: _ } && !session.error.is_empty() { say("error: ${session.error}") }
         std.time.sleep(std.time.millis(30))
     }
     0u8
 }
 
 /// Opens a window called `title` and plays the level until it is closed.
-pub fn play(path: str, title: str, overlay: bool) -> u8 needs { skull.window.Window, skull.render.Renderer, skull.audio.Audio, std.sys.Fs, std.sys.Stdio, std.sys.Clock } {
+pub fn play(path: str, title: str, overlay: bool) -> u8 needs { skull.window.Window, skull.render.Renderer, skull.audio.Audio, std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.sys.Process, skull.script.Library } {
     let handle = skull.window.Window.open(title, 1280u32, 720u32)
     if handle == 0u64 {
         say("error: cannot open a window")
         return 1u8
     }
-    let session = skull.session.open(path)
     try {
         skull.render.load_shapes()?
     } catch {
         skull.render.NoFrame { code } => {
             say("error: graphics error $code")
+            skull.window.Window.close(handle)
             return 1u8
         }
     }
     let input = skull.input.Input {}
-    let panel = overlay
+    let library = skull.assets.Library.new()
+    let exit = play_window(path, handle, mut input, mut library, .Game { overlay })
+    skull.window.Window.close(handle)
+    if exit is .GraphicsError { 1u8 } else { 0u8 }
+}
+
+@derive(Copy)
+enum PlayMode { Game { overlay: bool }, Preview }
+
+@derive(Copy)
+enum PlayExit { Return, Closed, GraphicsError }
+
+// Shares the window and GPU resource ids with the editor during a playtest.
+fn play_window(path: str, handle: u64, mut input: skull.input.Input, mut library: skull.assets.Library, mode: PlayMode) -> PlayExit needs { skull.window.Window, skull.render.Renderer, skull.audio.Audio, std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.sys.Process, skull.script.Library } {
+    let preview = mode is .Preview
+    let session = if preview { skull.session.preview(path) } else { skull.session.open(path) }
+    let panel = if mode is .Game { overlay } { overlay } else { false }
+    let wait_for_click = input.button(skull.input.MOUSE_LEFT)
     let clock = std.time.Timer.start()
     let last = 0u64
     let size = (0u32, 0u32)
     let rate = Rate {}
-    let status = 0u8
+    let exit = PlayExit.Return
     let speaker = Speaker {}
     if skull.audio.Audio.start() != 0i32 { say("no audio device, playing without sound") }
-    let library = skull.assets.Library.new()
     let checked = 0u64
 
     while true {
         let window = skull.window.Window.poll(handle, mut input)
-        if !window.open { break }
+        if !window.open { exit = .Closed; break }
+        if preview && input.pressed(skull.input.KEY_F5) { break }
+        if wait_for_click {
+            wait_for_click = input.button(skull.input.MOUSE_LEFT)
+            input.buttons = input.buttons & (255u8 ^ skull.input.MOUSE_LEFT)
+        }
         let change = skull.session.reload(mut session)
         report(change, session.path)
         let now = clock.elapsed_ms()
@@ -110,16 +133,28 @@ pub fn play(path: str, title: str, overlay: bool) -> u8 needs { skull.window.Win
             }
             hud(mut shot.overlay, [session.path.clone(), stats, help.clone(), error], window.width, window.scale)
         }
+        if preview { preview_hint(mut shot.overlay, window.height, window.scale) }
         let code = skull.render.Renderer.present(shot, handle)
         if code != 0i32 {
             say("error: graphics error $code")
-            status = 1u8
+            exit = .GraphicsError
             break
         }
         rate.count(clock.elapsed_ms())
     }
-    skull.window.Window.close(handle)
-    status
+    skull.window.Window.capture(handle, false)
+    skull.audio.Audio.stop(0u32)
+    if speaker.muted { skull.audio.Audio.volume(1.0) }
+    exit
+}
+
+fn preview_hint(mut out: Vec<f32>, height: u32, dpi: f32) {
+    let scale = std.num.max(std.f32.floor(dpi * 2.0), 1.0)
+    let label = "Playtest   F5 stop"
+    let x = 7.0 * scale
+    let y = std.num.max(height.to_f32() - 26.0 * scale, 0.0)
+    skull.text.rect(mut out, x, y, (skull.text.cells(label).to_f32() * skull.text.ADVANCE + 12.0) * scale, 19.0 * scale, [0.067, 0.075, 0.094, 0.92])
+    skull.text.draw(mut out, label, x + 6.0 * scale, y + 6.0 * scale, scale, [0.89, 0.97, 0.92, 1.0])
 }
 
 // Whether pictures or sounds were read anew.
@@ -158,9 +193,15 @@ fn nothing(width: u32, height: u32) -> skull.render.Frame {
 fn hud(mut out: Vec<f32>, lines: [str; 4], width: u32, dpi: f32) {
     let scale = std.num.max(std.f32.floor(dpi * 2.0), 1.0)
     let widest = 0u64
-    let shown = 3.0f32
-    for i in 0..4u64 { widest = std.num.max(widest, skull.text.cells(lines[i])) }
-    if !lines[3].is_empty() { shown = 4.0 }
+    for i in 0..3u64 { widest = std.num.max(widest, skull.text.cells(lines[i])) }
+    // What a compiler says runs over several lines.
+    let problem: Vec<str> = []
+    let told = lines[3].split("\n")
+    for i in 0..told.len() {
+        if problem.len() < 8 && !told[i].trim().is_empty() { problem.push(told[i].clone()) }
+    }
+    for i in 0..problem.len() { widest = std.num.max(widest, skull.text.cells(problem[i])) }
+    let shown = (3 + problem.len()).to_f32()
     let room = width.to_f32() - 40.0 * scale
     let w = std.num.min(widest.to_f32() * skull.text.ADVANCE * scale, room) + 12.0 * scale
     let line = (skull.text.HEIGHT + 4.0) * scale
@@ -172,5 +213,5 @@ fn hud(mut out: Vec<f32>, lines: [str; 4], width: u32, dpi: f32) {
     skull.text.draw(mut out, lines[0], x, y, scale, [0.95, 0.95, 0.96, 1.0])
     skull.text.draw(mut out, lines[1], x, y + line, scale, grey)
     skull.text.draw(mut out, lines[2], x, y + line * 2.0, scale, grey)
-    if !lines[3].is_empty() { skull.text.draw(mut out, lines[3], x, y + line * 3.0, scale, [1.0, 0.56, 0.52, 1.0]) }
+    for i in 0..problem.len() { skull.text.draw(mut out, problem[i], x, y + line * (3 + i).to_f32(), scale, [1.0, 0.56, 0.52, 1.0]) }
 }

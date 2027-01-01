@@ -1,16 +1,17 @@
 Package {
     name: "skull.player"
-    caps: [.Fs, .Stdio, .Clock]
+    caps: [.Fs, .Stdio, .Clock, .Process]
     deps: [
         Dep { name: "skull.assets", caps: [.Fs] }
         Dep { name: "skull.audio" }
-        Dep { name: "skull.edit", caps: [.Fs] }
+        Dep { name: "skull.edit", caps: [.Fs], allow_ffi: true }
         Dep { name: "skull.input" }
-        Dep { name: "skull.rules" }
+        Dep { name: "skull.rules", allow_ffi: true }
+        Dep { name: "skull.script", allow_ffi: true }
         Dep { name: "skull.map", caps: [.Fs] }
         Dep { name: "skull.render" }
         Dep { name: "skull.scene" }
-        Dep { name: "skull.session", caps: [.Fs, .Clock] }
+        Dep { name: "skull.session", caps: [.Fs, .Clock, .Process], allow_ffi: true }
         Dep { name: "skull.text" }
         Dep { name: "skull.window" }
         Dep { name: "skull.world" }

@@ -1,0 +1,71 @@
+namespace skull.edit
+
+const ADD_START: f32 = 144.0
+const ADD_WIDTH: f32 = 52.0
+const ADD_GAP: f32 = 4.0
+
+fn tool_count(mode: skull.scene.Mode) -> u64 { if mode == skull.scene.Mode.Flat { 3u64 } else { 5u64 } }
+
+fn tool_table(mode: skull.scene.Mode, index: u64) -> str {
+    let choices: [str; 5] = if mode == skull.scene.Mode.Flat {
+        ["rect", "circle", "group", "", ""]
+    } else {
+        ["box", "sphere", "cylinder", "light", "group"]
+    }
+    choices[index].clone()
+}
+
+fn tool_label(table: str) -> str {
+    match table {
+        "rect" => "Rect"
+        "circle" => "Circle"
+        "box" => "Box"
+        "sphere" => "Sphere"
+        "cylinder" => "Cylinder"
+        "light" => "Light"
+        _ => "Group"
+    }
+}
+
+fn Editor.place(mut e: Editor, tool: u64, point: math.Vec2, view: View) -> Step {
+    let table = tool_table(e.level.mode, tool)
+    if !e.add(table, e.spot(point, view, table)) { return .Redraw }
+    e.placing = .None
+    e.assets.pending = .None
+    e.reveal_selection(view)
+    .Write
+}
+
+fn Editor.show_tools(e: Editor, view: View) -> bool {
+    let right = ADD_START + (ADD_WIDTH + ADD_GAP) * tool_count(e.level.mode).to_f32()
+    play_button_top(view) >= 0.0 && right * editor_scale(view) < asset_button_left(view)
+}
+
+fn Editor.press_tool(mut e: Editor, view: View, point: math.Vec2) -> bool {
+    if !e.show_tools(view) { return false }
+    let scale = editor_scale(view)
+    let top = play_button_top(view)
+    if point.y < top || point.y >= top + PLAY_HEIGHT * scale { return false }
+    for i in 0..tool_count(e.level.mode) {
+        let x = (ADD_START + i.to_f32() * (ADD_WIDTH + ADD_GAP)) * scale
+        if point.x < x || point.x >= x + ADD_WIDTH * scale { continue }
+        e.placing = if e.placing == .Some(i) { .None } else { .Some(i) }
+        e.assets.pending = .None
+        return true
+    }
+    false
+}
+
+fn Editor.draw_tools(e: Editor, view: View, mut out: Vec<f32>) {
+    if !e.show_tools(view) { return }
+    let scale = editor_scale(view)
+    let y = play_button_top(view)
+    for i in 0..tool_count(e.level.mode) {
+        let x = (ADD_START + i.to_f32() * (ADD_WIDTH + ADD_GAP)) * scale
+        let active = e.placing == .Some(i)
+        let label = tool_label(tool_table(e.level.mode, i))
+        let margin = (ADD_WIDTH - skull.text.cells(label).to_f32() * skull.text.ADVANCE) * 0.5 * scale
+        skull.text.rect(mut out, x, y, ADD_WIDTH * scale, PLAY_HEIGHT * scale, if active { DIVIDER } else { DOCK })
+        skull.text.draw(mut out, label, x + margin, y + 7.0 * scale, scale, if active { ACCENT } else { TEXT })
+    }
+}

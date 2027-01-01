@@ -64,6 +64,7 @@ pub struct Camera {
     /// Keeps the player in view.
     pub follow: bool = false
     pub view: View = .Fixed
+    pub parallel: bool = false
 }
 
 @derive(Copy)
@@ -85,6 +86,7 @@ pub struct Placed {
     pub block: u64
     pub at: math.Vec3
     pub turn: f32
+    pub scale: f32
 }
 
 pub struct Item {
@@ -99,6 +101,8 @@ pub struct Item {
     pub parent: Option<u64> = .None
     pub shape: Shape
     pub at: math.Vec3
+    /// The local position before terrain height is added.
+    pub before_ground: Option<math.Vec3> = .None
     pub color: Rgb
     pub rotate: f32 = 0.0
     pub spin: f32 = 0.0
@@ -148,6 +152,10 @@ pub struct Level {
     /// A WAV file that loops while the level runs.
     pub music: str = ""
     pub items: Vec<Item>
+    /// Names for the main map's `[[use]]` blocks, in source order.
+    pub prefab_labels: Vec<str> = []
+    /// Prefab definitions available to this map, including its included files.
+    pub prefab_names: Vec<str> = []
     pub widgets: Vec<Widget> = []
     pub values: Vec<Value> = []
     pub rules: Vec<Rule> = []

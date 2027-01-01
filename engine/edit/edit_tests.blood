@@ -49,10 +49,11 @@ struct Stage {
 fn stage() -> Stage fails { skull.map.BadLevel } {
     let level = skull.map.parse(MAP)?
     let world = skull.world.build(level)
-    let frame = skull.render.frame(world, level.camera, 1.0, 400u32, 400u32)
     let editor = Editor.new()
     editor.load(MAP, skull.map.Parts {})
-    Stage { editor, world, view: View { camera: frame.camera, width: 400u32, height: 400u32 } }
+    let area = editor.viewport(400u32, 400u32)
+    let frame = skull.render.frame(world, level.camera, 1.0, area.width, area.height)
+    Stage { editor, world, view: View { camera: frame.camera, width: 400u32, height: 400u32, area: .Some(area) } }
 }
 
 fn pointer(x: f32, y: f32, held: bool) -> skull.input.Input {
@@ -72,10 +73,11 @@ fn tap(key: u8, control: bool) -> skull.input.Input {
 test "clicking selects and dragging moves along the ground" {
     let s = stage()?
     // The camera looks at the crate, which sits in the middle of the picture.
-    assert s.editor.update(pointer(200.0, 200.0, true), mut s.world, s.view) == .Redraw
+    let center = s.view.center()
+    assert s.editor.update(pointer(center.x, center.y, true), mut s.world, s.view) == .Redraw
     assert s.editor.selected == .Some(1u64)
-    assert s.editor.update(pointer(260.0, 200.0, true), mut s.world, s.view) == .Redraw
-    assert s.editor.update(pointer(260.0, 200.0, false), mut s.world, s.view) == .Write
+    assert s.editor.update(pointer(center.x + 60.0, center.y, true), mut s.world, s.view) == .Redraw
+    assert s.editor.update(pointer(center.x + 60.0, center.y, false), mut s.world, s.view) == .Write
     let moved = skull.map.parse(s.editor.text)?
     assert moved.items[1].at.x > 0.5 && moved.items[1].at.y == 0.0 && moved.items[1].at.z == 0.0
     assert s.editor.text.contains("# under the feet")
@@ -83,8 +85,9 @@ test "clicking selects and dragging moves along the ground" {
 
 test "keys copy, delete and undo" {
     let s = stage()?
-    let _ = s.editor.update(pointer(200.0, 200.0, true), mut s.world, s.view)
-    let _ = s.editor.update(pointer(200.0, 200.0, false), mut s.world, s.view)
+    let center = s.view.center()
+    let _ = s.editor.update(pointer(center.x, center.y, true), mut s.world, s.view)
+    let _ = s.editor.update(pointer(center.x, center.y, false), mut s.world, s.view)
     assert s.editor.text == MAP
 
     assert s.editor.update(tap(skull.input.KEY_D, true), mut s.world, s.view) == .Write
@@ -116,4 +119,94 @@ test "moving a copy rewrites where it is placed" {
     s.editor.selected = .Some(0u64)
     assert s.editor.update(tap(skull.input.KEY_RIGHT, false), mut s.world, s.view) == .Write
     assert s.editor.text.ends_with("[[use]]\nprefab = \"crate\"\nat = [0.25, 0, 0]\n")
+}
+
+fn click_field(mut s: Stage, row: u64) -> Step {
+    let panel = Inspector.new(s.view)
+    let cursor = pointer(panel.field_x() + 8.0, panel.row_y(row) + 8.0, true)
+    let step = s.editor.update(cursor, mut s.world, s.view)
+    let _ = s.editor.update(pointer(cursor.mouse.x, cursor.mouse.y, false), mut s.world, s.view)
+    step
+}
+
+fn enter_field(mut s: Stage, value: str) -> Step {
+    let input = tap(skull.input.KEY_ENTER, false)
+    input.text = value.clone()
+    s.editor.update(input, mut s.world, s.view)
+}
+
+test "inspector saves exact coordinates as one undoable edit" {
+    let s = stage()?
+    s.editor.selected = .Some(0u64)
+    assert s.editor.fields(0)[0].value == "0, -0.5, 0"
+    assert click_field(mut s, 0) == .Redraw
+    assert enter_field(mut s, "1.234567, -0.5, 2e-6") == .Write
+    assert s.editor.text.contains("at = [1.234567, -0.5, 2e-6]  # under the feet")
+    assert s.editor.update(tap(skull.input.KEY_Z, true), mut s.world, s.view) == .Write
+    assert s.editor.text == MAP
+}
+
+test "inspector intercepts editing keys and keeps invalid input open" {
+    let s = stage()?
+    let map = "[[light]]\ncolor = \"#ff8800\"\nintensity = 4\n"
+    s.editor.load(map, skull.map.Parts {})
+    s.editor.selected = .Some(0u64)
+    assert click_field(mut s, 3) == .Redraw
+    assert enter_field(mut s, "-12") == .Redraw
+    assert s.editor.text == map && !s.editor.message.is_empty()
+    assert s.editor.update(tap(skull.input.KEY_DELETE, false), mut s.world, s.view) == .Redraw
+    assert s.editor.update(tap(skull.input.KEY_ESCAPE, false), mut s.world, s.view) == .Redraw
+    assert s.editor.selected == .Some(0u64) && s.editor.text == map
+    assert click_field(mut s, 2) == .Redraw
+    assert enter_field(mut s, "12aBcF") == .Write
+    assert s.editor.text.contains("color = \"#12aBcF\"")
+}
+
+test "inspector resizes a 2D rectangle and scales a prefab placement" {
+    let s = stage()?
+    s.editor.load("mode = \"2d\"\n[[rect]]\n", skull.map.Parts {})
+    s.editor.selected = .Some(0u64)
+    assert click_field(mut s, 2) == .Redraw
+    assert enter_field(mut s, "3, 4") == .Write
+    assert s.editor.text.contains("size = [3, 4]")
+
+    let map = "[prefab.crate]\n[[prefab.crate.box]]\nsize = [1, 2, 1]\n[[use]]\nprefab = \"crate\"\nscale = 2\n"
+    s.editor.load(map, skull.map.Parts {})
+    s.editor.selected = .Some(0u64)
+    assert s.editor.fields(0)[2].value == "2"
+    assert click_field(mut s, 2) == .Redraw
+    assert enter_field(mut s, "3") == .Write
+    assert s.editor.text.contains("[[prefab.crate.box]]\nsize = [1, 2, 1]")
+    assert s.editor.text.ends_with("scale = 3\n")
+}
+
+test "inspector displays a grounded object's local position" {
+    let s = stage()?
+    let map = "[[terrain]]\nat = [0, 2, 0]\nsize = [10, 0, 10]\n[[box]]\nat = [0, 1, 0]\nground = true\n"
+    s.editor.load(map, skull.map.Parts {})
+    assert s.editor.level.items[0].at.y == 3.0
+    assert s.editor.fields(0)[0].value == "0, 1, 0"
+}
+
+test "Play and F5 request a preview and preserve the map and selection" {
+    let s = stage()?
+    s.editor.selected = .Some(1u64)
+    assert s.editor.update(tap(skull.input.KEY_F5, false), mut s.world, s.view) == .Play
+    let play = pointer(play_button_left(s.view) + 10.0, 15.0, true)
+    assert s.editor.update(play, mut s.world, s.view) == .Play
+    s.editor.return_from_play(pointer(200.0, 200.0, true))
+    assert s.editor.update(pointer(200.0, 200.0, true), mut s.world, s.view) == .Idle
+    assert s.editor.text == MAP && s.editor.selected == .Some(1u64)
+}
+
+test "the viewport stays clear of both docks and expands when Scene closes" {
+    let s = stage()?
+    let base = s.editor.viewport(1280u32, 720u32)
+    let view = View { camera: s.view.camera, width: 1280u32, height: 720u32, area: .Some(base) }
+    assert base.x == TreePanel.new(view).right().to_u32()
+    assert base.x + base.width == Inspector.new(view).x.to_u32()
+    assert !view.in_scene(math.Vec2.new(view.center().x, base.y.to_f32() - 1.0))
+    assert s.editor.update(tap(skull.input.KEY_TAB, false), mut s.world, view) == .Redraw
+    let wide = s.editor.viewport(view.width, view.height)
+    assert wide.x == 0u32 && wide.width == base.x + base.width && wide.height == base.height
 }

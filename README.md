@@ -37,15 +37,46 @@ In the window, drag with the left button to look around, use the wheel to zoom, 
 
 `skull edit` shows the level as it starts and writes every change straight into the map file. Only the lines that change are touched, so comments and layout stay, and you can keep the file open in a text editor or let an AI work on it at the same time. Nothing else is stored.
 
+The viewport sits between Scene on the left and the Inspector on the right. Hiding Scene with Tab gives the viewport more room. The docks fit to the window and the playtest fills it.
+
 | Input | Does |
 |---|---|
 | click, drag | select an object, move it along the ground (in 2D: anywhere); Shift moves off the 0.25 grid |
+| Ctrl+click | add or remove objects in the viewport or the Scene list |
+| drag X/Y/Z handle | move the selection along one world axis. Esc cancels an active drag and Shift bypasses snapping |
+| Move, Rotate, Scale or X/C/V | choose a transform tool. Drag the ring to turn, or drag a square handle to scale |
+| click an Inspector value | type an exact position, rotation, size, or light setting. Enter saves and Esc cancels |
+| click in Scene | select an object, or click the arrow to open or close its children. The wheel scrolls the list |
+| Tab | show or hide Scene when the window is wide enough |
+| Play or F5 | start a playtest in the editor window. Press F5 again to return to editing |
 | arrows, Q, E | nudge it, lower it, raise it |
 | R, Shift+R | turn it by 15 degrees |
 | Ctrl+D, Delete | copy it, remove it |
-| 1, 2, 3, 4 | put a box, sphere, cylinder or light under the mouse (2D: rect, circle) |
+| 1-5 | put a box, sphere, cylinder, light or group under the mouse (2D: rect, circle, group) |
+| toolbar shape or group button | choose an object, then click the viewport to place it. Esc cancels |
+| G | toggle grid snapping for placement and dragging |
+| F, Home | frame the selected object, or reset the editor camera |
+| Persp, Top, Front, Right or Alt+1-4 | choose the perspective or a 3D orthographic view |
+| Ctrl+Space | hide or restore both docks |
+| Assets or B | open or close the browser for local textures, models, and prefabs |
 | Ctrl+Z, Ctrl+Y | undo, redo |
 | drag empty space, WASD, wheel | look around, slide, zoom |
+
+Enter vector values as comma-separated coordinates and colors as hex, such as `#ffd9a8`. The Inspector edits a placed prefab's position, rotation, and scale in `[[use]]`. Objects from an included file are read-only in the current map.
+
+Give objects a `Name` and enter an object's name in another object's `Parent` field to attach it. Clear `Parent` to detach it. The position and rotation values stay as written and become relative to the new parent.
+
+Assets lists PNG textures and GLB models in the map folder and its visible subfolders, along with prefab definitions from the map and its includes. Choose an entry and click the viewport to place a model or prefab, or click a shape to apply a texture. Shift-click an editable model to replace its GLB. In 2D, click empty space or Shift-click in the viewport to add a sprite. The Inspector also accepts relative texture and model paths. **Refresh** picks up new files.
+
+Scene shows objects under their parents. Each `[[use]]` in the current map has one row, including when it places several copies. Selecting any of those copies in the viewport highlights that row.
+
+Drag a selected object or its move handle to move the selection together. The arrow keys nudge the selection, F frames it, and Delete removes it as one undoable edit. If you select both a parent and its child, the child moves with the parent. Select a single object in Scene to edit its properties, rotate it, scale it, or duplicate it.
+
+A playtest starts at the map's usual start, with the game's camera, controls, menus, and sound. F5 or the game's Quit action brings back the editor camera, selection, and undo history. Checkpoints work during that playtest and reset when it ends.
+
+In the orthographic views, dragging the background pans along the two visible axes. Front and Right place new objects on their view plane through the world origin. The move handles use world axes even when an object is attached to a rotated parent.
+
+Rotate turns 2D objects in their plane and 3D objects around their vertical axis. The square scale handles follow an object's own axes. Boxes and cylinders support axis scaling, and the neutral handle scales the whole shape. Models and prefab placements scale uniformly. The viewport previews the transform while you drag. Release to save it as one undoable edit, or press Esc to cancel. With snapping enabled, rotation uses 15-degree steps and scaling uses 10% steps. Hold Shift to drag freely.
 
 ## Maps
 
@@ -219,6 +250,42 @@ say = "The bridge is down"
 | `when` | of a `[[rule]]`: `"start"`, the name of a signal, or a comparison such as `"ammo <= 0"` |
 
 On an object these happen each time it is switched on: touched, taken or destroyed. A `[[rule]]` acts each time its `when` comes true. Comparisons can read the map's values and `health`, `collected`, `defeated`, `falls` and `seconds` since the player last started. Texts show a value as `{score}`. With `shoot = { uses = "ammo" }` every shot takes one and none are left at 0.
+
+## Scripts
+
+An object with `script = "hunter"` is steered by a function of that name, written in Blood, in any `.blood` file in the folder `scripts` next to the map:
+
+```blood
+namespace scripts
+
+// Chases for four seconds, then catches its breath.
+pub fn hunter(mut me: Me) {
+    if me.every(6.0) { me.say("The hunter has noticed you") }
+    if me.time % 5.0 < 4.0 { me.chase() }
+}
+```
+
+It runs once a step for every object that names it. Scripts need [Blood](https://github.com/Blood-lang/blood) on the PATH; they are built when they change, also while the game runs, and `skull check` reports their mistakes with file and line.
+
+| A script reads | |
+|---|---|
+| `me.distance`, `me.sees` | to the player, and whether nothing is in between |
+| `me.health`, `me.hurt`, `me.player_health` | |
+| `me.time`, `me.dt` | seconds the object has been there, and one step |
+| `me.x y z`, `me.player_x y z` | places counted from where the map put the object |
+| `me.memory[0..16]` | numbers it keeps from step to step |
+| `me.heard("alarm")`, `me.value("score")` | signals and values of the map |
+
+| A script does | |
+|---|---|
+| `me.chase()`, `me.flee()`, `me.go_home()` | finding the way around walls |
+| `me.go(x, z)`, `me.walk(x, z)`, `me.jump()` | |
+| `me.shoot()` | at the player, with the object's `shoot` gun or the usual one |
+| `me.move_to(x, y, z)`, `me.turn(degrees)` | for platforms, doors and turrets |
+| `me.say("..")`, `me.send("alarm")`, `me.set("score", 0)`, `me.add("score", 1)` | |
+| `me.die()` | counts as defeated |
+
+`me.every(s)` is true once every `s` seconds, `me.after(s)` once after `s` seconds, and `me.random()` gives a number from 0 up to 1 that is the same in every run. Walking starts with the first order to walk, from then on the object has gravity. `maps/hunt.toml` shows three scripts.
 
 ## Spawning
 

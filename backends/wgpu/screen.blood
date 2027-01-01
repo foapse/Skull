@@ -91,9 +91,12 @@ fn seen_at(pixel: vec2i) -> vec3f {
     let p = clamp(pixel, vec2i(0), size - 1);
     let depth = textureLoad(scene_depth, p, 0);
     let near = frame.counts.y;
+    let ndc = (vec2f(p) + 0.5) / vec2f(size) * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0);
+    if (frame.projection.x > 0.5) {
+        return vec3f(ndc * frame.screen.zw, mix(near, frame.counts.z, depth));
+    }
     let stretch = frame.counts.z / (frame.counts.z - near);
     let z = near * stretch / max(stretch - depth, 1e-7);
-    let ndc = (vec2f(p) + 0.5) / vec2f(size) * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0);
     return vec3f(ndc * frame.screen.zw * z, z);
 }
 
@@ -118,7 +121,8 @@ fn slope(before: vec3f, here: vec3f, after: vec3f) -> vec3f {
     let down = slope(seen_at(pixel - vec2i(0, 1)), here, seen_at(pixel + vec2i(0, 1)));
     let normal = normalize(cross(across, down));
     let reach = 1.0;
-    let pixels = clamp(reach / (here.z * frame.screen.w) * size.y * 0.5, 3.0, size.y * 0.1);
+    let scale = select(here.z, 1.0, frame.projection.x > 0.5);
+    let pixels = clamp(reach / (scale * frame.screen.w) * size.y * 0.5, 3.0, size.y * 0.1);
     // A different turn for every pixel trades bands for grain, which the blur takes out.
     let turn = fract(52.9829189 * fract(dot(i.pos.xy, vec2f(0.06711056, 0.00583715)))) * 6.2831853;
     var covered = 0.0;
@@ -159,7 +163,7 @@ fn tonemap(color: vec3f) -> vec3f {
 }
 
 @fragment fn fs_present(i: Back) -> @location(0) vec4f {
-    var c = textureLoad(source, vec2i(i.pos.xy), 0).rgb;
+    var c = textureLoad(source, vec2i(i.pos.xy - frame.output_area.xy), 0).rgb;
     if (frame.options.x < 0.5) {
         return vec4f(c, 1.0);
     }
@@ -178,7 +182,7 @@ struct Flat {
 }
 
 @vertex fn vs_overlay(@location(0) at: vec2f, @location(1) color: vec4f) -> Flat {
-    let ndc = at / frame.screen.xy * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0);
+    let ndc = at / frame.output_area.zw * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0);
     return Flat(vec4f(ndc, 0.0, 1.0), color);
 }
 

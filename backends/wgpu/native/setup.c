@@ -392,7 +392,6 @@ int gpu_resize(uint32_t w, uint32_t h) {
     gpu_drop_target(&gpu.color);
     gpu_drop_target(&gpu.depth);
     gpu_drop_target(&gpu.resolved);
-    gpu_drop_target(&gpu.picture);
     gpu_drop_target(&gpu.occlusion);
     RELEASE(BindGroup, gpu.occlude_group);
     RELEASE(BindGroup, gpu.present_group);
@@ -401,7 +400,6 @@ int gpu_resize(uint32_t w, uint32_t h) {
         RELEASE(BindGroup, gpu.down_groups[i]);
         RELEASE(BindGroup, gpu.up_groups[i]);
     }
-    RELEASE(Buffer, gpu.readback);
     gpu.width = gpu.height = 0;
 
     WGPUTextureUsage sampled = WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding;

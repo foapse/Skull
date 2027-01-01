@@ -1,0 +1,127 @@
+namespace skull.script
+
+// Running a script: what an object senses goes in, what it wants comes out.
+
+pub extern service Library {
+    fn load(path: [u8]) -> i32 = "skull_script_load"
+    fn invoke(name: [u8], mut data: [f32], heard: [u8], mut said: [u8]) -> i32 = "skull_script_invoke"
+    fn trap(mut out: [u8]) -> i32 = "skull_script_trap"
+}
+
+/// How many numbers a script keeps from step to step.
+pub const MEMORY: u64 = 16
+
+@derive(Copy)
+pub struct Senses {
+    pub distance: f32
+    pub sees: bool
+    pub health: f32
+    pub hurt: bool
+    pub player_health: f32
+    pub time: f32
+    pub dt: f32
+    /// Counted from where the map put the object.
+    pub at: math.Vec3
+    pub player: math.Vec3
+    /// 0 to 1, for random numbers.
+    pub seed: f32
+}
+
+@derive(Copy)
+pub enum Legs {
+    Still
+    Chase
+    Flee
+    Home
+    Go { x: f32, z: f32 }
+    Walk { x: f32, z: f32 }
+}
+
+pub struct Orders {
+    pub legs: Legs = .Still
+    pub jump: bool = false
+    pub shoot: bool = false
+    pub die: bool = false
+    pub move_to: Option<math.Vec3> = .None
+    pub turn: Option<f32> = .None
+    /// One per line: "say text", "send signal", "set name number", "add name number".
+    pub lines: str = ""
+}
+
+pub enum Reply {
+    Did { orders: Orders }
+    /// Nothing is loaded.
+    Silent
+    /// The library has no script of that name.
+    Missing
+    Crashed { why: str }
+}
+
+fn flag(on: bool) -> f32 { if on { 1.0 } else { 0.0 } }
+
+// A number that is not one would spread through positions.
+fn sound_number(x: f32) -> f32 { if x > -1000000.0 && x < 1000000.0 { x } else { 0.0 } }
+
+/// Runs the script called `name`. `heard` is one "signal name" or "value name number" per line.
+pub fn run(name: str, senses: Senses, mut memory: Vec<f32>, heard: str) -> Reply needs { Library } {
+    let data: [f32; 44] = [0.0; 44]
+    data[0] = senses.distance
+    data[1] = flag(senses.sees)
+    data[2] = senses.health
+    data[3] = flag(senses.hurt)
+    data[4] = senses.player_health
+    data[5] = senses.time
+    data[6] = senses.dt
+    data[7] = senses.at.x
+    data[8] = senses.at.y
+    data[9] = senses.at.z
+    data[10] = senses.player.x
+    data[11] = senses.player.y
+    data[12] = senses.player.z
+    data[13] = senses.seed
+    while memory.len() < MEMORY { memory.push(0.0) }
+    for i in 0..MEMORY { data[28u64 + i] = memory[i] }
+
+    let said: [u8; 1024] = [0u8; 1024]
+    let who = std.bytes.of_str(name)
+    let hearing = std.bytes.of_str(heard)
+    let code = Library.invoke(who.view_of(), mut data, hearing.view_of(), mut said)
+    if code == -1i32 { return .Silent }
+    if code == 2i32 { return .Missing }
+    if code != 1i32 { return .Crashed { why: last_trap() } }
+
+    for i in 0..MEMORY { memory[i] = data[28u64 + i] }
+    let (a, b) = (sound_number(data[15]), sound_number(data[16]))
+    let legs = match data[14].to_u64() {
+        1 => Legs.Chase
+        2 => Legs.Flee
+        3 => Legs.Home
+        4 => Legs.Go { x: a, z: b }
+        5 => Legs.Walk { x: a, z: b }
+        _ => Legs.Still
+    }
+    let length = std.num.min(data[26].to_u64(), said.len())
+    let lines = std.text.from_utf8_slice(said[0..length]) ?? ""
+    .Did { orders: Orders {
+        legs
+        jump: data[17] > 0.5
+        shoot: data[18] > 0.5
+        die: data[19] > 0.5
+        move_to: if data[20] > 0.5 { .Some(math.Vec3.new(sound_number(data[21]), sound_number(data[22]), sound_number(data[23]))) } else { .None }
+        turn: if data[24] > 0.5 { .Some(sound_number(data[25])) } else { .None }
+        lines: move lines
+    } }
+}
+
+fn last_trap() -> str needs { Library } {
+    let out: [u8; 300] = [0u8; 300]
+    let length = Library.trap(mut out)
+    let n = std.num.min(std.num.max(length, 0i32).to_u64(), out.len())
+    try { std.text.from_utf8_slice(out[0..n])? } catch { std.Malformed { .. } => "it stopped" }
+}
+
+/// Loads a built library, which is then the one `run` uses.
+pub fn load(path: str) -> bool needs { Library } {
+    let bytes = std.bytes.of_str(path)
+    Library.load(bytes.view_of()) == 1i32
+}

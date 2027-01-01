@@ -1,0 +1,346 @@
+namespace skull.edit
+
+const MAX_FIELD_BYTES: u64 = 96
+const FIELD_HEIGHT: f32 = 18.0
+const ROW_STEP: f32 = 22.0
+const FIRST_ROW: f32 = 44.0
+const INSPECTOR_HEADER: f32 = 25.0
+
+@derive(Copy)
+enum FieldKind { Number, Pair, Triple, Color, Text }
+
+struct Field {
+    label: str
+    key: str
+    value: str
+    kind: FieldKind = .Number
+}
+
+struct FieldEdit {
+    row: u64
+    text: str
+    cursor: u64
+    all: bool = true
+}
+
+@derive(Copy)
+struct Inspector {
+    x: f32
+    y: f32
+    bottom: f32
+    width: f32
+    scale: f32
+}
+
+fn Inspector.new(view: View) -> Inspector {
+    let scale = editor_scale(view)
+    let width = if view.width >= 360u32 && view.height >= 220u32 {
+        std.f32.floor(std.num.min(view.width.to_f32() * 0.52, 206.0 * scale))
+    } else { 0.0 }
+    Inspector { x: view.width.to_f32() - width, y: toolbar_height(view), bottom: dock_bottom(view), width, scale }
+}
+
+fn Inspector.field_x(p: Inspector) -> f32 { p.x + 77.0 * p.scale }
+fn Inspector.row_y(p: Inspector, row: u64) -> f32 { p.y + (FIRST_ROW + row.to_f32() * ROW_STEP) * p.scale }
+fn Inspector.slots(p: Inspector) -> u64 {
+    (std.num.max(p.bottom - p.row_y(0) - 17.0 * p.scale, 0.0) / (ROW_STEP * p.scale)).to_u64()
+}
+
+fn Inspector.last_offset(p: Inspector, count: u64) -> u64 { count - std.num.min(count, p.slots()) }
+
+fn Inspector.contains(p: Inspector, point: math.Vec2) -> bool {
+    point.x >= p.x && point.x < p.x + p.width && point.y >= p.y && point.y < p.bottom
+}
+
+fn field_number(value: f32) -> str {
+    let shown = "$value"
+    if shown.ends_with(".0") { return shown[0..shown.len() - 2].clone() }
+    shown
+}
+
+fn numeric_field(label: str, key: str, value: f32) -> Field {
+    Field { label: label.clone(), key: key.clone(), value: field_number(value) }
+}
+
+fn vector_field(label: str, key: str, value: math.Vec3, mode: skull.scene.Mode) -> Field {
+    let flat = mode == skull.scene.Mode.Flat
+    let xy = "${field_number(value.x)}, ${field_number(value.y)}"
+    Field {
+        label: label.clone()
+        key: key.clone()
+        value: if flat { xy.clone() } else { "$xy, ${field_number(value.z)}" }
+        kind: if flat { .Pair } else { .Triple }
+    }
+}
+
+fn color_field(value: skull.scene.Rgb) -> Field {
+    let digits = "0123456789abcdef"
+    let hex = "#"
+    for channel in [value.r, value.g, value.b] {
+        let high = (channel / 16u8).to_u64()
+        let low = (channel % 16u8).to_u64()
+        hex.push(digits[high..high + 1])
+        hex.push(digits[low..low + 1])
+    }
+    Field { label: "Color", key: "color", value: move hex, kind: .Color }
+}
+
+fn Editor.parent_field(e: Editor, i: u64) -> Field {
+    let root = e.placement_root(i)
+    let name = if e.level.items[root].parent is .Some(parent) { e.level.items[parent].name.clone() } else { "" }
+    Field { label: "Parent", key: "parent", value: move name, kind: .Text }
+}
+
+fn Editor.fields(e: Editor, i: u64) -> Vec<Field> {
+    let out: Vec<Field> = [vector_field("Position", "at", e.written_at(i), e.level.mode)]
+    if e.level.items[i].placed is .Some(placed) {
+        out.push(numeric_field("Rotation", "rotate", placed.turn))
+        out.push(numeric_field("Scale", "scale", placed.scale))
+        out.push(e.parent_field(i))
+        return out
+    }
+    let item: view skull.scene.Item = e.level.items[i]
+    if item.table != "terrain" { out.push(numeric_field("Rotation", "rotate", item.rotate)) }
+    if item.light is .Some(light) {
+        out.push(color_field(light.color))
+        out.push(numeric_field("Intensity", "intensity", light.intensity))
+        out.push(numeric_field("Range", "range", light.range))
+    } else {
+        match item.shape {
+            .Box { size } => out.push(vector_field("Size", "size", size, e.level.mode))
+            .Ball { radius } => out.push(numeric_field("Radius", "radius", radius))
+            .Pillar { radius, height } => {
+                out.push(numeric_field("Radius", "radius", radius))
+                out.push(numeric_field("Height", "height", height))
+            }
+            .Model { scale } => out.push(numeric_field("Scale", "scale", scale))
+            .Terrain { ground, rock: _ } => {
+                let size = math.Vec3.new(ground.width, ground.height, ground.depth)
+                out.push(vector_field("Size", "size", size, .Space))
+            }
+            .Empty => {}
+        }
+        if !(item.shape is .Empty) { out.push(color_field(item.color)) }
+    }
+    out.push(Field { label: "Name", key: "name", value: item.name.clone(), kind: .Text })
+    if item.table != "terrain" && item.role != skull.scene.Role.Player { out.push(e.parent_field(i)) }
+    if item.shape is .Model { scale: _ } {
+        out.push(Field { label: "Model file", key: "file", value: item.model.clone(), kind: .Text })
+    } else if !(item.shape is .Empty) {
+        out.push(Field { label: "Texture", key: "texture", value: item.texture.clone(), kind: .Text })
+    }
+    out
+}
+
+fn Editor.scroll_inspector(mut e: Editor, point: math.Vec2, view: View, wheel: f32) -> bool {
+    let p = Inspector.new(view)
+    if e.viewport_only || !p.contains(point) { return false }
+    if e.additional.is_empty() && e.selected is .Some(i) {
+        let last = p.last_offset(e.fields(i).len())
+        let start = std.num.min(e.inspector_offset, last)
+        let step = std.num.max(std.f32.round(std.f32.abs(wheel)).to_u64(), 1u64)
+        e.inspector_offset = if wheel > 0.0 { start - std.num.min(start, step) } else { std.num.min(start + step, last) }
+    }
+    true
+}
+
+fn Editor.fields_writable(e: Editor, i: u64) -> bool {
+    e.ready && (e.level.items[i].placed is .Some(_) || e.level.items[i].block is .Some(_))
+}
+
+/// Keeps camera controls from taking input addressed to the inspector.
+pub fn Editor.blocks_camera(e: Editor, point: math.Vec2, view: View) -> bool {
+    e.field_edit is .Some(_) || e.drag is .Some(_) || e.assets.searching || !view.in_scene(point) || play_button_at(view, point) ||
+        gizmo_mode_at(view, point) is .Some(_) || e.over_hierarchy(point, view) || (!e.viewport_only && Inspector.new(view).contains(point))
+}
+
+fn Editor.press_inspector(mut e: Editor, point: math.Vec2, view: View) -> bool {
+    let panel = Inspector.new(view)
+    if e.viewport_only || !panel.contains(point) { return false }
+    e.field_edit = .None
+    e.message = ""
+    if !e.additional.is_empty() { return true }
+    let .Some(i) = e.selected else { return true }
+    if !e.fields_writable(i) { return true }
+    let fields = e.fields(i)
+    let start = std.num.min(e.inspector_offset, panel.last_offset(fields.len()))
+    for row in start..std.num.min(start + panel.slots(), fields.len()) {
+        let y = panel.row_y(row - start)
+        if point.y < y || point.y >= y + FIELD_HEIGHT * panel.scale { continue }
+        let value = fields[row].value.clone()
+        e.field_edit = .Some(FieldEdit { row, cursor: value.len(), text: move value })
+        break
+    }
+    true
+}
+
+fn inspector_value(field: FieldKind, draft: str) -> Option<str> {
+    let text = draft.trim()
+    if field is .Text { return .Some(quoted(text)) }
+    if field is .Color {
+        let hex = if text.starts_with("#") { text[1..text.len()].clone() } else { text.clone() }
+        if hex.len() != 6 { return .None }
+        for i in 0..hex.len() {
+            let c = hex.byte(i)
+            if !((c >= 48u8 && c <= 57u8) || (c >= 65u8 && c <= 70u8) || (c >= 97u8 && c <= 102u8)) { return .None }
+        }
+        return .Some("\"#$hex\"")
+    }
+    let count: u64 = match field {
+        .Pair => 2
+        .Triple => 3
+        _ => 1
+    }
+    let numbers = text.split(",")
+    if numbers.len() != count { return .None }
+    let parts: Vec<str> = []
+    for n in numbers {
+        let part = n.trim()
+        let .Some(value) = (try std.num.parse_f64(part)).ok() else { return .None }
+        if !std.f32.is_finite(value.to_f32()) { return .None }
+        parts.push(move part)
+    }
+    if count == 1 { return .Some(parts[0].clone()) }
+    let joined = std.text.join(parts, ", ")
+    .Some("[$joined]")
+}
+
+fn FieldEdit.before(draft: FieldEdit) -> u64 {
+    if draft.cursor == 0 { return 0 }
+    draft.text.floor_char_boundary(draft.cursor - 1)
+}
+
+fn char_start_after(text: str, byte: u64) -> u64 {
+    let i = std.num.min(byte, text.len())
+    while !text.is_char_boundary(i) { i += 1 }
+    i
+}
+
+fn FieldEdit.replace(mut draft: FieldEdit, start: u64, end: u64, insertion: str) {
+    let left = draft.text[0..start].clone()
+    let right = draft.text[end..draft.text.len()].clone()
+    draft.text = "$left$insertion$right"
+    draft.cursor = start + insertion.len()
+    draft.all = false
+}
+
+fn Editor.type_field(mut e: Editor, input: skull.input.Input) -> Step {
+    let .Some(draft) = e.field_edit.take() else { return .Idle }
+    if input.pressed(skull.input.KEY_ESCAPE) {
+        e.message = ""
+        return .Redraw
+    }
+    let mutating = !input.text.is_empty() || input.pressed(skull.input.KEY_DELETE)
+    if input.down(skull.input.KEY_CONTROL) && input.pressed(skull.input.KEY_A) { draft.all = true }
+    if input.pressed(skull.input.KEY_LEFT) {
+        draft.cursor = if draft.all { 0 } else { draft.before() }
+        draft.all = false
+    }
+    if input.pressed(skull.input.KEY_RIGHT) {
+        draft.cursor = if draft.all { draft.text.len() } else { char_start_after(draft.text, draft.cursor + 1) }
+        draft.all = false
+    }
+    if input.pressed(skull.input.KEY_DELETE) {
+        if draft.all { draft.replace(0, draft.text.len(), "") }
+        else if draft.cursor < draft.text.len() { draft.replace(draft.cursor, char_start_after(draft.text, draft.cursor + 1), "") }
+    }
+    for i in 0..input.text.len() {
+        let c = input.text.byte(i)
+        if c == 8u8 {
+            if draft.all { draft.replace(0, draft.text.len(), "") }
+            else if draft.cursor > 0 { draft.replace(draft.before(), draft.cursor, "") }
+        } else if c >= 32u8 && c <= 126u8 && (draft.all || draft.text.len() < MAX_FIELD_BYTES) {
+            let start = if draft.all { 0 } else { draft.cursor }
+            let end = if draft.all { draft.text.len() } else { draft.cursor }
+            draft.replace(start, end, input.text[i..i + 1])
+        }
+    }
+    if mutating { e.message = "" }
+    if input.pressed(skull.input.KEY_ENTER) {
+        let .Some(i) = e.selected else { return .Redraw }
+        let fields = e.fields(i)
+        let field: view Field = fields[draft.row]
+        e.message = ""
+        if draft.text == field.value { return .Redraw }
+        if field.kind is .Text && draft.text.trim().is_empty() {
+            if field.value.is_empty() { return .Redraw }
+            if e.unset(i, field.key) { return .Write }
+        } else if inspector_value(field.kind, draft.text) is .Some(value) {
+            if e.set(i, field.key, value) { return .Write }
+            if e.message.is_empty() { return .Redraw }
+        } else {
+            let expected = match field.kind {
+                .Number => "a number"
+                .Pair => "two numbers separated by a comma"
+                .Triple => "three numbers separated by commas"
+                .Color => "a hex color such as #AABBCC"
+                .Text => "a name"
+            }
+            e.message = "${field.label}: enter $expected"
+        }
+        e.field_edit = .Some(move draft)
+        return .Redraw
+    }
+    e.field_edit = .Some(move draft)
+    if mutating || input.pressed(skull.input.KEY_LEFT) || input.pressed(skull.input.KEY_RIGHT) || input.pressed(skull.input.KEY_A) { return .Redraw }
+    .Idle
+}
+
+fn Editor.draw_inspector(e: Editor, view: View, mut out: Vec<f32>) {
+    let p = Inspector.new(view)
+    if e.viewport_only || p.width == 0.0 { return }
+    let k = p.scale
+    skull.text.rect(mut out, p.x, p.y, p.width, p.bottom - p.y, DOCK)
+    skull.text.rect(mut out, p.x, p.y, p.width, INSPECTOR_HEADER * k, SHELL)
+    skull.text.rect(mut out, p.x, p.y, 1.0, p.bottom - p.y, DIVIDER)
+    skull.text.draw(mut out, "Inspector", p.x + 9.0 * k, p.y + 9.0 * k, k, TEXT)
+    let name_y = p.y + (INSPECTOR_HEADER + 7.0) * k
+    if !e.additional.is_empty() {
+        skull.text.draw(mut out, "${e.additional.len() + 1} objects selected", p.x + 9.0 * k, name_y, k, TEXT)
+        let hint = fitted("Select one to edit its properties", p.width - 18.0 * k, k)
+        skull.text.draw(mut out, hint, p.x + 9.0 * k, name_y + 15.0 * k, k, MUTED)
+        return
+    }
+    let .Some(i) = e.selected else {
+        skull.text.draw(mut out, "Select an object", p.x + 9.0 * k, name_y, k, MUTED)
+        return
+    }
+    let label = e.hierarchy_label(i)
+    skull.text.draw(mut out, fitted(label, p.width - 18.0 * k, k), p.x + 9.0 * k, name_y, k, TEXT)
+    let fields = e.fields(i)
+    let writable = e.fields_writable(i)
+    let x = p.field_x()
+    let width = p.x + p.width - 9.0 * k - x
+    let cell = skull.text.ADVANCE * k
+    let visible = ((width - 10.0 * k) / cell).to_u64()
+    let last = p.last_offset(fields.len())
+    let offset = std.num.min(e.inspector_offset, last)
+    for row in offset..std.num.min(offset + p.slots(), fields.len()) {
+        let y = p.row_y(row - offset)
+        let value = fields[row].value.clone()
+        let caret: Option<u64> = .None
+        let all = false
+        if e.field_edit is .Some(draft) {
+            if draft.row == row {
+                value = draft.text.clone()
+                caret = .Some(draft.cursor)
+                all = draft.all
+            }
+        }
+        let start = char_start_after(value, std.num.max(caret ?? 0, visible) - visible)
+        let end = value.floor_char_boundary(std.num.min(value.len(), start + visible))
+        let fill: [f32; 4] = if caret is .Some(_) { [0.15, 0.20, 0.27, 1.0] } else { [0.10, 0.125, 0.16, 1.0] }
+        skull.text.draw(mut out, fields[row].label, p.x + 9.0 * k, y + 6.0 * k, k, MUTED)
+        skull.text.rect(mut out, x, y, width, FIELD_HEIGHT * k, fill)
+        if caret is .Some(_) { skull.text.rect(mut out, x, y, k, FIELD_HEIGHT * k, ACCENT) }
+        let left = x + 5.0 * k
+        if all { skull.text.rect(mut out, left, y + 3.0 * k, skull.text.cells(value[start..end]).to_f32() * cell, 12.0 * k, [0.26, 0.36, 0.49, 1.0]) }
+        skull.text.draw(mut out, value[start..end], left, y + 6.0 * k, k, if writable { TEXT } else { MUTED })
+        if !all && caret is .Some(cursor) {
+            let column = skull.text.cells(value[start..cursor]).to_f32()
+            skull.text.rect(mut out, left + column * cell, y + 4.0 * k, k, 10.0 * k, ACCENT)
+        }
+    }
+    let hint = if !e.ready { "Map has errors" } else if !writable { "Read only" } else if e.field_edit is .Some(_) { "Enter apply   Esc cancel" } else if last > 0 { "Wheel scrolls fields" } else { "" }
+    skull.text.draw(mut out, fitted(hint, p.width - 18.0 * k, k), p.x + 9.0 * k, p.bottom - 12.0 * k, k, MUTED)
+}

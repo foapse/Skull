@@ -3,7 +3,7 @@ namespace skull.app
 const USAGE: str = "usage:\n  skull run <map> [--headless | --no-ui]\n  skull edit <map>\n  skull shot <map> [out.png] [seconds] [title | play | pause | won]\n  skull sim <map> \"right 1, right+jump 0.5\" [out.png]\n  skull check <map>\n  skull pack <map> <folder>"
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, skull.win32.Backend, skull.wgpu.Backend, skull.wasapi.Backend } {
+    provide { std.sys.Host, skull.win32.Backend, skull.wgpu.Backend, skull.wasapi.Backend, skull.script.Library } {
         let args = std.os.args()
         // Started without anything to do, a packed game plays itself.
         if args.is_empty() {
@@ -55,8 +55,10 @@ fn program() -> str needs { std.sys.Env } {
     raw.to_str() ?? ""
 }
 
-fn pack(map: str, folder: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
+fn pack(map: str, folder: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env, std.sys.Process, skull.script.Library } {
     try {
+        // The game gets the built scripts, so that playing it needs no compiler.
+        if check(map) != 0u8 { return 1u8 }
         let done = skull.pack.pack(map, folder, program())?
         skull.player.say("ok: packed ${done.maps} maps and ${done.files} files into $folder")
         0u8
@@ -65,7 +67,14 @@ fn pack(map: str, folder: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.
     }
 }
 
-fn check(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+fn scripts_ready(game: skull.rules.Game, path: str) -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, skull.script.Library } {
+    let problem = skull.session.load_scripts(game, skull.session.folder_of(path))
+    if problem.is_empty() { return true }
+    skull.player.say("error: $problem")
+    false
+}
+
+fn check(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, skull.script.Library } {
     try {
         let level = skull.map.load(path)?
         if !linked(level, path) { return 1u8 }
@@ -74,6 +83,8 @@ fn check(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
         let problems = skull.assets.check(world, skull.session.folder_of(path))
         for i in 0..problems.len() { skull.player.say("error: ${problems[i]}") }
         if !problems.is_empty() { return 1u8 }
+        let game = skull.rules.Game.new(level, mut world)
+        if !scripts_ready(game, path) { return 1u8 }
         skull.player.say("ok: $path, $mode, ${level.items.len()} objects")
         0u8
     } catch {
@@ -104,15 +115,15 @@ fn linked(level: skull.scene.Level, path: str) -> bool needs { std.sys.Fs, std.s
     good
 }
 
-fn shot(path: str, out: str, seconds: f32, screen: skull.scene.Screen) -> u8 needs { std.sys.Fs, std.sys.Stdio, skull.render.Renderer } {
+fn shot(path: str, out: str, seconds: f32, screen: skull.scene.Screen) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, skull.render.Renderer, skull.script.Library } {
     try {
         let level = skull.map.load(path)?
         let world = skull.world.build(level)
         let game = skull.rules.Game.new(level, mut world)
+        if !scripts_ready(game, path) { return 1u8 }
         let steps = (std.num.max(seconds, 0.0).to_f64() / skull.world.STEP + 0.5).to_u64()
         for _ in 0..steps {
-            world.step()
-            game.step(mut world, skull.physics.Controls {})
+            skull.session.step(mut game, mut world, skull.physics.Controls {})
         }
         let values = skull.session.values_of(game, steps.to_f64() * skull.world.STEP)
         picture(mut world, level, game, path, out, screen, values)
@@ -122,7 +133,7 @@ fn shot(path: str, out: str, seconds: f32, screen: skull.scene.Screen) -> u8 nee
 }
 
 // Plays the commands without a window and says where the player is after each.
-fn sim(path: str, script: str, out: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, skull.render.Renderer } {
+fn sim(path: str, script: str, out: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, skull.render.Renderer, skull.script.Library } {
     try {
         let level = skull.map.load(path)?
         let world = skull.world.build(level)
@@ -131,10 +142,16 @@ fn sim(path: str, script: str, out: str) -> u8 needs { std.sys.Fs, std.sys.Stdio
             skull.player.say("error: the map has no player")
             return 1u8
         }
+        if !scripts_ready(game, path) { return 1u8 }
         let played = 0.0f64
         for command in script.split(",") {
             let before = world.tick()
-            game.drive(mut world, command)?
+            let asked = skull.rules.plan(command)?
+            for i in 0..asked.steps {
+                let now = asked.controls
+                now.jump = asked.controls.jump && i == 0
+                skull.session.step(mut game, mut world, now)
+            }
             played += (world.tick() - before).to_f64() * skull.world.STEP
             let heard = ""
             let names = world.sounds()

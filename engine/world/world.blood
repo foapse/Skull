@@ -145,6 +145,21 @@ pub fn World.shift(mut w: World, e: Entity, position: math.Vec3) {
     }
 }
 
+/// Shows an edit at the current time without changing the saved motion in the world.
+pub fn World.preview_pose(mut w: World, e: Entity, position: math.Vec3, angle: f32) {
+    let (.Some(node), .Some(index)) = (w.nodes.find(e), w.motions.find(e)) else { return }
+    let motion = w.motions.items[index]
+    motion.base = position
+    motion.angle = angle
+    let pose = motion.pose(w.time())
+    w.nodes.items[node].local = pose
+    w.nodes.items[node].previous = pose
+}
+
+pub fn World.preview_shape(mut w: World, e: Entity, shape: skull.scene.Shape) {
+    if w.visuals.find(e) is .Some(i) { w.visuals.items[i].shape = shape }
+}
+
 /// Of the model `visual.model` names, 0 while it is not loaded.
 pub fn World.model_radius(w: World, model: u32) -> f32 {
     if model == 0u32 || model.to_u64() > w.infos.len() { return 0.0 }

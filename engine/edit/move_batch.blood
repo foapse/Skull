@@ -1,0 +1,92 @@
+namespace skull.edit
+
+@derive(Copy)
+struct MoveTarget {
+    item: u64
+    at: math.Vec3
+    to_local: math.Mat4
+    to_world: math.Mat4
+}
+
+@derive(Copy)
+struct MovePart { item: u64, target: u64 }
+
+struct MoveBatch {
+    targets: Vec<MoveTarget> = []
+    parts: Vec<MovePart> = []
+}
+
+fn Editor.prepare_move(mut e: Editor, world: skull.world.World) -> bool {
+    let selected = e.selection_nodes()
+    let targets: Vec<MoveTarget> = []
+    let placements: Map<u64, u64> = Map.new()
+    let parts: Vec<MovePart> = []
+    for i in e.selection() {
+        let node = e.hierarchy.by_item[i]
+        let ancestor = e.hierarchy.nodes[node].parent
+        while ancestor != 0 && !selected.contains(ancestor) { ancestor = e.hierarchy.nodes[ancestor].parent }
+        if ancestor != 0 { continue }
+        if !e.fields_writable(i) {
+            e.message = "A selected object is read only"
+            return false
+        }
+        let root = e.placement_root(i)
+        let basis = if e.level.items[root].parent is .Some(parent) { world.matrix_of(world.items[parent], 1.0) } else { math.Mat4.IDENTITY }
+        let .Some(back) = basis.try_inverse() else {
+            e.message = "Cannot move an object with an invalid parent transform"
+            return false
+        }
+        if e.level.items[i].placed is .Some(_) { placements.insert(node, targets.len()) }
+        else { parts.push(MovePart { item: i, target: targets.len() }) }
+        targets.push(MoveTarget { item: i, at: e.written_at(i), to_local: back, to_world: basis })
+    }
+    if !placements.is_empty() {
+        for i in 0..e.level.items.len() {
+            let node = e.hierarchy.by_item[i]
+            let .Some(target) = placements.get_view(node) else { continue }
+            if e.level.items[i].parent is .Some(parent) {
+                // Descendants of a placement's root already follow the parent transform.
+                if e.hierarchy.by_item[parent] == node { continue }
+            }
+            parts.push(MovePart { item: i, target })
+        }
+    }
+    e.moving = MoveBatch { targets: move targets, parts: move parts }
+    e.message = ""
+    !e.moving.targets.is_empty()
+}
+
+fn Editor.preview_move(e: Editor, mut world: skull.world.World, step: math.Vec3) {
+    for part in e.moving.parts.view_of() {
+        let local = e.moving.targets[part.target].to_local.transform_vector3(step)
+        world.shift(world.items[part.item], e.level.items[part.item].at.add(local))
+    }
+}
+
+fn Editor.write_move(mut e: Editor, step: math.Vec3) -> bool {
+    let source = Source.new(e.text)
+    // Keep the plan locally because finding each source block can report an error on the editor.
+    let targets = e.moving.targets.view_of().to_vec()
+    for target in targets {
+        let .Some(block) = e.block_of(source, target.item) else { return false }
+        let next = target.at.add(target.to_local.transform_vector3(step))
+        let position = vector_field("", "at", next, e.level.mode)
+        source.set(block, "at", "[${position.value}]")
+    }
+    e.commit(source.text())
+}
+
+fn snap_vector(at: math.Vec3, step: math.Vec3) -> math.Vec3 {
+    math.Vec3.new(
+        snapped(at.x + step.x, step.x, at.x) - at.x,
+        snapped(at.y + step.y, step.y, at.y) - at.y,
+        snapped(at.z + step.z, step.z, at.z) - at.z,
+    )
+}
+
+fn Editor.snap_move(e: Editor, pivot: math.Vec3, step: math.Vec3) -> math.Vec3 {
+    if e.moving.targets.len() != 1 { return snap_vector(pivot, step) }
+    let target = e.moving.targets[0]
+    let local = target.to_local.transform_vector3(step)
+    target.to_world.transform_vector3(snap_vector(target.at, local))
+}

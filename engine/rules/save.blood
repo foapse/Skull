@@ -19,6 +19,12 @@ pub fn Game.snapshot(g: Game, world: skull.world.World) -> str {
             continue
         }
         if g.life_of(e) != Life.Lasting { continue }
+        for m in 0..g.minds.len() {
+            if g.minds[m].entity != e { continue }
+            let kept = "mind\t$i\t${g.minds[m].age}"
+            for k in 0..g.minds[m].memory.len() { kept = "$kept\t${g.minds[m].memory[k]}" }
+            out.push(move kept)
+        }
         for s in 0..g.senders.len() {
             if g.senders[s].entity == e && g.senders[s].on { out.push("on\t$i") }
         }
@@ -76,6 +82,14 @@ pub fn Game.restore(mut g: Game, mut world: skull.world.World, text: str) -> boo
             }
             "crate" => if words.len() == 5 && at < world.items.len() {
                 world.shift(world.items[at], math.Vec3.new(number(words[2]), number(words[3]), number(words[4])))
+            }
+            "mind" => if words.len() >= 3 && at < world.items.len() {
+                for m in 0..g.minds.len() {
+                    if g.minds[m].entity != world.items[at] { continue }
+                    g.minds[m].age = number(words[2])
+                    g.minds[m].memory.clear()
+                    for k in 3..words.len() { g.minds[m].memory.push(number(words[k])) }
+                }
             }
             "was" => if at < g.watches.len() { g.watches[at].was = true }
             "raised" => g.raised.push(words[1].clone())

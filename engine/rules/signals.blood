@@ -68,6 +68,15 @@ fn Game.wire(mut g: Game, level: skull.scene.Level, i: u64, mut world: skull.wor
     }
     if level.items[i].logic.stomp { g.stompable.push(e) }
     if level.items[i].logic.walks() { g.walkers.push(npc(level, i, e)) }
+    if !level.items[i].logic.script.is_empty() {
+        g.minds.push(Mind {
+            entity: e
+            name: level.items[i].logic.script.clone()
+            home: level.items[i].at
+            angle: level.items[i].rotate
+            gun: level.items[i].logic.gun ?? skull.scene.Gun {}
+        })
+    }
     if level.items[i].logic.push { g.crates.push(Crate { entity: e, walker: skull.physics.Walker.new(), home: level.items[i].at }) }
     if level.items[i].logic.hidden { world.set_invisible(e, true) }
     if effect == skull.scene.Effect.Appear { world.set_absent(e, true) }

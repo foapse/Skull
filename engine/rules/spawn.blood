@@ -173,6 +173,9 @@ fn Game.renew(mut g: Game, mut world: skull.world.World, e: skull.world.Entity, 
     for i in 0..g.crates.len() {
         if g.crates[i].entity == e { g.crates[i].walker = skull.physics.Walker.new() }
     }
+    for i in 0..g.minds.len() {
+        if g.minds[i].entity == e { g.reset_mind(mut world, i) }
+    }
     for i in 0..g.receivers.len() {
         if g.receivers[i].entity == e { g.receivers[i].progress = 0.0 }
     }

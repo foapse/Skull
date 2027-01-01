@@ -1,0 +1,227 @@
+namespace skull.edit
+
+const TREE_LEFT: f32 = 0.0
+const TREE_WIDTH: f32 = 158.0
+const TREE_HEADER: f32 = 25.0
+const TREE_ROW: f32 = 17.0
+
+@derive(Copy)
+struct TreeNode {
+    item: u64 = 0
+    parent: u64 = 0
+    first: u64 = 0
+    next: u64 = 0
+    closed: bool = false
+}
+
+@derive(Copy)
+struct TreeRow { node: u64, depth: u64 }
+
+// Node 0 is the invisible root. Several items can point to the same placement node.
+struct Hierarchy {
+    nodes: Vec<TreeNode> = []
+    by_item: Vec<u64> = []
+    rows: Vec<TreeRow> = []
+    offset: u64 = 0
+    hidden: bool = false
+}
+
+fn Editor.placement_root(e: Editor, item: u64) -> u64 { e.hierarchy.nodes[e.hierarchy.by_item[item]].item }
+
+fn Hierarchy.rebuild(mut h: Hierarchy, level: skull.scene.Level) {
+    let nodes: Vec<TreeNode> = [TreeNode {}]
+    let by_item: Vec<u64> = []
+    let placements = Vec.filled(level.prefab_labels.len(), 0u64)
+    for i in 0..level.items.len() {
+        let node = nodes.len()
+        if level.items[i].placed is .Some(placement) {
+            let existing = placements[placement.block]
+            if existing != 0 {
+                by_item.push(existing)
+                continue
+            }
+            placements[placement.block] = node
+        }
+        nodes.push(TreeNode { item: i })
+        by_item.push(node)
+    }
+    for i in 0..by_item.len() {
+        let node = by_item[i]
+        let parent = if level.items[i].parent is .Some(p) { by_item[p] } else { 0u64 }
+        if parent == node { continue }
+        nodes[node].parent = parent
+        nodes[node].item = i
+    }
+    for i in 1..nodes.len() {
+        let node = nodes.len() - i
+        let parent = nodes[node].parent
+        nodes[node].next = nodes[parent].first
+        nodes[parent].first = node
+        if node < h.nodes.len() && nodes[node].item == h.nodes[node].item && parent == h.nodes[node].parent {
+            nodes[node].closed = h.nodes[node].closed
+        }
+    }
+    h.nodes = move nodes
+    h.by_item = move by_item
+    h.refresh()
+}
+
+fn Hierarchy.refresh(mut h: Hierarchy) {
+    h.rows.clear()
+    let node = h.nodes[0].first
+    let depth = 0u64
+    while node != 0 {
+        h.rows.push(TreeRow { node, depth })
+        if h.nodes[node].first != 0 && !h.nodes[node].closed {
+            node = h.nodes[node].first
+            depth += 1
+            continue
+        }
+        while h.nodes[node].next == 0 && h.nodes[node].parent != 0 {
+            node = h.nodes[node].parent
+            depth -= 1
+        }
+        node = h.nodes[node].next
+    }
+}
+
+fn Hierarchy.selected_node(h: Hierarchy, item: Option<u64>) -> u64 {
+    let .Some(i) = item else { return 0 }
+    if i >= h.by_item.len() { return 0 }
+    let selected = h.by_item[i]
+    let parent = h.nodes[selected].parent
+    while parent != 0 {
+        if h.nodes[parent].closed { selected = parent }
+        parent = h.nodes[parent].parent
+    }
+    selected
+}
+
+fn Hierarchy.last_offset(h: Hierarchy, slots: u64) -> u64 {
+    h.rows.len() - std.num.min(h.rows.len(), slots)
+}
+
+fn Hierarchy.scroll(mut h: Hierarchy, delta: f32, slots: u64) {
+    let count = std.num.max(std.f32.round(std.f32.abs(delta) * 3.0).to_u64(), 1u64)
+    let current = std.num.min(h.offset, h.last_offset(slots))
+    h.offset = if delta > 0.0 { current - std.num.min(current, count) } else { std.num.min(current + count, h.last_offset(slots)) }
+}
+
+@derive(Copy)
+struct TreePanel {
+    y: f32
+    bottom: f32
+    scale: f32
+    slots: u64
+}
+
+fn TreePanel.new(view: View) -> TreePanel {
+    let scale = editor_scale(view)
+    let y = toolbar_height(view)
+    let bottom = dock_bottom(view)
+    let space = std.num.max(bottom - y - TREE_HEADER * scale, 0.0)
+    let slots = if view.width >= 620u32 { (space / (TREE_ROW * scale)).to_u64() } else { 0u64 }
+    TreePanel { y, bottom, scale, slots }
+}
+
+fn TreePanel.top(p: TreePanel) -> f32 { p.y + TREE_HEADER * p.scale }
+fn TreePanel.right(p: TreePanel) -> f32 { TREE_LEFT + TREE_WIDTH * p.scale }
+fn TreePanel.branch_x(p: TreePanel, depth: u64) -> f32 { TREE_LEFT + (8.0 + std.num.min(depth, 8u64).to_f32() * 9.0) * p.scale }
+
+fn Editor.over_hierarchy(e: Editor, point: math.Vec2, view: View) -> bool {
+    if e.viewport_only || e.hierarchy.hidden { return false }
+    let p = TreePanel.new(view)
+    p.slots > 0 && point.x >= TREE_LEFT && point.x < p.right() && point.y >= p.y && point.y < p.bottom
+}
+
+fn Editor.press_hierarchy(mut e: Editor, point: math.Vec2, view: View, extend: bool) -> bool {
+    if !e.over_hierarchy(point, view) { return false }
+    let p = TreePanel.new(view)
+    if point.y < p.top() { return true }
+    let start = std.num.min(e.hierarchy.offset, e.hierarchy.last_offset(p.slots))
+    let row = start + ((point.y - p.top()) / (TREE_ROW * p.scale)).to_u64()
+    if row >= start + p.slots || row >= e.hierarchy.rows.len() { return true }
+    let visible = e.hierarchy.rows[row]
+    let node = e.hierarchy.nodes[visible.node]
+    let arrow = p.branch_x(visible.depth)
+    if node.first != 0 && point.x >= arrow - 3.0 * p.scale && point.x < arrow + 10.0 * p.scale {
+        e.hierarchy.nodes[visible.node].closed = !node.closed
+        e.hierarchy.refresh()
+        e.hierarchy.offset = std.num.min(start, e.hierarchy.last_offset(p.slots))
+    } else {
+        e.click_selection(.Some(node.item), extend, false)
+        e.message = ""
+    }
+    true
+}
+
+fn Editor.reveal_selection(mut e: Editor, view: View) {
+    if e.viewport_only || e.hierarchy.hidden { return }
+    let node = e.hierarchy.selected_node(e.selected)
+    let slots = TreePanel.new(view).slots
+    if node == 0 || slots == 0 { return }
+    let start = std.num.min(e.hierarchy.offset, e.hierarchy.last_offset(slots))
+    for row in 0..e.hierarchy.rows.len() {
+        if e.hierarchy.rows[row].node != node { continue }
+        if row < start { e.hierarchy.offset = row }
+        else if row >= start + slots { e.hierarchy.offset = row + 1 - slots }
+        return
+    }
+}
+
+fn Editor.hierarchy_label(e: Editor, i: u64) -> str {
+    if e.level.items[i].placed is .Some(placement) {
+        return "${e.level.prefab_labels[placement.block]} [prefab]"
+    }
+    let name = e.level.items[i].name.clone()
+    let kind = e.level.items[i].table.clone()
+    if !name.is_empty() { return "$name [$kind]" }
+    if e.level.items[i].block is .Some(block) { return "$kind #${block + 1}" }
+    kind
+}
+
+fn Editor.draw_hierarchy(e: Editor, view: View, mut out: Vec<f32>) {
+    let p = TreePanel.new(view)
+    if e.viewport_only || e.hierarchy.hidden || p.slots == 0 { return }
+    let scale = p.scale
+    let width = TREE_WIDTH * scale
+    skull.text.rect(mut out, TREE_LEFT, p.y, width, p.bottom - p.y, DOCK)
+    skull.text.rect(mut out, TREE_LEFT, p.y, width, TREE_HEADER * scale, SHELL)
+    skull.text.rect(mut out, p.right() - 1.0, p.y, 1.0, p.bottom - p.y, DIVIDER)
+    skull.text.draw(mut out, "Scene", TREE_LEFT + 9.0 * scale, p.y + 9.0 * scale, scale, TEXT)
+    let h: view Hierarchy = e.hierarchy
+    let count = h.rows.len()
+    if count == 0 {
+        skull.text.draw(mut out, "No objects", TREE_LEFT + 8.0 * scale, p.top() + 6.0 * scale, scale, MUTED)
+        return
+    }
+    let active = h.selected_node(e.selected)
+    let selected: Set<u64> = Set.new()
+    for i in e.selection() { let _ = selected.insert(h.selected_node(.Some(i))) }
+    let start = std.num.min(h.offset, h.last_offset(p.slots))
+    for row in start..std.num.min(start + p.slots, count) {
+        let visible = h.rows[row]
+        let node = h.nodes[visible.node]
+        let y = p.top() + (row - start).to_f32() * TREE_ROW * scale
+        let x = p.branch_x(visible.depth)
+        let chosen = selected.contains(visible.node)
+        if chosen {
+            skull.text.rect(mut out, TREE_LEFT + scale, y, width - 7.0 * scale, TREE_ROW * scale, [0.15, 0.20, 0.27, 1.0])
+            let ink: [f32; 4] = if active == visible.node { ACCENT } else { [0.68, 0.55, 0.30, 1.0] }
+            skull.text.rect(mut out, TREE_LEFT, y, scale, TREE_ROW * scale, ink)
+        }
+        if node.first != 0 {
+            skull.text.draw(mut out, if node.closed { ">" } else { "v" }, x, y + 5.0 * scale, scale, MUTED)
+        }
+        let label = e.hierarchy_label(node.item)
+        let label_x = x + 12.0 * scale
+        let text = fitted(label, p.right() - label_x - 8.0 * scale, scale)
+        skull.text.draw(mut out, text, label_x, y + 5.0 * scale, scale, if chosen { TEXT } else { MUTED })
+    }
+    if count > p.slots {
+        let area = p.bottom - p.top()
+        let thumb = std.num.max(8.0 * scale, area * p.slots.to_f32() / count.to_f32())
+        let top = p.top() + (area - thumb) * start.to_f32() / h.last_offset(p.slots).to_f32()
+        skull.text.rect(mut out, p.right() - 4.0 * scale, top, 2.0 * scale, thumb, MUTED)
+    }
+}

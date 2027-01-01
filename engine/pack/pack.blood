@@ -34,6 +34,7 @@ pub fn pack(start: str, folder: str, program: str) -> Packed needs { std.sys.Fs 
         at += 1
         take(map, mut maps, mut files)?
     }
+    take_scripts(maps.view_of(), mut files)
     let data = join(folder, DATA)
     for i in 0..maps.len() { copy(root, maps[i], data)? }
     for i in 0..files.len() { copy(root, files[i], data)? }
@@ -68,6 +69,20 @@ fn add(mut list: Vec<str>, path: str) {
         if list[i] == path { return }
     }
     list.push(path.clone())
+}
+
+// The scripts next to the maps and what was built from them.
+fn take_scripts(maps: [str], mut files: Vec<str>) needs { std.sys.Fs } {
+    for i in 0..maps.len() {
+        let dir = folder_of(maps[i])
+        for (sub, ending) in [("scripts", ".blood"), (".skull", ".dll")] {
+            let inside = join(dir, sub)
+            let entries = try { std.sys.Fs.list(inside)? } catch { std.sys.IoError { .. } => continue }
+            for k in 0..entries.len() {
+                if entries[k].name.ends_with(ending) && !entries[k].name.starts_with("skull_") { add(mut files, join(inside, entries[k].name)) }
+            }
+        }
+    }
 }
 
 // Notes the maps `path` leads to and the files it names.

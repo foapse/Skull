@@ -1,0 +1,173 @@
+namespace skull.edit
+
+@derive(Copy, Eq)
+enum GizmoMode { Move, Rotate, Scale }
+
+const GIZMO_MODES: [GizmoMode; 3] = [.Move, .Rotate, .Scale]
+const GIZMO_KEYS: [u8; 3] = [skull.input.KEY_X, skull.input.KEY_C, skull.input.KEY_V]
+const GIZMO_BUTTONS: [str; 3] = ["Move X", "Rotate C", "Scale V"]
+const GIZMO_BUTTON_WIDTH: f32 = 58.0
+const GIZMO_BUTTON_STEP: f32 = 62.0
+
+fn Editor.choose_gizmo(mut e: Editor, mode: GizmoMode) -> Step {
+    if mode != .Move && !e.additional.is_empty() {
+        e.message = "Select one object to rotate or scale it"
+        return .Redraw
+    }
+    e.gizmo = mode
+    e.placing = .None
+    e.assets.pending = .None
+    e.message = ""
+    .Redraw
+}
+
+@derive(Copy)
+struct TurnDrag {
+    item: u64
+    start: f32
+    now: f32
+    last: math.Vec2
+    total: f32 = 0.0
+    valid: bool = true
+}
+
+@derive(Copy)
+struct ScaleDrag {
+    item: u64
+    axis: ScaleAxis
+    press: math.Vec2
+    handle: AxisHandle
+    factor: f32 = 1.0
+    valid: bool = true
+}
+
+fn gizmo_bar(view: View) -> Option<math.Vec2> {
+    let area = view.scene()
+    let scale = editor_scale(view)
+    if area.width.to_f32() < (GIZMO_BUTTON_STEP * 3.0 + 14.0) * scale || area.height.to_f32() < 54.0 * scale { return .None }
+    .Some(math.Vec2.new(area.x.to_f32() + 8.0 * scale, area.y.to_f32() + 8.0 * scale))
+}
+
+fn gizmo_mode_at(view: View, point: math.Vec2) -> Option<GizmoMode> {
+    let .Some(at) = gizmo_bar(view) else { return .None }
+    let scale = editor_scale(view)
+    let local = point.sub(at).scale(1.0 / scale)
+    if local.y < 0.0 || local.y >= PLAY_HEIGHT { return .None }
+    for i in 0..GIZMO_MODES.len() {
+        let x = i.to_f32() * GIZMO_BUTTON_STEP
+        if local.x >= x && local.x < x + GIZMO_BUTTON_WIDTH { return .Some(GIZMO_MODES[i]) }
+    }
+    .None
+}
+
+fn Editor.draw_gizmo_modes(e: Editor, view: View, mut out: Vec<f32>) {
+    let .Some(at) = gizmo_bar(view) else { return }
+    let k = editor_scale(view)
+    for i in 0..GIZMO_MODES.len() {
+        let x = at.x + i.to_f32() * GIZMO_BUTTON_STEP * k
+        let active = e.effective_gizmo() == GIZMO_MODES[i]
+        let available = e.additional.is_empty() || GIZMO_MODES[i] == .Move
+        let label = GIZMO_BUTTONS[i].clone()
+        let margin = (GIZMO_BUTTON_WIDTH - skull.text.cells(label).to_f32() * skull.text.ADVANCE) * 0.5 * k
+        skull.text.rect(mut out, x, at.y, GIZMO_BUTTON_WIDTH * k, PLAY_HEIGHT * k, if active { DIVIDER } else { DOCK })
+        skull.text.draw(mut out, label, x + margin, at.y + 7.0 * k, k, if active { ACCENT } else if available { TEXT } else { MUTED })
+    }
+}
+
+fn Editor.press_turn(mut e: Editor, i: u64, mouse: math.Vec2, center: math.Vec2, view: View) -> bool {
+    if !e.can_turn(i) { return false }
+    let offset = mouse.sub(center)
+    let k = editor_scale(view)
+    if std.f32.abs(offset.length() - 42.0 * k) > 8.0 * k { return false }
+    let start = if e.level.items[i].placed is .Some(placement) { placement.turn } else { e.level.items[i].rotate }
+    e.drag = .Some(Gesture.Turn { drag: TurnDrag { item: i, start, now: start, last: offset } })
+    true
+}
+
+fn Editor.turn_drag(mut e: Editor, drag: TurnDrag, input: skull.input.Input, mut world: skull.world.World, view: View) -> Step {
+    let .Some(center) = project(view, e.gizmo_pivot(world, drag.item)) else { return .Idle }
+    let offset = input.mouse.sub(center)
+    if offset.length() < 8.0 * editor_scale(view) { return .Idle }
+    let cross = drag.last.y * offset.x - drag.last.x * offset.y
+    let total = drag.total + std.f32.atan2(cross, drag.last.dot(offset)) * 57.29578
+    let delta = if e.snap && !input.down(skull.input.KEY_SHIFT) { std.f32.round(total / 15.0) * 15.0 } else { total }
+    let after = drag
+    after.total = total
+    after.last = offset
+    after.now = drag.start + delta
+    let changed = after.now != drag.now
+    if changed { after.valid = e.preview_transform(mut world, drag.item, .Rotate { degrees: after.now }) }
+    e.drag = .Some(Gesture.Turn { drag: after })
+    if changed { .Redraw } else { .Idle }
+}
+
+fn Editor.draw_turn(e: Editor, i: u64, center: math.Vec2, view: View, mut out: Vec<f32>) {
+    if !e.can_turn(i) { return }
+    let k = editor_scale(view)
+    let radius = 42.0 * k
+    let at = center.add(math.Vec2.new(radius, 0.0))
+    let active = e.drag is .Some(Gesture.Turn { drag: _ })
+    let color: [f32; 4] = if active { ACCENT } else { [0.51, 0.86, 0.94, 1.0] }
+    for i in 1..49u64 {
+        let angle = i.to_f32() * 6.2831853 / 48.0
+        let next = center.add(math.Vec2.new(std.f32.cos(angle), std.f32.sin(angle)).scale(radius))
+        line(mut out, at, next, 2.0 * k, color)
+        at = next
+    }
+    let label = if e.level.mode == skull.scene.Mode.Space { "Yaw" } else { "Turn" }
+    skull.text.draw(mut out, label, center.x - 12.0 * k, center.y - 3.0 * k, k, color)
+}
+
+fn scale_handle(view: View, center: math.Vec2, pivot: math.Vec3, span: f32, basis: math.Mat4, axis: ScaleAxis) -> Option<AxisHandle> {
+    if axis == .All {
+        let k = editor_scale(view)
+        let direction = math.Vec2.new(0.7071068, -0.7071068)
+        let from = center.add(direction.scale(12.0 * k))
+        let length = 50.0 * k
+        return .Some(AxisHandle { from, tip: from.add(direction.scale(length)), along: direction, length })
+    }
+    let local = if axis == .X { math.Vec3.X } else if axis == .Y { math.Vec3.Y } else { math.Vec3.Z }
+    gizmo_handle(view, center, pivot, span, basis.transform_vector3(local).normalize_or_zero())
+}
+
+fn Editor.press_scale(mut e: Editor, i: u64, mouse: math.Vec2, center: math.Vec2, pivot: math.Vec3, span: f32, world: skull.world.World, view: View) -> bool {
+    let basis = world.matrix_of(world.items[i], 1.0)
+    let nearest = 8.0 * editor_scale(view)
+    let best: Option<ScaleDrag> = .None
+    for axis in e.scale_axes(i) {
+        let .Some(handle) = scale_handle(view, center, pivot, span, basis, axis) else { continue }
+        let miss = mouse.sub(handle.tip).length()
+        if miss < nearest {
+            nearest = miss
+            best = .Some(ScaleDrag { item: i, axis, press: mouse, handle })
+        }
+    }
+    let .Some(drag) = best else { return false }
+    e.drag = .Some(Gesture.Scale { drag })
+    true
+}
+
+fn Editor.scale_drag(mut e: Editor, drag: ScaleDrag, input: skull.input.Input, mut world: skull.world.World) -> Step {
+    let distance = input.mouse.sub(drag.press).dot(drag.handle.along)
+    let value = 1.0 + distance / drag.handle.length
+    let factor = if e.snap && !input.down(skull.input.KEY_SHIFT) { std.f32.round(value * 10.0) / 10.0 } else { value }
+    let after = drag
+    after.factor = std.num.clamp(factor, 0.05, e.scale_limit(drag.item))
+    if after.factor == drag.factor { return .Idle }
+    after.valid = e.preview_transform(mut world, drag.item, .Scale { axis: drag.axis, factor: after.factor })
+    e.drag = .Some(Gesture.Scale { drag: after })
+    .Redraw
+}
+
+fn Editor.draw_scale(e: Editor, i: u64, center: math.Vec2, pivot: math.Vec3, span: f32, world: skull.world.World, view: View, mut out: Vec<f32>) {
+    let k = editor_scale(view)
+    let basis = world.matrix_of(world.items[i], 1.0)
+    let active: Option<ScaleAxis> = if e.drag is .Some(Gesture.Scale { drag }) { .Some(drag.axis) } else { .None }
+    for axis in e.scale_axes(i) {
+        let .Some(handle) = scale_handle(view, center, pivot, span, basis, axis) else { continue }
+        let tone = if axis == .X { GIZMO_COLORS[0] } else if axis == .Y { GIZMO_COLORS[1] } else if axis == .Z { GIZMO_COLORS[2] } else { TEXT }
+        let color = if active == .Some(axis) { ACCENT } else { tone }
+        line(mut out, handle.from, handle.tip, 2.0 * k, color)
+        skull.text.rect(mut out, handle.tip.x - 4.0 * k, handle.tip.y - 4.0 * k, 8.0 * k, 8.0 * k, color)
+    }
+}

@@ -155,9 +155,12 @@ static void encode_output(WGPUCommandEncoder encoder, const Job *job, const Outp
     wgpuRenderPassEncoderSetBindGroup(pass, 0, gpu.frame_group, 0, NULL);
     wgpuRenderPassEncoderSetPipeline(pass, out->present);
     wgpuRenderPassEncoderSetBindGroup(pass, 1, gpu.present_group, 0, NULL);
+    const float *u = job->uniforms;
+    wgpuRenderPassEncoderSetViewport(pass, u[SCENE_LEFT], u[SCENE_TOP], u[SCENE_WIDTH], u[SCENE_HEIGHT], 0, 1);
     wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
     uint32_t count = (uint32_t)(job->overlay_floats / OVERLAY_FLOATS);
     if (count) {
+        wgpuRenderPassEncoderSetViewport(pass, 0, 0, (float)job->width, (float)job->height, 0, 1);
         wgpuRenderPassEncoderSetPipeline(pass, out->overlay);
         wgpuRenderPassEncoderSetVertexBuffer(pass, 0, gpu.overlay.buffer, 0, WGPU_WHOLE_SIZE);
         wgpuRenderPassEncoderDraw(pass, count, 1, 0, 0);
@@ -176,6 +179,9 @@ static int ensure_ready(const uint8_t *shader, size_t shader_len) {
 static int prepare(const Job *job) {
     if (job->uniform_len != UNIFORM_FLOATS || !job->width || !job->height ||
         job->width > 8192 || job->height > 8192 || job->face_floats > LAMP_FACES * 16) return 1;
+    const float *u = job->uniforms;
+    if (!(u[SCENE_LEFT] >= 0 && u[SCENE_TOP] >= 0 && u[SCENE_WIDTH] >= 1 && u[SCENE_HEIGHT] >= 1 &&
+          u[SCENE_LEFT] + u[SCENE_WIDTH] <= job->width && u[SCENE_TOP] + u[SCENE_HEIGHT] <= job->height)) return 1;
     int code = ensure_ready(job->shader, job->shader_len);
     if (code) return code;
     size_t count = job->instance_floats / INSTANCE_FLOATS;
@@ -184,7 +190,7 @@ static int prepare(const Job *job) {
         if ((uint64_t)job->batches[i + 2] + job->batches[i + 3] > count) return 1;
     }
     gpu.failed = 0;
-    if (!gpu_resize(job->width, job->height)) return 4;
+    if (!gpu_resize((uint32_t)u[SCENE_WIDTH], (uint32_t)u[SCENE_HEIGHT])) return 4;
     if (!upload(&gpu.instances, job->instances, job->instance_floats)) return 5;
     if (!upload(&gpu.overlay, job->overlay, job->overlay_floats)) return 5;
     if (!upload(&gpu.specks, job->specks, job->speck_floats)) return 5;
@@ -242,7 +248,7 @@ static void submit(WGPUCommandEncoder encoder) {
 
 static int read_back(uint8_t *out) {
     int state = 0;
-    size_t bytes = (size_t)gpu.row_bytes * gpu.height;
+    size_t bytes = (size_t)gpu.row_bytes * gpu.picture_height;
     WGPUBufferMapCallbackInfo info = {0};
     info.mode = WGPUCallbackMode_AllowProcessEvents;
     info.callback = gpu_on_map;
@@ -253,8 +259,8 @@ static int read_back(uint8_t *out) {
     if (state != 1) return 0;
     const uint8_t *data = wgpuBufferGetConstMappedRange(gpu.readback, 0, bytes);
     if (!data) return 0;
-    size_t row = (size_t)gpu.width * 4;
-    for (uint32_t y = 0; y < gpu.height; y++)
+    size_t row = (size_t)gpu.picture_width * 4;
+    for (uint32_t y = 0; y < gpu.picture_height; y++)
         memcpy(out + y * row, data + (size_t)y * gpu.row_bytes, row);
     wgpuBufferUnmap(gpu.readback);
     return 1;
@@ -271,12 +277,16 @@ int32_t skull_wgpu_draw(const uint8_t *shader, size_t shader_len, const float *i
     if (code) return code;
     Output *out = gpu_output_for(PICTURE_FORMAT);
     if (!out) return 3;
-    if (!gpu.picture.view) {
+    if (!gpu.picture.view || !gpu.readback || w != gpu.picture_width || h != gpu.picture_height) {
+        gpu_drop_target(&gpu.picture);
+        RELEASE(Buffer, gpu.readback);
         if (!gpu_new_target(&gpu.picture, w, h, PICTURE_FORMAT, 1,
                         WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_CopySrc)) return 4;
         gpu.row_bytes = (w * 4 + 255) & ~255u;
         gpu.readback = gpu_new_buffer((uint64_t)gpu.row_bytes * h, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
         if (!gpu.readback) return 4;
+        gpu.picture_width = w;
+        gpu.picture_height = h;
     }
 
     WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(gpu.device, NULL);

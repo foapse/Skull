@@ -1,0 +1,133 @@
+namespace skull.compiler
+
+// The scripts of a map are the Blood files in the folder `scripts` next to it. They become one
+// library under `.skull`, named after what went into it, so nothing is built twice.
+
+pub struct BuildFailed { pub why: str }
+
+const MANIFEST: str = "Package {\n    name: \"scripts\"\n    caps: []\n    ffi: .Some { value: Ffi { symbols: [\"skull_script\"] } }\n}\n"
+
+fn join(folder: str, name: str) -> str { std.path.join_in(std.path.host_flavor(), folder, name) }
+
+/// The script files of the maps in `folder`, sorted.
+pub fn sources(folder: str) -> Vec<str> needs { std.sys.Fs } {
+    let dir = join(folder, "scripts")
+    let out: Vec<str> = []
+    let entries = try { std.sys.Fs.list(dir)? } catch { std.sys.IoError { .. } => return out }
+    for i in 0..entries.len() {
+        let name = entries[i].name.clone()
+        if name.ends_with(".blood") && !name.starts_with("skull_") { out.push(join(dir, name)) }
+    }
+    out.sort()
+    out
+}
+
+// Calls each script by its name.
+fn entry(names: [str]) -> str {
+    let arms = ""
+    for i in 0..names.len() {
+        let name = names[i].clone()
+        arms.push("        \"$name\" => $name(mut me)\n")
+    }
+    let head = "namespace scripts\n\n@export(\"skull_script\")\npub fn skull_script(name: [u8], mut data: [f32], heard: [u8], mut said: [u8]) -> i32 {\n    let wanted = try { std.text.from_utf8_slice(name)? } catch { std.Malformed { .. } => return 2i32 }\n    let listened = try { std.text.from_utf8_slice(heard)? } catch { std.Malformed { .. } => return 2i32 }\n    let me = read(data, listened)\n    match wanted {\n"
+    "$head$arms        _ => return 2i32\n    }\n    write(me, mut data, mut said)\n    1i32\n}\n"
+}
+
+@overflow(wrap)
+fn mix(mut hash: u64, text: str) {
+    for i in 0..text.len() { hash = (hash ^ text.byte(i).to_u64()) * 1099511628211u64 }
+}
+
+// Every `pub fn name(mut me: Me)` of a file is a script.
+fn declared(text: str, mut out: Vec<str>) {
+    let lines = text.split("\n")
+    for i in 0..lines.len() {
+        let line = lines[i].trim()
+        if !line.starts_with("pub fn ") || !line.contains(": Me)") || !line.contains("(mut ") { continue }
+        let head = line.split("(")
+        out.push(head[0][7..head[0].len()].trim().clone())
+    }
+}
+
+/// Builds the scripts of `folder` unless that was done already, loads them and gives their names.
+pub fn prepare(folder: str) -> Vec<str> needs { std.sys.Fs, std.sys.Process, skull.script.Library } fails { BuildFailed } {
+    let files = sources(folder)
+    if files.is_empty() { fail BuildFailed { why: "the map names scripts, but there is no folder `scripts` with .blood files next to it" } }
+    let texts: Vec<str> = []
+    let names: Vec<str> = []
+    for i in 0..files.len() {
+        let path = files[i].clone()
+        let text = try { std.sys.Fs.read_text(path)? } catch {
+            std.sys.IoError { .. } => fail BuildFailed { why: "cannot read $path" }
+            std.Malformed { .. } => fail BuildFailed { why: "$path is not text" }
+        }
+        declared(text, mut names)
+        texts.push(move text)
+    }
+    if names.is_empty() { fail BuildFailed { why: "no script found; one looks like `pub fn guard(mut me: Me) { .. }`" } }
+    let dispatch = entry(names.view_of())
+    let hash = 1469598103934665603u64
+    mix(mut hash, skull.script.SDK)
+    mix(mut hash, dispatch)
+    for i in 0..texts.len() { mix(mut hash, texts[i]) }
+    let out = join(folder, ".skull")
+    let library = "scripts-$hash.dll"
+    let built = join(out, library)
+    if !there(built) {
+        write_package(out, files.view_of(), texts.view_of(), dispatch)?
+        compile(out, library)?
+    }
+    if !skull.script.load(built) { fail BuildFailed { why: "cannot load $built" } }
+    names
+}
+
+fn there(path: str) -> bool needs { std.sys.Fs } {
+    try {
+        let _ = std.sys.Fs.lstat(path)?
+        true
+    } catch {
+        std.sys.IoError { .. } => false
+    }
+}
+
+fn write_file(path: str, text: str) needs { std.sys.Fs } fails { BuildFailed } {
+    try { std.sys.Fs.write(path, std.bytes.of_str(text))? } catch {
+        std.sys.IoError { .. } => fail BuildFailed { why: "cannot write $path" }
+    }
+}
+
+fn write_package(out: str, files: [str], texts: [str], dispatch: str) needs { std.sys.Fs } fails { BuildFailed } {
+    try { std.sys.Fs.make_dir_all(out)? } catch {
+        std.sys.IoError { .. } => fail BuildFailed { why: "cannot create $out" }
+    }
+    // Files of an earlier build that are gone from `scripts` must not linger.
+    let old = try { std.sys.Fs.list(out)? } catch { std.sys.IoError { .. } => fail BuildFailed { why: "cannot list $out" } }
+    for i in 0..old.len() {
+        let name = old[i].name.clone()
+        if !name.ends_with(".blood") && !name.ends_with(".dll") && !name.ends_with(".lib") { continue }
+        // A library that is loaded cannot be removed; it goes the next time.
+        try { std.sys.Fs.remove(join(out, name))? } catch { std.sys.IoError { .. } => continue }
+    }
+    write_file(join(out, "package.blood"), MANIFEST)?
+    write_file(join(out, "skull_sdk.blood"), skull.script.SDK)?
+    write_file(join(out, "skull_entry.blood"), dispatch)?
+    for i in 0..files.len() {
+        let name = std.path.file_name_in(std.path.host_flavor(), files[i]) ?? "script.blood"
+        write_file(join(out, name), texts[i])?
+    }
+}
+
+fn compile(out: str, library: str) needs { std.sys.Process } fails { BuildFailed } {
+    let command = std.sys.command("blood")
+    for word in ["build", "scripts", "--release", "--emit", "cdylib", "-o"] { std.sys.arg(mut command, word) }
+    std.sys.arg(mut command, library)
+    std.sys.in_dir(mut command, out)
+    try { let _ = std.sys.Process.run(command)? } catch {
+        std.sys.Nonzero { output } => {
+            let said = "${output.stdout}\n${output.stderr}"
+            let why = said.trim()
+            fail BuildFailed { why: "the scripts do not compile:\n$why" }
+        }
+        std.sys.IoError { .. } => fail BuildFailed { why: "cannot run `blood`; scripts need Blood installed and on PATH" }
+    }
+}

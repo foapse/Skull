@@ -39,10 +39,10 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
     let sun = scene.sun.from.normalize_or_zero()
     // The shadow map moves in whole texels, or the edges of shadows would crawl.
     center = snapped(center, sun, radius * 2.0 / SHADOW_SIZE)
-    let projection = if space {
+    let projection = if space && !camera.parallel {
         perspective(camera.fov, aspect, NEAR, FAR)
     } else {
-        orthographic(camera.height * aspect, camera.height, 0.1, 1000.0)
+        orthographic(camera.height * aspect, camera.height, NEAR, if space { FAR } else { 1000.0 })
     }
     let bg = scene.background
 
@@ -84,7 +84,8 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
         faces
         background: [bg.r.to_f32() / 255.0, bg.g.to_f32() / 255.0, bg.b.to_f32() / 255.0]
         lit: space
-        lens: lens(camera.fov, aspect)
+        parallel: space && camera.parallel
+        lens: if space && camera.parallel { [camera.height * aspect * 0.5, camera.height * 0.5, NEAR, FAR] } else { lens(camera.fov, aspect) }
         shadow_bias: radius / SHADOW_SIZE * 3.5
         fog_start: eye.sub(center).length() + radius
         fog_scale: 1.0 / (radius * 4.0)

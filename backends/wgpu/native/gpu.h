@@ -27,7 +27,11 @@
 #define SPECK_FLOATS 12
 #define RIGGED_FLOATS 16
 #define FIRST_JOINTS 256
-#define UNIFORM_FLOATS 592
+#define UNIFORM_FLOATS 600
+#define SCENE_WIDTH 48
+#define SCENE_HEIGHT 49
+#define SCENE_LEFT 592
+#define SCENE_TOP 593
 /* Where the wider sun view and whether there is one sit in the uniforms. */
 #define FAR_MATRIX 572
 #define FAR_FLAG 588
@@ -88,6 +92,7 @@ typedef struct {
     WGPUBuffer face_buffer;
     WGPUBindGroup face_group;
     WGPUBuffer readback;
+    uint32_t picture_width, picture_height;
     uint32_t width, height, row_bytes;
     WGPUSurface surface;
     uint64_t window;

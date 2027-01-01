@@ -61,6 +61,8 @@ pub struct Logic {
     pub does: Does = Does {}
     /// The value one of the player's shots takes from, empty for shooting without end.
     pub ammo: str = ""
+    /// The function in `scripts` next to the map that steers this object, empty for none.
+    pub script: str = ""
 }
 
 pub fn Logic.walks(l: Logic) -> bool { l.chase > 0.0 || !l.patrol.is_empty() }

@@ -85,6 +85,12 @@ fn Game.chart(mut g: Game, world: skull.world.World, moved: skull.physics.Moved)
         let .Some(t) = world.transform(g.walkers[i].entity) else { continue }
         if towards(t.position, moved.center, false).length() < chase * GIVES_UP { reach = std.num.max(reach, chase * GIVES_UP) }
     }
+    for i in 0..g.minds.len() {
+        if !g.minds[i].chasing { continue }
+        let .Some(t) = world.transform(g.minds[i].entity) else { continue }
+        let far = towards(t.position, moved.center, false).length()
+        if far < CHART_REACH { reach = std.num.max(reach, far * GIVES_UP + 4.0) }
+    }
     if reach == 0.0 { return }
     if g.chart_age < CHART_LASTS && towards(g.charted, moved.center, false).length() < 1.0 { return }
     g.chart_age = 0.0

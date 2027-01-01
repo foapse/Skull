@@ -43,7 +43,8 @@ fn settle(mut level: skull.scene.Level, rests: [Option<math.Vec3>], labels: [str
             if level.items[k].shape is .Terrain { ground, rock: _ } {
                 let from = at.sub(level.items[k].at)
                 if std.f32.abs(from.x) > ground.width * 0.5 || std.f32.abs(from.z) > ground.depth * 0.5 { continue }
-                level.items[i].at.y = level.items[i].at.y + level.items[k].at.y + ground.height(from.x, from.z)
+            level.items[i].before_ground = .Some(level.items[i].at)
+            level.items[i].at.y = level.items[i].at.y + level.items[k].at.y + ground.height(from.x, from.z)
                 found = true
                 break
             }

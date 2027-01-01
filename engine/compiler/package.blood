@@ -1,0 +1,7 @@
+Package {
+    name: "skull.compiler"
+    caps: [.Fs, .Process]
+    deps: [
+        Dep { name: "skull.script", allow_ffi: true }
+    ]
+}

@@ -1,0 +1,120 @@
+namespace skull.edit
+
+@derive(Copy)
+struct AxisDrag { direction: math.Vec3, origin: f32 }
+
+@derive(Copy)
+struct Drag {
+    item: u64
+    press: math.Vec2
+    grab: math.Vec3
+    normal: math.Vec3
+    pivot: math.Vec3
+    delta: math.Vec3 = math.Vec3 {}
+    axis: Option<AxisDrag> = .None
+    moved: bool = false
+}
+
+@derive(Copy)
+enum Gesture { Move { drag: Drag }, Turn { drag: TurnDrag }, Scale { drag: ScaleDrag } }
+
+/// A failed reload keeps the last world, so put it back before showing the parse error.
+pub fn Editor.cancel_preview(mut e: Editor, mut world: skull.world.World) {
+    if e.drag is .Some(gesture) { e.cancel_gesture(gesture, mut world) }
+}
+
+fn Editor.cancel_gesture(mut e: Editor, gesture: Gesture, mut world: skull.world.World) {
+    match gesture {
+        .Move { drag: _ } => {
+            e.preview_move(mut world, math.Vec3 {})
+            e.moving = MoveBatch {}
+        }
+        .Turn { drag } => e.restore_transform(mut world, drag.item)
+        .Scale { drag } => e.restore_transform(mut world, drag.item)
+    }
+    e.drag = .None
+    e.message = ""
+}
+
+fn Editor.update_gesture(mut e: Editor, gesture: Gesture, held: bool, input: skull.input.Input, mut world: skull.world.World, view: View) -> Step {
+    let update: Step = if held || input.moved.x != 0.0 || input.moved.y != 0.0 {
+        match gesture {
+            .Move { drag } => e.move_drag(drag, input, mut world, view)
+            .Turn { drag } => e.turn_drag(drag, input, mut world, view)
+            .Scale { drag } => e.scale_drag(drag, input, mut world)
+        }
+    } else { .Idle }
+    if held { return update }
+    let .Some(last) = e.drag.take() else { return .Redraw }
+    match last {
+        .Move { drag } => {
+            let changed = drag.moved && drag.delta.length_sq() >= 0.00000001 && e.write_move(drag.delta)
+            if !changed { e.preview_move(mut world, math.Vec3 {}) }
+            e.moving = MoveBatch {}
+            done(changed)
+        }
+        .Turn { drag } => {
+            e.finish_transform(mut world, drag.item, .Rotate { degrees: drag.now }, drag.now != drag.start, drag.valid)
+        }
+        .Scale { drag } => {
+            e.finish_transform(mut world, drag.item, .Scale { axis: drag.axis, factor: drag.factor }, drag.factor != 1.0, drag.valid)
+        }
+    }
+}
+
+fn gesture_hint(gesture: Gesture, mode: skull.scene.Mode) -> str {
+    match gesture {
+        .Move { drag } => "Move ${list(drag.pivot.add(drag.delta), mode)}   Esc cancel   Shift free"
+        .Turn { drag } => "Rotate ${number(drag.now)} deg   Esc cancel   Shift free"
+        .Scale { drag } => "Scale ${number(drag.factor)}x   Esc cancel   Shift free"
+    }
+}
+
+fn Editor.press(mut e: Editor, mouse: math.Vec2, world: skull.world.World, view: View) -> Step {
+    e.click_selection(pick(e.level, world, view, mouse), false, true)
+    e.reveal_selection(view)
+    let .Some(i) = e.selected else {
+        e.looking = true
+        return .Redraw
+    }
+    if e.effective_gizmo() != .Move || (e.additional.is_empty() && !e.fields_writable(i)) { return .Redraw }
+    let .Some(cast) = ray(view, mouse) else { return .Redraw }
+    let center = world.matrix_of(world.items[i], 1.0).transform_point3(math.Vec3 {})
+    // Objects slide along the ground, unless the camera looks along it.
+    let normal = if e.level.mode == skull.scene.Mode.Flat {
+        math.Vec3.Z
+    } else if std.f32.abs(cast.towards.y) > 0.15 {
+        math.Vec3.Y
+    } else {
+        cast.towards
+    }
+    let .Some(grab) = on_plane(cast, center, normal) else { return .Redraw }
+    let pivot = e.gizmo_pivot(world, i)
+    if e.prepare_move(world) { e.drag = .Some(Gesture.Move { drag: Drag { item: i, press: mouse, grab, normal, pivot } }) }
+    .Redraw
+}
+
+fn Editor.move_drag(mut e: Editor, drag: Drag, input: skull.input.Input, mut world: skull.world.World, view: View) -> Step {
+    if !drag.moved && input.mouse.sub(drag.press).length() < SLACK { return .Idle }
+    let .Some(cast) = ray(view, input.mouse) else { return .Idle }
+    let .Some(point) = on_plane(cast, drag.grab, drag.normal) else { return .Idle }
+    let delta = point.sub(drag.grab)
+    let snap = e.snap && !input.down(skull.input.KEY_SHIFT)
+    if drag.axis is .Some(axis) {
+        let along = delta.dot(axis.direction)
+        let distance = if snap { snapped(axis.origin + along, along, axis.origin) - axis.origin } else { along }
+        delta = axis.direction.scale(distance)
+    } else if snap { delta = e.snap_move(drag.pivot, delta) }
+    e.preview_move(mut world, delta)
+    let after = drag
+    after.delta = delta
+    after.moved = true
+    e.drag = .Some(Gesture.Move { drag: after })
+    .Redraw
+}
+
+// An axis the drag does not touch keeps its exact value.
+fn snapped(value: f32, delta: f32, start: f32) -> f32 {
+    if std.f32.abs(delta) < 0.001 { return start }
+    std.f32.round(value / GRID) * GRID
+}

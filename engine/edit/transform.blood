@@ -1,0 +1,136 @@
+namespace skull.edit
+
+@derive(Copy, Eq)
+enum ScaleAxis { X, Y, Z, All }
+
+@derive(Copy)
+enum TransformEdit { Rotate { degrees: f32 }, Scale { axis: ScaleAxis, factor: f32 } }
+
+fn Editor.can_turn(e: Editor, i: u64) -> bool {
+    e.level.items[i].placed is .Some(_) || !(e.level.items[i].shape is .Terrain { ground: _, rock: _ })
+}
+
+fn Editor.scale_axes(e: Editor, i: u64) -> Vec<ScaleAxis> {
+    if e.level.items[i].placed is .Some(_) { return [.All] }
+    match e.level.items[i].shape {
+        .Box { size: _ } => {
+            if e.level.mode == skull.scene.Mode.Space { [.X, .Y, .Z, .All] } else { [.X, .Y, .All] }
+        }
+        .Pillar { radius: _, height: _ } => [.X, .Y, .Z, .All]
+        .Ball { radius: _ } => [.All]
+        .Model { scale: _ } => [.All]
+        _ => []
+    }
+}
+
+fn Editor.scale_limit(e: Editor, i: u64) -> f32 {
+    if e.level.items[i].placed is .Some(placement) { return std.num.clamp(1000.0 / placement.scale, 1.0, 64.0) }
+    if e.level.items[i].shape is .Model { scale } {
+        if scale > 0.0 { return std.num.clamp(100000.0 / scale, 1.0, 64.0) }
+    }
+    64.0
+}
+
+fn resized(shape: skull.scene.Shape, axis: ScaleAxis, factor: f32) -> skull.scene.Shape {
+    match shape {
+        .Box { size } => {
+            let x = if axis == .X || axis == .All { size.x * factor } else { size.x }
+            let y = if axis == .Y || axis == .All { size.y * factor } else { size.y }
+            let z = if axis == .Z || axis == .All { size.z * factor } else { size.z }
+            .Box { size: math.Vec3.new(x, y, z) }
+        }
+        .Ball { radius } => .Ball { radius: radius * factor }
+        .Pillar { radius, height } => {
+            let wide = if axis == .Y { radius } else { radius * factor }
+            let tall = if axis == .Y || axis == .All { height * factor } else { height }
+            .Pillar { radius: wide, height: tall }
+        }
+        .Model { scale } => .Model { scale: scale * factor }
+        _ => shape
+    }
+}
+
+fn Editor.transform_source(mut e: Editor, i: u64, change: TransformEdit) -> Option<str> {
+    let values: Vec<(str, str)> = []
+    match change {
+        .Rotate { degrees } => values.push(("rotate", field_number(degrees)))
+        .Scale { axis, factor } => {
+            if e.level.items[i].placed is .Some(placement) {
+                values.push(("scale", field_number(placement.scale * factor)))
+            } else {
+                match resized(e.level.items[i].shape, axis, factor) {
+                    .Box { size } => {
+                        let dims = vector_field("", "size", size, e.level.mode)
+                        values.push(("size", "[${dims.value}]"))
+                    }
+                    .Ball { radius } => values.push(("radius", field_number(radius)))
+                    .Pillar { radius, height } => {
+                        if axis != .Y { values.push(("radius", field_number(radius))) }
+                        if axis == .Y || axis == .All { values.push(("height", field_number(height))) }
+                    }
+                    .Model { scale } => values.push(("scale", field_number(scale)))
+                    _ => return .None
+                }
+            }
+        }
+    }
+    let source = Source.new(e.text)
+    for pair in values {
+        let .Some(block) = e.block_of(source, i) else { return .None }
+        source.set(block, pair.0, pair.1)
+    }
+    .Some(source.text())
+}
+
+// Matches the parser's placement of nested and repeated prefabs during a drag.
+fn preview_placement(mut world: skull.world.World, level: skull.scene.Level, block: u64) {
+    let count = std.num.min(level.items.len(), world.items.len())
+    for i in 0..count {
+        let .Some(placed) = level.items[i].placed else { continue }
+        if placed.block != block { continue }
+        let item: view skull.scene.Item = level.items[i]
+        let entity = world.items[i]
+        world.preview_pose(entity, item.at, item.rotate)
+        if !(item.shape is .Terrain { ground: _, rock: _ }) { world.preview_shape(entity, item.shape) }
+        if item.light is .Some(light) { world.lights.set(entity, light) }
+    }
+}
+
+fn Editor.preview_transform(mut e: Editor, mut world: skull.world.World, i: u64, change: TransformEdit) -> bool {
+    e.message = ""
+    if e.level.items[i].placed is .Some(placed) {
+        let .Some(text) = e.transform_source(i, change) else { return false }
+        try {
+            let level = skull.map.parse_with(text, e.parts)?
+            preview_placement(mut world, level, placed.block)
+            return true
+        } catch {
+            skull.map.BadLevel { why } => { e.message = why.clone(); return false }
+        }
+    }
+    let entity = world.items[i]
+    match change {
+        .Rotate { degrees } => world.preview_pose(entity, e.level.items[i].at, degrees)
+        .Scale { axis, factor } => world.preview_shape(entity, resized(e.level.items[i].shape, axis, factor))
+    }
+    true
+}
+
+fn Editor.restore_transform(e: Editor, mut world: skull.world.World, i: u64) {
+    if e.level.items[i].placed is .Some(placed) {
+        preview_placement(mut world, e.level, placed.block)
+        return
+    }
+    let item: view skull.scene.Item = e.level.items[i]
+    let entity = world.items[i]
+    world.preview_pose(entity, item.at, item.rotate)
+    if !(item.shape is .Terrain { ground: _, rock: _ }) { world.preview_shape(entity, item.shape) }
+}
+
+fn Editor.finish_transform(mut e: Editor, mut world: skull.world.World, i: u64, change: TransformEdit, changed: bool, valid: bool) -> Step {
+    if changed && valid {
+        if e.transform_source(i, change) is .Some(text) { if e.commit(text) { return .Write } }
+    }
+    e.restore_transform(mut world, i)
+    .Redraw
+}

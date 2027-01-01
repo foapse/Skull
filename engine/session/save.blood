@@ -19,7 +19,7 @@ fn save_of(path: str) -> str {
     "$stem.save"
 }
 
-/// Writes the save if a checkpoint was reached since the last call.
+/// Keeps the save if a checkpoint was reached since the last call.
 pub fn persist(mut s: Session) needs { std.sys.Fs } {
     let .Some(game) = s.game.take() else { return }
     if game.wants_save && !s.editing {
@@ -27,8 +27,12 @@ pub fn persist(mut s: Session) needs { std.sys.Fs } {
         if s.world is .Some(world) {
             let level = std.path.relative_in(std.path.host_flavor(), s.home, s.path)
             let text = "$level\n${game.snapshot(world)}"
-            try { std.sys.Fs.write(s.save_file, std.bytes.of_str(text))? } catch {
-                std.sys.IoError { .. } => s.error = "cannot write ${s.save_file}"
+            if s.test_save is .Some(_) {
+                s.test_save = .Some(move text)
+            } else {
+                try { std.sys.Fs.write(s.save_file, std.bytes.of_str(text))? } catch {
+                    std.sys.IoError { .. } => s.error = "cannot write ${s.save_file}"
+                }
             }
         }
     }
@@ -38,12 +42,16 @@ pub fn persist(mut s: Session) needs { std.sys.Fs } {
 // Opens the level the save is from; `reload` then puts the progress back.
 fn resume(mut s: Session) needs { std.sys.Fs } {
     s.resume = false
-    let text = try { std.sys.Fs.read_text(s.save_file)? } catch {
-        // Nothing was saved yet.
-        std.sys.IoError { .. } => return
-        std.Malformed { .. } => {
-            s.error = "cannot read ${s.save_file}"
-            return
+    let text = if s.test_save is .Some(saved) {
+        saved.clone()
+    } else {
+        try { std.sys.Fs.read_text(s.save_file)? } catch {
+            // Nothing was saved yet.
+            std.sys.IoError { .. } => return
+            std.Malformed { .. } => {
+                s.error = "cannot read ${s.save_file}"
+                return
+            }
         }
     }
     let end = text.find("\n") ?? text.len()

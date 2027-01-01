@@ -1,7 +1,6 @@
 namespace skull.win32
 
 @repr(C)
-@derive(Copy)
 pub struct Raw {
     pub open: u32 = 0
     pub width: u32 = 0
@@ -21,6 +20,8 @@ pub struct Raw {
     pub right_trigger: f32 = 0.0
     pub look_x: f32 = 0.0
     pub look_y: f32 = 0.0
+    pub text_count: u32 = 0
+    pub text: [u8; 64] = [0u8; 64]
 }
 
 pub extern service Native {
@@ -39,6 +40,7 @@ pub layer Win32: skull.window.Window needs { Native } {
     fn poll(handle: u64, mut input: skull.input.Input) -> skull.window.State {
         let raw = Raw {}
         Native.poll(handle, mut raw, mut input.keys)
+        input.text = std.bytes.to_str(raw.text[0..raw.text_count.to_u64()]) ?? ""
         let mouse = math.Vec2.new(raw.mouse_x, raw.mouse_y)
         input.moved = mouse.sub(input.mouse)
         input.mouse = mouse
