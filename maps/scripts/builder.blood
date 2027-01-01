@@ -4,9 +4,27 @@ namespace scripts
 pub fn builder(mut me: Me) {
     if me.number == 1 { me.memory[0] = 0.0 }
     if me.number == 2 { me.memory[0] = 1.0 }
-    if me.clicked && me.click {
+    // A click that sends the unit somewhere builds nothing.
+    if me.clicked && me.click && me.value("chosen") == 0 {
         let what = if me.memory[0] > 0.5 { "block" } else { "post" }
         me.spawn_at(what, me.click_x, me.click_y, me.click_z)
         me.add("posts", 1)
     }
+}
+
+// Click to choose it, click elsewhere to send it there.
+pub fn unit(mut me: Me) {
+    if me.clicked {
+        me.memory[0] = 1.0
+        me.set("chosen", 1)
+        me.label("ready")
+    } else if me.click && me.memory[0] > 0.5 {
+        me.memory[0] = 0.0
+        me.memory[1] = 1.0
+        me.memory[2] = me.click_x
+        me.memory[3] = me.click_z
+        me.set("chosen", 0)
+        me.label("")
+    }
+    if me.memory[1] > 0.5 { me.go(me.memory[2], me.memory[3]) }
 }

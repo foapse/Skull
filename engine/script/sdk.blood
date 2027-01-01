@@ -101,6 +101,12 @@ pub fn Me.say(mut me: Me, text: str) {
     me.said.push("say $line\n")
 }
 
+/// Write something above the object, or nothing with "". It stays until written over.
+pub fn Me.label(mut me: Me, text: str) {
+    let line = text.replace("\n", " ")
+    me.said.push("label $line\n")
+}
+
 /// Switch a signal on, as `sends` in a map does.
 pub fn Me.send(mut me: Me, signal: str) { me.said.push("send $signal\n") }
 

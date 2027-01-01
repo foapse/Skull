@@ -13,10 +13,26 @@ pub struct Tag {
 struct Named {
     entity: skull.world.Entity
     text: str
+    // What the map wrote, which comes back when the level starts over.
+    base: str
 }
 
 // Room between the top of a thing and what is written above it.
 const ABOVE: f32 = 0.35
+
+fn Game.write_above(mut g: Game, e: skull.world.Entity, move text: str) {
+    for i in 0..g.named.len() {
+        if g.named[i].entity == e {
+            g.named[i].text = text
+            return
+        }
+    }
+    g.named.push(Named { entity: e, text, base: "" })
+}
+
+fn Game.rename_all_back(mut g: Game) {
+    for i in 0..g.named.len() { g.named[i].text = g.named[i].base.clone() }
+}
 
 /// What to write now, with places as they are drawn `alpha` of the way through a step.
 pub fn Game.tags(g: Game, world: skull.world.World, alpha: f32) -> Vec<Tag> {

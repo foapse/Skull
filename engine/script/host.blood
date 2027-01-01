@@ -52,7 +52,7 @@ pub struct Orders {
     pub die: bool = false
     pub move_to: Option<math.Vec3> = .None
     pub turn: Option<f32> = .None
-    /// One per line: "say text", "send signal", "set name number", "add name number",
+    /// One per line: "say text", "label text", "send signal", "set name number", "add name number",
     /// "spawn id" or "spawn id x y z".
     pub lines: str = ""
 }

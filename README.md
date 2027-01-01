@@ -478,6 +478,7 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 | `me.go(x, z)`, `me.walk(x, z)`, `me.jump()` | |
 | `me.shoot()` | at the player, with the object's `shoot` gun or the usual one |
 | `me.move_to(x, y, z)`, `me.turn(degrees)` | for platforms, doors and turrets |
+| `me.label("..")` | write above the object |
 | `me.say("..")`, `me.send("alarm")`, `me.set("score", 0)`, `me.add("score", 1)` | |
 | `me.spawn("crate")`, `me.spawn_at("crate", x, y, z)` | a copy of the `[[spawn]]` with that `id`, here or elsewhere |
 | `me.die()` | counts as defeated |
