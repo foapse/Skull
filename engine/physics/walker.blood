@@ -223,6 +223,11 @@ fn shape_of(world: skull.world.World, e: skull.world.Entity) -> Option<Collider>
     if flat { half.z = 1.0 }
     let x = place.transform_vector3(math.Vec3.X)
     let turn = math.Vec2.new(x.x, if flat { x.y } else { x.z })
+    // A tipped body is collided with as the upright box around it.
+    if body.spread is .Some(room) {
+        half = room
+        turn = math.Vec2.new(1.0, 0.0)
+    }
     .Some(Collider { entity: e, role: body.role, solid: body.solid && body.role == skull.scene.Role.Scenery, hull: body.hull, center, half, turn: turn.normalize_or_zero(), flat })
 }
 

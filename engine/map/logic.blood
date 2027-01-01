@@ -66,6 +66,7 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         patrol: route(t, space, label)?
         stomp
         push: flag(t, "push", label)?
+        loose: loose(t, label)?
         health
         harm
         gun: gun(t, label)?
@@ -75,6 +76,22 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         ammo: ammo(t, label)?
         script: identifier(t, "script", label)?
     }
+}
+
+// `dynamic = true` with what the body is made of.
+fn loose(t: toml.Value, label: str) -> Option<skull.scene.Loose> fails { BadLevel } {
+    if !flag(t, "dynamic", label)? {
+        for key in ["mass", "bounce", "friction"] {
+            if !(t.get(key) is .None) { fail BadLevel { why: "$label: $key belongs to dynamic" } }
+        }
+        return .None
+    }
+    let usual = skull.scene.Loose {}
+    .Some(skull.scene.Loose {
+        mass: within(t, "mass", usual.mass, 100000.0, label)?
+        bounce: within(t, "bounce", usual.bounce, 1.0, label)?
+        friction: within(t, "friction", usual.friction, 2.0, label)?
+    })
 }
 
 // `shoot = { uses = "ammo" }`.
@@ -150,6 +167,7 @@ fn identifier(t: toml.Value, key: str, label: str) -> str fails { BadLevel } {
 
 // Figures that walk on their own need a body and may not also be moved by something else.
 fn walker_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLevel } {
+    loose_rules(t, item, label)?
     if !item.logic.script.is_empty() {
         if item.role == skull.scene.Role.Player { fail BadLevel { why: "$label: the player cannot have a script" } }
         if item.logic.walks() || item.logic.push { fail BadLevel { why: "$label: choose one of script, chase, patrol and push" } }
@@ -168,6 +186,24 @@ fn walker_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLe
     }
     for key in ["move", "spin", "parent", "slide"] {
         if !(t.get(key) is .None) { fail BadLevel { why: "$label: something that walks cannot also use $key" } }
+    }
+}
+
+// The physics moves a free body, so nothing else may.
+fn loose_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLevel } {
+    if item.logic.loose is .None { return }
+    if item.role != skull.scene.Role.Scenery && item.role != skull.scene.Role.Hazard {
+        fail BadLevel { why: "$label: only scenery and hazards can be dynamic" }
+    }
+    let fits = match item.shape {
+        .Box { size: _ } => true
+        .Ball { radius: _ } => true
+        _ => false
+    }
+    if !fits { fail BadLevel { why: "$label: dynamic is for boxes and spheres in 3D" } }
+    if item.logic.walks() || item.logic.push || !item.logic.script.is_empty() { fail BadLevel { why: "$label: something dynamic cannot walk or be pushed" } }
+    for key in ["move", "spin", "rotate", "parent", "slide", "hitbox"] {
+        if !(t.get(key) is .None) { fail BadLevel { why: "$label: something dynamic cannot also use $key" } }
     }
 }
 

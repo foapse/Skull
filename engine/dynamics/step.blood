@@ -1,0 +1,265 @@
+namespace skull.dynamics
+
+// One step of all free bodies.
+
+// What a body may run into that never moves, and the water it may be in.
+struct Around {
+    solid: Vec<Shape> = []
+    land: Vec<skull.physics.Collider> = []
+    water: Vec<skull.physics.Collider> = []
+}
+
+/// Moves every body through one step of `skull.world.STEP` seconds. `space` holds what never
+/// moves, and what falls below `floor` starts over.
+pub fn Pile.step(mut p: Pile, mut world: skull.world.World, space: skull.physics.Space, floor: f32) {
+    if p.bodies.is_empty() { return }
+    let dt = skull.world.STEP.to_f32() / SUBSTEPS.to_f32()
+    let around: Vec<Around> = []
+    for i in 0..p.bodies.len() { around.push(p.surroundings(world, space, i)) }
+    let pairs = p.pairs(world)
+    for _ in 0..SUBSTEPS {
+        for i in 0..p.bodies.len() { p.pull(world, around[i], i, dt) }
+        let joints = p.touching(world, around.view_of(), pairs.view_of())
+        for i in 0..joints.len() {
+            let joint = joints[i]
+            joint.prepare(p.bodies.view_of(), dt)
+            joints[i] = joint
+        }
+        warm(mut joints, p.old.view_of(), mut p.bodies)
+        for _ in 0..ROUNDS {
+            for i in 0..joints.len() {
+                let joint = joints[i]
+                joint.solve(mut p.bodies)
+                joints[i] = joint
+            }
+        }
+        for i in 0..p.bodies.len() { p.travel(world, i, dt) }
+        p.old = move joints
+    }
+    for i in 0..p.bodies.len() { p.show(mut world, i, floor) }
+}
+
+// The still things and water near a body, looked up once for the whole step.
+fn Pile.surroundings(p: Pile, world: skull.world.World, space: skull.physics.Space, i: u64) -> Around {
+    let out = Around {}
+    let b = p.bodies[i]
+    if world.absent(b.entity) { return out }
+    let radius = if b.shape.ball { b.shape.half.x } else { b.shape.half.length() }
+    let reach = radius + b.velocity.length() * skull.world.STEP.to_f32() + 0.2
+    let near = space.near_but(world, b.entity, b.shape.at, reach, p.own.view_of())
+    for k in 0..near.len() {
+        let c = near[k]
+        if c.role == skull.scene.Role.Water {
+            out.water.push(c)
+            continue
+        }
+        if !c.solid { continue }
+        match c.hull {
+            .Land { ground: _ } => out.land.push(c)
+            .Ball => out.solid.push(Shape { at: c.center, turn: math.Quat.IDENTITY, half: c.half, ball: true })
+            // Close to a cylinder of the same size, which is all a box can tell.
+            .Pillar => out.solid.push(Shape { at: c.center, turn: math.Quat.IDENTITY, half: math.Vec3.new(c.half.x * 0.88, c.half.y, c.half.x * 0.88), ball: false })
+            .Box => out.solid.push(Shape { at: c.center, turn: math.Quat.from_axis_angle(math.Vec3.Y, std.f32.atan2(-c.turn.y, c.turn.x)), half: c.half, ball: false })
+        }
+    }
+    out
+}
+
+// Bodies that may touch each other within this step, found by sweeping along x.
+fn Pile.pairs(p: Pile, world: skull.world.World) -> Vec<(u64, u64)> {
+    let order: Vec<(f32, u64)> = []
+    for i in 0..p.bodies.len() {
+        let b = p.bodies[i]
+        if world.absent(b.entity) { continue }
+        order.push((b.shape.at.x - bound(b), i))
+    }
+    std.Vec.sort_by_key(mut order, { o => (o.0 * 1000.0).to_i64() })
+    let out: Vec<(u64, u64)> = []
+    for n in 0..order.len() {
+        let i = order[n].1
+        let a = p.bodies[i]
+        let right = a.shape.at.x + bound(a)
+        for m in n + 1..order.len() {
+            if order[m].0 > right { break }
+            let j = order[m].1
+            let b = p.bodies[j]
+            if a.asleep && b.asleep { continue }
+            if a.shape.at.distance(b.shape.at) > bound(a) + bound(b) { continue }
+            out.push(if i < j { (i, j) } else { (j, i) })
+        }
+    }
+    std.Vec.sort_by_key(mut out, { o => (o.0 * 1048576 + o.1).to_i64() })
+    out
+}
+
+fn bound(b: Body) -> f32 {
+    (if b.shape.ball { b.shape.half.x } else { b.shape.half.length() }) + 0.1
+}
+
+// Gravity, and in water lift and drag.
+fn Pile.pull(mut p: Pile, world: skull.world.World, around: Around, i: u64, dt: f32) {
+    let b = p.bodies[i]
+    if b.asleep || world.absent(b.entity) { return }
+    let velocity = b.velocity
+    velocity.y = velocity.y - skull.physics.GRAVITY * dt
+    let radius = if b.shape.ball { b.shape.half.x } else { std.num.max(b.shape.half.y, 0.05) }
+    for k in 0..around.water.len() {
+        let water = around.water[k]
+        if std.f32.abs(b.shape.at.x - water.center.x) > water.half.x || std.f32.abs(b.shape.at.z - water.center.z) > water.half.z { continue }
+        let under = std.num.clamp((water.center.y + water.half.y - (b.shape.at.y - radius)) / (radius * 2.0), 0.0, 1.0)
+        velocity.y = velocity.y + skull.physics.GRAVITY * under * 1.7 * dt
+        velocity = velocity.scale(1.0 - under * 2.5 * dt)
+        p.bodies[i].spin = b.spin.scale(1.0 - under * 3.0 * dt)
+        break
+    }
+    p.bodies[i].velocity = velocity
+}
+
+fn Pile.touching(mut p: Pile, world: skull.world.World, around: [Around], pairs: [(u64, u64)]) -> Vec<Joint> {
+    // A body that moves wakes those it comes against.
+    for n in 0..pairs.len() {
+        let (i, j) = pairs[n]
+        if p.bodies[i].asleep == p.bodies[j].asleep { continue }
+        let (awake, sleeper) = if p.bodies[i].asleep { (j, i) } else { (i, j) }
+        if p.bodies[awake].velocity.length() < SLOW * 2.0 { continue }
+        let hits: Vec<Hit> = []
+        collide(p.bodies[i].shape, p.bodies[j].shape, mut hits)
+        if !hits.is_empty() {
+            p.bodies[sleeper].asleep = false
+            p.bodies[sleeper].still = 0.0
+        }
+    }
+    let out: Vec<Joint> = []
+    let hits: Vec<Hit> = []
+    let next = 0u64
+    for i in 0..p.bodies.len() {
+        let a = p.bodies[i]
+        while next < pairs.len() && pairs[next].0 < i { next += 1 }
+        if world.absent(a.entity) { continue }
+        if !a.asleep {
+            hits.clear()
+            for k in 0..around[i].solid.len() { collide(a.shape, around[i].solid[k], mut hits) }
+            for k in 0..around[i].land.len() { on_land(a.shape, around[i].land[k], mut hits) }
+            for k in 0..hits.len() { out.push(joint(a, i, .None, hits[k], a.bounce, a.friction)) }
+        }
+        let n = next
+        while n < pairs.len() && pairs[n].0 == i {
+            let j = pairs[n].1
+            n += 1
+            let b = p.bodies[j]
+            if a.asleep && b.asleep { continue }
+            hits.clear()
+            collide(a.shape, b.shape, mut hits)
+            for k in 0..hits.len() {
+                // A sleeper holds still under what rests on it.
+                let bounce = std.num.max(a.bounce, b.bounce)
+                let grip = std.f32.sqrt(a.friction * b.friction)
+                if b.asleep {
+                    out.push(joint(a, i, .None, hits[k], bounce, grip))
+                } else if a.asleep {
+                    let turned_round = Hit { point: hits[k].point, normal: hits[k].normal.neg(), depth: hits[k].depth }
+                    out.push(joint(b, j, .None, turned_round, bounce, grip))
+                } else {
+                    let made = joint(a, i, .Some(j), hits[k], bounce, grip)
+                    made.rb = hits[k].point.sub(b.shape.at)
+                    out.push(made)
+                }
+            }
+        }
+    }
+    std.Vec.sort_by_key(mut out, { j => j.a.to_i64() })
+    out
+}
+
+fn joint(a: Body, i: u64, other: Option<u64>, hit: Hit, bounce: f32, friction: f32) -> Joint {
+    Joint {
+        a: i
+        b: other
+        ra: hit.point.sub(a.shape.at)
+        rb: math.Vec3 {}
+        normal: hit.normal
+        along: math.Vec3 {}
+        across: math.Vec3 {}
+        depth: hit.depth
+        friction
+        bounce
+    }
+}
+
+// A ball at its lowest point, or the corners of a box, against the height of the land.
+fn on_land(shape: Shape, land: skull.physics.Collider, mut out: Vec<Hit>) {
+    let .Land { ground } = land.hull else { return }
+    if shape.ball {
+        if under_land(ground, land.center, shape.at.sub(math.Vec3.new(0.0, shape.half.x, 0.0))) is .Some(hit) { out.push(hit) }
+        return
+    }
+    let ways = [shape.turn.mul_vec3(math.Vec3.X).scale(shape.half.x), shape.turn.mul_vec3(math.Vec3.Y).scale(shape.half.y), shape.turn.mul_vec3(math.Vec3.Z).scale(shape.half.z)]
+    for n in 0..8u32 {
+        let corner = shape.at
+            .add(ways[0].scale(if n % 2 == 0 { 1.0 } else { -1.0 }))
+            .add(ways[1].scale(if n / 2 % 2 == 0 { 1.0 } else { -1.0 }))
+            .add(ways[2].scale(if n / 4 == 0 { 1.0 } else { -1.0 }))
+        if under_land(ground, land.center, corner) is .Some(hit) { out.push(hit) }
+    }
+}
+
+fn under_land(ground: skull.scene.Ground, center: math.Vec3, point: math.Vec3) -> Option<Hit> {
+    let (x, z) = (point.x - center.x, point.z - center.z)
+    if std.f32.abs(x) > ground.width * 0.5 || std.f32.abs(z) > ground.depth * 0.5 { return .None }
+    let height = center.y + ground.height(x, z)
+    if point.y >= height { return .None }
+    let step = 0.25f32
+    let normal = math.Vec3.new(ground.height(x - step, z) - ground.height(x + step, z), step * 2.0, ground.height(x, z - step) - ground.height(x, z + step)).normalize_or_zero()
+    .Some(Hit { point, normal, depth: (height - point.y) * normal.y })
+}
+
+fn Pile.travel(mut p: Pile, world: skull.world.World, i: u64, dt: f32) {
+    let b = p.bodies[i]
+    if b.asleep || world.absent(b.entity) { return }
+    let velocity = b.velocity
+    let fast = velocity.length()
+    if fast > FASTEST { velocity = velocity.scale(FASTEST / fast) }
+    // A little is lost to the air, and to rolling.
+    let spin = b.spin.scale(1.0 - (if b.shape.ball { 0.6 } else { 0.2 }) * dt)
+    p.bodies[i].velocity = velocity
+    p.bodies[i].spin = spin
+    p.bodies[i].shape.at = b.shape.at.add(velocity.scale(dt))
+    let rate = spin.length()
+    if rate > 0.0001 {
+        let turn = math.Quat.from_axis_angle(spin.scale(1.0 / rate), rate * dt).mul(b.shape.turn)
+        p.bodies[i].shape.turn = turn.normalize_or_identity()
+    }
+    let slow = velocity.length() < SLOW && rate < SLOW_SPIN
+    p.bodies[i].still = if slow { b.still + dt } else { 0.0 }
+    if p.bodies[i].still > SLEEPS {
+        p.bodies[i].asleep = true
+        p.bodies[i].velocity = math.Vec3 {}
+        p.bodies[i].spin = math.Vec3 {}
+    }
+}
+
+fn Pile.show(mut p: Pile, mut world: skull.world.World, i: u64, floor: f32) {
+    let b = p.bodies[i]
+    if world.absent(b.entity) || b.asleep { return }
+    if b.shape.at.y < floor {
+        p.rest(mut world, i)
+        return
+    }
+    world.place(b.entity, skull.world.Transform { position: b.shape.at, rotation: b.shape.turn })
+    spread(mut world, b)
+}
+
+// Tells walkers how much room a tilted box takes, as they only know upright ones.
+fn spread(mut world: skull.world.World, b: Body) {
+    if b.shape.ball { return }
+    let .Some(at) = world.bodies.find(b.entity) else { return }
+    let body = world.bodies.at(at)
+    let next: skull.world.Body = body
+    let (x, y, z) = (b.shape.turn.mul_vec3(math.Vec3.X), b.shape.turn.mul_vec3(math.Vec3.Y), b.shape.turn.mul_vec3(math.Vec3.Z))
+    let upright = std.f32.abs(y.y) > 0.98
+    if upright && body.spread is .None { return }
+    next.spread = if upright { .None } else {
+        .Some(x.abs().scale(b.shape.half.x).add(y.abs().scale(b.shape.half.y)).add(z.abs().scale(b.shape.half.z)))
+    }
+    world.bodies.set(b.entity, next)
+}

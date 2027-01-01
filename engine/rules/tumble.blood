@@ -1,0 +1,45 @@
+namespace skull.rules
+
+// Free bodies in the game: what starts them, how the player shoves them, one step of all.
+
+// How much of its own speed the player can give a body of this mass in a step.
+const SHOVE_MASS: f32 = 6.0
+
+fn Game.gather(mut g: Game, level: skull.scene.Level, world: skull.world.World) {
+    if level.mode == skull.scene.Mode.Flat { return }
+    for i in 0..std.num.min(level.items.len(), world.items.len()) {
+        let .Some(matter) = level.items[i].logic.loose else { continue }
+        match level.items[i].shape {
+            .Box { size } => g.pile.add(world, world.items[i], false, size.scale(0.5), matter)
+            .Ball { radius } => g.pile.add(world, world.items[i], true, math.Vec3.splat(radius), matter)
+            _ => {}
+        }
+    }
+}
+
+// Walking into a body pushes it along, the lighter the faster; then all of them move.
+fn Game.tumble(mut g: Game, mut world: skull.world.World, player: skull.world.Entity, moved: skull.physics.Moved, walk: math.Vec3) {
+    if g.pile.count() == 0 { return }
+    let way = math.Vec3.new(walk.x, 0.0, walk.z)
+    if way.length() > 0.1 && world.bodies.find(player) is .Some(at) {
+        let pace = world.bodies.at(at).speed
+        let reach = moved.half.add(math.Vec3.new(0.08, -0.06, 0.08))
+        let ahead = moved.center.add(way.normalize_or_zero().scale(0.08))
+        let nearby = g.space.near(world, player, moved.center, moved.half.length() + 1.0)
+        for i in 0..nearby.len() {
+            let other = nearby[i]
+            if skull.physics.overlap(ahead, reach, other) is .None { continue }
+            let .Some((at, velocity, mass)) = g.pile.weigh(other.entity) else { continue }
+            // Standing on it is not pushing it.
+            if other.center.y + other.half.y < moved.center.y - moved.half.y + 0.12 { continue }
+            let toward = way.normalize_or_zero()
+            let lacking = pace * 0.8 - velocity.dot(toward)
+            if lacking <= 0.0 { continue }
+            let give = std.num.min(lacking, pace * 0.25 * SHOVE_MASS / std.num.max(mass, SHOVE_MASS))
+            // Below its middle, so that it slides more than it tips.
+            let point = at.sub(toward.scale(other.half.x)).sub(math.Vec3.new(0.0, other.half.y * 0.2, 0.0))
+            g.pile.strike(other.entity, toward.scale(give * mass), point)
+        }
+    }
+    g.pile.step(mut world, g.space, g.floor)
+}

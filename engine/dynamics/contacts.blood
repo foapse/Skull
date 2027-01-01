@@ -1,0 +1,207 @@
+namespace skull.dynamics
+
+// Where two shapes touch. Boxes are tested along their axes and the crosses of them, then the
+// face or edges that meet are cut down to points.
+
+// A box, or a ball with its radius in `half.x`.
+@derive(Copy)
+struct Shape {
+    at: math.Vec3
+    turn: math.Quat
+    half: math.Vec3
+    ball: bool
+}
+
+// One point of contact; `normal` leads out of the second shape into the first.
+@derive(Copy)
+struct Hit {
+    point: math.Vec3
+    normal: math.Vec3
+    depth: f32
+}
+
+fn collide(a: Shape, b: Shape, mut out: Vec<Hit>) {
+    if a.ball && b.ball { ball_ball(a, b, mut out) }
+    else if a.ball { ball_box(a, b, false, mut out) }
+    else if b.ball { ball_box(b, a, true, mut out) }
+    else { box_box(a, b, mut out) }
+}
+
+fn ball_ball(a: Shape, b: Shape, mut out: Vec<Hit>) {
+    let d = a.at.sub(b.at)
+    let far = d.length()
+    let depth = a.half.x + b.half.x - far
+    if depth <= 0.0 { return }
+    let normal = if far > 0.0001 { d.scale(1.0 / far) } else { math.Vec3.Y }
+    out.push(Hit { point: b.at.add(normal.scale(b.half.x - depth * 0.5)), normal, depth })
+}
+
+// `flipped` if the box is the first shape.
+fn ball_box(ball: Shape, b: Shape, flipped: bool, mut out: Vec<Hit>) {
+    let local = b.turn.conjugate().mul_vec3(ball.at.sub(b.at))
+    let near = local.max(b.half.neg()).min(b.half)
+    let delta = local.sub(near)
+    let far = delta.length()
+    let radius = ball.half.x
+    let normal = math.Vec3 {}
+    let depth = 0.0f32
+    if far > 0.0001 {
+        if far >= radius { return }
+        normal = delta.scale(1.0 / far)
+        depth = radius - far
+    } else {
+        // The center is inside, so it leaves through the nearest face.
+        let x = b.half.x - std.f32.abs(local.x)
+        let y = b.half.y - std.f32.abs(local.y)
+        let z = b.half.z - std.f32.abs(local.z)
+        if x <= y && x <= z {
+            normal = math.Vec3.new(sign(local.x), 0.0, 0.0)
+            depth = x + radius
+        } else if y <= z {
+            normal = math.Vec3.new(0.0, sign(local.y), 0.0)
+            depth = y + radius
+        } else {
+            normal = math.Vec3.new(0.0, 0.0, sign(local.z))
+            depth = z + radius
+        }
+    }
+    let way = b.turn.mul_vec3(normal)
+    let point = b.at.add(b.turn.mul_vec3(near))
+    out.push(Hit { point, normal: if flipped { way.neg() } else { way }, depth })
+}
+
+fn sign(x: f32) -> f32 { if x < 0.0 { -1.0 } else { 1.0 } }
+
+fn part(v: math.Vec3, i: u64) -> f32 {
+    match i {
+        0 => v.x
+        1 => v.y
+        _ => v.z
+    }
+}
+
+fn axes(turn: math.Quat) -> [math.Vec3; 3] {
+    [turn.mul_vec3(math.Vec3.X), turn.mul_vec3(math.Vec3.Y), turn.mul_vec3(math.Vec3.Z)]
+}
+
+// Half the length of a box's shadow on a line.
+fn reach(own: [math.Vec3; 3], half: math.Vec3, line: math.Vec3) -> f32 {
+    half.x * std.f32.abs(own[0].dot(line)) + half.y * std.f32.abs(own[1].dot(line)) + half.z * std.f32.abs(own[2].dot(line))
+}
+
+fn box_box(a: Shape, b: Shape, mut out: Vec<Hit>) {
+    let (ax, bx) = (axes(a.turn), axes(b.turn))
+    let between = a.at.sub(b.at)
+    // The line along which they overlap least: which face or pair of edges pushes them apart.
+    let face_gap = -1000000.0f32
+    let face = 0u64
+    let edge_gap = -1000000.0f32
+    let edge = math.Vec3 {}
+    let (first, second) = (0u64, 0u64)
+    for k in 0..6u64 {
+        let line = if k < 3 { ax[k] } else { bx[k - 3] }
+        let gap = std.f32.abs(between.dot(line)) - reach(ax, a.half, line) - reach(bx, b.half, line)
+        if gap > 0.0 { return }
+        // The first box is preferred, so that resting contacts do not flip between the two.
+        if gap > face_gap + if k < 3 { 0.0 } else { 0.005 } {
+            face_gap = gap
+            face = k
+        }
+    }
+    for i in 0..3u64 {
+        for j in 0..3u64 {
+            let line = ax[i].cross(bx[j])
+            let long = line.length()
+            if long < 0.001 { continue }
+            let unit = line.scale(1.0 / long)
+            let gap = std.f32.abs(between.dot(unit)) - reach(ax, a.half, unit) - reach(bx, b.half, unit)
+            if gap > 0.0 { return }
+            if gap > edge_gap {
+                edge_gap = gap
+                edge = unit
+                first = i
+                second = j
+            }
+        }
+    }
+    if edge_gap > face_gap * 0.9 + 0.01 {
+        let normal = if between.dot(edge) < 0.0 { edge.neg() } else { edge }
+        edges(a, b, ax, bx, first, second, normal, -edge_gap, mut out)
+        return
+    }
+    let line = if face < 3 { ax[face] } else { bx[face - 3] }
+    let normal = if between.dot(line) < 0.0 { line.neg() } else { line }
+    if face < 3 {
+        clip(a, ax, face, normal.neg(), b, bx, normal, mut out)
+    } else {
+        clip(b, bx, face - 3, normal, a, ax, normal, mut out)
+    }
+}
+
+// The closest points of the two edges that cross.
+fn edges(a: Shape, b: Shape, ax: [math.Vec3; 3], bx: [math.Vec3; 3], i: u64, j: u64, normal: math.Vec3, depth: f32, mut out: Vec<Hit>) {
+    let p = a.at
+    let q = b.at
+    for k in 0..3u64 {
+        if k != i { p = p.add(ax[k].scale(part(a.half, k) * sign(-normal.dot(ax[k])))) }
+        if k != j { q = q.add(bx[k].scale(part(b.half, k) * sign(normal.dot(bx[k])))) }
+    }
+    let (u, v) = (ax[i], bx[j])
+    let w = p.sub(q)
+    let c = u.dot(v)
+    let below = 1.0 - c * c
+    let s = if below > 0.0001 { std.num.clamp((c * v.dot(w) - u.dot(w)) / below, -part(a.half, i), part(a.half, i)) } else { 0.0 }
+    let t = std.num.clamp(v.dot(w) + s * c, -part(b.half, j), part(b.half, j))
+    let point = p.add(u.scale(s)).add(q.add(v.scale(t))).scale(0.5)
+    out.push(Hit { point, normal, depth })
+}
+
+// The face of `other` most against `toward`, cut down to the face of `base` it lies on. `toward`
+// points out of `base`.
+fn clip(base: Shape, own: [math.Vec3; 3], axis: u64, toward: math.Vec3, other: Shape, theirs: [math.Vec3; 3], normal: math.Vec3, mut out: Vec<Hit>) {
+    let facing = 0u64
+    let most = -1.0f32
+    for k in 0..3u64 {
+        let along = std.f32.abs(theirs[k].dot(toward))
+        if along > most {
+            most = along
+            facing = k
+        }
+    }
+    let way = theirs[facing].scale(-sign(theirs[facing].dot(toward)))
+    let center = other.at.add(way.scale(part(other.half, facing)))
+    let (u, v) = ((facing + 1) % 3, (facing + 2) % 3)
+    let du = theirs[u].scale(part(other.half, u))
+    let dv = theirs[v].scale(part(other.half, v))
+    // A square cut by four planes has eight corners at most.
+    let corners: [math.Vec3; 8] = [center.add(du).add(dv), center.sub(du).add(dv), center.sub(du).sub(dv), center.add(du).sub(dv), center, center, center, center]
+    let count = 4u64
+    for side in 0..4u64 {
+        let k = (axis + 1 + side / 2) % 3
+        let line = if side % 2 == 0 { own[k] } else { own[k].neg() }
+        let limit = line.dot(base.at) + part(base.half, k)
+        let kept = corners
+        let stay = 0u64
+        for n in 0..count {
+            let from = corners[n]
+            let to = corners[(n + 1) % count]
+            let (x, y) = (line.dot(from) - limit, line.dot(to) - limit)
+            if x <= 0.0 && stay < 8 {
+                kept[stay] = from
+                stay += 1
+            }
+            if ((x < 0.0 && y > 0.0) || (x > 0.0 && y < 0.0)) && stay < 8 {
+                kept[stay] = from.add(to.sub(from).scale(x / (x - y)))
+                stay += 1
+            }
+        }
+        corners = kept
+        count = stay
+        if count == 0 { return }
+    }
+    let surface = toward.dot(base.at) + part(base.half, axis)
+    for n in 0..count {
+        let depth = surface - toward.dot(corners[n])
+        if depth >= 0.0 { out.push(Hit { point: corners[n], normal, depth }) }
+    }
+}

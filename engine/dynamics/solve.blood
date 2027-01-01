@@ -1,0 +1,133 @@
+namespace skull.dynamics
+
+// Contacts are solved one after another, several times over, each pushing its two sides apart
+// with impulses. What a contact needed last time is its first guess this time.
+
+// Overlap that is left alone, and the share of the rest that is closed per step.
+const SLOP: f32 = 0.005
+const CORRECT: f32 = 0.2
+const FASTEST_OUT: f32 = 3.0
+// Slower hits do not bounce.
+const BOUNCES: f32 = 1.5
+
+@derive(Copy)
+struct Joint {
+    a: u64
+    // The other body, none for something that never moves.
+    b: Option<u64>
+    ra: math.Vec3
+    rb: math.Vec3
+    normal: math.Vec3
+    along: math.Vec3
+    across: math.Vec3
+    depth: f32
+    friction: f32
+    bounce: f32
+    // Effective masses, and the impulses given so far.
+    kn: f32 = 0.0
+    ku: f32 = 0.0
+    kv: f32 = 0.0
+    pn: f32 = 0.0
+    pu: f32 = 0.0
+    pv: f32 = 0.0
+    target: f32 = 0.0
+}
+
+// How a body turns under a turning push, in world space.
+fn turned(b: Body, torque: math.Vec3) -> math.Vec3 {
+    let local = b.shape.turn.conjugate().mul_vec3(torque)
+    b.shape.turn.mul_vec3(local.mul(b.inv_inertia))
+}
+
+fn give(b: Body, r: math.Vec3, line: math.Vec3) -> f32 {
+    b.inv_mass + turned(b, r.cross(line)).cross(r).dot(line)
+}
+
+fn Joint.prepare(mut j: Joint, bodies: [Body], dt: f32) {
+    let a = bodies[j.a]
+    j.along = if std.f32.abs(j.normal.x) < 0.7 { math.Vec3.X.cross(j.normal).normalize_or_zero() } else { math.Vec3.Y.cross(j.normal).normalize_or_zero() }
+    j.across = j.normal.cross(j.along)
+    let n = give(a, j.ra, j.normal)
+    let u = give(a, j.ra, j.along)
+    let v = give(a, j.ra, j.across)
+    if j.b is .Some(k) {
+        let b = bodies[k]
+        n += give(b, j.rb, j.normal)
+        u += give(b, j.rb, j.along)
+        v += give(b, j.rb, j.across)
+    }
+    j.kn = if n > 0.0 { 1.0 / n } else { 0.0 }
+    j.ku = if u > 0.0 { 1.0 / u } else { 0.0 }
+    j.kv = if v > 0.0 { 1.0 / v } else { 0.0 }
+    j.target = std.num.min(std.num.max(j.depth - SLOP, 0.0) * CORRECT / dt, FASTEST_OUT)
+    let closing = j.speed(bodies).dot(j.normal)
+    if closing < -BOUNCES { j.target = std.num.max(j.target, -closing * j.bounce) }
+}
+
+// How fast the two sides move against each other at the point of contact.
+fn Joint.speed(j: Joint, bodies: [Body]) -> math.Vec3 {
+    let a = bodies[j.a]
+    let out = a.velocity.add(a.spin.cross(j.ra))
+    if j.b is .Some(k) {
+        let b = bodies[k]
+        out = out.sub(b.velocity.add(b.spin.cross(j.rb)))
+    }
+    out
+}
+
+fn Joint.apply(j: Joint, mut bodies: Vec<Body>, impulse: math.Vec3) {
+    let a = bodies[j.a]
+    bodies[j.a].velocity = a.velocity.add(impulse.scale(a.inv_mass))
+    bodies[j.a].spin = a.spin.add(turned(a, j.ra.cross(impulse)))
+    if j.b is .Some(k) {
+        let b = bodies[k]
+        bodies[k].velocity = b.velocity.sub(impulse.scale(b.inv_mass))
+        bodies[k].spin = b.spin.sub(turned(b, j.rb.cross(impulse)))
+    }
+}
+
+fn Joint.solve(mut j: Joint, mut bodies: Vec<Body>) {
+    let push = (j.target - j.speed(bodies.view_of()).dot(j.normal)) * j.kn
+    let before = j.pn
+    j.pn = std.num.max(before + push, 0.0)
+    j.apply(mut bodies, j.normal.scale(j.pn - before))
+
+    // Friction holds up to what the push allows.
+    let most = j.friction * j.pn
+    let sliding = j.speed(bodies.view_of())
+    let (u, v) = (j.pu, j.pv)
+    j.pu = std.num.clamp(u - sliding.dot(j.along) * j.ku, -most, most)
+    j.pv = std.num.clamp(v - sliding.dot(j.across) * j.kv, -most, most)
+    j.apply(mut bodies, j.along.scale(j.pu - u).add(j.across.scale(j.pv - v)))
+}
+
+// Starts each joint with what the one at the same place needed before.
+fn warm(mut joints: Vec<Joint>, old: [Joint], mut bodies: Vec<Body>) {
+    let from = 0u64
+    for i in 0..joints.len() {
+        let j = joints[i]
+        // Both lists are in the order of the first body.
+        while from < old.len() && old[from].a < j.a { from += 1 }
+        let k = from
+        while k < old.len() && old[k].a == j.a {
+            let o = old[k]
+            k += 1
+            if !same_pair(o.b, j.b) || o.ra.distance(j.ra) > 0.1 { continue }
+            joints[i].pn = o.pn
+            joints[i].pu = o.pu
+            joints[i].pv = o.pv
+            j.apply(mut bodies, j.normal.scale(o.pn).add(j.along.scale(o.pu)).add(j.across.scale(o.pv)))
+            break
+        }
+    }
+}
+
+fn same_pair(a: Option<u64>, b: Option<u64>) -> bool {
+    match a {
+        .Some(x) => match b {
+            .Some(y) => x == y
+            .None => false
+        }
+        .None => b is .None
+    }
+}

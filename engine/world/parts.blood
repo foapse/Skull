@@ -114,6 +114,8 @@ pub struct Body {
     pub jump: f32 = 0.0
     /// False lets others pass through although it can be touched.
     pub solid: bool = true
+    /// Half the room a tipped free body takes, which walkers collide with instead.
+    pub spread: Option<math.Vec3> = .None
 }
 
 /// What an entity sounds like: on an event for the player, pickups and hazards, all the time otherwise.

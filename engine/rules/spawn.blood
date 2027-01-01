@@ -176,6 +176,7 @@ fn Game.send(mut g: Game, mut world: skull.world.World, b: u64, offset: math.Vec
 // Puts back everything that play may have changed about an object.
 fn Game.renew(mut g: Game, mut world: skull.world.World, e: skull.world.Entity, home: math.Vec3) {
     world.shift(e, home)
+    g.pile.put(mut world, e, home)
     for i in 0..g.targets.len() {
         if g.targets[i].entity == e { g.targets[i].left = g.targets[i].full }
     }

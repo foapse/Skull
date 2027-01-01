@@ -3,6 +3,7 @@ Package {
     caps: []
     test_caps: [.Fs]
     deps: [
+        Dep { name: "skull.dynamics" }
         Dep { name: "skull.nav" }
         Dep { name: "skull.physics" }
         Dep { name: "skull.scene" }

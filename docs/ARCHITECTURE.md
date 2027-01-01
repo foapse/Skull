@@ -8,6 +8,7 @@
 | `skull.world` | `engine/world` | the running state: entities, parents, components, fixed time step | none |
 | `skull.model` | `engine/model` | reads glTF models into vertex data, skeletons and clips | none |
 | `skull.physics` | `engine/physics` | collisions and walking, for the player and everyone else | none |
+| `skull.dynamics` | `engine/dynamics` | free boxes and balls: contacts, the solver, sleeping, floating | none |
 | `skull.nav` | `engine/nav` | the way around obstacles to one goal, for those who chase | none |
 | `skull.script` | `engine/script` | what a script senses and may order, and running a built library of them | loads libraries |
 | `skull.compiler` | `engine/compiler` | building the Blood files next to a map into that library | files, processes |
@@ -64,6 +65,10 @@ Solids are boxes, balls, upright cylinders and hilly land, which is a function f
 A `Space` is how a walker finds what is near. Bodies are filed in a grid of 4 unit cells: those that never move once, moving ones again at every `refresh`, which the game calls once a step. Wide ones such as floors are looked at each time. So the cost of a step follows what is close by, not the size of the level. What moves more than a unit between two refreshes can be missed until the next.
 
 One step of one walker in a level with 10,000 still solids takes 2 µs (`blood bench`). Ten seconds of play with 400 enemies chasing the player take 1.1 s, and with about 2000, 3 s, finding their way included; with 100 scripted enemies 1.3 s and with 500, 5 s (`skull sim`). Crates are walkers the rules steer: they go where the player presses them and do not push each other.
+
+Free bodies are the other kind, in `skull.dynamics`: boxes and balls with mass that turn as they are pushed. Contacts between boxes come from testing the axes of both and cutting one face by the other, and are solved one after another with impulses, twice per step and starting from what was needed last time, which is what lets a stack stand. A body that has barely moved for a while sleeps and costs next to nothing until something moving touches it. They collide with the still things of the level, with land and with each other; walkers collide with them, a tipped box as the upright box around it, and push them. Things that move without being free, such as doors and enemies, do not push them yet.
+
+300 crates and balls falling into one heap take 1 ms a step on average and 4.4 ms at worst, 600 take 3.6 ms and 16 ms (`skull perf`).
 
 ## Rules
 

@@ -1,0 +1,137 @@
+namespace skull.dynamics
+
+// Free bodies: boxes and balls that fall, tumble, stack, roll and float.
+
+const SUBSTEPS: u32 = 2
+const ROUNDS: u32 = 10
+// Slower than this for `SLEEPS` seconds, a body rests until something moves it.
+const SLOW: f32 = 0.18
+const SLOW_SPIN: f32 = 0.35
+const SLEEPS: f32 = 0.6
+const FASTEST: f32 = 40.0
+
+@derive(Copy)
+struct Body {
+    entity: skull.world.Entity
+    shape: Shape
+    velocity: math.Vec3 = math.Vec3 {}
+    spin: math.Vec3 = math.Vec3 {}
+    inv_mass: f32
+    inv_inertia: math.Vec3
+    mass: f32
+    bounce: f32
+    friction: f32
+    still: f32 = 0.0
+    asleep: bool = false
+    home: math.Vec3
+    home_turn: math.Quat
+}
+
+/// Every free body of a level.
+pub struct Pile {
+    bodies: Vec<Body> = []
+    // Last step's contacts, to start from.
+    old: Vec<Joint> = []
+    // One flag per entity slot: whether it is one of these.
+    own: Vec<bool> = []
+}
+
+pub fn Pile.count(p: Pile) -> u64 { p.bodies.len() }
+
+/// Makes `e` fall freely from where it is: a ball of radius `half.x`, or a box.
+pub fn Pile.add(mut p: Pile, world: skull.world.World, e: skull.world.Entity, ball: bool, half: math.Vec3, matter: skull.scene.Loose) {
+    let .Some(t) = world.transform(e) else { return }
+    // Without a mass of its own it weighs what a wooden thing of its size would.
+    let volume = if ball { 4.19 * half.x * half.x * half.x } else { 8.0 * half.x * half.y * half.z }
+    let mass = std.num.max(if matter.mass > 0.0 { matter.mass } else { volume * 5.0 }, 0.01)
+    let inertia = if ball {
+        math.Vec3.splat(0.4 * mass * half.x * half.x)
+    } else {
+        let d = half.mul(half)
+        math.Vec3.new(d.y + d.z, d.x + d.z, d.x + d.y).scale(mass / 3.0)
+    }
+    while p.own.len() <= e.slot() { p.own.push(false) }
+    p.own[e.slot()] = true
+    p.bodies.push(Body {
+        entity: e
+        shape: Shape { at: t.position, turn: t.rotation, half, ball }
+        inv_mass: 1.0 / mass
+        inv_inertia: math.Vec3.new(1.0 / inertia.x, 1.0 / inertia.y, 1.0 / inertia.z)
+        mass
+        bounce: matter.bounce
+        friction: matter.friction
+        // What the map stacks stays as it is until something moves it or it finds nothing below.
+        home: t.position
+        home_turn: t.rotation
+    })
+}
+
+pub fn Pile.holds(p: Pile, e: skull.world.Entity) -> bool { e.slot() < p.own.len() && p.own[e.slot()] }
+
+fn Pile.index(p: Pile, e: skull.world.Entity) -> Option<u64> {
+    if !p.holds(e) { return .None }
+    for i in 0..p.bodies.len() {
+        if p.bodies[i].entity == e { return .Some(i) }
+    }
+    .None
+}
+
+/// Where the body of `e` is and how heavy it is.
+pub fn Pile.weigh(p: Pile, e: skull.world.Entity) -> Option<(math.Vec3, math.Vec3, f32)> {
+    let .Some(i) = p.index(e) else { return .None }
+    .Some((p.bodies[i].shape.at, p.bodies[i].velocity, p.bodies[i].mass))
+}
+
+/// Where the body of `e` is and how it is turned.
+pub fn Pile.pose(p: Pile, e: skull.world.Entity) -> Option<(math.Vec3, math.Quat)> {
+    let .Some(i) = p.index(e) else { return .None }
+    .Some((p.bodies[i].shape.at, p.bodies[i].shape.turn))
+}
+
+/// Puts `e` where it was at some earlier time.
+pub fn Pile.lay(mut p: Pile, mut world: skull.world.World, e: skull.world.Entity, at: math.Vec3, turn: math.Quat) {
+    let .Some(i) = p.index(e) else { return }
+    p.bodies[i].shape.at = at
+    p.bodies[i].shape.turn = turn.normalize_or_identity()
+    p.bodies[i].asleep = false
+    p.bodies[i].still = 0.0
+    world.shift(e, at)
+    world.place(e, skull.world.Transform { position: at, rotation: p.bodies[i].shape.turn })
+    spread(mut world, p.bodies[i])
+}
+
+/// Gives `e` an impulse at a point in the world, which wakes it.
+pub fn Pile.strike(mut p: Pile, e: skull.world.Entity, impulse: math.Vec3, point: math.Vec3) {
+    let .Some(i) = p.index(e) else { return }
+    let b = p.bodies[i]
+    p.bodies[i].velocity = b.velocity.add(impulse.scale(b.inv_mass))
+    p.bodies[i].spin = b.spin.add(turned(b, point.sub(b.shape.at).cross(impulse)))
+    p.bodies[i].asleep = false
+    p.bodies[i].still = 0.0
+}
+
+/// Puts `e` back at rest, at `at`.
+pub fn Pile.put(mut p: Pile, mut world: skull.world.World, e: skull.world.Entity, at: math.Vec3) {
+    let .Some(i) = p.index(e) else { return }
+    p.bodies[i].home = at
+    p.rest(mut world, i)
+}
+
+/// Puts everything back where it started.
+pub fn Pile.reset(mut p: Pile, mut world: skull.world.World) {
+    for i in 0..p.bodies.len() { p.rest(mut world, i) }
+    p.old.clear()
+}
+
+fn Pile.rest(mut p: Pile, mut world: skull.world.World, i: u64) {
+    let b = p.bodies[i]
+    p.bodies[i].shape.at = b.home
+    p.bodies[i].shape.turn = b.home_turn
+    p.bodies[i].velocity = math.Vec3 {}
+    p.bodies[i].spin = math.Vec3 {}
+    p.bodies[i].still = 0.0
+    p.bodies[i].asleep = false
+    world.shift(b.entity, b.home)
+    world.place(b.entity, skull.world.Transform { position: b.home, rotation: b.home_turn })
+    spread(mut world, p.bodies[i])
+}

@@ -98,6 +98,13 @@ fn near_enough(world: skull.world.World, found: Collider, except: skull.world.En
 
 /// Everything with a body within `reach` of `center`, except `except`.
 pub fn Space.near(s: Space, world: skull.world.World, except: skull.world.Entity, center: math.Vec3, reach: f32) -> Vec<Collider> {
+    let none: Vec<bool> = []
+    s.near_but(world, except, center, reach, none.view_of())
+}
+
+/// As `near`, leaving out the moving things flagged in `skip` by their entity slot, which spares
+/// working out where they are.
+pub fn Space.near_but(s: Space, world: skull.world.World, except: skull.world.Entity, center: math.Vec3, reach: f32, skip: [bool]) -> Vec<Collider> {
     let out: Vec<Collider> = []
     let movers: Vec<u64> = []
     let flat = world.mode == skull.scene.Mode.Flat
@@ -137,7 +144,7 @@ pub fn Space.near(s: Space, world: skull.world.World, except: skull.world.Entity
     std.Vec.sort_by_key(mut movers, { i => i })
     for k in 0..movers.len() {
         let e = s.movers[movers[k]]
-        if e == except { continue }
+        if e == except || (e.slot() < skip.len() && skip[e.slot()]) { continue }
         // Where it is now, not where it was filed.
         if collider(world, e) is .Some(found) {
             if near_enough(world, found, except, center, reach) { out.push(found) }

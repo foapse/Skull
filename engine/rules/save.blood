@@ -28,6 +28,9 @@ pub fn Game.snapshot(g: Game, world: skull.world.World) -> str {
         for s in 0..g.senders.len() {
             if g.senders[s].entity == e && g.senders[s].on { out.push("on\t$i") }
         }
+        if g.pile.pose(e) is .Some((at, turn)) {
+            out.push("body\t$i\t${at.x}\t${at.y}\t${at.z}\t${turn.x}\t${turn.y}\t${turn.z}\t${turn.w}")
+        }
         for c in 0..g.crates.len() {
             if g.crates[c].entity != e { continue }
             let .Some(t) = world.transform(e) else { continue }
@@ -82,6 +85,10 @@ pub fn Game.restore(mut g: Game, mut world: skull.world.World, text: str) -> boo
             }
             "crate" => if words.len() == 5 && at < world.items.len() {
                 world.shift(world.items[at], math.Vec3.new(number(words[2]), number(words[3]), number(words[4])))
+            }
+            "body" => if words.len() == 9 && at < world.items.len() {
+                let turn = math.Quat { x: number(words[5]), y: number(words[6]), z: number(words[7]), w: number(words[8]) }
+                g.pile.lay(mut world, world.items[at], math.Vec3.new(number(words[2]), number(words[3]), number(words[4])), turn)
             }
             "mind" => if words.len() >= 3 && at < world.items.len() {
                 for m in 0..g.minds.len() {

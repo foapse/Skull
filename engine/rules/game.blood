@@ -46,6 +46,7 @@ pub struct Game {
     chart_age: f32 = 100.0
     footing: f32 = 0.0
     crates: Vec<Crate> = []
+    pile: skull.dynamics.Pile = skull.dynamics.Pile {}
     space: skull.physics.Space = skull.physics.Space.empty()
     stompable: Vec<skull.world.Entity> = []
     /// What is left of the player's health, and how much there was.
@@ -104,12 +105,16 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
     for i in 0..game.minds.len() { movers.push(game.minds[i].entity) }
     for i in 0..game.crates.len() { movers.push(game.crates[i].entity) }
     for i in 0..game.receivers.len() { movers.push(game.receivers[i].entity) }
+    for i in 0..std.num.min(level.items.len(), world.items.len()) {
+        if level.items[i].logic.loose is .Some(_) { movers.push(world.items[i]) }
+    }
     // Scripts may place these anywhere.
     for b in 0..game.broods.len() {
         if game.broods[b].id.is_empty() { continue }
         for k in 0..game.broods[b].members.len() { movers.push(game.broods[b].members[k].entity) }
     }
     game.space = skull.physics.Space.new(world, movers.view_of())
+    game.gather(level, world)
     let (center, radius) = world.bounds()
     game.floor = std.num.min(center.y - radius, game.spawn.y) - 12.0
     game
@@ -140,6 +145,7 @@ pub fn Game.respawn(mut g: Game, mut world: skull.world.World) {
     g.walker = skull.physics.Walker.new()
     g.age = 0.0
     g.send_home(mut world)
+    g.pile.reset(mut world)
     for i in 0..g.crates.len() { g.put_back(mut world, i) }
     g.recover(mut world)
     g.unhatch(mut world)
@@ -162,6 +168,7 @@ pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: skull.phys
     if moved.splashed { splash(mut world, moved) }
     if g.walker.grounded { dust_on_landing(mut world, moved, falling) }
     g.shove_crates(mut world, moved, controls.walk)
+    g.tumble(mut world, player, moved, controls.walk)
     g.chart(world, moved)
     g.roam(mut world)
     g.act(mut world)

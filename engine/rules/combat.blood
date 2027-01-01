@@ -5,6 +5,8 @@ namespace skull.rules
 // Seconds after being hurt in which nothing more can hurt.
 const GRACE: f32 = 1.0
 const MOST_SHOTS: u64 = 400
+// The impulse a shot gives a free body, for each point of damage.
+const KICK: f32 = 0.18
 // A gun's muzzle sits this far below the top of whoever holds it.
 const BELOW_TOP: f32 = 0.3
 
@@ -211,6 +213,7 @@ fn Game.strikes(mut g: Game, mut world: skull.world.World, shot: Shot, step: mat
             if skull.physics.overlap(point, half, other) is .None { continue }
             let prey = if shot.friendly { g.sturdy(other.entity) } else { other.role == skull.scene.Role.Player }
             if !prey && !other.solid { continue }
+            g.pile.strike(other.entity, shot.velocity.scale(KICK * shot.gun.damage.to_f32()), point)
             burst(mut world, "sparks", point, .Some(shot.gun.color), 12u32)
             if prey && shot.friendly {
                 g.hit(mut world, other.entity, shot.gun.damage)

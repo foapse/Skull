@@ -1,0 +1,260 @@
+# Free bodies: walk into them, jump on them, shoot them (F). The red button drops more.
+background = "#a9cbe8"
+
+[camera]
+position = [8, 8, 14]
+target = [0, 0.5, 0]
+fov = 55
+
+[sun]
+from = [0.35, 0.6, 0.45]
+color = "#fff2da"
+intensity = 1.1
+
+[sky]
+clouds = 0.4
+
+# Ground around a basin.
+[[box]]
+at = [-5, -1, 0]
+size = [22, 2, 24]
+color = "#c9bc94"
+[[box]]
+at = [12.5, -1, -7]
+size = [13, 2, 10]
+color = "#c9bc94"
+[[box]]
+at = [12.5, -1, 8.5]
+size = [13, 2, 7]
+color = "#c9bc94"
+[[box]]
+at = [17.5, -1, 1.5]
+size = [3, 2, 7]
+color = "#c9bc94"
+[[box]]
+at = [11, -2.5, 1.5]
+size = [10, 1, 7]
+color = "#a89870"
+[[box]]
+at = [11, -1.15, 1.5]
+size = [10, 1.7, 7]
+water = true
+color = "#2a7890"
+
+[[box]]
+player = true
+at = [-7, 0.9, 6]
+size = [0.7, 1.7, 0.7]
+color = "#e05050"
+shoot = { wait = 0.25 }
+
+[prefab.crate]
+[[prefab.crate.box]]
+size = [0.9, 0.9, 0.9]
+color = "#b07840"
+dynamic = true
+
+[prefab.brick]
+[[prefab.brick.box]]
+size = [1.0, 0.45, 0.5]
+color = "#b85a48"
+dynamic = true
+mass = 1.5
+
+[prefab.log]
+[[prefab.log.box]]
+size = [2.4, 0.4, 0.4]
+color = "#8a6038"
+dynamic = true
+mass = 2.5
+
+[prefab.ball]
+[[prefab.ball.sphere]]
+radius = 0.45
+color = "#f0d050"
+roughness = 0.3
+dynamic = true
+bounce = 0.6
+
+[[use]]
+prefab = "crate"
+at = [-1.5, 0.45, -3]
+
+[[use]]
+prefab = "crate"
+at = [-0.56, 0.45, -3]
+
+[[use]]
+prefab = "crate"
+at = [0.38, 0.45, -3]
+
+[[use]]
+prefab = "crate"
+at = [1.32, 0.45, -3]
+
+[[use]]
+prefab = "crate"
+at = [-1.03, 1.35, -3]
+
+[[use]]
+prefab = "crate"
+at = [-0.09, 1.35, -3]
+
+[[use]]
+prefab = "crate"
+at = [0.85, 1.35, -3]
+
+[[use]]
+prefab = "crate"
+at = [-0.56, 2.25, -3]
+
+[[use]]
+prefab = "crate"
+at = [0.38, 2.25, -3]
+
+[[use]]
+prefab = "crate"
+at = [-0.09, 3.15, -3]
+
+[[use]]
+prefab = "brick"
+at = [-5.5, 0.225, 0.5]
+
+[[use]]
+prefab = "brick"
+at = [-4.48, 0.225, 0.5]
+
+[[use]]
+prefab = "brick"
+at = [-3.46, 0.225, 0.5]
+
+[[use]]
+prefab = "brick"
+at = [-2.44, 0.225, 0.5]
+
+[[use]]
+prefab = "brick"
+at = [-5.0, 0.675, 0.5]
+
+[[use]]
+prefab = "brick"
+at = [-3.98, 0.675, 0.5]
+
+[[use]]
+prefab = "brick"
+at = [-2.96, 0.675, 0.5]
+
+[[use]]
+prefab = "brick"
+at = [-1.94, 0.675, 0.5]
+
+[[use]]
+prefab = "brick"
+at = [-5.5, 1.125, 0.5]
+
+[[use]]
+prefab = "brick"
+at = [-4.48, 1.125, 0.5]
+
+[[use]]
+prefab = "brick"
+at = [-3.46, 1.125, 0.5]
+
+[[use]]
+prefab = "brick"
+at = [-2.44, 1.125, 0.5]
+
+[[use]]
+prefab = "brick"
+at = [-5.0, 1.575, 0.5]
+
+[[use]]
+prefab = "brick"
+at = [-3.98, 1.575, 0.5]
+
+[[use]]
+prefab = "brick"
+at = [-2.96, 1.575, 0.5]
+
+[[use]]
+prefab = "brick"
+at = [-1.94, 1.575, 0.5]
+
+[[use]]
+prefab = "brick"
+at = [-5.5, 2.025, 0.5]
+
+[[use]]
+prefab = "brick"
+at = [-4.48, 2.025, 0.5]
+
+[[use]]
+prefab = "brick"
+at = [-3.46, 2.025, 0.5]
+
+[[use]]
+prefab = "brick"
+at = [-2.44, 2.025, 0.5]
+
+[[use]]
+prefab = "log"
+at = [9.0, -0.2, -0.5]
+
+[[use]]
+prefab = "log"
+at = [9.2, -0.2, 1.1]
+
+[[use]]
+prefab = "log"
+at = [9.4, -0.2, 2.7]
+
+[[use]]
+prefab = "crate"
+at = [13, 0.2, 2]
+
+[[use]]
+prefab = "ball"
+at = [12.5, 0.5, 0]
+
+[[use]]
+prefab = "ball"
+at = [-1.0, 0.45, 4]
+
+[[use]]
+prefab = "ball"
+at = [0.1, 0.45, 4]
+
+[[use]]
+prefab = "ball"
+at = [1.2, 0.45, 4]
+
+[[use]]
+prefab = "ball"
+at = [2.3, 0.45, 4]
+
+[[use]]
+prefab = "ball"
+at = [1.0, 4.2, -3]
+
+# Crates that fall in when the button is pressed.
+[[box]]
+at = [4, 0.06, 5]
+size = [1.2, 0.12, 1.2]
+color = "#d04040"
+solid = false
+sends = "more"
+toggle = true
+
+[prefab.drop]
+[[prefab.drop.box]]
+size = [0.7, 0.7, 0.7]
+color = "#60a0d0"
+dynamic = true
+
+[[spawn]]
+prefab = "drop"
+at = [4, 7, -1]
+on = "more"
+every = 0.6
+most = 8
+lasts = 20
