@@ -30,6 +30,8 @@ struct Drag {
 pub struct Editor {
     pub text: str = ""
     level: skull.scene.Level
+    // What the map includes, so that it can be checked while being changed.
+    parts: skull.map.Parts = skull.map.Parts {}
     pub selected: Option<u64> = .None
     pub message: str = ""
     // False while the file does not load; writing then would destroy what is being typed.
@@ -56,11 +58,12 @@ pub fn Editor.new() -> Editor {
 
 pub fn Editor.mode(e: Editor) -> skull.scene.Mode { e.level.mode }
 
-/// Takes in the file as it is now.
-pub fn Editor.load(mut e: Editor, text: str) {
+/// Takes in the file as it is now, with the files it includes.
+pub fn Editor.load(mut e: Editor, text: str, move parts: skull.map.Parts) {
     e.drag = .None
+    e.parts = move parts
     try {
-        let level = skull.map.parse(text)?
+        let level = skull.map.parse_with(text, e.parts)?
         // Undoing past a change made elsewhere would throw that change away.
         if text != e.text {
             e.undo.clear()
@@ -83,7 +86,7 @@ pub fn Editor.load(mut e: Editor, text: str) {
 fn Editor.commit(mut e: Editor, text: str) -> bool {
     if text == e.text { return false }
     try {
-        let level = skull.map.parse(text)?
+        let level = skull.map.parse_with(text, e.parts)?
         e.undo.push(e.text.clone())
         if e.undo.len() > MOST_UNDO { let _ = e.undo.try_remove(0) }
         e.redo.clear()
@@ -99,15 +102,40 @@ fn Editor.commit(mut e: Editor, text: str) -> bool {
     }
 }
 
-// Where the item is written in the text.
+// Where the item is written in the text. A copy is written as the `[[use]]` that made it.
 fn Editor.block_of(mut e: Editor, source: Source, i: u64) -> Option<Block> {
-    let n = 0u64
-    for k in 0..i {
-        if e.level.items[k].table == e.level.items[i].table { n += 1 }
+    if e.level.items[i].placed is .Some(placed) { return source.block("use", placed.block) }
+    let .Some(n) = e.level.items[i].block else {
+        e.message = "this object is written in an included file"
+        return .None
     }
     let found = source.block(e.level.items[i].table, n)
     if found is .None { e.message = "this object is not written as a [[...]] block" }
     found
+}
+
+// The `at` that is written for the item, which for a copy is where the whole copy stands.
+fn Editor.written_at(e: Editor, i: u64) -> math.Vec3 {
+    if e.level.items[i].placed is .Some(placed) { return placed.at }
+    e.level.items[i].at
+}
+
+// Moves what `written_at` describes by `by` in the running world, without changing the text.
+fn Editor.nudge(e: Editor, mut world: skull.world.World, i: u64, by: math.Vec3) {
+    if e.level.items[i].placed is .Some(placed) {
+        for k in 0..e.level.items.len() {
+            if e.level.items[k].placed is .Some(other) {
+                if other.block != placed.block { continue }
+                // What hangs on another part of the copy comes along anyway.
+                if e.level.items[k].parent is .Some(p) {
+                    if e.level.items[p].placed is .Some(above) { if above.block == placed.block { continue } }
+                }
+                world.shift(world.items[k], e.level.items[k].at.add(by))
+            }
+        }
+        return
+    }
+    world.shift(world.items[i], e.level.items[i].at.add(by))
 }
 
 fn Editor.set(mut e: Editor, i: u64, key: str, value: str) -> bool {
@@ -129,7 +157,11 @@ fn Editor.delete(mut e: Editor, i: u64) -> bool {
 // Selects the last item written as `[[table]]`, the one just appended.
 fn Editor.select_last(mut e: Editor, table: str) {
     for i in 0..e.level.items.len() {
-        if e.level.items[i].table == table { e.selected = .Some(i) }
+        if table == "use" {
+            if e.level.items[i].placed is .Some(_) { e.selected = .Some(i) }
+        } else if e.level.items[i].table == table && e.level.items[i].block is .Some(_) && e.level.items[i].placed is .None {
+            e.selected = .Some(i)
+        }
     }
 }
 
@@ -140,9 +172,9 @@ fn Editor.duplicate(mut e: Editor, i: u64) -> bool {
     }
     let source = Source.new(e.text)
     let .Some(block) = e.block_of(source, i) else { return false }
-    let table = e.level.items[i].table.clone()
+    let table = if e.level.items[i].placed is .None { e.level.items[i].table.clone() } else { "use" }
     let lines = source.lines_of(block, ["name", "at"])
-    let at = list(e.level.items[i].at.add(math.Vec3.X), e.level.mode)
+    let at = list(e.written_at(i).add(math.Vec3.X), e.level.mode)
     lines.push("at = $at")
     source.append(lines.view_of())
     if !e.commit(source.text()) { return false }
@@ -182,7 +214,7 @@ fn Editor.travel(mut e: Editor, back: bool) -> bool {
     if depth == 0 { return false }
     let text = if back { e.undo[depth - 1].clone() } else { e.redo[depth - 1].clone() }
     try {
-        let level = skull.map.parse(text)?
+        let level = skull.map.parse_with(text, e.parts)?
         if back {
             e.undo.truncate(depth - 1)
             e.redo.push(e.text.clone())
@@ -224,7 +256,7 @@ pub fn Editor.update(mut e: Editor, input: skull.input.Input, mut world: skull.w
         if !drag.moved { return .Redraw }
         let value = list(drag.now, e.level.mode)
         if e.set(drag.item, "at", value) { return .Write }
-        world.shift(world.items[drag.item], drag.start)
+        e.nudge(mut world, drag.item, math.Vec3 {})
         return .Redraw
     }
     e.keys(input, view)
@@ -247,7 +279,7 @@ fn Editor.press(mut e: Editor, mouse: math.Vec2, world: skull.world.World, view:
         cast.towards
     }
     let .Some(grab) = on_plane(cast, center, normal) else { return .Redraw }
-    let start = e.level.items[i].at
+    let start = e.written_at(i)
     e.drag = .Some(Drag { item: i, press: mouse, grab, normal, start, now: start })
     .Redraw
 }
@@ -268,7 +300,7 @@ fn Editor.move_drag(mut e: Editor, drag: Drag, input: skull.input.Input, mut wor
         next.y = snapped(next.y, delta.y, drag.start.y)
         next.z = snapped(next.z, delta.z, drag.start.z)
     }
-    world.shift(world.items[drag.item], next)
+    e.nudge(mut world, drag.item, next.sub(drag.start))
     let after = drag
     after.now = next
     after.moved = true
@@ -302,7 +334,8 @@ fn Editor.keys(mut e: Editor, input: skull.input.Input, view: View) -> Step {
     if control && input.pressed(skull.input.KEY_D) { return done(e.duplicate(i)) }
     if input.pressed(skull.input.KEY_R) {
         let turn: f32 = if input.down(skull.input.KEY_SHIFT) { -15.0 } else { 15.0 }
-        let raw = e.level.items[i].rotate + turn
+        let now = if e.level.items[i].placed is .Some(placed) { placed.turn } else { e.level.items[i].rotate }
+        let raw = now + turn
         let angle = raw - std.f32.floor(raw / 360.0) * 360.0
         return done(e.set(i, "rotate", number(angle)))
     }
@@ -315,7 +348,7 @@ fn Editor.keys(mut e: Editor, input: skull.input.Input, view: View) -> Step {
     if !flat && input.pressed(skull.input.KEY_E) { step.y += GRID }
     if !flat && input.pressed(skull.input.KEY_Q) { step.y -= GRID }
     if step.length() > 0.0 {
-        let value = list(e.level.items[i].at.add(step), e.level.mode)
+        let value = list(e.written_at(i).add(step), e.level.mode)
         return done(e.set(i, "at", value))
     }
     .Idle

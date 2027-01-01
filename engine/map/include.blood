@@ -1,0 +1,85 @@
+namespace skull.map
+
+// A map can be spread over several files.
+
+const MOST_FILES: u64 = 64
+
+/// The files a map pulls in with `include`, and what is in them.
+pub struct Parts {
+    names: Vec<str> = []
+    docs: Vec<toml.Value> = []
+    // Where they are, to notice when one of them changes.
+    pub paths: Vec<str> = []
+    // Why one of them could not be taken, empty if all are fine.
+    problem: str = ""
+}
+
+// The folder of `path`, with its final separator.
+fn folder(path: str) -> str {
+    let end = 0u64
+    for i in 0..path.len() {
+        if path.byte(i) == 47u8 || path.byte(i) == 92u8 { end = i + 1 }
+    }
+    path[0..end].clone()
+}
+
+fn asked(doc: toml.Value) -> Vec<str> {
+    let out: Vec<str> = []
+    let list = doc.get_array("include") ?? []
+    for i in 0..list.len() {
+        let entry = list[i].clone()
+        if entry is .Str { v } { out.push(v.clone()) }
+    }
+    out
+}
+
+/// Reads everything the map at `path` with this `text` includes. What cannot be read is
+/// still listed, and `parse_with` then reports it.
+pub fn parts(path: str, text: str) -> Parts needs { std.sys.Fs } {
+    let out = Parts {}
+    let doc = try { toml.parse(text)? } catch {
+        toml.Error { .. } => return out
+    }
+    let waiting: Vec<(str, str)> = []
+    let first = asked(doc)
+    for i in 0..first.len() {
+        let (name, base) = (first[i].clone(), folder(path))
+        waiting.push((name.clone(), "$base$name"))
+    }
+    let at = 0u64
+    while at < waiting.len() && out.paths.len() < MOST_FILES {
+        let (name, file) = (waiting[at].0.clone(), waiting[at].1.clone())
+        at += 1
+        let seen = false
+        for i in 0..out.paths.len() {
+            if out.paths[i] == file { seen = true }
+        }
+        if seen || file == path { continue }
+        out.paths.push(file.clone())
+        let found = try {
+            let body = std.sys.Fs.read_text(file)?
+            toml.parse(body)?
+        } catch {
+            toml.Error { line, col, msg, .. } => {
+                out.problem = "$name, line $line, column $col: $msg"
+                continue
+            }
+            std.sys.IoError { .. } => {
+                out.problem = "cannot read $file"
+                continue
+            }
+            std.Malformed { .. } => {
+                out.problem = "$name is not UTF-8 text"
+                continue
+            }
+        }
+        let more = asked(found)
+        for i in 0..more.len() {
+            let (next, base) = (more[i].clone(), folder(file))
+            waiting.push((next.clone(), "$base$next"))
+        }
+        out.names.push(name.clone())
+        out.docs.push(found.clone())
+    }
+    out
+}

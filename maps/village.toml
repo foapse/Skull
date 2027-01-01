@@ -1,0 +1,75 @@
+# A village built from the prefabs in parts/village.toml. Step on the red plates, then collect
+# the gold they raise.
+background = "#1d2440"
+include = ["parts/village.toml"]
+
+[camera]
+position = [0, 8, 11]
+target = [0, 1, 0]
+fov = 52
+follow = true
+
+[sun]
+from = [0.6, 0.45, 0.5]
+color = "#ffd9b0"
+intensity = 0.55
+
+[[model]]
+file = "models/robot.glb"
+player = true
+at = [0, 0, 5]
+hitbox = [0.7, 1.55, 0.7]
+jump = 1.6
+
+[[box]]
+at = [0, -0.5, 0]
+size = [40, 1, 34]
+texture = "textures/grass.png"
+tile = 3
+roughness = 0.9
+
+[[use]]
+prefab = "house"
+at = [-7, 0, -5]
+rotate = 25
+
+[[use]]
+prefab = "house"
+at = [0, 0, -8]
+with = { wall = "#c9d3c0", roof = "#46607a" }
+
+[[use]]
+prefab = "house"
+at = [7.5, 0, -4]
+rotate = -35
+scale = 1.2
+with = { wall = "#e0b49a", roof = "#6a3f5a" }
+
+[[use]]
+prefab = "lamp"
+at = [-4, 0, 0]
+repeat = [3, 1, 1]
+step = [4, 0, 0]
+
+[[use]]
+prefab = "fence"
+at = [-9, 0, 7]
+repeat = [19, 1, 1]
+step = [1, 0, 0]
+
+[[use]]
+prefab = "shrine"
+at = [-5, 0, 2]
+rotate = 40
+
+[[use]]
+prefab = "shrine"
+at = [5, 0, 2]
+rotate = -40
+
+[[text]]
+text = "Gold {collected}/{total}"
+anchor = "top"
+offset = [0, 18]
+scale = 3
+color = "#ffd24a"

@@ -78,3 +78,15 @@ test "checks the interface of a game" {
     assert refusal("[[button]]\ntext = \"a\"\n") == "button #1: action must be start, resume, restart, next, quit or a .toml file"
     assert refusal("[[button]]\ntext = \"a\"\naction = \"next\"\n") == "button #1: action \"next\" needs next = \"level.toml\" at the top"
 }
+
+test "a placed prefab is turned into place, and each copy keeps its own signals" {
+    let post = "[prefab.post]\nwith = { color = \"#ff0000\" }\n[[prefab.post.box]]\nat = [1, 0, 0]\ncolor = \"$$color\"\nsends = \"self.hit\"\n[[prefab.post.box]]\nat = [0, 1, 0]\non = \"self.hit\"\nappear = true\n"
+    let level = parse("${post}[[use]]\nprefab = \"post\"\nat = [10, 0, 0]\nrotate = 90\nscale = 2\nrepeat = [2, 1, 1]\nstep = [0, 0, 5]\nwith = { color = \"#00ff00\" }\n")?
+    assert level.items.len() == 4
+    assert level.items[0].color == skull.scene.Rgb { r: 0, g: 255, b: 0 }
+    assert std.f32.abs(level.items[0].at.x - 10.0) < 0.001 && std.f32.abs(level.items[0].at.z - -2.0) < 0.001
+    assert level.items[0].logic.sends == "post#1.1/hit" && level.items[2].logic.sends == "post#1.2/hit"
+    assert level.items[3].logic.on == "post#1.2/hit"
+    assert refusal("[[use]]\nprefab = \"tree\"\n") == "use #1: there is no prefab called \"tree\""
+    assert refusal("[prefab.a]\n[[prefab.a.use]]\nprefab = \"a\"\n[[use]]\nprefab = \"a\"\n").ends_with("or in a circle")
+}

@@ -37,7 +37,8 @@ pub fn edit(path: str) -> u8 needs { skull.window.Window, skull.render.Renderer,
         if reloaded {
             try {
                 let text = std.sys.Fs.read_text(path)?
-                editor.load(text)
+                let parts = skull.map.parts(path, text)
+                editor.load(text, move parts)
             } catch {
                 std.sys.IoError { .. } => say("error: cannot read $path")
                 std.Malformed { .. } => say("error: $path is not UTF-8 text")

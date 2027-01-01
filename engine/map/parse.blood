@@ -3,7 +3,17 @@ namespace skull.map
 @derive(Show)
 pub struct BadLevel { pub why: str }
 
+/// Reads a map that includes no other files.
 pub fn parse(text: str) -> skull.scene.Level fails { BadLevel } {
+    parse_with(text, Parts {})?
+}
+
+/// Reads a map together with the files it includes.
+pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel } {
+    if !parts.problem.is_empty() {
+        let why = parts.problem.clone()
+        fail BadLevel { why }
+    }
     let doc = try { toml.parse(text)? } catch {
         toml.Error { line, col, msg, .. } => fail BadLevel { why: "line $line, column $col: $msg" }
     }
@@ -26,8 +36,14 @@ pub fn parse(text: str) -> skull.scene.Level fails { BadLevel } {
     kinds.push("group")
     let known: Vec<str> = ["mode", "background", "camera", "music", "next", "panel", "text", "button"]
     if mode == skull.scene.Mode.Space { known.push("sun") }
-    for i in 0..kinds.len() { known.push(kinds[i].clone()) }
+    let shared: Vec<str> = ["include", "prefab", "use"]
+    for i in 0..kinds.len() { shared.push(kinds[i].clone()) }
+    for i in 0..shared.len() { known.push(shared[i].clone()) }
     only(doc, known.view_of(), "the map")?
+    for i in 0..parts.docs.len() {
+        let file = parts.names[i].clone()
+        only(parts.docs[i], shared.view_of(), file)?
+    }
 
     let level = skull.scene.Level {
         mode
@@ -44,30 +60,29 @@ pub fn parse(text: str) -> skull.scene.Level fails { BadLevel } {
     let player = false
     let labels: Vec<str> = []
     let named: Map<str, u64> = Map.new()
-    for k in 0..kinds.len() {
-        let name = kinds[k].clone()
-        let list = doc.get_array(name) ?? []
-        for i in 0..list.len() {
-            let entry = list[i].clone()
-            let label = "$name #${i + 1}"
-            let next = item(entry, name, label, mode)?
-            next.table = name.clone()
-            if next.role == skull.scene.Role.Player {
-                if player { fail BadLevel { why: "$label: there is already a player" } }
-                if !word(entry, "parent", label)?.is_empty() { fail BadLevel { why: "$label: the player cannot have a parent" } }
-                player = true
-            }
-            if !next.name.is_empty() {
-                if named.get_view_str(next.name) is .Some(_) {
-                    let taken = next.name.clone()
-                    fail BadLevel { why: "$label: the name \"$taken\" is already used" }
-                }
-                named.insert(next.name.clone(), level.items.len())
-            }
-            parents.push(word(entry, "parent", label)?)
-            labels.push(label.clone())
-            level.items.push(next)
+    let flat = mode == skull.scene.Mode.Flat
+    let entries = unfold(doc, parts, kinds.view_of(), flat)?
+    for i in 0..entries.len() {
+        let kind = entries[i].kind.clone()
+        let label = entries[i].label.clone()
+        let next = item(entries[i].table, kind, label, mode)?
+        next.table = kind.clone()
+        put(mut next, entries[i], flat)
+        if next.role == skull.scene.Role.Player {
+            if player { fail BadLevel { why: "$label: there is already a player" } }
+            if !word(entries[i].table, "parent", label)?.is_empty() { fail BadLevel { why: "$label: the player cannot have a parent" } }
+            player = true
         }
+        if !next.name.is_empty() {
+            if named.get_view_str(next.name) is .Some(_) {
+                let taken = next.name.clone()
+                fail BadLevel { why: "$label: the name \"$taken\" is already used" }
+            }
+            named.insert(next.name.clone(), level.items.len())
+        }
+        parents.push(word(entries[i].table, "parent", label)?)
+        labels.push(label.clone())
+        level.items.push(move next)
     }
     link(mut level, parents.view_of(), labels.view_of(), named)?
     signals_connect(level, labels.view_of())?

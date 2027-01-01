@@ -51,7 +51,7 @@ fn stage() -> Stage fails { skull.map.BadLevel } {
     let world = skull.world.build(level)
     let frame = skull.render.frame(world, level.camera, 1.0, 400u32, 400u32)
     let editor = Editor.new()
-    editor.load(MAP)
+    editor.load(MAP, skull.map.Parts {})
     Stage { editor, world, view: View { camera: frame.camera, width: 400u32, height: 400u32 } }
 }
 
@@ -104,7 +104,16 @@ test "keys copy, delete and undo" {
 
 test "a broken file is never written over" {
     let s = stage()?
-    s.editor.load("[[box]]\nsise = 1\n")
+    s.editor.load("[[box]]\nsise = 1\n", skull.map.Parts {})
     assert s.editor.text == MAP && !s.editor.message.is_empty()
     assert s.editor.update(tap(skull.input.KEY_1, false), mut s.world, s.view) == .Idle
+}
+
+test "moving a copy rewrites where it is placed" {
+    let s = stage()?
+    let text = "[prefab.crate]\n[[prefab.crate.box]]\n[[use]]\nprefab = \"crate\"\nat = [0, 0, 0]\n"
+    s.editor.load(text, skull.map.Parts {})
+    s.editor.selected = .Some(0u64)
+    assert s.editor.update(tap(skull.input.KEY_RIGHT, false), mut s.world, s.view) == .Write
+    assert s.editor.text.ends_with("[[use]]\nprefab = \"crate\"\nat = [0.25, 0, 0]\n")
 }

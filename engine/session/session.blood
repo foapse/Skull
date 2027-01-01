@@ -10,6 +10,8 @@ pub struct Session {
     pub error: str = ""
     pub view_height: f32 = 720.0
     seen: skull.map.Stamp = skull.map.Stamp {}
+    // The files the map includes.
+    included: Vec<str> = []
     dirty: bool = true
     pub game: Option<skull.rules.Game> = .None
     controls: skull.physics.Controls = skull.physics.Controls {}
@@ -42,11 +44,14 @@ pub fn open(path: str) -> Session {
 
 /// Loads the map again if the file changed. A broken file keeps the last good level.
 pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock } {
-    let now = skull.map.stamp(s.path)
+    let now = skull.map.stamp_all(s.path, s.included.view_of())
     if now == s.seen && !s.restart { return .Same }
     s.seen = now
     s.dirty = true
     let timer = std.time.Timer.start()
+    // Noted before loading, so that mending a broken included file is seen.
+    s.included = skull.map.included(s.path)
+    s.seen = skull.map.stamp_all(s.path, s.included.view_of())
     try {
         let next = skull.map.load(s.path)?
         let objects = next.items.len()

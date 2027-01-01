@@ -8,9 +8,29 @@ pub fn stamp(path: str) -> Stamp needs { std.sys.Fs } {
     Stamp { modified: info.modified.ns, len: info.len }
 }
 
+/// One stamp for a map and everything it includes; it changes when any of them does.
+pub fn stamp_all(path: str, included: [str]) -> Stamp needs { std.sys.Fs } {
+    let out = stamp(path)
+    for i in 0..included.len() {
+        let next = stamp(included[i])
+        out = Stamp { modified: out.modified.wrapping_add(next.modified), len: out.len.wrapping_add(next.len) }
+    }
+    out
+}
+
+/// The paths of the files the map at `path` includes, as far as they can be told.
+pub fn included(path: str) -> Vec<str> needs { std.sys.Fs } {
+    let text = try { std.sys.Fs.read_text(path)? } catch {
+        std.sys.IoError { .. } => return []
+        std.Malformed { .. } => return []
+    }
+    let found = parts(path, text)
+    found.paths.clone()
+}
+
 pub fn load(path: str) -> skull.scene.Level needs { std.sys.Fs } fails { BadLevel } {
     let text = try { std.sys.Fs.read_text(path)? } catch {
         _ => fail BadLevel { why: "cannot read $path" }
     }
-    parse(text)?
+    parse_with(text, parts(path, text))?
 }

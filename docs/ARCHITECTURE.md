@@ -95,7 +95,7 @@ The editor has no format of its own. Each action rewrites the few lines of the m
 
 **Audio.** The same with `skull.audio.Audio`: load sounds under ids, play, adjust and stop voices. `Audio.Silent` is used where there is nothing to hear.
 
-**Map format.** `skull.map` is the only package that knows about TOML. `skull.world` builds from `skull.scene.Level`, and everything after that works on the `World`.
+**Map format.** `skull.map` is the only package that knows about TOML. Prefabs and included files are unfolded there, so the rest of the engine only ever sees plain objects. `skull.world` builds from `skull.scene.Level`, and everything after that works on the `World`.
 
 **GPU API.** wgpu runs on Direct3D 12, Vulkan and Metal. The backend asks for Vulkan first because that starts fastest on Windows, and falls back to whatever else is there.
 

@@ -71,9 +71,22 @@ pub enum Shape {
     Model { scale: f32 }
 }
 
+/// The `[[use]]` block of the map that made a copy.
+@derive(Copy)
+pub struct Placed {
+    /// Which one, counting from 0.
+    pub block: u64
+    pub at: math.Vec3
+    pub turn: f32
+}
+
 pub struct Item {
-    /// The `[[table]]` of the map it came from.
+    /// The kind of `[[table]]` it was written as.
     pub table: str = ""
+    /// Which of those tables in the map itself, none if it is written elsewhere.
+    pub block: Option<u64> = .None
+    /// Set if it is part of a placed prefab.
+    pub placed: Option<Placed> = .None
     pub name: str = ""
     /// Index of the item this one is attached to; `at`, `rotate` and `move` are then relative to it.
     pub parent: Option<u64> = .None

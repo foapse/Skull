@@ -157,6 +157,36 @@ Objects talk through signals with names you choose. A signal is on when everythi
 
 Anything with `chase` or `patrol` walks like the player, with `speed` and gravity, and needs a `hitbox` if it is a model. Dying puts enemies and crates back where they began. `maps/vault.toml` puts it together.
 
+## Prefabs and several files
+
+```toml
+include = ["parts/village.toml"]
+
+[[use]]
+prefab = "house"
+at = [7.5, 0, -4]
+rotate = -35
+scale = 1.2
+with = { wall = "#e0b49a" }
+
+[[use]]
+prefab = "fence"
+at = [-9, 0, 7]
+repeat = [19, 1, 1]
+step = [1, 0, 0]
+```
+
+A prefab is written once as `[prefab.name]` with the usual tables inside it, such as `[[prefab.name.box]]`, positioned around its own zero point. It may place other prefabs with `[[prefab.name.use]]`.
+
+| Key | Meaning |
+|---|---|
+| `at`, `rotate`, `scale` | where a copy goes |
+| `repeat`, `step` | copies in a row or grid: how many along each axis, and how far apart |
+| `with` | values for the `$name`s inside; the prefab declares them with their defaults in its own `with` |
+| `name`, `parent` | name of the copy, and what it is attached to |
+
+A signal starting with `self.` belongs to one copy, so each placed door can have its own switch. Files listed in `include` add prefabs, objects and uses, and saving one of them reloads the level. In the editor a copy moves as a whole. `maps/village.toml` shows all of it.
+
 ## Interface
 
 ```toml

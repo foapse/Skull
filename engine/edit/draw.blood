@@ -51,9 +51,9 @@ pub fn Editor.draw(e: Editor, world: skull.world.World, view: View, title: str, 
     let about = "nothing selected"
     if e.selected is .Some(i) {
         if i < e.level.items.len() {
-            let table = e.level.items[i].table.clone()
-            let at = list(e.level.items[i].at, e.level.mode)
-            let turn = number(e.level.items[i].rotate)
+            let table = if e.level.items[i].placed is .None { e.level.items[i].table.clone() } else { "use" }
+            let at = list(e.written_at(i), e.level.mode)
+            let turn = number(if e.level.items[i].placed is .Some(placed) { placed.turn } else { e.level.items[i].rotate })
             about = "[[$table]] ${e.level.items[i].name}  at $at  rotate $turn"
         }
     }

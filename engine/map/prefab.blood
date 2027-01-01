@@ -1,0 +1,278 @@
+namespace skull.map
+
+// Things described once and placed many times. They are unfolded while loading, so a placed
+// copy is an ordinary object from then on.
+
+const MOST_OBJECTS: u64 = 200000
+const DEEPEST: u32 = 8
+
+// An object as written, and how the copy it belongs to is put into the level.
+struct Entry {
+    kind: str
+    table: toml.Value
+    label: str
+    block: Option<u64> = .None
+    at: math.Vec3 = math.Vec3 {}
+    turn: f32 = 0.0
+    scale: f32 = 1.0
+    // Its coordinates are relative to a parent in the same prefab, so only the scale applies.
+    hung: bool = false
+    placed: Option<skull.scene.Placed> = .None
+}
+
+// What surrounds the `[[use]]` blocks being unfolded.
+struct Around {
+    at: math.Vec3 = math.Vec3 {}
+    turn: f32 = 0.0
+    scale: f32 = 1.0
+    // Put before the names inside, to keep the copies apart.
+    prefix: str = ""
+    // What the outermost objects are attached to, empty for nothing.
+    hang: str = ""
+    label: str = ""
+    depth: u32 = 0
+    // These are the map's own `[[use]]` blocks, which an editor can rewrite.
+    main: bool = false
+    placed: Option<skull.scene.Placed> = .None
+}
+
+// Every object of the map and of what it includes, in the order they are drawn in 2D.
+fn unfold(doc: toml.Value, parts: Parts, kinds: [str], flat: bool) -> Vec<Entry> fails { BadLevel } {
+    let prefabs: Map<str, toml.Value> = Map.new()
+    for i in 0..parts.docs.len() { collect(parts.docs[i], mut prefabs)? }
+    collect(doc, mut prefabs)?
+
+    let out: Vec<Entry> = []
+    for k in 0..kinds.len() {
+        let kind = kinds[k].clone()
+        for i in 0..parts.docs.len() {
+            let file = parts.names[i].clone()
+            let list = parts.docs[i].get_array(kind) ?? []
+            for j in 0..list.len() {
+                out.push(Entry { kind: kind.clone(), table: list[j].clone(), label: "$file: $kind #${j + 1}" })
+            }
+        }
+        let list = doc.get_array(kind) ?? []
+        for j in 0..list.len() {
+            out.push(Entry { kind: kind.clone(), table: list[j].clone(), label: "$kind #${j + 1}", block: .Some(j) })
+        }
+    }
+    for i in 0..parts.docs.len() {
+        let file = parts.names[i].clone()
+        let uses = parts.docs[i].get_array("use") ?? []
+        let around = Around { prefix: "$file/", label: "$file: " }
+        place_uses(uses.view_of(), prefabs, kinds, around, flat, mut out)?
+    }
+    let uses = doc.get_array("use") ?? []
+    place_uses(uses.view_of(), prefabs, kinds, Around { main: true }, flat, mut out)?
+    out
+}
+
+fn collect(doc: toml.Value, mut prefabs: Map<str, toml.Value>) fails { BadLevel } {
+    let .Some(table) = doc.get("prefab") else { return }
+    let .Table { entries } = table else { fail BadLevel { why: "prefabs are written as [prefab.name]" } }
+    for i in 0..entries.len() {
+        let name = entries[i].key.clone()
+        if prefabs.get_view_str(name) is .Some(_) { fail BadLevel { why: "there are two prefabs called \"$name\"" } }
+        prefabs.insert(name.clone(), entries[i].value.clone())
+    }
+}
+
+// Numbers per axis, such as `repeat = [4, 1, 2]`.
+fn axes(t: toml.Value, key: str, fallback: f32, flat: bool, label: str) -> math.Vec3 fails { BadLevel } {
+    let count: u64 = if flat { 2 } else { 3 }
+    let .Some(n) = numbers(t, key, count, label)? else { return math.Vec3.splat(fallback) }
+    math.Vec3.new(n[0], n[1], if flat { fallback } else { n[2] })
+}
+
+/// `v` turned by `degrees` around the axis things stand on.
+fn turned(v: math.Vec3, degrees: f32, flat: bool) -> math.Vec3 {
+    if degrees == 0.0 { return v }
+    let axis = if flat { math.Vec3.Z } else { math.Vec3.Y }
+    math.Quat.from_axis_angle(axis, degrees * 0.01745329252).mul_vec3(v)
+}
+
+fn place_uses(uses: [toml.Value], prefabs: Map<str, toml.Value>, kinds: [str], around: Around, flat: bool, mut out: Vec<Entry>) fails { BadLevel } {
+    for i in 0..uses.len() {
+        let entry = uses[i].clone()
+        let label = "${around.label}use #${i + 1}"
+        only(entry, ["prefab", "at", "rotate", "scale", "repeat", "step", "with", "name", "parent"], label)?
+        let wanted = word(entry, "prefab", label)?
+        if wanted.is_empty() { fail BadLevel { why: "$label: prefab = \"name\" is missing" } }
+        let .Some(found) = prefabs.get_view_str(wanted) else { fail BadLevel { why: "$label: there is no prefab called \"$wanted\"" } }
+        let prefab = found.to_owned()
+        let keys: Vec<str> = ["with", "use"]
+        for k in 0..kinds.len() { keys.push(kinds[k].clone()) }
+        only(prefab, keys.view_of(), "prefab \"$wanted\"")?
+
+        let at = if flat { point(entry, "at", math.Vec3 {}, label)? } else { vector(entry, "at", math.Vec3 {}, label)? }
+        let turn = scalar(entry, "rotate", 0.0, label)?
+        let scale = within(entry, "scale", 1.0, 1000.0, label)?
+        if !(scale > 0.0) { fail BadLevel { why: "$label: scale must be positive" } }
+        let counts = axes(entry, "repeat", 1.0, flat, label)?
+        let step = axes(entry, "step", 0.0, flat, label)?
+        if flat { step.z = 0.0 }
+        let most = MOST_OBJECTS.to_f32()
+        if !(counts.x >= 1.0 && counts.y >= 1.0 && counts.z >= 1.0 && counts.x * counts.y * counts.z <= most) {
+            fail BadLevel { why: "$label: repeat must be at least 1 along every axis and $MOST_OBJECTS in all" }
+        }
+        let values = parameters(prefab, entry, label)?
+        let named = word(entry, "name", label)?
+        let id = if named.is_empty() { "$wanted#${i + 1}" } else { named.clone() }
+        let own = word(entry, "parent", label)?
+        let nested: Vec<toml.Value> = prefab.get_array("use") ?? []
+
+        let placed = around.placed
+        if around.main { placed = .Some(skull.scene.Placed { block: i, at, turn }) }
+        let (nx, ny, nz) = (counts.x.to_u64(), counts.y.to_u64(), counts.z.to_u64())
+        let outer = around.prefix.clone()
+        for n in 0..nx * ny * nz {
+            let offset = math.Vec3.new((n % nx).to_f32() * step.x, (n / nx % ny).to_f32() * step.y, (n / (nx * ny)).to_f32() * step.z)
+            let number = if nx * ny * nz > 1 { ".${n + 1}" } else { "" }
+            let prefix = "$outer$id$number/"
+            let local = at.add(offset).scale(around.scale)
+            // Attached to something, the copy is placed as seen from that.
+            let hang = if own.is_empty() { around.hang.clone() } else { "$outer$own" }
+            let here = if own.is_empty() { around.at.add(turned(local, around.turn, flat)) } else { local }
+            let heading = if own.is_empty() { around.turn + turn } else { turn }
+            let size = around.scale * scale
+
+            for k in 0..kinds.len() {
+                let kind = kinds[k].clone()
+                let list = prefab.get_array(kind) ?? []
+                for j in 0..list.len() {
+                    if out.len() >= MOST_OBJECTS { fail BadLevel { why: "$label: more than $MOST_OBJECTS objects" } }
+                    let written = list[j].clone()
+                    let hung = written.get("parent") is .Some(_)
+                    let table = filled(written, "", values, prefix, label)?
+                    if !hung && !hang.is_empty() { table = with_entry(table, "parent", toml.Value.Str { v: hang.clone() }) }
+                    out.push(Entry {
+                        kind: kind.clone()
+                        table: move table
+                        label: "$label ($wanted), $kind #${j + 1}"
+                        at: here
+                        turn: heading
+                        scale: size
+                        hung
+                        placed
+                    })
+                }
+            }
+            if nested.is_empty() { continue }
+            if around.depth >= DEEPEST { fail BadLevel { why: "$label: prefabs use each other too deeply, or in a circle" } }
+            let inner: Vec<toml.Value> = []
+            for j in 0..nested.len() {
+                let written = nested[j].clone()
+                // Its own name is prefixed when it is unfolded, not here.
+                inner.push(filled(written, "use", values, prefix, label)?)
+            }
+            let below = Around {
+                at: here
+                turn: heading
+                scale: size
+                prefix: prefix.clone()
+                hang
+                label: "$label ($wanted), "
+                depth: around.depth + 1
+                placed
+            }
+            place_uses(inner.view_of(), prefabs, kinds, below, flat, mut out)?
+        }
+    }
+}
+
+// The values `$name` stands for: those the prefab declares, replaced by those of this use.
+fn parameters(prefab: toml.Value, entry: toml.Value, label: str) -> toml.Value fails { BadLevel } {
+    let values = prefab.get("with") ?? toml.Value.Table { entries: [] }
+    let .Some(given) = entry.get("with") else { return values }
+    let .Table { entries } = given else { fail BadLevel { why: "$label: with must be a table" } }
+    for i in 0..entries.len() {
+        let key = entries[i].key.clone()
+        if values.get(key) is .None { fail BadLevel { why: "$label: the prefab has no \"$key\" in its with" } }
+        values = with_entry(values, key, entries[i].value.clone())
+    }
+    values
+}
+
+// `table` with `key` set to `value`.
+fn with_entry(table: toml.Value, key: str, move value: toml.Value) -> toml.Value {
+    let out: Vec<toml.Entry> = []
+    if table is .Table { entries } {
+        for i in 0..entries.len() {
+            if entries[i].key != key { out.push(toml.Entry { key: entries[i].key.clone(), value: entries[i].value.clone() }) }
+        }
+    }
+    out.push(toml.Entry { key: key.clone(), value: move value })
+    toml.Value.Table { entries: move out }
+}
+
+// A copy of `value` with `$name` replaced, and names that belong to one copy told apart.
+// `key` is what the value is written under; "use" stands for a whole nested use.
+fn filled(value: toml.Value, key: str, values: toml.Value, prefix: str, label: str) -> toml.Value fails { BadLevel } {
+    if value is .Table { entries } {
+        let out: Vec<toml.Entry> = []
+        for i in 0..entries.len() {
+            let name = entries[i].key.clone()
+            let inside = entries[i].value.clone()
+            let under = if key == "use" && name == "name" { "kept" } else { name.clone() }
+            out.push(toml.Entry { key: name.clone(), value: filled(inside, under, values, prefix, label)? })
+        }
+        return toml.Value.Table { entries: move out }
+    }
+    if value is .Array { items } {
+        let out: Vec<toml.Value> = []
+        for i in 0..items.len() {
+            let inside = items[i].clone()
+            out.push(filled(inside, key, values, prefix, label)?)
+        }
+        return toml.Value.Array { items: move out }
+    }
+    if value is .Str { v } {
+        if v.starts_with("$") {
+            let wanted = v[1..v.len()].clone()
+            let .Some(given) = values.get(wanted) else { fail BadLevel { why: "$label: nothing is declared for \"$v\" in the prefab's with" } }
+            return given
+        }
+        if v.starts_with("self.") {
+            let rest = v[5..v.len()].clone()
+            return toml.Value.Str { v: "$prefix$rest" }
+        }
+        if (key == "name" || key == "parent") && !prefix.is_empty() { return toml.Value.Str { v: "$prefix$v" } }
+    }
+    value.clone()
+}
+
+// Moves, turns and scales an object into the place its copy was asked for.
+fn put(mut item: skull.scene.Item, entry: Entry, flat: bool) {
+    let s = entry.scale
+    item.placed = entry.placed
+    item.block = entry.block
+    if s != 1.0 {
+        match item.shape {
+            .Empty => {}
+            .Box { size } => item.shape = skull.scene.Shape.Box { size: size.scale(s) }
+            .Ball { radius } => item.shape = skull.scene.Shape.Ball { radius: radius * s }
+            .Pillar { radius, height } => item.shape = skull.scene.Shape.Pillar { radius: radius * s, height: height * s }
+            .Model { scale } => item.shape = skull.scene.Shape.Model { scale: scale * s }
+        }
+        if item.hitbox is .Some(size) { item.hitbox = .Some(size.scale(s)) }
+        if item.light is .Some(light) {
+            let wider = light
+            wider.range = light.range * s
+            item.light = .Some(wider)
+        }
+        item.at = item.at.scale(s)
+        item.travel = item.travel.scale(s)
+        item.range = item.range * s
+        item.tile = item.tile * s
+        item.logic.slide = item.logic.slide.scale(s)
+        item.logic.chase = item.logic.chase * s
+        for i in 0..item.logic.patrol.len() { item.logic.patrol[i] = item.logic.patrol[i].scale(s) }
+    }
+    if entry.hung { return }
+    item.at = entry.at.add(turned(item.at, entry.turn, flat))
+    item.travel = turned(item.travel, entry.turn, flat)
+    item.logic.slide = turned(item.logic.slide, entry.turn, flat)
+    for i in 0..item.logic.patrol.len() { item.logic.patrol[i] = entry.at.add(turned(item.logic.patrol[i], entry.turn, flat)) }
+    item.rotate = item.rotate + entry.turn
+}
