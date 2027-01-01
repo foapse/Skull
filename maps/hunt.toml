@@ -1,4 +1,5 @@
-# Scripts: a hunter that rests now and then, a turning turret and a lift, see scripts/hunt.blood.
+# Scripts: a hunter that rests now and then, a turning turret, a lift and a plate that drops
+# crates, see scripts/hunt.blood.
 background = "#1c2236"
 
 [camera]
@@ -45,6 +46,25 @@ at = [-7, 0.2, 4]
 size = [2, 0.4, 2]
 color = "#50ff90"
 script = "lift"
+
+[[box]]
+at = [4, 0.1, 3]
+size = [1.4, 0.2, 1.4]
+color = "#ffd040"
+script = "plate"
+
+[prefab.crate]
+[[prefab.crate.box]]
+at = [0, 0.5, 0]
+size = [0.9, 0.9, 0.9]
+color = "#c08040"
+push = true
+
+[[spawn]]
+id = "crate"
+prefab = "crate"
+most = 5
+lasts = 12
 
 [[text]]
 text = "Health {health}  Score {score}"

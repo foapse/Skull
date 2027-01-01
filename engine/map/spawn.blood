@@ -5,12 +5,14 @@ namespace skull.map
 
 const MOST_AT_ONCE: u32 = 500
 
-fn spawner(entry: toml.Value, label: str) -> skull.scene.Spawner fails { BadLevel } {
-    only(entry, ["prefab", "at", "rotate", "scale", "with", "name", "ground", "on", "every", "most", "count", "lasts"], label)?
+fn spawner(entry: toml.Value, flat: bool, label: str) -> skull.scene.Spawner fails { BadLevel } {
+    only(entry, ["prefab", "at", "rotate", "scale", "with", "name", "ground", "id", "on", "every", "most", "count", "lasts"], label)?
     let most = whole(entry, "most", 1.0, label)?
     if most < 1u32 || most > MOST_AT_ONCE { fail BadLevel { why: "$label: most must be between 1 and $MOST_AT_ONCE" } }
     skull.scene.Spawner {
         on: word(entry, "on", label)?
+        id: identifier(entry, "id", label)?
+        at: if flat { point(entry, "at", math.Vec3 {}, label)? } else { vector(entry, "at", math.Vec3 {}, label)? }
         every: within(entry, "every", 0.0, 100000.0, label)?
         most
         count: whole(entry, "count", 0.0, label)?
@@ -18,10 +20,10 @@ fn spawner(entry: toml.Value, label: str) -> skull.scene.Spawner fails { BadLeve
     }
 }
 
-fn spawners(doc: toml.Value) -> Vec<skull.scene.Spawner> fails { BadLevel } {
+fn spawners(doc: toml.Value, flat: bool) -> Vec<skull.scene.Spawner> fails { BadLevel } {
     let out: Vec<skull.scene.Spawner> = []
     let list = doc.get_array("spawn") ?? []
-    for i in 0..list.len() { out.push(spawner(list[i].clone(), "spawn #${i + 1}")?) }
+    for i in 0..list.len() { out.push(spawner(list[i].clone(), flat, "spawn #${i + 1}")?) }
     out
 }
 

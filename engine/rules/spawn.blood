@@ -13,10 +13,14 @@ struct Member {
     home: math.Vec3
     // Can be taken or destroyed; with none of these left, the copy is gone.
     vital: bool
+    // Hangs on nothing, so it is what gets moved when the copy is placed elsewhere.
+    root: bool
 }
 
 struct Brood {
     signal: str
+    id: str
+    at: math.Vec3
     every: f32
     count: u32
     lasts: f32
@@ -34,6 +38,8 @@ fn Game.breed(mut g: Game, level: skull.scene.Level, mut world: skull.world.Worl
         for _ in 0..level.spawners[i].most { out.push(-1.0) }
         g.broods.push(Brood {
             signal: level.spawners[i].on.clone()
+            id: level.spawners[i].id.clone()
+            at: level.spawners[i].at
             every: level.spawners[i].every
             count: level.spawners[i].count
             lasts: level.spawners[i].lasts
@@ -46,7 +52,8 @@ fn Game.breed(mut g: Game, level: skull.scene.Level, mut world: skull.world.Worl
         let e = world.items[i]
         let role = level.items[i].role
         let vital = role != skull.scene.Role.Scenery || level.items[i].logic.health > 0u32
-        g.broods[of.spawner].members.push(Member { entity: e, copy: of.copy, home: level.items[i].at, vital })
+        let root = level.items[i].parent is .None
+        g.broods[of.spawner].members.push(Member { entity: e, copy: of.copy, home: level.items[i].at, vital, root })
         // Supplies that come again do not count towards collecting everything.
         if role == skull.scene.Role.Pickup && !(world.bodies.find(e) is .None) { g.total -= 1 }
         while g.life.len() <= e.slot() { g.life.push(Life.Lasting) }
@@ -90,18 +97,18 @@ fn Game.hatch(mut g: Game, mut world: skull.world.World) {
             }
             if g.broods[b].out[c] < 0.0 { room = true }
         }
-        let on = g.broods[b].signal.is_empty() || g.signal(g.broods[b].signal)
+        let on = if g.broods[b].signal.is_empty() { g.broods[b].id.is_empty() } else { g.signal(g.broods[b].signal) }
         let began = on && !g.broods[b].was
         g.broods[b].was = on
         if g.broods[b].every == 0.0 {
-            if began { g.send(mut world, b) }
+            if began { g.send(mut world, b, math.Vec3 {}) }
         } else if on && room {
             // The first one comes at once.
             if began { g.broods[b].wait = g.broods[b].every }
             g.broods[b].wait += dt
             if g.broods[b].wait >= g.broods[b].every {
                 g.broods[b].wait = 0.0
-                g.send(mut world, b)
+                g.send(mut world, b, math.Vec3 {})
             }
         } else {
             g.broods[b].wait = 0.0
@@ -132,8 +139,18 @@ fn Game.retire(mut g: Game, mut world: skull.world.World, b: u64, c: u64) {
     }
 }
 
-// Brings out one waiting copy, as new.
-fn Game.send(mut g: Game, mut world: skull.world.World, b: u64) {
+// Brings out a copy of what scripts call `id` at a place, if it has one to spare.
+fn Game.drop(mut g: Game, mut world: skull.world.World, id: str, at: math.Vec3) {
+    for b in 0..g.broods.len() {
+        if g.broods[b].id != id { continue }
+        g.send(mut world, b, at.sub(g.broods[b].at))
+        return
+    }
+    g.complain("there is no [[spawn]] with id \"$id\"")
+}
+
+// Brings out one waiting copy, as new and moved by `offset` from where the map has it.
+fn Game.send(mut g: Game, mut world: skull.world.World, b: u64, offset: math.Vec3) {
     if g.broods[b].count > 0u32 && g.broods[b].made >= g.broods[b].count { return }
     for c in 0..g.broods[b].out.len() {
         if g.broods[b].out[c] >= 0.0 { continue }
@@ -145,7 +162,8 @@ fn Game.send(mut g: Game, mut world: skull.world.World, b: u64) {
             if member.copy != c { continue }
             g.life[member.entity.slot()] = .Live
             world.set_absent(member.entity, false)
-            g.renew(mut world, member.entity, member.home)
+            let home = if member.root { member.home.add(offset) } else { member.home }
+            g.renew(mut world, member.entity, home)
             if member.vital && !shown {
                 burst_of(mut world, "puff", member.entity, 14u32)
                 shown = true
@@ -174,7 +192,9 @@ fn Game.renew(mut g: Game, mut world: skull.world.World, e: skull.world.Entity, 
         if g.crates[i].entity == e { g.crates[i].walker = skull.physics.Walker.new() }
     }
     for i in 0..g.minds.len() {
-        if g.minds[i].entity == e { g.reset_mind(mut world, i) }
+        if g.minds[i].entity != e { continue }
+        g.minds[i].home = home
+        g.reset_mind(mut world, i)
     }
     for i in 0..g.receivers.len() {
         if g.receivers[i].entity == e { g.receivers[i].progress = 0.0 }

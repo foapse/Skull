@@ -12,6 +12,14 @@ pub fn turret(mut me: Me) {
     if me.every(1.0) { me.add("score", 1) }
 }
 
+// Drops a crate behind itself when stepped on, at most one every two seconds.
+pub fn plate(mut me: Me) {
+    if me.touching && me.time >= me.memory[0] {
+        me.memory[0] = me.time + 2.0
+        me.spawn_at("crate", 0.0, 4.0, -2.0)
+    }
+}
+
 pub fn lift(mut me: Me) {
     me.move_to(0.0, std.f32.sin(me.time) * 1.5 + 1.5, 0.0)
 }

@@ -4,6 +4,10 @@ namespace skull.scene
 pub struct Spawner {
     /// Signal it waits for, empty for none.
     pub on: str = ""
+    /// What scripts call it by. With this and without `on` it only acts when they ask.
+    pub id: str = ""
+    /// Where its copies wait, from which a script that places one elsewhere measures.
+    pub at: math.Vec3 = math.Vec3 {}
     /// Seconds after which the next one follows; 0 sends one each time the signal comes on.
     pub every: f32 = 0.0
     /// How many can be there at once.

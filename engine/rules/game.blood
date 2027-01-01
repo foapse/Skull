@@ -103,6 +103,11 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
     for i in 0..game.minds.len() { movers.push(game.minds[i].entity) }
     for i in 0..game.crates.len() { movers.push(game.crates[i].entity) }
     for i in 0..game.receivers.len() { movers.push(game.receivers[i].entity) }
+    // Scripts may place these anywhere.
+    for b in 0..game.broods.len() {
+        if game.broods[b].id.is_empty() { continue }
+        for k in 0..game.broods[b].members.len() { movers.push(game.broods[b].members[k].entity) }
+    }
     game.space = skull.physics.Space.new(world, movers.view_of())
     let (center, radius) = world.bounds()
     game.floor = std.num.min(center.y - radius, game.spawn.y) - 12.0

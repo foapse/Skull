@@ -89,6 +89,7 @@ pub fn Game.ask(mut g: Game, world: skull.world.World, i: u64) -> Option<Ask> {
         g.minds[i].saw = distance < SIGHT && g.open_way(world, e, center, prey) >= 1.0
     }
     let senses = skull.script.Senses {
+        touching: g.touched(world, e)
         distance
         sees: g.minds[i].saw
         health: health.to_f32()
@@ -101,6 +102,13 @@ pub fn Game.ask(mut g: Game, world: skull.world.World, i: u64) -> Option<Ask> {
         seed: g.roll()
     }
     .Some(Ask { name: g.minds[i].name.clone(), senses, memory: g.minds[i].memory.view_of().to_vec() })
+}
+
+// Whether the player is against it, with the margin that switches use.
+fn Game.touched(g: Game, world: skull.world.World, e: skull.world.Entity) -> bool {
+    let .Some(player) = g.player else { return false }
+    let (.Some(body), .Some(other)) = (skull.physics.collider(world, player), skull.physics.collider(world, e)) else { return false }
+    skull.physics.overlap(body.center, body.half.add(math.Vec3.splat(REACH)), other) is .Some(_)
 }
 
 /// What came of running the script of object `i`.
@@ -176,9 +184,21 @@ fn Game.speak(mut g: Game, mut world: skull.world.World, i: u64) {
             }
             "set" => if words.len() == 3 { g.change(words[1], std.num.parse_i64(words[2]) ?? 0, true) }
             "add" => if words.len() == 3 { g.change(words[1], std.num.parse_i64(words[2]) ?? 0, false) }
+            "spawn" => g.place_copy(mut world, i, words)
             _ => {}
         }
     }
+}
+
+// "spawn id" puts a copy where the object is, "spawn id x y z" at a place counted from its home.
+fn Game.place_copy(mut g: Game, mut world: skull.world.World, i: u64, words: Vec<str>) {
+    let at = world.matrix_of(g.minds[i].entity, 1.0).transform_point3(math.Vec3 {})
+    if words.len() == 5 {
+        let offset: [f32; 3] = [0.0; 3]
+        for k in 0..3u64 { offset[k] = (std.num.parse_f64(words[2 + k]) ?? 0.0).to_f32() }
+        at = g.minds[i].home.add(math.Vec3.new(offset[0], offset[1], offset[2]))
+    }
+    g.drop(mut world, words[1], at)
 }
 
 fn Game.reposition(mut g: Game, mut world: skull.world.World, i: u64) {

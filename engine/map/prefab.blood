@@ -82,7 +82,7 @@ fn unfold(doc: toml.Value, parts: Parts, kinds: [str], flat: bool) -> (Vec<Entry
     let list = doc.get_array("spawn") ?? []
     for i in 0..list.len() {
         let label = "spawn #${i + 1}"
-        let spec = spawner(list[i].clone(), label)?
+        let spec = spawner(list[i].clone(), flat, label)?
         let block: Vec<toml.Value> = [copies(list[i].clone(), spec.most, flat)]
         let around = Around { called: label.clone(), spawned: .Some(skull.scene.Spawned { spawner: i, copy: 0 }) }
         place_uses(block.view_of(), prefabs, kinds, around, flat, mut out)?

@@ -9,6 +9,8 @@ pub struct Me {
     /// How far away the player is, and whether nothing is in between.
     pub distance: f32
     pub sees: bool
+    /// The player is against it.
+    pub touching: bool
     pub health: f32
     pub hurt: bool
     pub player_health: f32
@@ -97,6 +99,12 @@ pub fn Me.set(mut me: Me, name: str, value: i64) { me.said.push("set $name $valu
 
 pub fn Me.add(mut me: Me, name: str, amount: i64) { me.said.push("add $name $amount\n") }
 
+/// Bring out a copy of the `[[spawn]]` with this id, here.
+pub fn Me.spawn(mut me: Me, id: str) { me.said.push("spawn $id\n") }
+
+/// The same at a place counted from home.
+pub fn Me.spawn_at(mut me: Me, id: str, x: f32, y: f32, z: f32) { me.said.push("spawn $id $x $y $z\n") }
+
 /// Whether a signal is on.
 pub fn Me.heard(me: Me, signal: str) -> bool {
     let wanted = "signal $signal"
@@ -137,6 +145,7 @@ fn read(data: [f32], heard: str) -> Me {
     Me {
         distance: data[0]
         sees: data[1] > 0.5
+        touching: data[27] > 0.5
         health: data[2]
         hurt: data[3] > 0.5
         player_health: data[4]

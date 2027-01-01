@@ -272,6 +272,7 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 |---|---|
 | `me.distance`, `me.sees` | to the player, and whether nothing is in between |
 | `me.health`, `me.hurt`, `me.player_health` | |
+| `me.touching` | the player is against it |
 | `me.time`, `me.dt` | seconds the object has been there, and one step |
 | `me.x y z`, `me.player_x y z` | places counted from where the map put the object |
 | `me.memory[0..16]` | numbers it keeps from step to step |
@@ -284,9 +285,10 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 | `me.shoot()` | at the player, with the object's `shoot` gun or the usual one |
 | `me.move_to(x, y, z)`, `me.turn(degrees)` | for platforms, doors and turrets |
 | `me.say("..")`, `me.send("alarm")`, `me.set("score", 0)`, `me.add("score", 1)` | |
+| `me.spawn("crate")`, `me.spawn_at("crate", x, y, z)` | a copy of the `[[spawn]]` with that `id`, here or elsewhere |
 | `me.die()` | counts as defeated |
 
-`me.every(s)` is true once every `s` seconds, `me.after(s)` once after `s` seconds, and `me.random()` gives a number from 0 up to 1 that is the same in every run. Walking starts with the first order to walk, from then on the object has gravity. `maps/hunt.toml` shows three scripts.
+`me.every(s)` is true once every `s` seconds, `me.after(s)` once after `s` seconds, and `me.random()` gives a number from 0 up to 1 that is the same in every run. Walking starts with the first order to walk, from then on the object has gravity. `maps/hunt.toml` shows four scripts.
 
 ## Spawning
 
@@ -302,7 +304,7 @@ most = 3        # at once
 count = 10      # in all, 0 for no end
 ```
 
-The first one appears at once. Without `every`, one appears each time the signal comes on. `lasts = 5` takes one away again after five seconds. A copy is gone once everything in it that can be taken or destroyed is, and the rest of it goes with it. It takes the other keys of `[[use]]` except `repeat` and `step`.
+The first one appears at once. Without `every`, one appears each time the signal comes on. With `id = "rock"` a script can bring one out wherever it likes; without `on` it then appears only when asked. `lasts = 5` takes one away again after five seconds. A copy is gone once everything in it that can be taken or destroyed is, and the rest of it goes with it. It takes the other keys of `[[use]]` except `repeat` and `step`.
 
 All copies that can be there at once are made while the map loads, so mistakes show up before playing. Spawned things can `add`, `set` and `say` but not `sends`; to react to them, watch a value such as `defeated >= 10` with a `[[rule]]`. Spawned pickups do not count towards collecting everything.
 

@@ -72,7 +72,7 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         every
         does: does(t, label)?
         ammo: ammo(t, label)?
-        script: script(t, label)?
+        script: identifier(t, "script", label)?
     }
 }
 
@@ -134,13 +134,14 @@ fn route(t: toml.Value, space: bool, label: str) -> Vec<math.Vec3> fails { BadLe
 }
 
 // The name becomes a function call in the scripts' code.
-fn script(t: toml.Value, label: str) -> str fails { BadLevel } {
-    let name = word(t, "script", label)?
+// A name that Blood code can write, as scripts and what they ask for have.
+fn identifier(t: toml.Value, key: str, label: str) -> str fails { BadLevel } {
+    let name = word(t, key, label)?
     for i in 0..name.len() {
         let c = name.byte(i)
         let letter = (c >= 97u8 && c <= 122u8) || (c >= 65u8 && c <= 90u8) || c == 95u8
         if !(letter || (i > 0 && c >= 48u8 && c <= 57u8)) {
-            fail BadLevel { why: "$label: script must be the name of a function, such as \"guard\"" }
+            fail BadLevel { why: "$label: $key must be a name of letters, digits and _, such as \"guard\"" }
         }
     }
     name
