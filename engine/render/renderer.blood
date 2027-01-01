@@ -33,6 +33,8 @@ pub struct Frame {
     /// A sky drawn by direction: how much clouds cover, how bright the stars are, how far the
     /// wind has carried the clouds and how thick the haze is per unit. None for a plain one.
     pub sky: Option<[f32; 4]> = .None
+    /// How much dimmer the light from all around is, how wet it is and how deep in snow.
+    pub weather: [f32; 3] = [0.0, 0.0, 0.0]
     /// False draws the vertex colors as they are, used for 2D.
     pub lit: bool
     pub parallel: bool = false

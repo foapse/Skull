@@ -1,0 +1,105 @@
+namespace skull.render
+
+// The time of day and what falls from the sky. Both follow from the clock alone, so they cost
+// nothing to simulate and look the same on every machine.
+
+const TURN: f32 = 6.2831853
+// The box around the view in which rain and snow are drawn.
+const WIDE: f32 = 32.0
+const HIGH: f32 = 18.0
+
+// The light of the moment.
+@derive(Copy)
+struct Daylight {
+    // Where the sun stands, or at night the moon.
+    from: math.Vec3
+    strength: f32
+    // Linear, with the strength in it.
+    light: math.Vec3
+    background: [f32; 3]
+    clouds: f32
+    stars: f32
+    // How much less light comes from all around.
+    dim: f32
+}
+
+fn ease(low: f32, high: f32, x: f32) -> f32 {
+    let t = std.num.clamp((x - low) / (high - low), 0.0, 1.0)
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn mix(a: math.Vec3, b: math.Vec3, share: f32) -> math.Vec3 { a.add(b.sub(a).scale(share)) }
+
+fn daylight(scene: skull.world.World, time: f32) -> Daylight {
+    let sky = scene.sky
+    let bg = math.Vec3.new(scene.background.r.to_f32() / 255.0, scene.background.g.to_f32() / 255.0, scene.background.b.to_f32() / 255.0)
+    let from = scene.sun.from.normalize_or_zero()
+    let strength = scene.sun.intensity
+    let color = linear(scene.sun.color)
+    let stars = sky.stars
+    let up = 1.0f32
+    let dim = 0.0f32
+    if sky.on && sky.day > 0.0 {
+        let hour = sky.hour + std.f32.fract(time / sky.day) * 24.0
+        let turn = (hour - 12.0) / 24.0 * TURN
+        // 1 at noon, 0 at six and at eighteen o'clock.
+        let height = std.f32.cos(turn)
+        let aside = if height >= 0.0 { -std.f32.sin(turn) } else { std.f32.sin(turn) }
+        from = math.Vec3.new(aside, std.num.max(std.f32.abs(height) * 0.9, 0.08), 0.45).normalize_or_zero()
+        up = ease(-0.35, 0.25, height)
+        let low = 1.0 - ease(0.05, 0.5, std.f32.abs(height))
+        // The sun sinks a little below the horizon before the moon takes over.
+        if height >= -0.08 {
+            strength = strength * ease(-0.08, 0.28, height)
+            color = mix(color, math.Vec3.new(1.0, 0.42, 0.16), low)
+        } else {
+            strength = std.num.max(strength, 0.6) * 0.45 * ease(0.08, 0.4, -height)
+            color = math.Vec3.new(0.24, 0.45, 0.95)
+        }
+        bg = mix(math.Vec3.new(0.06, 0.1, 0.23), bg, up)
+        bg = mix(bg, math.Vec3.new(0.93, 0.56, 0.4), low * 0.55 * ease(-0.3, 0.0, height))
+        stars = std.num.max(stars, 1.0 - ease(-0.25, 0.05, height))
+        dim = (1.0 - up) * 0.55
+    }
+    if sky.rain > 0.0 {
+        bg = mix(bg, math.Vec3.new(0.52, 0.56, 0.62).scale(0.25 + 0.75 * up), sky.rain * 0.75)
+        strength = strength * (1.0 - sky.rain * 0.55)
+    }
+    let clouds = std.num.max(sky.clouds, std.num.max(sky.rain * 0.95, sky.snow * 0.75))
+    Daylight { from, strength, light: color.scale(strength), background: [bg.x, bg.y, bg.z], clouds, stars, dim }
+}
+
+// A number from 0 to 1 that stays the same for `i`.
+@overflow(wrap)
+fn chance(i: u64, salt: u64) -> f32 {
+    let x = (i * 0x9e3779b97f4a7c15u64) ^ (salt * 0xbf58476d1ce4e5b9u64)
+    let y = (x ^ (x >> 31)) * 0x94d049bb133111ebu64
+    (y >> 40).to_f32() / 16777216.0
+}
+
+// Moves `x` by whole boxes to within half of one from `middle`.
+fn nearby(x: f32, middle: f32) -> f32 { x - std.f32.floor((x - middle) / WIDE + 0.5) * WIDE }
+
+// Adds the drops or flakes around `middle` to the particles.
+fn falling(sky: skull.scene.Sky, middle: math.Vec3, time: f32, light: f32, mut out: Vec<f32>) {
+    let rain = (std.num.max(sky.rain, 0.0) * 2600.0).to_u64()
+    let snow = (std.num.max(sky.snow, 0.0) * 2200.0).to_u64()
+    for i in 0..rain + snow {
+        let wet = i < rain
+        let speed = if wet { 17.0 + chance(i, 4) * 4.0 } else { 1.1 + chance(i, 4) * 0.9 }
+        let x = chance(i, 1) * WIDE
+        let z = chance(i, 2) * WIDE
+        if !wet {
+            x = x + std.f32.sin(time * 0.9 + chance(i, 5) * TURN) * 0.5
+            z = z + std.f32.cos(time * 0.7 + chance(i, 6) * TURN) * 0.5
+        }
+        let fallen = std.f32.fract(chance(i, 3) - time * speed / HIGH + std.f32.floor(time * speed / HIGH) + 1.0)
+        let size: f32 = if wet { 0.018 } else { 0.05 + chance(i, 7) * 0.035 }
+        let cover: f32 = if wet { 0.32 } else { 0.85 }
+        let shade = if wet { math.Vec3.new(0.5, 0.6, 0.78) } else { math.Vec3.new(0.9, 0.93, 1.0) }
+        let tinted = shade.scale(cover * light)
+        for value in [nearby(x, middle.x), middle.y - 6.0 + fallen * HIGH, nearby(z, middle.z), size] { out.push(value) }
+        for value in [tinted.x, tinted.y, tinted.z, cover] { out.push(value) }
+        for value in [0.0f32, if wet { 0.6 } else { 0.0 }, 0.0, 0.0] { out.push(value) }
+    }
+}

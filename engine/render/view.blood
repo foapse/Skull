@@ -38,7 +38,9 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
     }
     radius = std.num.max(radius, 1.0)
 
-    let sun = scene.sun.from.normalize_or_zero()
+    let time = (scene.time() + alpha.to_f64() * skull.world.STEP).to_f32()
+    let day = daylight(scene, time)
+    let sun = day.from
     // The shadow map moves in whole texels, or the edges of shadows would crawl.
     center = snapped(center, sun, radius * 2.0 / SHADOW_SIZE)
     let projection = if space && !camera.parallel {
@@ -46,10 +48,9 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
     } else {
         orthographic(camera.height * aspect, camera.height, NEAR, if space { FAR } else { 1000.0 })
     }
-    let bg = scene.background
 
     let view = multiply(look_at(eye, target), projection)
-    let casting = if space && scene.sun.intensity > 0.0 { sun } else { math.Vec3 {} }
+    let casting = if space && day.strength > 0.0 { sun } else { math.Vec3 {} }
     let seen = Seen.new(view, casting, lowest)
     if space && !camera.parallel { seen.from(eye, 2.0 * std.f32.tan(camera.fov * 0.00872665) / height.to_f32()) }
     let lights = lamps(scene, alpha, eye, seen)
@@ -61,24 +62,30 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
     let (placed, batches, joints, lamp_batches) = instances(scene, alpha, shown)
     let far: Option<[f32; 16]> = .None
     let span = std.num.min(around, std.num.max(reach * 7.0, FAR_SHADOWS))
-    if clamped && scene.sun.intensity > 0.0 {
+    if clamped && day.strength > 0.0 {
         let ahead = target.sub(eye)
         ahead.y = 0.0
         let middle = if around <= span { whole } else { eye.add(ahead.normalize_or_zero().scale(span * 0.6)) }
         far = .Some(sunward(snapped(middle, sun, span * 2.0 / SHADOW_SIZE), sun, span))
     }
-    let sunlight = linear(scene.sun.color).scale(scene.sun.intensity)
-    let time = (scene.time() + alpha.to_f64() * skull.world.STEP).to_f32()
+    let sunlight = day.light
     let sky: Option<[f32; 4]> = .None
-    if space && scene.sky.on { sky = .Some([scene.sky.clouds, scene.sky.stars, time * scene.sky.wind, scene.sky.haze * HAZE]) }
+    if space && scene.sky.on { sky = .Some([day.clouds, day.stars, time * scene.sky.wind, (scene.sky.haze + scene.sky.rain * 0.35 + scene.sky.snow * 0.35) * HAZE]) }
     // Smoke in a night scene must not look lit by day.
-    let light: f32 = if space { std.num.clamp(0.35 + scene.sun.intensity * 0.6, 0.0, 1.0) } else { 1.0 }
+    let light: f32 = if space { std.num.clamp(0.35 + day.strength * 0.6, 0.0, 1.0) } else { 1.0 }
+    let particles = specks(scene, eye, seen, alpha, light)
+    let weather: [f32; 3] = if space && scene.sky.on { [day.dim, scene.sky.rain, scene.sky.snow] } else { [0.0, 0.0, 0.0] }
+    if space && scene.sky.on {
+        let ahead = target.sub(eye)
+        let middle = eye.add(ahead.scale(std.num.min(1.0, 13.0 / std.num.max(ahead.length(), 0.1))))
+        falling(scene.sky, middle, time, light, mut particles)
+    }
     Frame {
         instances: placed
         batches
         lamp_batches
         joints
-        specks: specks(scene, eye, seen, alpha, light)
+        specks: move particles
         camera: view
         light: sunward(center, sun, radius)
         far_light: far
@@ -88,7 +95,8 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
         sun_color: [sunlight.x, sunlight.y, sunlight.z]
         lights
         faces
-        background: [bg.r.to_f32() / 255.0, bg.g.to_f32() / 255.0, bg.b.to_f32() / 255.0]
+        background: day.background
+        weather
         time
         sky
         lit: space

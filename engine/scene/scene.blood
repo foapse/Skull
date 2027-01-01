@@ -38,6 +38,13 @@ pub struct Sky {
     pub wind: f32 = 1.0
     /// How much the distance fades into the color of the horizon, from 0 to 1.
     pub haze: f32 = 0.35
+    /// Seconds for a whole day and night, 0 for a sun that stands still.
+    pub day: f32 = 0.0
+    /// The hour at which the level starts, when days pass.
+    pub hour: f32 = 12.0
+    /// How hard it rains or snows, from 0 to 1.
+    pub rain: f32 = 0.0
+    pub snow: f32 = 0.0
 }
 
 /// What touching something means.

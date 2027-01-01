@@ -5,7 +5,7 @@ const TAU: f32 = 6.2831853
 
 /// A built-in sound by name. Games have sound before any file exists. Effects: jump, coin, hurt,
 /// land, win, click, shot, splash, thud, boom, step, door, powerup, pop and laser. Loops: wind,
-/// birds, night, stream and engine. Music: calm, happy and tense.
+/// birds, night, stream, rain and engine. Music: calm, happy and tense.
 pub fn builtin(name: str) -> Option<Sound> {
     match name {
         "jump" => .Some(sweep(0.16, 260.0, 620.0, 0.5, 0.0))
@@ -27,6 +27,7 @@ pub fn builtin(name: str) -> Option<Sound> {
         "birds" => .Some(birds())
         "night" => .Some(night())
         "stream" => .Some(stream())
+        "rain" => .Some(rain())
         "engine" => .Some(engine())
         "calm" => .Some(song(72.0, [(3, 7), (0, 3), (-4, 0), (-2, 2)], 0.35, 0.0, 0.0, 7u32))
         "happy" => .Some(song(118.0, [(3, 7), (-2, 2), (0, 3), (-4, 0)], 0.7, 0.35, 0.16, 12u32))

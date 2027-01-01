@@ -74,7 +74,8 @@ pub fn build(level: skull.scene.Level) -> World {
         if !item.name.is_empty() { let _ = w.name(e, item.name) }
     }
     w.music = w.sound(level.music)
-    w.ambient = w.sound(level.ambient)
+    // Rain is heard without being asked for.
+    w.ambient = w.sound(if level.ambient.is_empty() && level.sky.rain > 0.0 { "rain" } else { level.ambient })
     for i in 0..level.items.len() {
         if level.items[i].logic.loose is .Some(_) && w.thud == 0u32 { w.thud = w.sound("thud") }
         if level.items[i].logic.drive is .Some(_) && w.engine == 0u32 { w.engine = w.sound("engine") }

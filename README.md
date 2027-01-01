@@ -144,6 +144,10 @@ clouds = 0.5    # how much of it they cover, 0 to 1
 stars = 0.8     # for nights, 0 to 1
 wind = 1        # how fast the clouds move
 haze = 0.35     # how much the distance fades into the horizon, 0 for none
+day = 600       # seconds for a day and a night, 0 for a sun that stands still
+hour = 12       # when the level starts, if days pass
+rain = 0.0      # up to 1; darkens and polishes the ground and is heard
+snow = 0.0      # up to 1; lies on everything that faces the sky
 ```
 
 `water = true` makes a box water: its top is drawn as a waving surface that mirrors the sky, and anything that walks into it wades or floats. Holding jump swims up, and pressing it near the surface jumps out. `maps/pool.toml` shows it.
@@ -546,7 +550,7 @@ Jumping, collecting and dying make a sound out of the box, and so do falling bod
 
 ```toml
 music = "happy"     # or calm, tense, or a WAV file next to the map
-ambient = "birds"   # or wind, night, stream
+ambient = "birds"   # or wind, night, stream, rain
 ```
 
 Set `sound` on the player, a pickup or a hazard to change what it is heard as: `jump`, `coin`, `hurt`, `land`, `win`, `click`, `shot`, `splash`, `thud`, `boom`, `step`, `door`, `powerup`, `pop`, `laser`, `none`, or a WAV file. On any other object the sound loops and is heard up to `range` units away, quieter with distance and from the side it is on. `volume` scales a sound, and M mutes.

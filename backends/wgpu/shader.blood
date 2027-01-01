@@ -323,9 +323,17 @@ fn shine(n: vec3f, v: vec3f, l: vec3f, diffuse: vec3f, f0: vec3f, roughness: f32
     }
     let n = normalize(i.normal);
     let view = normalize(frame.eye.xyz - i.world);
-    let albedo = pow(base, vec3f(2.2));
-    let roughness = i.color.a;
+    var albedo = pow(base, vec3f(2.2));
+    var roughness = i.color.a;
     let metallic = i.surface.x;
+    // Rain darkens and polishes what faces the sky, snow lies on it.
+    let upward = smoothstep(0.55, 0.9, n.y);
+    let wet = frame.projection.z * upward;
+    albedo *= 1.0 - 0.35 * wet;
+    roughness = mix(roughness, 0.12, wet * 0.8);
+    let snowed = frame.projection.w * upward;
+    albedo = mix(albedo, vec3f(0.78, 0.82, 0.9), snowed);
+    roughness = mix(roughness, 0.75, snowed);
     let diffuse = albedo * (1.0 - metallic);
     let f0 = mix(vec3f(0.04), albedo, metallic);
 
@@ -354,7 +362,7 @@ fn shine(n: vec3f, v: vec3f, l: vec3f, diffuse: vec3f, f0: vec3f, roughness: f32
     let mirrored = reflect(-view, n);
     let blurred = normalize(mix(mirrored, n, roughness * roughness));
     let grazing = f0 + (max(vec3f(1.0 - roughness), f0) - f0) * pow(1.0 - saturate(dot(n, view)), 5.0);
-    c += diffuse * surroundings(n) + surroundings(blurred) * grazing * (1.0 - roughness * 0.7);
+    c += (diffuse * surroundings(n) + surroundings(blurred) * grazing * (1.0 - roughness * 0.7)) * (1.0 - frame.projection.y);
     c += albedo * i.surface.y;
 
     c = mix(c, pow(frame.sky.rgb, vec3f(2.2)), fogged(distance(frame.eye.xyz, i.world)));
