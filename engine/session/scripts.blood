@@ -44,15 +44,16 @@ pub fn level_files(path: str) -> Vec<str> needs { std.sys.Fs } {
 fn think(mut game: skull.rules.Game, world: skull.world.World) needs { skull.script.Library } {
     if game.scripted() == 0 { return }
     let heard = game.heard(world)
+    let things = game.things(world)
     for i in 0..game.scripted() {
         let .Some(ask) = game.ask(world, i) else { continue }
         let memory = ask.memory.view_of().to_vec()
         let reply = if ask.notes.is_empty() {
-            skull.script.run(ask.name, ask.senses, mut memory, heard)
+            skull.script.run(ask.name, ask.senses, mut memory, things.view_of(), heard)
         } else {
             let own = heard.clone()
             own.push(ask.notes)
-            skull.script.run(ask.name, ask.senses, mut memory, own)
+            skull.script.run(ask.name, ask.senses, mut memory, things.view_of(), own)
         }
         game.tell(i, move memory, move reply)
     }

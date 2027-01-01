@@ -10,6 +10,7 @@ pub extern service Library {
 
 /// How many numbers a script keeps from step to step.
 pub const MEMORY: u64 = 16
+const FIXED: u64 = 64
 
 @derive(Copy)
 pub struct Senses {
@@ -87,8 +88,11 @@ fn flag(on: bool) -> f32 { if on { 1.0 } else { 0.0 } }
 fn sound_number(x: f32) -> f32 { if x > -1000000.0 && x < 1000000.0 { x } else { 0.0 } }
 
 /// Runs the script called `name`. `heard` is one "signal name" or "value name number" per line.
-pub fn run(name: str, senses: Senses, mut memory: Vec<f32>, heard: str) -> Reply needs { Library } {
-    let data: [f32; 64] = [0.0; 64]
+pub fn run(name: str, senses: Senses, mut memory: Vec<f32>, things: [f32], heard: str) -> Reply needs { Library } {
+    // The fixed numbers, how many follow, then four for each tagged thing.
+    let data: Vec<f32> = Vec.filled(FIXED + 1 + things.len(), 0.0)
+    for i in 0..things.len() { data[FIXED + 1 + i] = things[i] }
+    data[FIXED] = things.len().to_f32()
     data[0] = senses.distance
     data[1] = flag(senses.sees)
     data[2] = senses.health
@@ -128,7 +132,7 @@ pub fn run(name: str, senses: Senses, mut memory: Vec<f32>, heard: str) -> Reply
     let said: [u8; 1024] = [0u8; 1024]
     let who = std.bytes.of_str(name)
     let hearing = std.bytes.of_str(heard)
-    let code = Library.invoke(who.view_of(), mut data, hearing.view_of(), mut said)
+    let code = Library.invoke(who.view_of(), mut data.view_of_mut(), hearing.view_of(), mut said)
     if code == -1i32 { return .Silent }
     if code == 2i32 { return .Missing }
     if code != 1i32 { return .Crashed { why: last_trap() } }

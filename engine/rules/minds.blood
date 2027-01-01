@@ -71,16 +71,24 @@ pub fn Game.script_names(g: Game) -> Vec<str> {
     out
 }
 
-/// The signals that are on, the numbers of the game and where the tagged things are, as every
-/// script hears them.
-pub fn Game.heard(g: Game, world: skull.world.World) -> str {
-    let out = ""
+/// Where the tagged things are, four numbers each: the tag's code, then x, y and z.
+pub fn Game.things(g: Game, world: skull.world.World) -> Vec<f32> {
+    let out: Vec<f32> = []
     for i in 0..g.tagged.len() {
         let e = g.tagged[i].entity
         if !world.alive(e) || world.absent(e) { continue }
         let at = world.matrix_of(e, 1.0).transform_point3(math.Vec3 {})
-        out.push("at ${g.tagged[i].tag} ${at.x} ${at.y} ${at.z}\n")
+        out.push((skull.physics.signal_code(g.tagged[i].tag) % 16777216u32).to_f32())
+        out.push(at.x)
+        out.push(at.y)
+        out.push(at.z)
     }
+    out
+}
+
+/// The signals that are on and the numbers and texts of the game, as every script hears them.
+pub fn Game.heard(g: Game, world: skull.world.World) -> str {
+    let out = ""
     let signals = g.signals()
     for i in 0..signals.len() { out.push("signal ${signals[i]}\n") }
     for name in ["health", "collected", "defeated", "falls", "seconds"] { out.push("value $name ${g.value(name)}\n") }

@@ -49,6 +49,8 @@ pub struct Me {
     home_y: f32
     home_z: f32
     heard: str
+    // Tag, x, y and z of every tagged thing there is.
+    things: Vec<f32>
     said: str
     seed: u64
     legs: f32 = 0.0
@@ -108,12 +110,15 @@ pub fn Me.shoot_at(mut me: Me, x: f32, y: f32, z: f32) {
 pub fn Me.nearest(me: Me, tag: str) -> Option<(f32, f32, f32)> {
     let best: Option<(f32, f32, f32)> = .None
     let closest: f32 = 1000000000.0
-    for line in me.heard.split("\n") {
-        let words = line.split(" ")
-        if words.len() != 5 || words[0] != "at" || words[1] != tag { continue }
-        let x = (std.num.parse_f64(words[2]) ?? 0.0).to_f32() - me.home_x
-        let y = (std.num.parse_f64(words[3]) ?? 0.0).to_f32() - me.home_y
-        let z = (std.num.parse_f64(words[4]) ?? 0.0).to_f32() - me.home_z
+    let wanted = code(tag)
+    let i = 0u64
+    while i + 3 < me.things.len() {
+        let at = i
+        i += 4
+        if me.things[at] != wanted { continue }
+        let x = me.things[at + 1] - me.home_x
+        let y = me.things[at + 2] - me.home_y
+        let z = me.things[at + 3] - me.home_z
         let (dx, dy, dz) = (x - me.x, y - me.y, z - me.z)
         let far = dx * dx + dy * dy + dz * dz
         // Not itself.
@@ -126,12 +131,21 @@ pub fn Me.nearest(me: Me, tag: str) -> Option<(f32, f32, f32)> {
 
 /// How many things have this `tag`.
 pub fn Me.count(me: Me, tag: str) -> i64 {
+    let wanted = code(tag)
     let found = 0
-    for line in me.heard.split("\n") {
-        let words = line.split(" ")
-        if words.len() == 5 && words[0] == "at" && words[1] == tag { found += 1 }
+    for i in 0..me.things.len() / 4 {
+        if me.things[i * 4] == wanted { found += 1 }
     }
     found
+}
+
+// A tag as a number that an f32 holds exactly, made the way the game makes it.
+@overflow(wrap)
+fn code(tag: str) -> f32 {
+    let bytes = std.bytes.of_str(tag)
+    let out = 2166136261u32
+    for i in 0..bytes.len() { out = (out ^ bytes[i].to_u32()) * 16777619u32 }
+    (out % 16777216u32).to_f32()
 }
 
 /// Say a word to every object with this `tag`; their scripts get it from `heard` in the next step.
@@ -256,6 +270,13 @@ pub fn Me.random(mut me: Me) -> f32 {
     (me.seed >> 40).to_f32() / 16777216.0
 }
 
+fn listed(data: [f32]) -> Vec<f32> {
+    let count = data[64].to_u64()
+    let out: Vec<f32> = Vec.with_capacity(count)
+    for i in 0..count { out.push(data[65u64 + i]) }
+    out
+}
+
 fn read(data: [f32], heard: str) -> Me {
     let memory: [f32; 16] = [0.0; 16]
     for i in 0..16u64 { memory[i] = data[28u64 + i] }
@@ -292,6 +313,7 @@ fn read(data: [f32], heard: str) -> Me {
         player_z: data[12]
         memory
         heard: heard.clone()
+        things: listed(data)
         said: ""
         seed: (data[13] * 16777216.0).to_u64() + 1u64
     }
