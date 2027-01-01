@@ -1,0 +1,69 @@
+namespace skull.session
+
+// Playing with the mouse pointing at things.
+
+// The left button of this poll: where it went down, and what letting go means.
+fn pointing(mut s: Session, input: skull.input.Input, pressed: bool) {
+    s.slide = skull.input.actions(input, skull.input.Bindings.usual()).walk
+    if pressed && !skull.ui.covers(s.widgets.view_of(), s.screen, values(s), input.mouse, s.view_width.to_u32(), s.view_height.to_u32()) {
+        s.drag_from = .Some(input.mouse)
+    }
+    // A click is a button that comes up near where it went down; anything wider is a rectangle.
+    if !input.button(skull.input.MOUSE_LEFT) && s.drag_from is .Some(from) {
+        s.drag_from = .None
+        if input.mouse.sub(from).length() < DRAGGED { point(mut s, from) } else { enclose(mut s, from, input.mouse) }
+    }
+}
+
+// Moves the camera over a level in which the keys walk no one.
+fn pan(mut s: Session, seconds: f64) {
+    if !cursor_game(s) || (s.slide.x == 0.0 && s.slide.y == 0.0) { return }
+    let .Some(camera) = s.camera else { return }
+    let .Some(mode) = mode_of(s) else { return }
+    if s.world is .Some(world) {
+        if s.game is .Some(game) {
+            if game.embodied(world) { return }
+        }
+    }
+    let view = skull.render.aim(camera, mode, s.rig)
+    let far = std.num.max(if mode == skull.scene.Mode.Space { view.target.sub(view.at).length() } else { view.height }, 4.0) * 0.8 * seconds.to_f32()
+    let slide = math.Vec2.new(s.slide.x, s.slide.y)
+    if mode == skull.scene.Mode.Space {
+        let ahead = view.target.sub(view.at)
+        ahead.y = 0.0
+        ahead = ahead.normalize_or_zero()
+        let way = ahead.cross(math.Vec3.Y).scale(s.slide.x).add(ahead.scale(s.slide.y))
+        slide = math.Vec2.new(way.x, way.z)
+    }
+    s.rig.pan_x = s.rig.pan_x + slide.x * far
+    s.rig.pan_y = s.rig.pan_y + slide.y * far
+    s.dirty = true
+}
+
+// Pixels the mouse has to travel before letting go ends a rectangle rather than a click.
+const DRAGGED: f32 = 8.0
+
+fn enclose(mut s: Session, a: math.Vec2, b: math.Vec2) {
+    let .Some(camera) = s.camera else { return }
+    let .Some(mode) = mode_of(s) else { return }
+    let view = unblocked(s, camera_view(s, camera, mode))
+    s.controls.boxed = true
+    s.controls.sides = skull.render.framed(view, mode, a, b, s.view_width, s.view_height)
+}
+
+// Whether a game is being played with the mouse pointing at things.
+fn cursor_game(s: Session) -> bool {
+    let .Some(camera) = s.camera else { return false }
+    camera.cursor && s.screen == skull.scene.Screen.Play && !s.editing && s.game is .Some(_)
+}
+
+fn point(mut s: Session, mouse: math.Vec2) {
+    let .Some(camera) = s.camera else { return }
+    let .Some(mode) = mode_of(s) else { return }
+    let view = unblocked(s, camera_view(s, camera, mode))
+    let (from, way) = skull.render.pointed(view, mode, mouse.x, mouse.y, s.view_width, s.view_height)
+    s.controls.click = true
+    s.controls.click_from = from
+    s.controls.click_way = way
+}
+

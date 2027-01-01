@@ -192,7 +192,7 @@ By default a map is seen by its own camera, which can be dragged around and with
 
 ## Pointing and clicking
 
-`cursor = true` under `[camera]` makes the mouse point at things instead of dragging the view, for puzzles, board and building games. A level with a cursor needs no player; what the camera looks at then counts as where the player is. `maps/board.toml` is one.
+`cursor = true` under `[camera]` makes the mouse point at things instead of dragging the view, for puzzles, board and building games. A level with a cursor needs no player; what the camera looks at then counts as where the player is, and WASD or the arrows move the camera. `maps/board.toml` is one.
 
 ```toml
 [camera]
