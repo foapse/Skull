@@ -188,3 +188,11 @@ test "an enemy runs at the player, who loses on touching and wins by landing on 
     assert above.game.defeated == 1 && above.game.falls == 0
     assert above.game.signal("clear")
 }
+
+test "a wall between two points cuts the sight short" {
+    let r = start("${FLOOR}[[box]]\nat = [0, 2, 4]\nsize = [6, 4, 0.5]\n")
+    let head = math.Vec3.new(0.0, 1.5, 0.0)
+    assert r.game.sight(r.world, head, math.Vec3.new(0.0, 1.5, -6.0)) == 1.0
+    let share = r.game.sight(r.world, head, math.Vec3.new(0.0, 1.5, 8.0))
+    assert share > 0.3 && share < 0.5
+}

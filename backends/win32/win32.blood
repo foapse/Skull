@@ -19,12 +19,15 @@ pub struct Raw {
     pub right_y: f32 = 0.0
     pub left_trigger: f32 = 0.0
     pub right_trigger: f32 = 0.0
+    pub look_x: f32 = 0.0
+    pub look_y: f32 = 0.0
 }
 
 pub extern service Native {
     fn open(title: [u8], width: u32, height: u32) -> u64 = "skull_win_open"
     fn poll(handle: u64, mut state: Raw, mut keys: [u8]) = "skull_win_poll"
     fn close(handle: u64) = "skull_win_close"
+    fn capture(handle: u64, on: u32) = "skull_win_capture"
 }
 
 pub layer Win32: skull.window.Window needs { Native } {
@@ -40,6 +43,7 @@ pub layer Win32: skull.window.Window needs { Native } {
         input.moved = mouse.sub(input.mouse)
         input.mouse = mouse
         input.wheel = raw.wheel
+        input.look = math.Vec2.new(raw.look_x, raw.look_y)
         input.buttons = raw.buttons.to_u8()
         input.pad = skull.input.Pad {
             connected: raw.pad != 0u32
@@ -54,6 +58,10 @@ pub layer Win32: skull.window.Window needs { Native } {
 
     fn close(handle: u64) {
         Native.close(handle)
+    }
+
+    fn capture(handle: u64, on: bool) {
+        Native.capture(handle, if on { 1u32 } else { 0u32 })
     }
 }
 

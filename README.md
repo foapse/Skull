@@ -116,7 +116,11 @@ Give one object `player = true` and the level can be played: WASD or the arrows 
 
 `follow = true` under `[camera]` keeps the player in view. Saving the map while playing keeps the player where they are, unless their start was moved.
 
-`skull sim` takes commands separated by commas: `left`, `right`, `forward`, `back`, `jump` and `wait`, joined with `+`, each followed by seconds. A third argument saves a picture of where it ended up.
+`skull sim` walks along the world's axes, whatever the view. It takes commands separated by commas: `left`, `right`, `forward`, `back`, `jump` and `wait`, joined with `+`, each followed by seconds. A third argument saves a picture of where it ended up.
+
+## Views
+
+By default a map is seen by its own camera, which can be dragged around and with `follow = true` keeps the player in view. `view = "third"` under `[camera]` looks over the player's shoulder and `view = "first"` through their eyes. In both the mouse turns the view, walking goes where you look, and Esc gives the mouse back. `position` and `target` set the first direction, and in third person the distance, where the camera comes closer rather than going through walls. `maps/village.toml` and `maps/halls.toml` show them.
 
 ## Doors, switches, crates and enemies
 

@@ -1,0 +1,86 @@
+namespace skull.session
+
+// Where the camera is and how the mouse turns it, for each way a map can be looked at.
+
+// Radians per mouse count.
+const FEEL: f32 = 0.0026
+// Radians a second with the right stick fully over.
+const STICK: f32 = 2.6
+// Eyes sit this far below the top of the body.
+const BELOW_TOP: f32 = 0.18
+
+/// The camera for a picture: the map's own, following `focus` if asked to, turned by `rig`.
+/// Third and first person views need the world to know what is in the way.
+pub fn viewed(camera: skull.scene.Camera, mode: skull.scene.Mode, rig: skull.render.Rig, focus: math.Vec3) -> skull.scene.Camera {
+    if camera.view == skull.scene.View.First { return eyes(camera, rig, focus) }
+    skull.render.aim(follow(camera, mode, focus), mode, rig)
+}
+
+// Moves a third person camera closer when a wall is between it and the player.
+fn unblocked(s: Session, view: skull.scene.Camera) -> skull.scene.Camera {
+    if view.view != skull.scene.View.Third { return view }
+    let out = view
+    if s.world is .Some(world) {
+        if s.game is .Some(game) {
+            let share = game.sight(world, view.target, view.at)
+            out.at = view.target.add(view.at.sub(view.target).scale(share))
+        }
+    }
+    out
+}
+
+// Yaw and pitch of the way the map's camera looks.
+fn heading(camera: skull.scene.Camera) -> (f32, f32) {
+    let way = camera.target.sub(camera.at).normalize_or_zero()
+    (std.f32.atan2(way.x, way.z), std.f32.asin(std.num.clamp(way.y, -1.0, 1.0)))
+}
+
+fn eyes(camera: skull.scene.Camera, rig: skull.render.Rig, at: math.Vec3) -> skull.scene.Camera {
+    let (yaw0, pitch0) = heading(camera)
+    let yaw = yaw0 + rig.yaw
+    let pitch = std.num.clamp(pitch0 - rig.pitch, -1.5, 1.5)
+    let flat = std.f32.cos(pitch)
+    let out = camera
+    out.at = at
+    out.target = at.add(math.Vec3.new(flat * std.f32.sin(yaw), std.f32.sin(pitch), flat * std.f32.cos(yaw)))
+    out
+}
+
+// Where the camera follows: the player's eyes, or its middle eased after it.
+fn track(mut s: Session, world: skull.world.World, player: skull.world.Entity, seconds: f64) {
+    let at = world.matrix_of(player, s.ticker.alpha()).transform_point3(math.Vec3 {})
+    let first = false
+    if s.camera is .Some(camera) { first = camera.view == skull.scene.View.First }
+    if first {
+        if world.bodies.find(player) is .Some(i) {
+            let body = world.bodies.at(i)
+            at.y = at.y + body.lift + body.half.y - BELOW_TOP
+        }
+        s.focus = at
+    } else {
+        // The camera eases after the player instead of copying every bump.
+        s.focus = s.focus.lerp(at, (1.0 - std.f64.exp(-14.0 * seconds)).to_f32())
+    }
+}
+
+/// Whether the mouse should be held by the window to turn the view.
+pub fn wants_mouse(s: Session) -> bool {
+    let .Some(camera) = s.camera else { return false }
+    camera.view != skull.scene.View.Fixed && s.screen == skull.scene.Screen.Play && !s.editing && s.game is .Some(_)
+}
+
+// Turns the view by `x` to the right and `y` downwards, in radians.
+fn turn(mut s: Session, x: f32, y: f32) {
+    let .Some(camera) = s.camera else { return }
+    s.rig.yaw = s.rig.yaw - x
+    let pitch = s.rig.pitch + y
+    let (_, down) = heading(camera)
+    // How steeply the map's camera looks down, and the range it may be turned in.
+    let start = -down
+    match camera.view {
+        .First => s.rig.pitch = std.num.clamp(pitch, -1.5 - start, 1.5 - start)
+        .Third => s.rig.pitch = std.num.clamp(pitch, -0.35 - start, 1.35 - start)
+        .Fixed => s.rig.pitch = pitch
+    }
+    s.dirty = true
+}

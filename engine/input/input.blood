@@ -51,6 +51,8 @@ pub struct Input {
     pub buttons: u8 = 0
     pub mouse: math.Vec2 = math.Vec2 {}
     pub moved: math.Vec2 = math.Vec2 {}
+    /// Raw mouse motion while the window holds the mouse.
+    pub look: math.Vec2 = math.Vec2 {}
     /// Notches, positive away from the player.
     pub wheel: f32 = 0.0
     pub pad: Pad = Pad {}

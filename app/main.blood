@@ -148,8 +148,16 @@ fn picture(mut world: skull.world.World, level: skull.scene.Level, game: skull.r
         let _ = skull.assets.sync(mut library, mut world, skull.session.folder_of(path))
         if !library.problem().is_empty() { skull.player.say("error: ${library.problem()}") }
         let focus = game.position(world) ?? math.Vec3 {}
-        let view = if game.player is .Some(_) { skull.session.follow(level.camera, world.mode, focus) } else { level.camera }
-        let frame = skull.render.frame(world, view, 1.0, 1280u32, 720u32)
+        let view = level.camera
+        let hidden: Option<skull.world.Entity> = .None
+        if game.player is .Some(e) {
+            if view.view == skull.scene.View.First {
+                hidden = .Some(e)
+                if world.bodies.find(e) is .Some(i) { focus.y = focus.y + world.bodies.at(i).lift + world.bodies.at(i).half.y - 0.18 }
+            }
+            view = skull.session.viewed(level.camera, world.mode, skull.render.Rig {}, focus)
+        }
+        let frame = skull.render.frame_without(world, view, 1.0, 1280u32, 720u32, hidden)
         let widgets = skull.ui.widgets(level.widgets.view_of(), game.player is .Some(_), !level.next.is_empty())
         let focus_button: Option<u64> = .None
         let buttons = skull.ui.buttons(widgets.view_of(), screen)

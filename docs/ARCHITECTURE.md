@@ -95,7 +95,7 @@ The editor has no format of its own. Each action rewrites the few lines of the m
 
 **Renderer.** Write a package with a `layer` for `skull.render.Renderer` and change one line in `app/main.blood`. Meshes and textures are handed over once and referred to by id; `skull.render.Frame` carries everything else. `Renderer.Blank` is a second implementation that only fills the background; a test uses it to run without a GPU.
 
-**Window.** The same with `skull.window.Window`: open, poll into a `skull.input.Input`, close. The main loop in `skull.player` knows nothing about the platform. The renderer gets the window handle and presents into it.
+**Window.** The same with `skull.window.Window`: open, poll into a `skull.input.Input`, capture the mouse, close. The main loop in `skull.player` knows nothing about the platform. The renderer gets the window handle and presents into it.
 
 **Audio.** The same with `skull.audio.Audio`: load sounds under ids, play, adjust and stop voices. `Audio.Silent` is used where there is nothing to hear.
 

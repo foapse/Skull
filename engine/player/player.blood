@@ -78,6 +78,7 @@ pub fn play(path: str, overlay: bool) -> u8 needs { skull.window.Window, skull.r
         session.view_height = window.height.to_f32()
         skull.session.control(mut session, input)
         if session.quit { break }
+        skull.window.Window.capture(handle, skull.session.wants_mouse(session))
         speaker.update(mut session)
         if input.pressed(skull.input.KEY_M) { speaker.mute() }
         let redraw = skull.session.take_dirty(mut session) || skull.session.animated(session)
@@ -101,7 +102,8 @@ pub fn play(path: str, overlay: bool) -> u8 needs { skull.window.Window, skull.r
             let stats = "${skull.session.objects(session)} objects, ${rate.per_second} fps"
             let help = "drag to look, wheel to zoom, R reset, H hide"
             if session.game is .Some(game) {
-                help = "WASD or arrows, space jumps, drag to look, R restart, M mute, H hide"
+                let looking = if skull.session.wants_mouse(session) { "mouse looks, Esc pauses" } else { "drag to look" }
+                help = "WASD or arrows, space jumps, $looking, R restart, M mute, H hide"
                 if game.total > 0 { stats = "$stats, collected ${game.collected}/${game.total}" }
                 if game.falls > 0 { stats = "$stats, falls ${game.falls}" }
             }

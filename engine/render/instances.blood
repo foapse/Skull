@@ -29,6 +29,7 @@ pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>
     for i in 0..scene.visuals.len() {
         let visual = scene.visuals.at(i)
         if !scene.shown(scene.visuals.owner(i)) { continue }
+        if seen.hidden is .Some(own) { if own == scene.visuals.owner(i) { continue } }
         let .Some(m) = matrices.find(scene.visuals.owner(i)) else { continue }
         let (mesh, size) = match visual.shape {
             .Empty => continue

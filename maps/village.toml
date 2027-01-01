@@ -1,13 +1,13 @@
-# A village built from the prefabs in parts/village.toml. Step on the red plates, then collect
-# the gold they raise.
+# A village built from the prefabs in parts/village.toml, seen over the player's shoulder: the
+# mouse turns the view. Step on the red plates, then collect the gold they raise.
 background = "#1d2440"
 include = ["parts/village.toml"]
 
 [camera]
-position = [0, 8, 11]
-target = [0, 1, 0]
-fov = 52
-follow = true
+view = "third"
+position = [0, 2.6, 7]
+target = [0, 0.2, 0]
+fov = 60
 
 [sun]
 from = [0.6, 0.45, 0.5]

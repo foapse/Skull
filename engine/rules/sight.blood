@@ -1,0 +1,24 @@
+namespace skull.rules
+
+const STEPS: u32 = 24
+const THICK: f32 = 0.2
+
+/// How much of the way from `from` to `to` is free of solid things, up to 1.
+pub fn Game.sight(g: Game, world: skull.world.World, from: math.Vec3, to: math.Vec3) -> f32 {
+    let way = to.sub(from)
+    let nobody = g.player
+    let .Some(player) = nobody else { return 1.0 }
+    let nearby = g.space.near(world, player, from.add(way.scale(0.5)), way.length() * 0.5 + 1.0)
+    let half = math.Vec3.splat(THICK)
+    for i in 1..STEPS + 1 {
+        let share = i.to_f32() / STEPS.to_f32()
+        let point = from.add(way.scale(share))
+        for k in 0..nearby.len() {
+            if !nearby[k].solid { continue }
+            if skull.physics.overlap(point, half, nearby[k]) is .Some(_) {
+                return std.num.max((i - 1).to_f32() / STEPS.to_f32(), 0.08)
+            }
+        }
+    }
+    1.0
+}

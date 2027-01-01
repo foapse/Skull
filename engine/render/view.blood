@@ -9,6 +9,11 @@ const FAR: f32 = 2000.0
 
 /// Pictures `scene` from `camera`. `alpha` blends between the last two simulation steps.
 pub fn frame(scene: skull.world.World, camera: skull.scene.Camera, alpha: f32, width: u32, height: u32) -> Frame {
+    frame_without(scene, camera, alpha, width, height, .None)
+}
+
+/// Like `frame`, leaving `hidden` out, as the body the camera looks out of.
+pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha: f32, width: u32, height: u32, hidden: Option<skull.world.Entity>) -> Frame {
     let space = scene.mode == skull.scene.Mode.Space
     let aspect = width.to_f32() / height.to_f32()
     let eye = if space { camera.at } else { math.Vec3.new(camera.at.x, camera.at.y, 100.0) }
@@ -18,6 +23,8 @@ pub fn frame(scene: skull.world.World, camera: skull.scene.Camera, alpha: f32, w
     let lowest = center.y - radius
     // Huge grounds would spread the shadow map too thin, so stay around what the camera looks at.
     let reach = eye.sub(target).length()
+    // A camera next to or inside the player looks far past what it is aimed at.
+    if camera.view != skull.scene.View.Fixed { reach = std.num.max(reach, 18.0) }
     if space && radius > reach {
         center = target
         radius = reach
@@ -38,7 +45,7 @@ pub fn frame(scene: skull.world.World, camera: skull.scene.Camera, alpha: f32, w
     let view = multiply(look_at(eye, target), projection)
     let casting = if space && scene.sun.intensity > 0.0 { sun } else { math.Vec3 {} }
     let seen = Seen.new(view, casting, lowest)
-    let (placed, batches, joints) = instances(scene, matrices, seen)
+    let (placed, batches, joints) = instances(scene, matrices, seen.without(hidden))
     let sunlight = linear(scene.sun.color).scale(scene.sun.intensity)
     // Smoke in a night scene must not look lit by day.
     let light: f32 = if space { std.num.clamp(0.35 + scene.sun.intensity * 0.6, 0.0, 1.0) } else { 1.0 }

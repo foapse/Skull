@@ -10,6 +10,13 @@ pub struct Seen {
     sun: math.Vec3 = math.Vec3 {}
     // The lowest anything can be, where shadows end.
     floor: f32 = 0.0
+    /// Left out although it is in view.
+    pub hidden: Option<skull.world.Entity> = .None
+}
+
+/// The same view with one thing left out.
+pub fn Seen.without(s: Seen, hidden: Option<skull.world.Entity>) -> Seen {
+    Seen { planes: s.planes, sun: s.sun, floor: s.floor, hidden }
 }
 
 /// The space `camera` shows, a world to clip matrix as in `Frame`. Things outside are kept

@@ -1,0 +1,206 @@
+# First person: the mouse looks around, WASD walks. Find the three crystals, which open the
+# way to the green light.
+background = "#222a45"
+
+[camera]
+view = "first"
+
+[sun]
+from = [0.35, 0.8, 0.5]
+color = "#a0b0e0"
+intensity = 0.45
+
+[prefab.torch]
+[[prefab.torch.box]]
+at = [0, 1.7, 0]
+size = [0.1, 0.4, 0.1]
+color = "#4a3322"
+solid = false
+
+[[prefab.torch.emitter]]
+at = [0, 1.95, 0]
+effect = "fire"
+rate = 40
+size = [0.15, 0.02]
+area = [0.08, 0, 0.08]
+speed = 0.7
+
+[[prefab.torch.light]]
+at = [0, 2.2, 0]
+color = "#ff9440"
+intensity = 9
+range = 11
+
+[prefab.crystal]
+[[prefab.crystal.box]]
+at = [0, 1.1, 0]
+size = [0.25, 0.45, 0.25]
+rotate = 45
+color = "#7ae0ff"
+glow = 2.2
+pickup = true
+sends = "crystals"
+move = [0, 0.15, 0]
+period = 2.5
+
+[[prefab.crystal.emitter]]
+at = [0, 1.1, 0]
+effect = "magic"
+rate = 12
+on = "self.taken"
+vanish = true
+
+[[prefab.crystal.box]]
+at = [0, 0.15, 0]
+size = [0.7, 0.3, 0.7]
+color = "#555c70"
+sends = "self.taken"
+hidden = true
+solid = false
+
+[[box]]
+at = [0, -0.5, -9]
+size = [20, 1, 26]
+texture = "textures/bricks.png"
+tile = 3.5
+color = "#7d8090"
+roughness = 0.95
+
+# The outer walls.
+[[box]]
+at = [-10, 1.75, -9]
+size = [0.5, 3.5, 26]
+texture = "textures/bricks.png"
+tile = 2.2
+
+[[box]]
+at = [10, 1.75, -9]
+size = [0.5, 3.5, 26]
+texture = "textures/bricks.png"
+tile = 2.2
+
+[[box]]
+at = [0, 1.75, 4]
+size = [20, 3.5, 0.5]
+texture = "textures/bricks.png"
+tile = 2.2
+
+[[box]]
+at = [0, 1.75, -22]
+size = [20, 3.5, 0.5]
+texture = "textures/bricks.png"
+tile = 2.2
+
+# Inner walls, leaving ways through.
+[[box]]
+at = [-6, 1.75, -3]
+size = [8, 3.5, 0.5]
+texture = "textures/bricks.png"
+tile = 2.2
+
+[[box]]
+at = [5, 1.75, -3]
+size = [6, 3.5, 0.5]
+texture = "textures/bricks.png"
+tile = 2.2
+
+[[box]]
+at = [-2.5, 1.75, -9]
+size = [0.5, 3.5, 7]
+texture = "textures/bricks.png"
+tile = 2.2
+
+[[box]]
+at = [4, 1.75, -12]
+size = [11.5, 3.5, 0.5]
+texture = "textures/bricks.png"
+tile = 2.2
+
+# The gate in front of the way out.
+[[box]]
+at = [-6.25, 1.75, -16]
+size = [7.5, 3.5, 0.5]
+texture = "textures/bricks.png"
+tile = 2.2
+
+[[box]]
+at = [6.25, 1.75, -16]
+size = [7.5, 3.5, 0.5]
+texture = "textures/bricks.png"
+tile = 2.2
+
+[[box]]
+at = [0, 1.75, -16]
+size = [5, 3.5, 0.35]
+texture = "textures/crate.png"
+on = "crystals"
+slide = [0, -3.6, 0]
+time = 1.5
+
+[[box]]
+name = "me"
+player = true
+at = [0, 0.9, 2]
+size = [0.7, 1.7, 0.7]
+jump = 1.2
+speed = 5
+
+[[use]]
+prefab = "torch"
+at = [-3, 0, 3.6]
+
+[[use]]
+prefab = "torch"
+at = [3, 0, 3.6]
+
+[[use]]
+prefab = "torch"
+at = [-2.1, 0, -7]
+
+[[use]]
+prefab = "torch"
+at = [8, 0, -11.6]
+
+[[use]]
+prefab = "torch"
+at = [-9.6, 0, -13]
+
+[[use]]
+prefab = "torch"
+at = [2.8, 0, -16.4]
+
+[[use]]
+prefab = "torch"
+at = [-2.8, 0, -16.4]
+
+[[use]]
+prefab = "crystal"
+at = [-7, 0, -8]
+
+[[use]]
+prefab = "crystal"
+at = [7, 0, -7]
+
+[[use]]
+prefab = "crystal"
+at = [6, 0, -14]
+
+[[box]]
+at = [0, 0.6, -19.5]
+size = [0.8, 1.2, 0.8]
+color = "#6cff8a"
+glow = 2
+goal = true
+
+[[light]]
+at = [0, 2.5, -19.5]
+color = "#6cff8a"
+intensity = 5
+range = 8
+
+[[text]]
+text = "Crystals {collected}/{total}"
+anchor = "top"
+offset = [0, 18]
+scale = 3
+color = "#9ae8ff"

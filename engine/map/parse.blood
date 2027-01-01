@@ -123,7 +123,20 @@ fn camera(doc: toml.Value, mode: skull.scene.Mode) -> skull.scene.Camera fails {
     }
     let .Some(t) = doc.get_table("camera") else { return cam }
     if mode == skull.scene.Mode.Space {
-        only(t, ["position", "target", "fov", "follow"], "camera")?
+        only(t, ["position", "target", "fov", "follow", "view"], "camera")?
+        cam.view = match word(t, "view", "camera")? {
+            "" => skull.scene.View.Fixed
+            "fixed" => skull.scene.View.Fixed
+            "third" => skull.scene.View.Third
+            "first" => skull.scene.View.First
+            other => fail BadLevel { why: "camera: view must be \"fixed\", \"third\" or \"first\", not \"$other\"" }
+        }
+        // Behind the player and a little above, unless the map says otherwise.
+        if cam.view == skull.scene.View.Third { cam.at = math.Vec3.new(0.0, 2.2, 6.0) }
+        if cam.view == skull.scene.View.First {
+            cam.at = math.Vec3.new(0.0, 0.0, 1.0)
+            cam.fov = 72.0
+        }
         cam.at = vector(t, "position", cam.at, "camera")?
         cam.target = vector(t, "target", cam.target, "camera")?
         cam.fov = scalar(t, "fov", cam.fov, "camera")?
@@ -134,7 +147,7 @@ fn camera(doc: toml.Value, mode: skull.scene.Mode) -> skull.scene.Camera fails {
         cam.height = scalar(t, "height", cam.height, "camera")?
         if !(cam.height > 0.0) { fail BadLevel { why: "camera: height must be positive" } }
     }
-    cam.follow = flag(t, "follow", "camera")?
+    cam.follow = flag(t, "follow", "camera")? || cam.view != skull.scene.View.Fixed
     cam
 }
 

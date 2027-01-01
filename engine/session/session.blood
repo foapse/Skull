@@ -16,6 +16,8 @@ pub struct Session {
     pub game: Option<skull.rules.Game> = .None
     controls: skull.physics.Controls = skull.physics.Controls {}
     focus: math.Vec3 = math.Vec3 {}
+    // The right stick, which turns the view while time passes.
+    stick: math.Vec2 = math.Vec2 {}
     restart: bool = false
     pub screen: skull.scene.Screen = .Play
     pub widgets: Vec<skull.scene.Widget> = []
@@ -108,6 +110,12 @@ pub fn control(mut s: Session, input: skull.input.Input) {
         s.rig.wheel(-input.wheel)
         s.dirty = true
     }
+    s.stick = if input.pad.connected { input.pad.right } else { math.Vec2 {} }
+    if wants_mouse(s) {
+        if input.look.x != 0.0 || input.look.y != 0.0 { turn(mut s, input.look.x * FEEL, input.look.y * FEEL) }
+        steer(mut s, input)
+        return
+    }
     steer(mut s, input)
     if !input.button(skull.input.MOUSE_LEFT) || (input.moved.x == 0.0 && input.moved.y == 0.0) { return }
     let .Some(camera) = s.camera else { return }
@@ -130,7 +138,7 @@ fn steer(mut s: Session, input: skull.input.Input) {
         // Up jumps too, as 2D games usually have it.
         if actions.walk.y > 0.5 { held = true }
     } else {
-        let view = skull.render.aim(camera, mode, s.rig)
+        let view = viewed(camera, mode, s.rig, s.focus)
         let ahead = view.target.sub(view.at)
         ahead.y = 0.0
         ahead = ahead.normalize_or_zero()
@@ -233,6 +241,10 @@ pub fn take_dirty(mut s: Session) -> bool {
 pub fn advance(mut s: Session, seconds: f64) {
     if s.screen == skull.scene.Screen.Pause || s.editing { return }
     let playing_now = s.screen == skull.scene.Screen.Play
+    if playing_now && (s.stick.x != 0.0 || s.stick.y != 0.0) {
+        let by = STICK * seconds.to_f32()
+        turn(mut s, s.stick.x * by, -s.stick.y * by)
+    }
     let controls = if playing_now { s.controls } else { skull.physics.Controls {} }
     let steps = s.ticker.advance(seconds)
     let .Some(world) = s.world.take() else { return }
@@ -250,9 +262,7 @@ pub fn advance(mut s: Session, seconds: f64) {
     }
     if game is .Some(playing) {
         if playing.player is .Some(e) {
-            let at = world.matrix_of(e, s.ticker.alpha()).transform_point3(math.Vec3 {})
-            // The camera eases after the player instead of copying every bump.
-            s.focus = s.focus.lerp(at, (1.0 - std.f64.exp(-14.0 * seconds)).to_f32())
+            track(mut s, world, e, seconds)
         }
         if playing_now && playing.won { go(mut s, skull.scene.Screen.Won) }
     }
@@ -264,7 +274,7 @@ pub fn advance(mut s: Session, seconds: f64) {
 pub fn listener(s: Session) -> Option<(math.Vec3, math.Vec3)> {
     let .Some(camera) = s.camera else { return .None }
     let .Some(mode) = mode_of(s) else { return .None }
-    let view = skull.render.aim(follow(camera, mode, s.focus), mode, s.rig)
+    let view = viewed(camera, mode, s.rig, s.focus)
     if mode == skull.scene.Mode.Flat {
         return .Some((math.Vec3.new(view.at.x, view.at.y, 0.0), math.Vec3.X))
     }
@@ -276,8 +286,17 @@ pub fn frame(s: Session, width: u32, height: u32) -> Option<skull.render.Frame> 
     let .Some(camera) = s.camera else { return .None }
     match s.world {
         .Some(world) => {
-            let view = skull.render.aim(follow(camera, world.mode, s.focus), world.mode, s.rig)
-            let out = skull.render.frame(world, view, s.ticker.alpha(), width, height)
+            let view = unblocked(s, viewed(camera, world.mode, s.rig, s.focus))
+            // Seen through their own eyes, the player is not drawn.
+            let hidden: Option<skull.world.Entity> = .None
+            if view.view == skull.scene.View.First {
+                if s.game is .Some(game) { hidden = game.player }
+            }
+            let out = skull.render.frame_without(world, view, s.ticker.alpha(), width, height, hidden)
+            if hidden is .Some(_) && s.screen == skull.scene.Screen.Play {
+                let (x, y) = (width.to_f32() * 0.5, height.to_f32() * 0.5)
+                skull.text.rect(mut out.overlay, x - 2.0, y - 2.0, 4.0, 4.0, [1.0, 1.0, 1.0, 0.75])
+            }
             skull.ui.draw(mut out.overlay, s.widgets.view_of(), s.screen, values(s), focused(s), width, height)
             .Some(move out)
         }

@@ -15,4 +15,6 @@ pub service Window {
     fn open(title: str, width: u32, height: u32) -> u64;
     fn poll(handle: u64, mut input: skull.input.Input) -> skull.window.State;
     fn close(handle: u64);
+    /// While `on`, the pointer is hidden and held, and `Input.look` reports how the mouse moves.
+    fn capture(handle: u64, on: bool);
 }

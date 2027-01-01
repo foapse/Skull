@@ -14,6 +14,7 @@ typedef struct {
     uint32_t open, width, height, buttons, pad, pad_buttons;
     float mouse_x, mouse_y, wheel, scale;
     float left_x, left_y, right_x, right_y, left_trigger, right_trigger;
+    float look_x, look_y;
 } State;
 
 static struct {
@@ -22,6 +23,9 @@ static struct {
     uint8_t keys[256];
     uint32_t buttons, tapped;
     float mouse_x, mouse_y, wheel;
+    float look_x, look_y;
+    /* What the program asked for, and what the window holds right now. */
+    int capture, held;
     DWORD pad_retry;
     DWORD(WINAPI *pad_state)(DWORD, XINPUT_STATE *);
 } g;
@@ -46,6 +50,32 @@ static void key(WPARAM code, LPARAM flags, int down) {
     }
 }
 
+/* Holding works only while the window has the focus, so it is redone when that comes back. */
+static void hold(int on) {
+    if (on == g.held) return;
+    g.held = on;
+    if (on) {
+        RECT area;
+        GetClientRect(g.hwnd, &area);
+        MapWindowPoints(g.hwnd, NULL, (POINT *)&area, 2);
+        ClipCursor(&area);
+        ShowCursor(FALSE);
+    } else {
+        ClipCursor(NULL);
+        ShowCursor(TRUE);
+    }
+}
+
+static void motion(LPARAM l) {
+    RAWINPUT input;
+    UINT size = sizeof(input);
+    if (GetRawInputData((HRAWINPUT)l, RID_INPUT, &input, &size, sizeof(RAWINPUTHEADER)) == (UINT)-1) return;
+    if (input.header.dwType != RIM_TYPEMOUSE || (input.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE)) return;
+    if (!g.held) return;
+    g.look_x += (float)input.data.mouse.lLastX;
+    g.look_y += (float)input.data.mouse.lLastY;
+}
+
 static LRESULT CALLBACK handle(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
     switch (message) {
     case WM_CLOSE: g.closed = 1; return 0;
@@ -53,7 +83,9 @@ static LRESULT CALLBACK handle(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
     case WM_KEYUP: key(w, l, 0); return 0;
     case WM_SYSKEYDOWN: key(w, l, 1); break;
     case WM_SYSKEYUP: key(w, l, 0); break;
+    case WM_INPUT: motion(l); break;
     case WM_KILLFOCUS:
+        hold(0);
         memset(g.keys, 0, sizeof(g.keys));
         g.buttons = 0;
         return 0;
@@ -100,6 +132,9 @@ uint64_t skull_win_open(const uint8_t *title, size_t len, uint32_t width, uint32
     BOOL dark = TRUE;
     DwmSetWindowAttribute(g.hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
     g.closed = 0;
+    /* Mouse motion as the device reports it, unaffected by the pointer stopping at an edge. */
+    RAWINPUTDEVICE mouse = {0x01, 0x02, 0, g.hwnd};
+    RegisterRawInputDevices(&mouse, 1, sizeof(mouse));
     ShowWindow(g.hwnd, SW_SHOWDEFAULT);
     return (uint64_t)(uintptr_t)g.hwnd;
 }
@@ -142,11 +177,14 @@ void skull_win_poll(uint64_t handle_value, State *state, uint8_t *keys, size_t k
     for (int i = 0; i < 256; i++) g.keys[i] &= HELD;
     g.tapped = 0;
     g.wheel = 0;
+    g.look_x = g.look_y = 0;
     MSG message;
     while (PeekMessageW(&message, NULL, 0, 0, PM_REMOVE)) {
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
+
+    hold(g.capture && GetFocus() == g.hwnd && !IsIconic(g.hwnd));
 
     RECT area = {0};
     GetClientRect(g.hwnd, &area);
@@ -158,12 +196,20 @@ void skull_win_poll(uint64_t handle_value, State *state, uint8_t *keys, size_t k
     state->mouse_x = g.mouse_x;
     state->mouse_y = g.mouse_y;
     state->wheel = g.wheel;
+    state->look_x = g.look_x;
+    state->look_y = g.look_y;
     read_pad(state);
     memcpy(keys, g.keys, key_count < 256 ? key_count : 256);
 }
 
+void skull_win_capture(uint64_t handle_value, uint32_t on) {
+    if (g.hwnd && handle_value == (uint64_t)(uintptr_t)g.hwnd) g.capture = on != 0;
+}
+
 void skull_win_close(uint64_t handle_value) {
     if (g.hwnd && handle_value == (uint64_t)(uintptr_t)g.hwnd) {
+        g.capture = 0;
+        hold(0);
         DestroyWindow(g.hwnd);
         g.hwnd = NULL;
     }
