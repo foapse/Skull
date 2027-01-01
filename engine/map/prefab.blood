@@ -110,7 +110,7 @@ fn turned(v: math.Vec3, degrees: f32, flat: bool) -> math.Vec3 {
 fn place_uses(uses: [toml.Value], prefabs: Map<str, toml.Value>, kinds: [str], around: Around, flat: bool, mut out: Vec<Entry>) fails { BadLevel } {
     for i in 0..uses.len() {
         let entry = uses[i].clone()
-        let label = if around.called.is_empty() { "${around.label}use #${i + 1}" } else { around.called.clone() }
+        let label = if around.called.is_empty() { "${around.label}use #${i + 1}" } else { "${around.called}" }
         only(entry, ["prefab", "at", "rotate", "scale", "repeat", "step", "with", "name", "parent", "ground"], label)?
         let wanted = word(entry, "prefab", label)?
         if wanted.is_empty() { fail BadLevel { why: "$label: prefab = \"name\" is missing" } }
