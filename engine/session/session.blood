@@ -198,7 +198,8 @@ fn steer(mut s: Session, input: skull.input.Input) {
     let used = actions.act || (actions.act_held && !s.use_down)
     s.use_down = actions.act_held
     let (click, click_from, click_way) = (s.controls.click, s.controls.click_from, s.controls.click_way)
-    s.controls = skull.physics.Controls { walk, jump, jump_held: held, fire: fire || s.controls.fire, aim, drive: actions.walk, act: used || s.controls.act, click, click_from, click_way }
+    let number = if actions.number != 0u8 { actions.number } else { s.controls.number }
+    s.controls = skull.physics.Controls { walk, jump, jump_held: held, fire: fire || s.controls.fire, aim, drive: actions.walk, act: used || s.controls.act, click, click_from, click_way, number }
 }
 
 // Whether a game is being played with the mouse pointing at things.
@@ -328,6 +329,7 @@ pub fn intent(mut s: Session) -> skull.physics.Controls {
     s.controls.jump = false
     s.controls.act = false
     s.controls.click = false
+    s.controls.number = 0u8
     s.controls.fire = false
     controls
 }

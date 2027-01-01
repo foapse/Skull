@@ -1,5 +1,5 @@
-# Played with the mouse alone: click the ground to put up a post, the red block to score and the
-# blue one to open the wall.
+# Played with the mouse: click the ground to put something up, the red block to score and the
+# blue one to open the wall. 1 builds posts, 2 builds blocks.
 [camera]
 position = [0, 14, 10]
 target = [0, 0, 0]
@@ -10,7 +10,7 @@ score = 0
 posts = 0
 
 [[text]]
-text = "Score {score}  Posts {posts}"
+text = "Score {score}  Built {posts}  (1 posts, 2 blocks)"
 anchor = "top"
 offset = [0, 20]
 
@@ -49,6 +49,18 @@ id = "post"
 prefab = "post"
 at = [0, -20, 0]
 most = 50
+
+[[spawn]]
+id = "block"
+prefab = "block"
+at = [0, -20, 0]
+most = 50
+
+[prefab.block]
+[[prefab.block.box]]
+at = [0, 0.4, 0]
+size = [0.8, 0.8, 0.8]
+color = "#7a6ab0"
 
 [prefab.post]
 [[prefab.post.cylinder]]

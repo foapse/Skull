@@ -18,6 +18,8 @@ pub struct Me {
     pub click_x: f32
     pub click_y: f32
     pub click_z: f32
+    /// The number key from 1 to 9 that was just pressed, 0 for none.
+    pub number: i64
     pub health: f32
     pub hurt: bool
     pub player_health: f32
@@ -158,6 +160,7 @@ fn read(data: [f32], heard: str) -> Me {
         click_x: data[46]
         click_y: data[47]
         click_z: data[48]
+        number: data[49].to_i64()
         health: data[2]
         hurt: data[3] > 0.5
         player_health: data[4]

@@ -30,6 +30,11 @@ pub fn plan(command: str) -> Command fails { BadScript } {
             controls.click_from = math.Vec3.new((std.num.parse_f64(place[1]) ?? 0.0).to_f32(), (std.num.parse_f64(place[2]) ?? 0.0).to_f32(), 0.0)
             continue
         }
+        let digits = std.bytes.of_str(word)
+        if digits.len() == 1 && digits[0] >= 49u8 && digits[0] <= 57u8 {
+            controls.number = digits[0] - 48u8
+            continue
+        }
         match word {
             "left" => {
                 controls.walk.x = -1.0
@@ -69,6 +74,7 @@ pub fn Command.pressed(c: Command, i: u64) -> skull.physics.Controls {
     now.jump = now.jump && i == 0
     now.act = now.act && i == 0
     now.click = now.click && i == 0
+    if i > 0 { now.number = 0u8 }
     now
 }
 

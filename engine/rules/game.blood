@@ -58,6 +58,7 @@ pub struct Game {
     played: f32 = 0.0
     held: Option<skull.world.Entity> = .None
     click: Option<Click> = .None
+    number: u8 = 0
     // The players who walk to where they click, and those who are on their way.
     clickers: Vec<skull.world.Entity> = []
     strolls: Vec<Stroll> = []

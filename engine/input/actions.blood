@@ -42,6 +42,8 @@ pub struct Actions {
     pub act: bool = false
     /// The gamepad's use button is down; whoever reads it notices when that starts.
     pub act_held: bool = false
+    /// The number key from 1 to 9 that went down, 0 for none.
+    pub number: u8 = 0
 }
 
 pub fn actions(input: Input, bindings: Bindings) -> Actions {
@@ -54,7 +56,12 @@ pub fn actions(input: Input, bindings: Bindings) -> Actions {
     if length > 1.0 { walk = walk.scale(1.0 / length) }
     let pad = input.pad.connected && input.pad.buttons & bindings.pad_jump != 0u16
     let key = bindings.jump[0]
+    let number = 0u8
+    for i in 0..9u8 {
+        if input.pressed(KEY_1 + i) { number = i + 1u8 }
+    }
     Actions {
+        number
         walk
         jump_pressed: input.pressed(key)
         jump_held: input.down(key) || pad

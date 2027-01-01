@@ -30,6 +30,8 @@ pub struct Controls {
     pub click: bool = false
     pub click_from: math.Vec3 = math.Vec3 {}
     pub click_way: math.Vec3 = math.Vec3 {}
+    /// The number key from 1 to 9 that went down, 0 for none. Only scripts care.
+    pub number: u8 = 0
 }
 
 /// The motion of one figure that walks, falls and jumps: a player or anything else.
