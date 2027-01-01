@@ -228,8 +228,8 @@ fn above_all(level: skull.scene.Level, world: skull.world.World) -> skull.scene.
 fn eyes(level: skull.scene.Level, game: skull.rules.Game, world: skull.world.World) -> (skull.scene.Camera, Option<skull.world.Entity>) {
     let view = level.camera
     let hidden: Option<skull.world.Entity> = .None
-    if game.player is .Some(e) {
-        let focus = game.position(world) ?? math.Vec3 {}
+    if game.subject(world) is .Some(e) {
+        let focus = world.matrix_of(e, 1.0).transform_point3(math.Vec3 {})
         if view.view == skull.scene.View.First {
             hidden = .Some(e)
             if world.bodies.find(e) is .Some(i) { focus.y = focus.y + world.bodies.at(i).lift + world.bodies.at(i).half.y - 0.18 }

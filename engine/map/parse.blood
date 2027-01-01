@@ -71,6 +71,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         cutscenes: cutscenes(doc)?
     }
     level.widgets = widgets(doc, level.next)?
+    if doc.get_table("camera") is .Some(t) { level.watch = word(t, "watch", "camera")? }
 
     let parents: Vec<str> = []
     let player = false
@@ -170,7 +171,7 @@ fn camera(doc: toml.Value, mode: skull.scene.Mode) -> skull.scene.Camera fails {
     }
     let .Some(t) = doc.get_table("camera") else { return cam }
     if mode == skull.scene.Mode.Space {
-        only(t, ["position", "target", "fov", "follow", "view", "cursor", "pan"], "camera")?
+        only(t, ["position", "target", "fov", "follow", "view", "cursor", "pan", "watch"], "camera")?
         cam.view = match word(t, "view", "camera")? {
             "" => skull.scene.View.Fixed
             "fixed" => skull.scene.View.Fixed
@@ -189,12 +190,12 @@ fn camera(doc: toml.Value, mode: skull.scene.Mode) -> skull.scene.Camera fails {
         cam.fov = scalar(t, "fov", cam.fov, "camera")?
         if !(cam.fov > 1.0 && cam.fov < 179.0) { fail BadLevel { why: "camera: fov must be between 1 and 179" } }
     } else {
-        only(t, ["at", "height", "follow", "cursor", "pan"], "camera")?
+        only(t, ["at", "height", "follow", "cursor", "pan", "watch"], "camera")?
         cam.at = point(t, "at", cam.at, "camera")?
         cam.height = scalar(t, "height", cam.height, "camera")?
         if !(cam.height > 0.0) { fail BadLevel { why: "camera: height must be positive" } }
     }
-    cam.follow = flag(t, "follow", "camera")? || cam.view != skull.scene.View.Fixed
+    cam.follow = flag(t, "follow", "camera")? || cam.view != skull.scene.View.Fixed || !(t.get("watch") is .None)
     cam.cursor = flag(t, "cursor", "camera")?
     cam.pan = t.get("pan") is .None || flag(t, "pan", "camera")?
     if cam.cursor && cam.view != skull.scene.View.Fixed { fail BadLevel { why: "camera: a cursor needs the fixed view, as the others turn with the mouse" } }

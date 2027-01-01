@@ -239,4 +239,6 @@ pub struct Level {
     pub cutscenes: Vec<Cutscene> = []
     /// The map that follows once this one is won, empty for none.
     pub next: str = ""
+    /// The name of what the camera follows instead of the player, empty for none.
+    pub watch: str = ""
 }

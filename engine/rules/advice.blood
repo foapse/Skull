@@ -15,6 +15,7 @@ pub fn advice(level: skull.scene.Level, world: skull.world.World) -> Vec<str> {
         if level.items[i].role == skull.scene.Role.Player { played = true }
         if level.items[i].role == skull.scene.Role.Pickup || level.items[i].role == skull.scene.Role.Goal { wanted = true }
     }
+    if !level.watch.is_empty() && world.find(level.watch) is .None { out.push("the camera watches \"${level.watch}\", which nothing is named") }
     if wanted && !played { out.push("nobody can take the pickups or reach the goal: add a [player]") }
     // What stays put and is in the way.
     let solids: Vec<(u64, skull.physics.Collider)> = []

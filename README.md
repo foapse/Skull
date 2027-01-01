@@ -181,7 +181,7 @@ Give one object `player = true` and the level can be played: WASD or the arrows 
 | `solid` | `false` lets the player pass through |
 | `hitbox` | size used for collisions instead of the shape's own; a model is solid only if it has one |
 
-`follow = true` under `[camera]` keeps the player in view. Saving the map while playing keeps the player where they are, unless their start was moved.
+`follow = true` under `[camera]` keeps the player in view, and `watch = "name"` follows the object of that name instead. Saving the map while playing keeps the player where they are, unless their start was moved.
 
 `skull sim` walks along the world's axes, whatever the view. It takes commands separated by commas: `left`, `right`, `forward`, `back`, `jump`, `fire`, `use` and `wait`, joined with `+`, each followed by seconds. A third argument saves a picture of where it ended up.
 

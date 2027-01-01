@@ -108,7 +108,10 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock, std.s
             s.pending = ""
         }
         game.play_as(s.local)
-        if s.game is .None || restart { s.focus = game.position(built) ?? game.spawn }
+        if s.game is .None || restart {
+            s.focus = game.spawn
+            if game.subject(built) is .Some(e) { s.focus = built.matrix_of(e, 1.0).transform_point3(math.Vec3 {}) }
+        }
         let camera = next.camera
         if s.editing {
             camera.follow = false
@@ -354,7 +357,7 @@ pub fn settle(mut s: Session, seconds: f64) {
     }
     let .Some(world) = s.world.take() else { return }
     if s.game.take() is .Some(playing) {
-        if playing.player is .Some(e) { track(mut s, world, e, seconds) }
+        if playing.subject(world) is .Some(e) { track(mut s, world, e, seconds) }
         if playing.driving() is .Some((yaw, speed)) { chase(mut s, yaw, speed, seconds) }
         if s.screen == skull.scene.Screen.Play && playing.won { go(mut s, skull.scene.Screen.Won) }
         s.game = .Some(move playing)

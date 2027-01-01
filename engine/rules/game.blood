@@ -70,6 +70,7 @@ pub struct Game {
     named: Vec<Named> = []
     tagged: Vec<Tagged> = []
     notes: Vec<Note> = []
+    watched: Option<skull.world.Entity> = .None
     // What the first player asked for in the last step, which scripts can read.
     asked: skull.physics.Controls = skull.physics.Controls {}
     strolls: Vec<Stroll> = []
@@ -168,6 +169,7 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
         if game.broods[b].id.is_empty() { continue }
         for k in 0..game.broods[b].members.len() { movers.push(game.broods[b].members[k].entity) }
     }
+    if !level.watch.is_empty() { game.watched = world.find(level.watch) }
     game.space = skull.physics.Space.new(world, movers.view_of())
     game.gather(level, mut world)
     game.park(level, world)
@@ -179,7 +181,7 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
 
 // Whether anything in the level does something over time.
 fn lively(level: skull.scene.Level) -> bool {
-    if !level.rules.is_empty() || !level.spawners.is_empty() || !level.cutscenes.is_empty() { return true }
+    if !level.rules.is_empty() || !level.spawners.is_empty() || !level.cutscenes.is_empty() || !level.watch.is_empty() { return true }
     for i in 0..level.items.len() {
         let acts = !level.items[i].logic.script.is_empty() || level.items[i].logic.walks() || !(level.items[i].logic.loose is .None)
         if acts || !level.items[i].logic.sends.is_empty() || level.items[i].logic.effect != skull.scene.Effect.Nothing { return true }
@@ -191,6 +193,12 @@ fn lively(level: skull.scene.Level) -> bool {
 pub fn Game.embodied(g: Game, world: skull.world.World) -> bool {
     let .Some(e) = g.player else { return false }
     !(world.bodies.find(e) is .None)
+}
+
+/// What the camera is about: the thing it watches while that is there, otherwise the player.
+pub fn Game.subject(g: Game, world: skull.world.World) -> Option<skull.world.Entity> {
+    if g.watched is .Some(e) && world.alive(e) && !world.absent(e) { return .Some(e) }
+    g.player
 }
 
 pub fn Game.position(g: Game, world: skull.world.World) -> Option<math.Vec3> {
