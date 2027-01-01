@@ -73,6 +73,8 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
     let labels: Vec<str> = []
     let rests: Vec<Option<math.Vec3>> = []
     let named: Map<str, u64> = Map.new()
+    // Land and water, which is all that scattered things have to ask about.
+    let grounds: Vec<u64> = []
     let flat = mode == skull.scene.Mode.Flat
     let (entries, prefab_labels, prefab_names) = unfold(doc, parts, kinds.view_of(), flat)?
     level.prefab_labels = move prefab_labels
@@ -83,7 +85,8 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         let next = item(entries[i].table, kind, label, mode)?
         next.table = kind.clone()
         put(mut next, entries[i], flat)
-        if entries[i].clear && !footing(level.items.view_of(), next.at) { continue }
+        if entries[i].clear && !footing(level.items.view_of(), grounds.view_of(), next.at) { continue }
+        if lies_under(next) { grounds.push(level.items.len()) }
         if !(entries[i].spawned is .None) { spawnable(next, kind, label)? }
         if next.role == skull.scene.Role.Player {
             if player { fail BadLevel { why: "$label: there is already a player" } }

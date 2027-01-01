@@ -145,8 +145,13 @@ fn apart(mut dice: Spread, count: u64, wide: f32, deep: f32, spacing: f32) -> Ve
 }
 
 // Whether something scattered may stand here: not on rock, and not in water.
-fn footing(items: [skull.scene.Item], at: math.Vec3) -> bool {
-    for i in 0..items.len() {
+fn lies_under(item: skull.scene.Item) -> bool {
+    item.shape is .Terrain { ground: _, rock: _ } || item.role == skull.scene.Role.Water
+}
+
+fn footing(items: [skull.scene.Item], grounds: [u64], at: math.Vec3) -> bool {
+    for k in 0..grounds.len() {
+        let i = grounds[k]
         match items[i].shape {
             .Terrain { ground, rock: _ } => {
                 let from = at.sub(items[i].at)
