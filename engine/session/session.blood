@@ -32,6 +32,7 @@ pub struct Session {
     /// Time played, without pauses and menus.
     pub seconds: f64 = 0.0
     mouse_down: bool = false
+    use_down: bool = false
     pad: u16 = 0
     /// Shows the level as it starts, without playing it.
     pub editing: bool = false
@@ -189,7 +190,9 @@ fn steer(mut s: Session, input: skull.input.Input) {
     }
     // Presses wait here until a simulation step has seen them.
     let jump = s.controls.jump || pressed || (held && !s.controls.jump_held)
-    s.controls = skull.physics.Controls { walk, jump, jump_held: held, fire: fire || s.controls.fire, aim, drive: actions.walk, act: actions.act || s.controls.act }
+    let used = actions.act || (actions.act_held && !s.use_down)
+    s.use_down = actions.act_held
+    s.controls = skull.physics.Controls { walk, jump, jump_held: held, fire: fire || s.controls.fire, aim, drive: actions.walk, act: used || s.controls.act }
 }
 
 fn mode_of(s: Session) -> Option<skull.scene.Mode> {

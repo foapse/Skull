@@ -16,6 +16,8 @@ struct Speaker {
     air: u32 = 0
     // The motor of the car being driven.
     motor: u32 = 0
+    // The last footstep, counted in thirds of a second of the level.
+    stride: u64 = 0
     muted: bool = false
 }
 
@@ -58,6 +60,7 @@ fn Speaker.update(mut s: Speaker, mut session: skull.session.Session) needs { sk
         session.game = .Some(move game)
     }
     s.drive(session)
+    s.walk(session)
     let .Some((at, right)) = skull.session.listener(session) else { return }
     if session.world is .Some(world) {
         for i in 0..s.loops.len() {
@@ -73,6 +76,19 @@ fn Speaker.update(mut s: Speaker, mut session: skull.session.Session) needs { sk
             skull.audio.Audio.adjust(loop_.voice, left, ahead)
         }
     }
+}
+
+// Footsteps of the player seen here, while walking on something.
+fn Speaker.walk(mut s: Speaker, session: skull.session.Session) needs { skull.audio.Audio } {
+    if session.screen != skull.scene.Screen.Play { return }
+    let .Some(world) = session.world else { return }
+    let .Some(game) = session.game else { return }
+    let pace = math.Vec2.new(game.walker.velocity.x, game.walker.velocity.z).length()
+    if world.step == 0u32 || !game.walker.grounded || pace < 1.5 || !(game.driving() is .None) { return }
+    let beat = (world.time() * 3.2).to_u64()
+    if beat == s.stride { return }
+    s.stride = beat
+    let _ = skull.audio.Audio.play(world.step, 0.25, 0.25, 1.0, false)
 }
 
 // The motor runs while someone drives, higher the faster.

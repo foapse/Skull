@@ -37,6 +37,7 @@ pub struct World {
     pub fall: u32 = 0
     pub win: u32 = 0
     pub click: u32 = 0
+    pub step: u32 = 0
     pub stomp: u32 = 0
     pub lands: Vec<Land> = []
     pub shot: u32 = 0

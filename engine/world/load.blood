@@ -69,6 +69,7 @@ pub fn build(level: skull.scene.Level) -> World {
             w.fall = w.sound("hurt")
             w.win = w.sound("win")
             w.click = w.sound("click")
+            w.step = w.sound("step")
             w.stomp = w.sound("land")
         }
         if !item.name.is_empty() { let _ = w.name(e, item.name) }

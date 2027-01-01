@@ -1,7 +1,8 @@
 namespace skull.input
 
-// XInput button bit.
+// XInput button bits.
 pub const PAD_A: u16 = 4096
+pub const PAD_X: u16 = 16384
 
 /// Which keys mean what. Replace entries to remap the controls.
 @derive(Copy)
@@ -14,6 +15,7 @@ pub struct Bindings {
     pub fire: [u8; 2]
     pub act: [u8; 1]
     pub pad_jump: u16 = PAD_A
+    pub pad_act: u16 = PAD_X
 }
 
 pub fn Bindings.usual() -> Bindings {
@@ -38,6 +40,8 @@ pub struct Actions {
     pub fire: bool = false
     /// The use key went down.
     pub act: bool = false
+    /// The gamepad's use button is down; whoever reads it notices when that starts.
+    pub act_held: bool = false
 }
 
 pub fn actions(input: Input, bindings: Bindings) -> Actions {
@@ -56,6 +60,7 @@ pub fn actions(input: Input, bindings: Bindings) -> Actions {
         jump_held: input.down(key) || pad
         fire: amount(input, bindings.fire) > 0.0 || (input.pad.connected && input.pad.right_trigger > 0.5)
         act: input.pressed(bindings.act[0])
+        act_held: input.pad.connected && input.pad.buttons & bindings.pad_act != 0u16
     }
 }
 
