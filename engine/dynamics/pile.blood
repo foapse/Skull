@@ -47,7 +47,12 @@ pub struct Pile {
     // The hardest knock of the last step, and where.
     hardest: f32 = 0.0
     struck: math.Vec3 = math.Vec3 {}
+    // In a 2D level bodies stay in their plane and only turn within it.
+    flat: bool = false
 }
+
+/// Keeps everything added from now on in the plane of a 2D level.
+pub fn Pile.flatten(mut p: Pile) { p.flat = true }
 
 /// How hard the hardest knock of the last step was, as a speed, and where it happened.
 pub fn Pile.knock(p: Pile) -> (f32, math.Vec3) { (p.hardest, p.struck) }
@@ -66,6 +71,11 @@ pub fn Pile.add(mut p: Pile, world: skull.world.World, e: skull.world.Entity, ba
         let d = half.mul(half)
         math.Vec3.new(d.y + d.z, d.x + d.z, d.x + d.y).scale(mass / 3.0)
     }
+    let turning = math.Vec3.new(1.0 / inertia.x, 1.0 / inertia.y, 1.0 / inertia.z)
+    if p.flat {
+        turning.x = 0.0
+        turning.y = 0.0
+    }
     while p.own.len() <= e.slot() { p.own.push(false) }
     p.own[e.slot()] = true
     let lift = match world.bodies.find(e) {
@@ -76,7 +86,7 @@ pub fn Pile.add(mut p: Pile, world: skull.world.World, e: skull.world.Entity, ba
         entity: e
         shape: Shape { at: t.position.add(raised(t.rotation, lift)), turn: t.rotation, half, ball }
         inv_mass: 1.0 / mass
-        inv_inertia: math.Vec3.new(1.0 / inertia.x, 1.0 / inertia.y, 1.0 / inertia.z)
+        inv_inertia: turning
         mass
         bounce: matter.bounce
         friction: matter.friction

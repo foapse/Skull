@@ -1,0 +1,84 @@
+# Free bodies in 2D: balls roll down a ramp into a stack.
+mode = "2d"
+[camera]
+at = [0, 4]
+height = 12
+[[rect]]
+at = [0, -0.5]
+size = [22, 1]
+[[rect]]
+at = [-6, 3]
+size = [6, 0.4]
+rotate = -25
+color = "#888888"
+[[rect]]
+at = [3.00, 0.50]
+size = [1, 1]
+color = "#cc7744"
+dynamic = true
+[[rect]]
+at = [4.05, 0.50]
+size = [1, 1]
+color = "#cc7744"
+dynamic = true
+[[rect]]
+at = [5.10, 0.50]
+size = [1, 1]
+color = "#cc7744"
+dynamic = true
+[[rect]]
+at = [6.15, 0.50]
+size = [1, 1]
+color = "#cc7744"
+dynamic = true
+[[rect]]
+at = [3.52, 1.50]
+size = [1, 1]
+color = "#cc7744"
+dynamic = true
+[[rect]]
+at = [4.58, 1.50]
+size = [1, 1]
+color = "#cc7744"
+dynamic = true
+[[rect]]
+at = [5.62, 1.50]
+size = [1, 1]
+color = "#cc7744"
+dynamic = true
+[[rect]]
+at = [4.05, 2.50]
+size = [1, 1]
+color = "#cc7744"
+dynamic = true
+[[rect]]
+at = [5.10, 2.50]
+size = [1, 1]
+color = "#cc7744"
+dynamic = true
+[[rect]]
+at = [4.58, 3.50]
+size = [1, 1]
+color = "#cc7744"
+dynamic = true
+[[circle]]
+at = [-8.00, 6.00]
+radius = 0.4
+color = "#4488cc"
+dynamic = true
+[[circle]]
+at = [-7.20, 7.00]
+radius = 0.4
+color = "#4488cc"
+dynamic = true
+[[circle]]
+at = [-6.40, 8.00]
+radius = 0.4
+color = "#4488cc"
+dynamic = true
+[[rect]]
+at = [4.4, 9]
+size = [1.2, 1.2]
+color = "#cc3333"
+dynamic = true
+rotate = 30

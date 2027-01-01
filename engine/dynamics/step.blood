@@ -59,6 +59,20 @@ fn Pile.surroundings(p: Pile, world: skull.world.World, space: skull.physics.Spa
     let near = space.near_but(world, b.entity, b.shape.at, reach, p.own.view_of())
     for k in 0..near.len() {
         let c = near[k]
+        // The shapes of a 2D level have no depth of their own, and turn in its plane.
+        if p.flat {
+            if c.role == skull.scene.Role.Water {
+                out.water.push(c)
+            } else if c.solid {
+                let turn = match world.transform(c.entity) {
+                    .Some(t) => t.rotation
+                    .None => math.Quat.IDENTITY
+                }
+                let round = c.hull is .Ball
+                out.solid.push(Shape { at: math.Vec3.new(c.center.x, c.center.y, b.shape.at.z), turn, half: math.Vec3.new(c.half.x, c.half.y, if round { c.half.x } else { 1.0 }), ball: round })
+            }
+            continue
+        }
         if c.role == skull.scene.Role.Water {
             out.water.push(c)
             continue
@@ -233,6 +247,10 @@ fn Pile.travel(mut p: Pile, world: skull.world.World, i: u64, dt: f32) {
     let spin = b.spin.scale(1.0 - (if b.shape.ball { 0.6 } else { 0.2 }) * dt)
     p.bodies[i].velocity = velocity
     p.bodies[i].spin = spin
+    if p.flat {
+        velocity.z = 0.0
+        p.bodies[i].velocity = velocity
+    }
     p.bodies[i].shape.at = b.shape.at.add(velocity.scale(dt))
     let rate = spin.length()
     if rate > 0.0001 {

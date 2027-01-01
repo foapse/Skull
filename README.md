@@ -378,7 +378,7 @@ bounce = 0.6
 | `bounce` | how much of a hard fall comes back, 0 to 1 (0.1) |
 | `friction` | how much it grips, 0 for ice (0.6) |
 
-3D only, and not together with anything else that moves the object, such as `move`, `spin`, `parent` or `chase`. Stacks placed in a map should sit flush. `maps/tumble.toml` has a pyramid, a wall, balls and logs in a pool.
+In 2D, `rect` and `circle` do the same and stay in their plane (`maps/stack.toml`). Not together with anything else that moves the object, such as `move`, `spin`, `parent` or `chase`. Stacks placed in a map should sit flush. `maps/tumble.toml` has a pyramid, a wall, balls and logs in a pool.
 
 `pin` holds points of a free body, counted from its `at`. Bodies that name the same place hang on each other; a place only one body names stays where it is.
 

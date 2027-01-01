@@ -243,7 +243,7 @@ fn loose_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLev
         .Ball { radius: _ } => true
         _ => false
     }
-    if !fits { fail BadLevel { why: "$label: dynamic is for boxes and spheres in 3D" } }
+    if !fits { fail BadLevel { why: "$label: dynamic is for boxes and spheres, or rects and circles" } }
     if item.logic.walks() || item.logic.push { fail BadLevel { why: "$label: something dynamic cannot walk or be pushed" } }
     for key in ["move", "spin", "parent", "slide", "hitbox"] {
         if !(t.get(key) is .None) { fail BadLevel { why: "$label: something dynamic cannot also use $key" } }
