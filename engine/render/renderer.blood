@@ -33,6 +33,8 @@ pub struct Frame {
     pub joints: Vec<f32> = []
     /// `SPECK_FLOATS` per particle, farthest first.
     pub specks: Vec<f32> = []
+    /// Six matrices for each of the first lamps, which throw shadows; see `lamp_faces`.
+    pub faces: Vec<f32> = []
 }
 
 pub service Renderer {

@@ -4,8 +4,8 @@ pub extern service Native {
     fn mesh(shader: [u8], id: u32, vertices: [f32]) -> i32 = "skull_wgpu_mesh"
     fn skinned(shader: [u8], id: u32, vertices: [f32]) -> i32 = "skull_wgpu_skinned"
     fn texture(shader: [u8], id: u32, width: u32, height: u32, pixels: [u8]) -> i32 = "skull_wgpu_texture"
-    fn draw(shader: [u8], instances: [f32], batches: [u32], uniforms: [f32], overlay: [f32], joints: [f32], specks: [f32], width: u32, height: u32, mut out: [u8]) -> i32 = "skull_wgpu_draw"
-    fn present(window: u64, shader: [u8], instances: [f32], batches: [u32], uniforms: [f32], overlay: [f32], joints: [f32], specks: [f32], width: u32, height: u32) -> i32 = "skull_wgpu_present"
+    fn draw(shader: [u8], instances: [f32], batches: [u32], uniforms: [f32], overlay: [f32], joints: [f32], specks: [f32], faces: [f32], width: u32, height: u32, mut out: [u8]) -> i32 = "skull_wgpu_draw"
+    fn present(window: u64, shader: [u8], instances: [f32], batches: [u32], uniforms: [f32], overlay: [f32], joints: [f32], specks: [f32], faces: [f32], width: u32, height: u32) -> i32 = "skull_wgpu_present"
 }
 
 pub layer Wgpu: skull.render.Renderer needs { Native } {
@@ -27,13 +27,13 @@ pub layer Wgpu: skull.render.Renderer needs { Native } {
     fn draw(frame: skull.render.Frame, mut pixels: [u8]) -> i32 {
         let shader = std.bytes.of_str(SHADER)
         let uniforms = pack(frame)
-        Native.draw(shader.view_of(), frame.instances.view_of(), frame.batches.view_of(), uniforms, frame.overlay.view_of(), frame.joints.view_of(), frame.specks.view_of(), frame.width, frame.height, mut pixels)
+        Native.draw(shader.view_of(), frame.instances.view_of(), frame.batches.view_of(), uniforms, frame.overlay.view_of(), frame.joints.view_of(), frame.specks.view_of(), frame.faces.view_of(), frame.width, frame.height, mut pixels)
     }
 
     fn present(frame: skull.render.Frame, window: u64) -> i32 {
         let shader = std.bytes.of_str(SHADER)
         let uniforms = pack(frame)
-        Native.present(window, shader.view_of(), frame.instances.view_of(), frame.batches.view_of(), uniforms, frame.overlay.view_of(), frame.joints.view_of(), frame.specks.view_of(), frame.width, frame.height)
+        Native.present(window, shader.view_of(), frame.instances.view_of(), frame.batches.view_of(), uniforms, frame.overlay.view_of(), frame.joints.view_of(), frame.specks.view_of(), frame.faces.view_of(), frame.width, frame.height)
     }
 }
 
@@ -64,6 +64,7 @@ fn pack(frame: skull.render.Frame) -> [f32; 572] {
     out[58] = frame.lens[3]
     let lamps = std.num.min(frame.lights.len(), 512u64)
     out[56] = (lamps / 8).to_f32()
+    out[59] = (frame.faces.len() / (6 * 16)).to_f32()
     for i in 0..lamps { out[60 + i] = frame.lights[i] }
     out
 }

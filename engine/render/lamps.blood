@@ -1,0 +1,77 @@
+namespace skull.render
+
+// Which lamps a frame carries, and the six views from those that throw shadows.
+
+/// Most lamps a frame carries; of those that light something in view, the nearest win.
+pub const MOST_LIGHTS: u64 = 64
+
+/// Position and range, then linear color, for each lamp.
+pub fn lamps(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>, eye: math.Vec3, seen: Seen) -> Vec<f32> {
+    let found: Vec<(f32, u64)> = []
+    for i in 0..scene.lights.len() {
+        if scene.absent(scene.lights.owner(i)) { continue }
+        let .Some(m) = matrices.find(scene.lights.owner(i)) else { continue }
+        let at = point(matrices.at(m).w_axis)
+        if !seen.holds(at, scene.lights.at(i).range) { continue }
+        found.push((at.distance(eye) - scene.lights.at(i).range, i))
+    }
+    std.Vec.sort_by_key(mut found, { f => f.0.to_i64() })
+    let out: Vec<f32> = []
+    let count = std.num.min(found.len(), MOST_LIGHTS)
+    for k in 0..count {
+        let i = found[k].1
+        let light = scene.lights.at(i)
+        let .Some(m) = matrices.find(scene.lights.owner(i)) else { continue }
+        let at = point(matrices.at(m).w_axis)
+        let color = linear(light.color)
+        out.push(at.x)
+        out.push(at.y)
+        out.push(at.z)
+        out.push(light.range)
+        out.push(color.x * light.intensity)
+        out.push(color.y * light.intensity)
+        out.push(color.z * light.intensity)
+        out.push(0.0)
+    }
+    out
+}
+
+/// The first this many lamps of a frame throw shadows.
+pub const MOST_SHADOWED: u64 = 6
+const LAMP_NEAR: f32 = 0.05
+const LAMP_FLOATS: u64 = 8
+
+/// For each lamp that throws shadows, sixteen floats per face of a cube around it, in the order
+/// +x, -x, +y, -y, +z, -z: world to clip space as `Frame.camera`.
+pub fn lamp_faces(lights: [f32]) -> Vec<f32> {
+    let out: Vec<f32> = []
+    // Right, up and forward of each face, as cube textures are looked up.
+    let faces: [f32; 54] = [
+        0.0, 0.0, -1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0,
+        1.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0,
+        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0,
+        1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0,
+        -1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, -1.0,
+    ]
+    let count = std.num.min(lights.len() / LAMP_FLOATS, MOST_SHADOWED)
+    for k in 0..count {
+        let at = math.Vec3.new(lights[k * LAMP_FLOATS], lights[k * LAMP_FLOATS + 1], lights[k * LAMP_FLOATS + 2])
+        let range = std.num.max(lights[k * LAMP_FLOATS + 3], LAMP_NEAR * 2.0)
+        for f in 0..6u64 {
+            let o = f * 9
+            let right = math.Vec3.new(faces[o], faces[o + 1], faces[o + 2])
+            let up = math.Vec3.new(faces[o + 3], faces[o + 4], faces[o + 5])
+            let ahead = math.Vec3.new(faces[o + 6], faces[o + 7], faces[o + 8])
+            let view: [f32; 16] = [
+                right.x, up.x, ahead.x, 0.0,
+                right.y, up.y, ahead.y, 0.0,
+                right.z, up.z, ahead.z, 0.0,
+                -right.dot(at), -up.dot(at), -ahead.dot(at), 1.0,
+            ]
+            let matrix = multiply(view, perspective(90.0, 1.0, LAMP_NEAR, range))
+            for value in matrix { out.push(value) }
+        }
+    }
+    out
+}

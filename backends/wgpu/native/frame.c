@@ -65,6 +65,18 @@ static void encode_scene(WGPUCommandEncoder encoder, const Job *job) {
     }
     finish_pass(pass);
 
+    for (uint32_t face = 0; space && face < job->face_floats / 16; face++) {
+        depth = depth_attachment(gpu.lamp_faces[face]);
+        pass = wgpuCommandEncoderBeginRenderPass(encoder, &shadow_pass);
+        if (job->batch_words) {
+            uint32_t offset = face * FACE_STRIDE;
+            wgpuRenderPassEncoderSetBindGroup(pass, 0, gpu.frame_group, 0, NULL);
+            wgpuRenderPassEncoderSetBindGroup(pass, 2, gpu.face_group, 1, &offset);
+            draw_batches(pass, job, gpu.lamp, gpu.lamp_skinned);
+        }
+        finish_pass(pass);
+    }
+
     WGPURenderPassColorAttachment color = color_attachment(gpu.color.view);
     color.resolveTarget = gpu.resolved.view;
     color.storeOp = WGPUStoreOp_Discard;
@@ -154,7 +166,7 @@ static int ensure_ready(const uint8_t *shader, size_t shader_len) {
 
 static int prepare(const Job *job) {
     if (job->uniform_len != UNIFORM_FLOATS || !job->width || !job->height ||
-        job->width > 8192 || job->height > 8192) return 1;
+        job->width > 8192 || job->height > 8192 || job->face_floats > LAMP_FACES * 16) return 1;
     int code = ensure_ready(job->shader, job->shader_len);
     if (code) return code;
     size_t count = job->instance_floats / INSTANCE_FLOATS;
@@ -167,6 +179,8 @@ static int prepare(const Job *job) {
     if (!upload(&gpu.instances, job->instances, job->instance_floats)) return 5;
     if (!upload(&gpu.overlay, job->overlay, job->overlay_floats)) return 5;
     if (!upload(&gpu.specks, job->specks, job->speck_floats)) return 5;
+    for (size_t face = 0; face < job->face_floats / 16; face++)
+        wgpuQueueWriteBuffer(gpu.queue, gpu.face_buffer, face * FACE_STRIDE, job->faces + face * 16, 16 * sizeof(float));
     if (!gpu_fit_joints(job->joint_floats)) return 5;
     if (job->joint_floats)
         wgpuQueueWriteBuffer(gpu.queue, gpu.joints, 0, job->joints, job->joint_floats * sizeof(float));
@@ -238,9 +252,9 @@ static int read_back(uint8_t *out) {
 int32_t skull_wgpu_draw(const uint8_t *shader, size_t shader_len, const float *instances, size_t instance_floats,
                         const uint32_t *batches, size_t batch_words, const float *uniforms, size_t uniform_len,
                         const float *overlay, size_t overlay_floats, const float *joints, size_t joint_floats,
-                        const float *specks, size_t speck_floats, uint32_t w, uint32_t h, uint8_t *pixels, size_t pixels_len) {
+                        const float *specks, size_t speck_floats, const float *faces, size_t face_floats, uint32_t w, uint32_t h, uint8_t *pixels, size_t pixels_len) {
     Job job = {shader, shader_len, instances, instance_floats, batches, batch_words,
-               uniforms, uniform_len, overlay, overlay_floats, joints, joint_floats, specks, speck_floats, w, h};
+               uniforms, uniform_len, overlay, overlay_floats, joints, joint_floats, specks, speck_floats, faces, face_floats, w, h};
     if (pixels_len < (size_t)w * h * 4) return 1;
     int code = prepare(&job);
     if (code) return code;
@@ -321,9 +335,9 @@ int32_t skull_wgpu_present(uint64_t window, const uint8_t *shader, size_t shader
                            size_t instance_floats, const uint32_t *batches, size_t batch_words,
                            const float *uniforms, size_t uniform_len, const float *overlay,
                            size_t overlay_floats, const float *joints, size_t joint_floats,
-                           const float *specks, size_t speck_floats, uint32_t w, uint32_t h) {
+                           const float *specks, size_t speck_floats, const float *faces, size_t face_floats, uint32_t w, uint32_t h) {
     Job job = {shader, shader_len, instances, instance_floats, batches, batch_words,
-               uniforms, uniform_len, overlay, overlay_floats, joints, joint_floats, specks, speck_floats, w, h};
+               uniforms, uniform_len, overlay, overlay_floats, joints, joint_floats, specks, speck_floats, faces, face_floats, w, h};
     int code = prepare(&job);
     if (code) return code;
     if (!attach_window(window)) return 8;

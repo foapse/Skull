@@ -45,7 +45,13 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
     let view = multiply(look_at(eye, target), projection)
     let casting = if space && scene.sun.intensity > 0.0 { sun } else { math.Vec3 {} }
     let seen = Seen.new(view, casting, lowest)
-    let (placed, batches, joints) = instances(scene, matrices, seen.without(hidden))
+    let lights = lamps(scene, matrices, eye, seen)
+    let faces = if space { lamp_faces(lights.view_of()) } else { Vec.new() }
+    let shown = seen.without(hidden)
+    for k in 0..faces.len() / (6 * 16) {
+        shown.lit_by(math.Vec3.new(lights[k * 8], lights[k * 8 + 1], lights[k * 8 + 2]), lights[k * 8 + 3])
+    }
+    let (placed, batches, joints) = instances(scene, matrices, shown)
     let sunlight = linear(scene.sun.color).scale(scene.sun.intensity)
     // Smoke in a night scene must not look lit by day.
     let light: f32 = if space { std.num.clamp(0.35 + scene.sun.intensity * 0.6, 0.0, 1.0) } else { 1.0 }
@@ -62,7 +68,8 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
         eye: [eye.x, eye.y, eye.z]
         sun: [sun.x, sun.y, sun.z]
         sun_color: [sunlight.x, sunlight.y, sunlight.z]
-        lights: lamps(scene, matrices, eye, seen)
+        lights
+        faces
         background: [bg.r.to_f32() / 255.0, bg.g.to_f32() / 255.0, bg.b.to_f32() / 255.0]
         lit: space
         lens: lens(camera.fov, aspect)

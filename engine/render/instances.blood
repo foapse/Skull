@@ -152,40 +152,6 @@ fn add(mut data: Vec<f32>, columns: [math.Vec4; 4], material: [f32; 8], window: 
     for x in window { data.push(x) }
 }
 
-/// Most lamps a frame carries; of those that light something in view, the nearest win.
-pub const MOST_LIGHTS: u64 = 64
-
-/// Position and range, then linear color, for each lamp.
-pub fn lamps(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>, eye: math.Vec3, seen: Seen) -> Vec<f32> {
-    let found: Vec<(f32, u64)> = []
-    for i in 0..scene.lights.len() {
-        if scene.absent(scene.lights.owner(i)) { continue }
-        let .Some(m) = matrices.find(scene.lights.owner(i)) else { continue }
-        let at = point(matrices.at(m).w_axis)
-        if !seen.holds(at, scene.lights.at(i).range) { continue }
-        found.push((at.distance(eye) - scene.lights.at(i).range, i))
-    }
-    std.Vec.sort_by_key(mut found, { f => f.0.to_i64() })
-    let out: Vec<f32> = []
-    let count = std.num.min(found.len(), MOST_LIGHTS)
-    for k in 0..count {
-        let i = found[k].1
-        let light = scene.lights.at(i)
-        let .Some(m) = matrices.find(scene.lights.owner(i)) else { continue }
-        let at = point(matrices.at(m).w_axis)
-        let color = linear(light.color)
-        out.push(at.x)
-        out.push(at.y)
-        out.push(at.z)
-        out.push(light.range)
-        out.push(color.x * light.intensity)
-        out.push(color.y * light.intensity)
-        out.push(color.z * light.intensity)
-        out.push(0.0)
-    }
-    out
-}
-
 fn point(v: math.Vec4) -> math.Vec3 { math.Vec3.new(v.x, v.y, v.z) }
 
 pub fn linear(color: skull.scene.Rgb) -> math.Vec3 {

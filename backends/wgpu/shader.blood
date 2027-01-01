@@ -24,6 +24,10 @@ struct Frame {
 
 @group(2) @binding(0) var shadow_map: texture_depth_2d;
 @group(2) @binding(1) var shadow_sampler: sampler_comparison;
+@group(2) @binding(2) var lamp_maps: texture_depth_cube_array;
+
+// The view being drawn from a lamp.
+@group(2) @binding(0) var<uniform> face: mat4x4f;
 
 @group(1) @binding(0) var image: texture_2d<f32>;
 @group(1) @binding(1) var blurry: sampler;
@@ -119,6 +123,17 @@ fn bend(v: In, s: Skin) -> In {
     return output(bent, frame.light_view_proj * world, world.xyz);
 }
 
+@vertex fn vs_lamp(v: In) -> Out {
+    let world = place(v);
+    return output(v, face * world, world.xyz);
+}
+
+@vertex fn vs_skinned_lamp(v: In, s: Skin) -> Out {
+    let bent = bend(v, s);
+    let world = place(bent);
+    return output(bent, face * world, world.xyz);
+}
+
 fn texel(uv: vec2f, dx: vec2f, dy: vec2f, pixelated: f32) -> vec4f {
     if (pixelated > 0.5) {
         return textureSampleGrad(image, blocky, uv, dx, dy);
@@ -156,6 +171,32 @@ fn painted(i: Out) -> vec4f {
     if (painted(i).a < 0.5) {
         discard;
     }
+}
+
+// What glows is a light itself, so that a lamp inside it still shines out.
+@fragment fn fs_lamp(i: Out) {
+    let paint = painted(i);
+    if (paint.a < 0.5 || i.surface.y > 0.3) {
+        discard;
+    }
+}
+
+// How much of lamp `k` reaches `world`, by the map of the face the point lies behind.
+fn lamp_fraction(k: u32, lamp: Lamp, world: vec3f, n: vec3f) -> f32 {
+    let offset = world - lamp.place.xyz;
+    // Pushed off the surface by about two texels of the map at this distance.
+    let at = offset + n * (max(abs(offset.x), max(abs(offset.y), abs(offset.z))) * 0.01 + 0.015);
+    let deep = max(abs(at.x), max(abs(at.y), abs(at.z)));
+    let near = 0.05;
+    let far = max(lamp.place.w, near * 2.0);
+    let reference = far / (far - near) * (1.0 - near / max(deep, near)) - 0.0001;
+    let soft = deep * 0.005;
+    var sum = 0.0;
+    for (var c = 0u; c < 8u; c++) {
+        let corner = vec3f(f32(c & 1u), f32((c >> 1u) & 1u), f32(c >> 2u)) * 2.0 - 1.0;
+        sum += textureSampleCompareLevel(lamp_maps, shadow_sampler, at + corner * soft, k, reference);
+    }
+    return sum / 8.0;
 }
 
 fn lit_fraction(world: vec3f, n: vec3f) -> f32 {
@@ -239,7 +280,10 @@ fn shine(n: vec3f, v: vec3f, l: vec3f, diffuse: vec3f, f0: vec3f, roughness: f32
             continue;
         }
         let window = saturate(1.0 - pow(distance / reach, 4.0));
-        let fade = window * window / (1.0 + distance * distance);
+        var fade = window * window / (1.0 + distance * distance);
+        if (k < u32(frame.counts.w)) {
+            fade *= lamp_fraction(k, lamp, i.world, n);
+        }
         c += shine(n, view, toward / max(distance, 1e-4), diffuse, f0, roughness) * lamp.color.rgb * fade;
     }
 

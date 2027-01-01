@@ -12,6 +12,10 @@
 #include <webgpu/wgpu.h>
 
 #define SHADOW_SIZE 2048
+#define LAMP_SIZE 512
+/* Six faces for each lamp that throws shadows, and the spacing of their matrices in the buffer. */
+#define LAMP_FACES 36
+#define FACE_STRIDE 256
 #define VERTEX_FLOATS 8
 #define INSTANCE_FLOATS 28
 #define MAX_MESHES 4096
@@ -62,9 +66,9 @@ typedef struct {
     WGPUDevice device;
     WGPUQueue queue;
     WGPUShaderModule module;
-    WGPUBindGroupLayout layouts[5];
-    WGPUPipelineLayout frame_only, casting, lit, textured, occluding;
-    WGPURenderPipeline solid, shadow, solid_skinned, shadow_skinned, sky, bright, down, up, occlude, speck;
+    WGPUBindGroupLayout layouts[6];
+    WGPUPipelineLayout frame_only, casting, lamp_casting, lit, textured, occluding;
+    WGPURenderPipeline solid, shadow, solid_skinned, shadow_skinned, lamp, lamp_skinned, sky, bright, down, up, occlude, speck;
     WGPUSampler smooth_sampler, wrap_sampler, block_sampler;
     Image images[MAX_TEXTURES];
     Output outputs[2];
@@ -74,6 +78,10 @@ typedef struct {
     Stream instances, overlay, specks;
     WGPUBindGroup frame_group, shadow_group, occlude_group, present_group, down_groups[BLOOM_LEVELS], up_groups[BLOOM_LEVELS];
     Target shadow_map, color, depth, resolved, picture, occlusion, bloom[BLOOM_LEVELS];
+    Target lamp_maps;
+    WGPUTextureView lamp_faces[LAMP_FACES];
+    WGPUBuffer face_buffer;
+    WGPUBindGroup face_group;
     WGPUBuffer readback;
     uint32_t width, height, row_bytes;
     WGPUSurface surface;
@@ -100,6 +108,8 @@ typedef struct {
     size_t joint_floats;
     const float *specks;
     size_t speck_floats;
+    const float *faces;
+    size_t face_floats;
     uint32_t width, height;
 } Job;
 

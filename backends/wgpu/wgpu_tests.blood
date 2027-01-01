@@ -68,3 +68,17 @@ test "a joint moves the vertices that hang on it" {
         assert again[(50 * 100 + 50) * 4] == 255u8
     }
 }
+
+test "a lamp throws the shadow of what stands in its light" {
+    provide { Backend } {
+        skull.render.load_shapes()?
+        // Seen from straight above: a floor, a lamp high over it and a plate beside the middle.
+        let text = "background = \"#000000\"\n[camera]\nposition = [0, 20, 0.01]\ntarget = [0, 0, 0]\nfov = 40\n[sun]\nintensity = 0\n[[box]]\nat = [0, -0.5, 0]\nsize = [20, 1, 20]\n[[box]]\nat = [1.5, 2, 0]\nsize = [1, 0.1, 2]\n[[light]]\nat = [0, 4, 0]\nintensity = 20\nrange = 20\n"
+        let level = skull.map.parse(text)?
+        let out = skull.render.pixels(skull.render.frame(skull.world.build(level), level.camera, 1.0, 200u32, 200u32))?
+        // The plate's shadow lands twice as far out, and the other side of the lamp stays lit.
+        let dark: u64 = (100 * 200 + 140) * 4
+        let light: u64 = (100 * 200 + 60) * 4
+        assert out[light].to_u32() > out[dark].to_u32() + 40u32
+    }
+}

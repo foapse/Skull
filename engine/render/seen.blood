@@ -12,11 +12,18 @@ pub struct Seen {
     floor: f32 = 0.0
     /// Left out although it is in view.
     pub hidden: Option<skull.world.Entity> = .None
+    // Position and range of the lamps that throw shadows.
+    casting: Vec<math.Vec4> = []
 }
 
 /// The same view with one thing left out.
 pub fn Seen.without(s: Seen, hidden: Option<skull.world.Entity>) -> Seen {
-    Seen { planes: s.planes, sun: s.sun, floor: s.floor, hidden }
+    Seen { planes: s.planes, sun: s.sun, floor: s.floor, hidden, casting: s.casting.clone() }
+}
+
+/// Also keeps what stands in the light of a lamp that throws shadows, given as position and range.
+pub fn Seen.lit_by(mut s: Seen, at: math.Vec3, range: f32) {
+    s.casting.push(math.Vec4.new(at.x, at.y, at.z, range))
 }
 
 /// The space `camera` shows, a world to clip matrix as in `Frame`. Things outside are kept
@@ -57,6 +64,10 @@ pub fn Seen.holds(s: Seen, center: math.Vec3, radius: f32) -> bool {
 
 /// Whether any of a ball, or of the shadow it throws, can be seen.
 pub fn Seen.shows(s: Seen, center: math.Vec3, radius: f32) -> bool {
+    for i in 0..s.casting.len() {
+        let lamp = s.casting[i]
+        if center.distance(math.Vec3.new(lamp.x, lamp.y, lamp.z)) < lamp.w + radius { return true }
+    }
     if s.sun.y == 0.0 && s.sun.x == 0.0 && s.sun.z == 0.0 { return s.holds(center, radius) }
     // A low sun throws long shadows; past this nothing is worth following.
     let length: f32 = 500.0
