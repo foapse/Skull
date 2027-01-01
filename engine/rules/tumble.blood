@@ -9,7 +9,7 @@ const SHOVE_MASS: f32 = 6.0
 // Bodies coming together slower than this make no noise.
 const HEARD: f32 = 4.0
 
-fn Game.gather(mut g: Game, level: skull.scene.Level, world: skull.world.World) {
+fn Game.gather(mut g: Game, level: skull.scene.Level, mut world: skull.world.World) {
     if level.mode == skull.scene.Mode.Flat { return }
     for i in 0..std.num.min(level.items.len(), world.items.len()) {
         let .Some(matter) = level.items[i].logic.loose else { continue }
@@ -19,9 +19,15 @@ fn Game.gather(mut g: Game, level: skull.scene.Level, world: skull.world.World) 
             .Model { scale: _ } => if level.items[i].hitbox is .Some(size) { g.pile.add(world, world.items[i], false, size.scale(0.5), matter) }
             _ => {}
         }
-        for k in 0..level.items[i].logic.pins.len() { g.pile.pin(world, world.items[i], level.items[i].logic.pins[k]) }
+        // The joints of each fallen figure keep to themselves.
+        let (group, bend) = match level.items[i].limb_of {
+            .Some(figure) => (figure + 1, skull.scene.limb(g.remember_limb(level, world, i, figure)).bend)
+            .None => (0u64, 3.2f32)
+        }
+        for k in 0..level.items[i].logic.pins.len() { g.pile.pin(world, world.items[i], level.items[i].logic.pins[k], group, bend) }
     }
     g.pile.tie()
+    g.bury(mut world)
 }
 
 // Hard knocks are heard, fainter the farther off.

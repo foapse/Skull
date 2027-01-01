@@ -34,6 +34,7 @@ pub fn Pile.step(mut p: Pile, mut world: skull.world.World, space: skull.physics
         }
         warm(mut joints, p.old.view_of(), mut p.bodies)
         p.prepare_pins(dt)
+        p.limit_pins(dt)
         for _ in 0..ROUNDS {
             p.solve_pins()
             for i in 0..joints.len() {

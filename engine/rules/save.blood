@@ -28,7 +28,7 @@ pub fn Game.snapshot(g: Game, world: skull.world.World) -> str {
         for s in 0..g.senders.len() {
             if g.senders[s].entity == e && g.senders[s].on { out.push("on\t$i") }
         }
-        if g.pile.pose(e) is .Some((at, turn)) {
+        if !world.absent(e) && g.pile.pose(e) is .Some((at, turn)) {
             out.push("body\t$i\t${at.x}\t${at.y}\t${at.z}\t${turn.x}\t${turn.y}\t${turn.z}\t${turn.w}")
         }
         for c in 0..g.crates.len() {

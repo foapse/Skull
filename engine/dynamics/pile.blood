@@ -23,6 +23,8 @@ struct Body {
     friction: f32
     still: f32 = 0.0
     asleep: bool = false
+    // Kept out of the world until it is laid somewhere.
+    stowed: bool = false
     home: math.Vec3
     home_turn: math.Quat
     // From the entity's origin up to the middle of the shape.
@@ -40,8 +42,8 @@ pub struct Pile {
     own: Vec<bool> = []
     cars: Vec<Car> = []
     pins: Vec<Pin> = []
-    // What is still to be pinned: the body and the point in the world.
-    wanted: Vec<(u64, math.Vec3)> = []
+    // What is still to be pinned.
+    wanted: Vec<Wanted> = []
     // The hardest knock of the last step, and where.
     hardest: f32 = 0.0
     struck: math.Vec3 = math.Vec3 {}
@@ -114,7 +116,10 @@ pub fn Pile.lay(mut p: Pile, mut world: skull.world.World, e: skull.world.Entity
     p.bodies[i].shape.turn = turn.normalize_or_identity()
     p.bodies[i].shape.at = at.add(raised(p.bodies[i].shape.turn, p.bodies[i].lift))
     p.bodies[i].asleep = false
+    p.bodies[i].stowed = false
     p.bodies[i].still = 0.0
+    p.bodies[i].velocity = math.Vec3 {}
+    p.bodies[i].spin = math.Vec3 {}
     world.shift(e, at)
     world.place(e, skull.world.Transform { position: at, rotation: p.bodies[i].shape.turn })
     spread(mut world, p.bodies[i])
@@ -137,6 +142,15 @@ pub fn Pile.put(mut p: Pile, mut world: skull.world.World, e: skull.world.Entity
     p.rest(mut world, i)
 }
 
+/// Keeps `e` still and out of the way until it is laid somewhere.
+pub fn Pile.stow(mut p: Pile, e: skull.world.Entity) {
+    let .Some(i) = p.index(e) else { return }
+    p.bodies[i].stowed = true
+    p.bodies[i].asleep = true
+    p.bodies[i].velocity = math.Vec3 {}
+    p.bodies[i].spin = math.Vec3 {}
+}
+
 /// Puts everything back where it started.
 pub fn Pile.reset(mut p: Pile, mut world: skull.world.World) {
     for i in 0..p.bodies.len() { p.rest(mut world, i) }
@@ -151,7 +165,7 @@ fn Pile.rest(mut p: Pile, mut world: skull.world.World, i: u64) {
     p.bodies[i].velocity = math.Vec3 {}
     p.bodies[i].spin = math.Vec3 {}
     p.bodies[i].still = 0.0
-    p.bodies[i].asleep = false
+    p.bodies[i].asleep = b.stowed
     world.shift(b.entity, b.home)
     world.place(b.entity, skull.world.Transform { position: b.home, rotation: b.home_turn })
     spread(mut world, p.bodies[i])

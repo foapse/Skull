@@ -1,0 +1,66 @@
+namespace skull.rules
+
+// A destroyed figure falls apart: its pieces wait out of sight and take its place.
+
+// The speed a blow gives the upper body, away and upwards.
+const AWAY: f32 = 3.0
+const UPWARDS: f32 = 1.8
+
+@derive(Copy)
+struct Fallen {
+    figure: skull.world.Entity
+    piece: skull.world.Entity
+    // Which piece, and where its feet are on the standing figure.
+    limb: u64
+    offset: math.Vec3
+}
+
+// Notes that item `i` is a piece of the figure at item `figure`, and says which piece.
+fn Game.remember_limb(mut g: Game, level: skull.scene.Level, world: skull.world.World, i: u64, figure: u64) -> u64 {
+    let limb = match skull.scene.limb_read(level.items[i].model) {
+        .Some((_, which)) => which
+        .None => 0u64
+    }
+    let scale = match level.items[i].shape {
+        .Model { scale } => scale
+        _ => 1.0f32
+    }
+    let place = skull.scene.limb(limb)
+    let offset = place.center.sub(math.Vec3.new(0.0, place.half.y, 0.0)).scale(scale)
+    g.fallen.push(Fallen { figure: world.items[figure], piece: world.items[i], limb, offset })
+    limb
+}
+
+// Puts all pieces away again.
+fn Game.bury(mut g: Game, mut world: skull.world.World) {
+    for k in 0..g.fallen.len() {
+        let piece = g.fallen[k].piece
+        g.pile.stow(piece)
+        world.set_absent(piece, true)
+    }
+}
+
+// Puts the pieces of `figure` where it stands and lets them drop, away from the player.
+fn Game.collapse(mut g: Game, mut world: skull.world.World, figure: skull.world.Entity) {
+    if g.fallen.is_empty() { return }
+    let .Some(t) = world.transform(figure) else { return }
+    let away = match g.position(world) {
+        .Some(from) => math.Vec3.new(t.position.x - from.x, 0.0, t.position.z - from.z).normalize_or_zero()
+        .None => math.Vec3 {}
+    }
+    for k in 0..g.fallen.len() {
+        let part = g.fallen[k]
+        if part.figure != figure { continue }
+        world.set_absent(part.piece, false)
+        g.pile.lay(mut world, part.piece, t.position.add(t.rotation.mul_vec3(part.offset)), t.rotation)
+        let .Some((at, _, mass)) = g.pile.weigh(part.piece) else { continue }
+        // Hit high, it falls over backwards.
+        let share: f32 = match part.limb {
+            0 => 1.0
+            1 => 1.4
+            _ => 0.35
+        }
+        let blow = away.scale(AWAY).add(math.Vec3.new(0.0, UPWARDS, 0.0)).scale(share * mass)
+        g.pile.strike(part.piece, blow, at)
+    }
+}

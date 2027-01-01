@@ -106,12 +106,15 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         let driven = next.logic.drive is .Some(_)
         let (placed, spawned) = (next.placed, next.spawned)
         let hung = rods(next, level.items.len(), placed, spawned)
+        if flat == false {
+            for piece in move limbs(next, level.items.len()) { hung.push(move piece) }
+        }
         level.items.push(move next)
-        for rod in move hung {
+        for extra in move hung {
             parents.push("")
             labels.push(label.clone())
             rests.push(.None)
-            level.items.push(move rod)
+            level.items.push(move extra)
         }
         if !driven { continue }
         let car = level.items.len() - 1

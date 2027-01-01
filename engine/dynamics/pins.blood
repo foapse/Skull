@@ -7,6 +7,10 @@ namespace skull.dynamics
 const SAME: f32 = 0.15
 const PULL: f32 = 0.2
 const HARDEST: f32 = 6.0
+// A pin that may bend this far or farther does not limit at all.
+const FREE: f32 = 3.1
+// The share of their turning against each other that a limited joint takes away each step.
+const STIFF: f32 = 0.04
 
 @derive(Copy)
 struct Pin {
@@ -16,6 +20,8 @@ struct Pin {
     ta: math.Vec3
     tb: math.Vec3
     impulse: math.Vec3 = math.Vec3 {}
+    // How far the two may bend against each other, in radians.
+    bend: f32 = 3.2
     // Worked out for each step: the levers, the speed that closes the gap, and what turns a
     // lacking speed into a push.
     ra: math.Vec3 = math.Vec3 {}
@@ -26,11 +32,22 @@ struct Pin {
     z: math.Vec3 = math.Vec3 {}
 }
 
-/// Holds the body of `e` at `point`, given from where it is. Takes effect with `tie`.
-pub fn Pile.pin(mut p: Pile, world: skull.world.World, e: skull.world.Entity, point: math.Vec3) {
+// A pin asked for and not yet joined.
+@derive(Copy)
+struct Wanted {
+    body: u64
+    at: math.Vec3
+    // Only pins of the same group can be the same place.
+    group: u64
+    bend: f32
+}
+
+/// Holds the body of `e` at `point`, given from where it is. `bend` is how far it may turn
+/// away from what it hangs on, in radians. Takes effect with `tie`.
+pub fn Pile.pin(mut p: Pile, world: skull.world.World, e: skull.world.Entity, point: math.Vec3, group: u64, bend: f32) {
     let .Some(i) = p.index(e) else { return }
     let .Some(t) = world.transform(e) else { return }
-    p.wanted.push((i, t.position.add(t.rotation.mul_vec3(point))))
+    p.wanted.push(Wanted { body: i, at: t.position.add(t.rotation.mul_vec3(point)), group, bend })
 }
 
 fn local(b: Body, point: math.Vec3) -> math.Vec3 { b.shape.turn.conjugate().mul_vec3(point.sub(b.shape.at)) }
@@ -39,22 +56,51 @@ fn local(b: Body, point: math.Vec3) -> math.Vec3 { b.shape.turn.conjugate().mul_
 /// only one body named is fixed.
 pub fn Pile.tie(mut p: Pile) {
     for i in 0..p.wanted.len() {
-        let (a, point) = p.wanted[i]
-        let first: Option<u64> = .None
+        let mine = p.wanted[i]
+        let (a, point) = (mine.body, mine.at)
+        let first: Option<Wanted> = .None
         let shared = false
         for k in 0..p.wanted.len() {
-            let (other, there) = p.wanted[k]
-            if k == i || other == a || there.distance(point) > SAME { continue }
+            let other = p.wanted[k]
+            if k == i || other.body == a || other.group != mine.group || other.at.distance(point) > SAME { continue }
             shared = true
             if k < i && first is .None { first = .Some(other) }
         }
-        if first is .Some(b) {
-            p.pins.push(Pin { a, b: .Some(b), ta: local(p.bodies[a], point), tb: local(p.bodies[b], point) })
+        if first is .Some(found) {
+            let b = found.body
+            p.pins.push(Pin { a, b: .Some(b), ta: local(p.bodies[a], point), tb: local(p.bodies[b], point), bend: std.num.min(mine.bend, found.bend) })
         } else if !shared {
             p.pins.push(Pin { a, b: .None, ta: local(p.bodies[a], point), tb: point })
         }
     }
     p.wanted.clear()
+}
+
+// Joints that only bend so far are pushed back within it, and are a little stiff.
+fn Pile.limit_pins(mut p: Pile, dt: f32) {
+    for k in 0..p.pins.len() {
+        let pin = p.pins[k]
+        let .Some(n) = pin.b else { continue }
+        if pin.bend >= FREE || p.resting(pin) { continue }
+        let a = p.bodies[pin.a]
+        let b = p.bodies[n]
+        let drag = a.spin.sub(b.spin).scale(STIFF)
+        p.bodies[pin.a].spin = a.spin.sub(drag)
+        p.bodies[n].spin = b.spin.add(drag)
+        let ua = a.shape.turn.mul_vec3(math.Vec3.Y)
+        let ub = b.shape.turn.mul_vec3(math.Vec3.Y)
+        let axis = ua.cross(ub)
+        let sine = axis.length()
+        let over = std.f32.atan2(sine, ua.dot(ub)) - pin.bend
+        if over <= 0.0 || sine < 0.0001 { continue }
+        axis = axis.scale(1.0 / sine)
+        let give = turned(a, axis).dot(axis) + turned(b, axis).dot(axis)
+        let lacking = std.num.min(over * PULL / dt, HARDEST) - p.bodies[pin.a].spin.sub(p.bodies[n].spin).dot(axis)
+        if lacking <= 0.0 || give <= 0.0 { continue }
+        let push = axis.scale(lacking / give)
+        p.bodies[pin.a].spin = p.bodies[pin.a].spin.add(turned(a, push))
+        p.bodies[n].spin = p.bodies[n].spin.sub(turned(b, push))
+    }
 }
 
 // Whether two bodies hang on each other, and so are not to be pushed apart.

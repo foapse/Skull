@@ -109,6 +109,38 @@ fn rods(item: skull.scene.Item, at: u64, placed: Option<skull.scene.Placed>, spa
     out
 }
 
+// A figure that can be destroyed has the pieces it falls apart into waiting.
+fn limbs(item: skull.scene.Item, of: u64) -> Vec<skull.scene.Item> {
+    let out: Vec<skull.scene.Item> = []
+    let .Model { scale } = item.shape else { return out }
+    let .Some(looks) = skull.scene.Looks.read(item.model) else { return out }
+    if item.role == skull.scene.Role.Player || item.logic.health == 0u32 { return out }
+    let turn = math.Quat.from_axis_angle(math.Vec3.Y, item.rotate * 0.017453293)
+    for i in 0..skull.scene.LIMBS {
+        let limb = skull.scene.limb(i)
+        let foot = limb.center.sub(math.Vec3.new(0.0, limb.half.y, 0.0))
+        let joints = skull.scene.limb_pins(i)
+        let pins: Vec<math.Vec3> = []
+        for k in 0..joints.len() { pins.push(joints[k].sub(foot).scale(scale)) }
+        out.push(skull.scene.Item {
+            table: item.table.clone()
+            limb_of: .Some(of)
+            shape: skull.scene.Shape.Model { scale }
+            at: item.at.add(turn.mul_vec3(foot.scale(scale)))
+            rotate: item.rotate
+            color: item.color
+            model: looks.limb_file(i)
+            solid: false
+            hitbox: .Some(limb.half.scale(2.0 * scale))
+            logic: skull.scene.Logic {
+                loose: .Some(skull.scene.Loose { mass: limb.mass * scale * scale * scale, bounce: 0.05, friction: 0.8 })
+                pins
+            }
+        })
+    }
+    out
+}
+
 // What it bumps into, if the map does not say. Leaves and blades let everything through.
 fn made_box(t: toml.Value, kind: str, label: str) -> Option<math.Vec3> fails { BadLevel } {
     let size = match kind {

@@ -49,6 +49,7 @@ pub struct Game {
     pile: skull.dynamics.Pile = skull.dynamics.Pile {}
     rides: Vec<Ride> = []
     routes: Vec<Route> = []
+    fallen: Vec<Fallen> = []
     // Seconds until the next knock may be heard.
     quiet: f32 = 0.0
     // The car the player sits in.
@@ -133,7 +134,7 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
         for k in 0..game.broods[b].members.len() { movers.push(game.broods[b].members[k].entity) }
     }
     game.space = skull.physics.Space.new(world, movers.view_of())
-    game.gather(level, world)
+    game.gather(level, mut world)
     game.park(level, world)
     let (center, radius) = world.bounds()
     game.floor = std.num.min(center.y - radius, game.spawn.y) - 12.0
@@ -168,6 +169,7 @@ pub fn Game.respawn(mut g: Game, mut world: skull.world.World) {
     g.send_home(mut world)
     g.restart_routes()
     g.pile.reset(mut world)
+    g.bury(mut world)
     for i in 0..g.crates.len() { g.put_back(mut world, i) }
     g.recover(mut world)
     g.unhatch(mut world)
@@ -230,6 +232,7 @@ fn Game.stomp(mut g: Game, mut world: skull.world.World, enemy: skull.world.Enti
 fn Game.destroy(mut g: Game, mut world: skull.world.World, e: skull.world.Entity) {
     g.light(world, e)
     g.fired(mut world, e)
+    g.collapse(mut world, e)
     g.add(Event { sound: world.stomp, volume: 1.0 })
     burst_of(mut world, "puff", e, 26u32)
     g.remove(mut world, e)

@@ -37,41 +37,98 @@ fn bone(i: u64) -> (math.Vec3, Option<u64>) {
     }
 }
 
-/// Builds the meshes, skeleton and clips of a figure in these colors.
-pub fn person(looks: skull.scene.Looks) -> Model {
-    let shirt: Vec<f32> = []
-    let trousers: Vec<f32> = []
-    let skin: Vec<f32> = []
-    let hair: Vec<f32> = []
-    let dark: Vec<f32> = []
+// One rounded shape of the body: what it is made of, where it is and which joint it follows.
+@derive(Copy)
+struct Blob {
+    // Shirt, trousers, skin, hair or dark.
+    cloth: u64
+    center: math.Vec3
+    half: math.Vec3
+    round: f32
+    bottom: f32
+    joint: u64
+}
 
-    blob(mut trousers, math.Vec3.new(0.0, 0.93, 0.0), math.Vec3.new(0.185, 0.11, 0.118), 0.55, 1.0, HIPS)
-    blob(mut shirt, math.Vec3.new(0.0, 1.19, 0.0), math.Vec3.new(0.22, 0.235, 0.128), 0.5, 0.8, CHEST)
-    blob(mut skin, math.Vec3.new(0.0, 1.44, 0.0), math.Vec3.new(0.058, 0.065, 0.058), 0.9, 1.0, CHEST)
-    blob(mut skin, math.Vec3.new(0.0, 1.595, 0.005), math.Vec3.new(0.132, 0.15, 0.138), 0.85, 0.9, HEAD)
-    blob(mut hair, math.Vec3.new(0.0, 1.675, -0.018), math.Vec3.new(0.146, 0.09, 0.152), 0.8, 1.0, HEAD)
-    blob(mut hair, math.Vec3.new(0.0, 1.62, -0.07), math.Vec3.new(0.14, 0.11, 0.09), 0.8, 1.0, HEAD)
+fn flesh() -> Vec<Blob> {
+    let out: Vec<Blob> = [
+        Blob { cloth: 1, center: math.Vec3.new(0.0, 0.93, 0.0), half: math.Vec3.new(0.185, 0.11, 0.118), round: 0.55, bottom: 1.0, joint: HIPS }
+        Blob { cloth: 0, center: math.Vec3.new(0.0, 1.19, 0.0), half: math.Vec3.new(0.22, 0.235, 0.128), round: 0.5, bottom: 0.8, joint: CHEST }
+        Blob { cloth: 2, center: math.Vec3.new(0.0, 1.44, 0.0), half: math.Vec3.new(0.058, 0.065, 0.058), round: 0.9, bottom: 1.0, joint: CHEST }
+        Blob { cloth: 2, center: math.Vec3.new(0.0, 1.595, 0.005), half: math.Vec3.new(0.132, 0.15, 0.138), round: 0.85, bottom: 0.9, joint: HEAD }
+        Blob { cloth: 3, center: math.Vec3.new(0.0, 1.675, -0.018), half: math.Vec3.new(0.146, 0.09, 0.152), round: 0.8, bottom: 1.0, joint: HEAD }
+        Blob { cloth: 3, center: math.Vec3.new(0.0, 1.62, -0.07), half: math.Vec3.new(0.14, 0.11, 0.09), round: 0.8, bottom: 1.0, joint: HEAD }
+    ]
     for side in [1.0f32, -1.0] {
         let left = side > 0.0
         let (arm, elbow) = if left { (ARM_LEFT, ELBOW_LEFT) } else { (ARM_RIGHT, ELBOW_RIGHT) }
         let (leg, knee) = if left { (LEG_LEFT, KNEE_LEFT) } else { (LEG_RIGHT, KNEE_RIGHT) }
-        blob(mut dark, math.Vec3.new(side * 0.047, 1.605, 0.137), math.Vec3.new(0.017, 0.024, 0.01), 1.0, 1.0, HEAD)
-        blob(mut shirt, math.Vec3.new(side * 0.278, 1.22, 0.0), math.Vec3.new(0.066, 0.17, 0.072), 0.65, 1.0, arm)
-        blob(mut skin, math.Vec3.new(side * 0.29, 0.94, 0.0), math.Vec3.new(0.05, 0.155, 0.055), 0.65, 1.0, elbow)
-        blob(mut skin, math.Vec3.new(side * 0.292, 0.755, 0.005), math.Vec3.new(0.042, 0.062, 0.055), 0.75, 1.0, elbow)
-        blob(mut trousers, math.Vec3.new(side * 0.108, 0.70, 0.0), math.Vec3.new(0.092, 0.23, 0.098), 0.6, 1.0, leg)
-        blob(mut trousers, math.Vec3.new(side * 0.11, 0.29, 0.0), math.Vec3.new(0.072, 0.235, 0.078), 0.6, 1.0, knee)
-        blob(mut dark, math.Vec3.new(side * 0.112, 0.055, 0.035), math.Vec3.new(0.085, 0.055, 0.14), 0.5, 1.0, knee)
+        out.push(Blob { cloth: 4, center: math.Vec3.new(side * 0.047, 1.605, 0.137), half: math.Vec3.new(0.017, 0.024, 0.01), round: 1.0, bottom: 1.0, joint: HEAD })
+        out.push(Blob { cloth: 0, center: math.Vec3.new(side * 0.278, 1.22, 0.0), half: math.Vec3.new(0.066, 0.17, 0.072), round: 0.65, bottom: 1.0, joint: arm })
+        out.push(Blob { cloth: 2, center: math.Vec3.new(side * 0.29, 0.94, 0.0), half: math.Vec3.new(0.05, 0.155, 0.055), round: 0.65, bottom: 1.0, joint: elbow })
+        out.push(Blob { cloth: 2, center: math.Vec3.new(side * 0.292, 0.755, 0.005), half: math.Vec3.new(0.042, 0.062, 0.055), round: 0.75, bottom: 1.0, joint: elbow })
+        out.push(Blob { cloth: 1, center: math.Vec3.new(side * 0.108, 0.70, 0.0), half: math.Vec3.new(0.092, 0.23, 0.098), round: 0.6, bottom: 1.0, joint: leg })
+        out.push(Blob { cloth: 1, center: math.Vec3.new(side * 0.11, 0.29, 0.0), half: math.Vec3.new(0.072, 0.235, 0.078), round: 0.6, bottom: 1.0, joint: knee })
+        out.push(Blob { cloth: 4, center: math.Vec3.new(side * 0.112, 0.055, 0.035), half: math.Vec3.new(0.085, 0.055, 0.14), round: 0.5, bottom: 1.0, joint: knee })
     }
+    out
+}
 
-    let model = Model { radius: 2.0 }
-    let black = skull.scene.Rgb { r: 38, g: 34, b: 34 }
-    model.parts.push(dyed(move shirt, looks.shirt, 0.85))
-    model.parts.push(dyed(move trousers, looks.trousers, 0.85))
-    model.parts.push(dyed(move skin, looks.skin, 0.7))
-    model.parts.push(dyed(move hair, looks.hair, 0.75))
-    model.parts.push(dyed(move dark, black, 0.55))
+/// Builds the meshes, skeleton and clips of a figure in these colors.
+pub fn person(looks: skull.scene.Looks) -> Model {
+    let blobs = flesh()
+    let model = clothed(looks, blobs.view_of(), true)
+    model.radius = 2.0
     model.rig = .Some(bones())
+    model
+}
+
+/// One piece of a fallen figure: a still model standing on the origin.
+pub fn limb(looks: skull.scene.Looks, i: u64) -> Model {
+    let (first, second) = match i {
+        0 => (HIPS, CHEST)
+        1 => (HEAD, HEAD)
+        2 => (ARM_LEFT, ARM_LEFT)
+        3 => (ELBOW_LEFT, ELBOW_LEFT)
+        4 => (ARM_RIGHT, ARM_RIGHT)
+        5 => (ELBOW_RIGHT, ELBOW_RIGHT)
+        6 => (LEG_LEFT, LEG_LEFT)
+        7 => (KNEE_LEFT, KNEE_LEFT)
+        8 => (LEG_RIGHT, LEG_RIGHT)
+        _ => (KNEE_RIGHT, KNEE_RIGHT)
+    }
+    let place = skull.scene.limb(i)
+    let foot = place.center.sub(math.Vec3.new(0.0, place.half.y, 0.0))
+    let all = flesh()
+    let mine: Vec<Blob> = []
+    for k in 0..all.len() {
+        let blob = all[k]
+        if blob.joint != first && blob.joint != second { continue }
+        blob.center = blob.center.sub(foot)
+        mine.push(blob)
+    }
+    let model = clothed(looks, mine.view_of(), false)
+    model.radius = place.half.length() * 2.0
+    model
+}
+
+fn clothed(looks: skull.scene.Looks, blobs: [Blob], rigged: bool) -> Model {
+    let black = skull.scene.Rgb { r: 38, g: 34, b: 34 }
+    let colors = [looks.shirt, looks.trousers, looks.skin, looks.hair, black]
+    let model = Model {}
+    for cloth in 0..5u64 {
+        let vertices: Vec<f32> = []
+        for k in 0..blobs.len() {
+            if blobs[k].cloth == cloth { blob(mut vertices, blobs[k], rigged) }
+        }
+        if vertices.is_empty() { continue }
+        let roughness: f32 = match cloth {
+            2 => 0.7
+            3 => 0.75
+            4 => 0.55
+            _ => 0.85
+        }
+        model.parts.push(dyed(move vertices, colors[cloth], roughness))
+    }
     model
 }
 
@@ -80,8 +137,9 @@ fn dyed(move vertices: Vec<f32>, color: skull.scene.Rgb, roughness: f32) -> Part
 }
 
 // A rounded box that is a ball at `round` 1 and nearly square near 0. `bottom` scales the width
-// of the lower end. All of it follows one joint.
-fn blob(mut out: Vec<f32>, center: math.Vec3, half: math.Vec3, round: f32, bottom: f32, joint: u64) {
+// of the lower end. All of it follows one joint, if the model has any.
+fn blob(mut out: Vec<f32>, shape: Blob, rigged: bool) {
+    let Blob { cloth: _, center, half, round, bottom, joint } = shape
     for i in 0..UP {
         for k in 0..AROUND {
             let corners = [(i, k), (i + 1, k), (i + 1, k + 1), (i, k), (i + 1, k + 1), (i, k + 1)]
@@ -99,7 +157,9 @@ fn blob(mut out: Vec<f32>, center: math.Vec3, half: math.Vec3, round: f32, botto
                     bent(su, 2.0 - round) / half.y,
                     bent(cu, 2.0 - round) * bent(sv, 2.0 - round) / half.z,
                 ).normalize_or_zero()
-                for value in [at.x, at.y, at.z, n.x, n.y, n.z, 0.0, 0.0, joint.to_f32(), 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0] { out.push(value) }
+                for value in [at.x, at.y, at.z, n.x, n.y, n.z, 0.0, 0.0] { out.push(value) }
+                if !rigged { continue }
+                for value in [joint.to_f32(), 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0] { out.push(value) }
             }
         }
     }
