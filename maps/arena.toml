@@ -269,3 +269,28 @@ anchor = "bottom right"
 offset = [-24, -24]
 scale = 3
 color = "#ffd860"
+
+# A last wave that waits behind the gate until it opens.
+[prefab.ambusher]
+[[prefab.ambusher.cylinder]]
+at = [0, 0.8, 0]
+radius = 0.4
+height = 1.6
+color = "#ff8a30"
+glow = 0.6
+hazard = true
+harm = 1
+health = 2
+chase = 8
+speed = 3.6
+on = "guards"
+appear = true
+add = { score = 75 }
+
+[[use]]
+prefab = "ambusher"
+at = [-8, 0, -15]
+
+[[use]]
+prefab = "ambusher"
+at = [8, 0, -15]

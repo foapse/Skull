@@ -110,6 +110,7 @@ fn Game.react(mut g: Game, mut world: skull.world.World) {
     for i in 0..g.receivers.len() {
         let on = g.signal(g.receivers[i].signal)
         let e = g.receivers[i].entity
+        if !world.alive(e) { continue }
         match g.receivers[i].effect {
             .Appear => world.set_absent(e, !on)
             .Vanish => world.set_absent(e, on)

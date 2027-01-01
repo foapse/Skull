@@ -29,25 +29,71 @@ pub fn rect(mut out: Vec<f32>, x: f32, y: f32, w: f32, h: f32, color: [f32; 4]) 
     }
 }
 
-/// Appends `text` with its top left corner at x, y. Characters outside ASCII show as `?`.
+/// Appends `text` with its top left corner at x, y. Characters the font lacks show as `?`.
 pub fn draw(mut out: Vec<f32>, text: str, x: f32, y: f32, scale: f32, color: [f32; 4]) {
     let column = 0u64
-    for i in 0..text.len() {
-        let c = text.byte(i)
-        if c >= 128u8 && c < 192u8 { continue }
-        glyph(mut out, c, x + column.to_f32() * ADVANCE * scale, y, scale, color)
+    let i = 0u64
+    while i < text.len() {
+        let (code, long) = code_at(text, i)
+        i += long
+        glyph(mut out, plain(code), x + column.to_f32() * ADVANCE * scale, y, scale, color)
         column += 1
     }
 }
 
-fn glyph(mut out: Vec<f32>, c: u8, x: f32, y: f32, scale: f32, color: [f32; 4]) {
-    let known = if c < FIRST || c > LAST { 63u8 } else { c }
-    let start = (known - FIRST).to_u64() * LINE
+// The character that starts at byte `i`, and how many bytes it takes.
+fn code_at(text: str, i: u64) -> (u32, u64) {
+    let first = text.byte(i)
+    if first < 128u8 { return (first.to_u32(), 1) }
+    let long: u64 = if first >= 240u8 { 4 } else if first >= 224u8 { 3 } else { 2 }
+    let code = first.to_u32() & (127u32 >> long.to_u32())
+    for k in 1..long {
+        if i + k >= text.len() { return (63u32, long) }
+        code = (code << 6u32) | (text.byte(i + k).to_u32() & 63u32)
+    }
+    (code, long)
+}
+
+// Typographic marks are drawn as the plain ones.
+fn plain(code: u32) -> u32 {
+    match code {
+        160u32 => 32u32
+        171u32 => 34u32
+        187u32 => 34u32
+        8211u32 => 45u32
+        8212u32 => 45u32
+        8216u32 => 39u32
+        8217u32 => 39u32
+        8220u32 => 34u32
+        8221u32 => 34u32
+        8222u32 => 34u32
+        8230u32 => 46u32
+        _ => code
+    }
+}
+
+fn glyph(mut out: Vec<f32>, code: u32, x: f32, y: f32, scale: f32, color: [f32; 4]) {
+    if code >= FIRST.to_u32() && code <= LAST.to_u32() {
+        shape(mut out, GLYPHS, (code - FIRST.to_u32()).to_u64(), x, y, scale, color)
+        return
+    }
+    for i in 0..MORE_CODES.len() {
+        if MORE_CODES[i] == code {
+            shape(mut out, MORE, i, x, y, scale, color)
+            return
+        }
+    }
+    shape(mut out, GLYPHS, (63u8 - FIRST).to_u64(), x, y, scale, color)
+}
+
+// The `index`th character of `table`, a rectangle for each run of set pixels.
+fn shape(mut out: Vec<f32>, table: str, index: u64, x: f32, y: f32, scale: f32, color: [f32; 4]) {
+    let start = index * LINE
     for row in 0..7u64 {
         let column = 0u64
         while column < 5 {
             let end = column
-            while end < 5 && GLYPHS.byte(start + row * 6 + end) == 35u8 { end += 1 }
+            while end < 5 && table.byte(start + row * 6 + end) == 35u8 { end += 1 }
             if end > column {
                 let width = (end - column).to_f32() * scale
                 rect(mut out, x + column.to_f32() * scale, y + row.to_f32() * scale, width, scale, color)

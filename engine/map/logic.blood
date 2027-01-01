@@ -146,7 +146,7 @@ fn walker_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLe
     if item.shape is .Model { scale: _ } {
         if item.hitbox is .None { fail BadLevel { why: "$label: a model that walks needs a hitbox" } }
     }
-    for key in ["move", "spin", "parent", "on"] {
+    for key in ["move", "spin", "parent", "slide"] {
         if !(t.get(key) is .None) { fail BadLevel { why: "$label: something that walks cannot also use $key" } }
     }
 }
