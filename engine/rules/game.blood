@@ -139,6 +139,7 @@ pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: skull.phys
     let .Some(player) = g.player else { return }
     g.hatch(mut world)
     g.react(mut world)
+    g.space.refresh(world)
     let falling = if g.walker.grounded { 0.0 } else { g.walker.velocity.y }
     let .Some(moved) = g.walker.walk(mut world, g.space, player, controls) else { return }
     if moved.jumped { g.hear(world, player) }

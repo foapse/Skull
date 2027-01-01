@@ -58,9 +58,9 @@ Not done yet: despawning looks at every entity, and pools of other packages are 
 
 Solids are boxes, balls, upright cylinders and hilly land, which is a function from place to height that drawing and collision share (`skull.scene.Ground`). A `Walker` is an upright box that walks, falls and jumps and gets pushed out of whatever it overlaps. It does not know who steers it: the keyboard steers the player's, a few lines of behaviour steer an enemy's.
 
-A `Space` is how a walker finds what is near. Bodies that never move are worked out once and filed in a grid of 4 unit cells; wide ones such as floors, and everything that moves, are looked at each time. So the cost of a step follows what is close by and what moves, not the size of the level.
+A `Space` is how a walker finds what is near. Bodies are filed in a grid of 4 unit cells: those that never move once, moving ones again at every `refresh`, which the game calls once a step. Wide ones such as floors are looked at each time. So the cost of a step follows what is close by, not the size of the level. What moves more than a unit between two refreshes can be missed until the next.
 
-One step of one walker in a level with 10,000 still solids takes 2 µs (`blood bench`). Moving things are not filed, so thousands of them would need their own index. Crates are walkers the rules steer: they go where the player presses them and do not push each other.
+One step of one walker in a level with 10,000 still solids takes 2 µs (`blood bench`). Ten seconds of play with 400 enemies chasing the player take 1.3 s, and with about 2000, 1.7 s (`skull sim`). Crates are walkers the rules steer: they go where the player presses them and do not push each other.
 
 ## Rules
 

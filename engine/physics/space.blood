@@ -1,9 +1,18 @@
 namespace skull.physics
 
-// Finding what is near without looking at everything. Bodies that never move are worked out
-// once and filed by the cell their center is in; the rest are looked at each time.
+// Finding what is near without looking at everything. Bodies are filed by the cell their
+// center is in: those that never move once, the rest again at every `refresh`.
 
 const CELL: f32 = 4.0
+// How far a mover may get from where it was filed until the next `refresh`.
+const SLACK: f32 = 1.0
+
+// A mover by its place in the list.
+@derive(Copy)
+struct Moving {
+    key: i64
+    at: u64
+}
 
 @derive(Copy)
 struct Filed {
@@ -17,6 +26,9 @@ pub struct Space {
     // Still bodies too wide to file, such as floors.
     wide: Vec<Collider> = []
     movers: Vec<skull.world.Entity> = []
+    // Movers sorted by `key`, and those too wide to file.
+    moving: Vec<Moving> = []
+    broad: Vec<u64> = []
 }
 
 pub fn Space.empty() -> Space { Space {} }
@@ -39,16 +51,35 @@ pub fn Space.new(world: skull.world.World, movers: [skull.world.Entity]) -> Spac
             continue
         }
         let .Some(body) = shape_of(world, e) else { continue }
-        if std.num.max(body.half.x, if body.flat { body.half.y } else { body.half.z }) > CELL * 0.5 {
+        if too_wide(body) {
             out.wide.push(body)
             continue
         }
-        loose.push(Filed { key: key(cell(body.center.x), cell(across(body.center, body.flat))), body })
+        loose.push(Filed { key: filed_under(body), body })
     }
     std.Vec.sort_by_key(mut loose, { f => f.key })
     out.filed = move loose
+    out.refresh(world)
     out
 }
+
+/// Files the movers where they are now. Call once a step, before anything asks what is near.
+pub fn Space.refresh(mut s: Space, world: skull.world.World) {
+    s.moving.clear()
+    s.broad.clear()
+    for i in 0..s.movers.len() {
+        // Also those that are away at the moment, which may come back within the step.
+        let .Some(body) = shape_of(world, s.movers[i]) else { continue }
+        if too_wide(body) { s.broad.push(i) } else { s.moving.push(Moving { key: filed_under(body), at: i }) }
+    }
+    std.Vec.sort_by_key(mut s.moving, { m => m.key })
+}
+
+fn too_wide(body: Collider) -> bool {
+    std.num.max(body.half.x, if body.flat { body.half.y } else { body.half.z }) > CELL * 0.5
+}
+
+fn filed_under(body: Collider) -> i64 { key(cell(body.center.x), cell(across(body.center, body.flat))) }
 
 // The second axis of the grid: depth in 3D, height in 2D.
 fn across(at: math.Vec3, flat: bool) -> f32 { if flat { at.y } else { at.z } }
@@ -68,11 +99,13 @@ fn near_enough(world: skull.world.World, found: Collider, except: skull.world.En
 /// Everything with a body within `reach` of `center`, except `except`.
 pub fn Space.near(s: Space, world: skull.world.World, except: skull.world.Entity, center: math.Vec3, reach: f32) -> Vec<Collider> {
     let out: Vec<Collider> = []
+    let movers: Vec<u64> = []
     let flat = world.mode == skull.scene.Mode.Flat
     // A filed body can stick half a cell out of its own.
     let far = reach + CELL * 0.5
-    for a in cell(center.x - far)..cell(center.x + far) + 1 {
-        for b in cell(across(center, flat) - far)..cell(across(center, flat) + far) + 1 {
+    let wide = far + SLACK
+    for a in cell(center.x - wide)..cell(center.x + wide) + 1 {
+        for b in cell(across(center, flat) - wide)..cell(across(center, flat) + wide) + 1 {
             let wanted = key(a, b)
             let low = 0u64
             let high = s.filed.len()
@@ -84,14 +117,29 @@ pub fn Space.near(s: Space, world: skull.world.World, except: skull.world.Entity
                 if near_enough(world, s.filed[low].body, except, center, reach) { out.push(s.filed[low].body) }
                 low += 1
             }
+            low = 0
+            high = s.moving.len()
+            while low < high {
+                let middle = (low + high) / 2
+                if s.moving[middle].key < wanted { low = middle + 1 } else { high = middle }
+            }
+            while low < s.moving.len() && s.moving[low].key == wanted {
+                movers.push(s.moving[low].at)
+                low += 1
+            }
         }
     }
     for i in 0..s.wide.len() {
         if near_enough(world, s.wide[i], except, center, reach) { out.push(s.wide[i]) }
     }
-    for i in 0..s.movers.len() {
-        if s.movers[i] == except { continue }
-        if collider(world, s.movers[i]) is .Some(found) {
+    for i in 0..s.broad.len() { movers.push(s.broad[i]) }
+    // In the order they were listed, so that the result does not depend on where they stand.
+    std.Vec.sort_by_key(mut movers, { i => i })
+    for k in 0..movers.len() {
+        let e = s.movers[movers[k]]
+        if e == except { continue }
+        // Where it is now, not where it was filed.
+        if collider(world, e) is .Some(found) {
             if near_enough(world, found, except, center, reach) { out.push(found) }
         }
     }
