@@ -67,6 +67,8 @@ The viewport sits between Scene on the left and the Inspector on the right. Hidi
 
 Enter vector values as comma-separated coordinates and colors as hex, such as `#ffd9a8`. The Inspector edits a placed prefab's position, rotation, and scale in `[[use]]`. Objects from an included file are read-only in the current map.
 
+Below how an object looks, the Inspector holds what it does: its label, health, the signals it sends and waits for, its tag and script, and yes-or-no fields for solid, physics and clickable that a click turns around. A change the map cannot take is refused and says why.
+
 Give objects a `Name` and enter an object's name in another object's `Parent` field to attach it. Clear `Parent` to detach it. The position and rotation values stay as written and become relative to the new parent.
 
 Assets lists PNG textures and GLB models in the map folder and its visible subfolders, along with prefab definitions from the map and its includes. Choose an entry and click the viewport to place a model or prefab, or click a shape to apply a texture. Shift-click an editable model to replace its GLB. In 2D, click empty space or Shift-click in the viewport to add a sprite. The Inspector also accepts relative texture and model paths. **Refresh** picks up new files.

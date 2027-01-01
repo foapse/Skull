@@ -324,7 +324,7 @@ pub fn Editor.update(mut e: Editor, input: skull.input.Input, mut world: skull.w
     }
     if input.pressed(skull.input.KEY_F5) && e.can_play() { return .Play }
     if pressed {
-        if e.press_inspector(input.mouse, view) { return .Redraw }
+        if e.press_inspector(input.mouse, view) is .Some(step) { return step }
         if e.field_edit is .Some(_) { e.message = "" }
         e.field_edit = .None
         if e.over_assets(view, input.mouse) { return e.press_assets(view, input.mouse) }

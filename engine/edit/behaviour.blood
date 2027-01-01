@@ -1,0 +1,38 @@
+namespace skull.edit
+
+// The part of the inspector about what an object does, as opposed to how it looks.
+
+// A yes or no, which a press turns around. `usual` is what a map means by leaving the key out.
+fn switch_field(label: str, key: str, on: bool) -> Field {
+    Field { label: label.clone(), key: key.clone(), value: if on { "yes" } else { "no" }, kind: .Switch }
+}
+
+fn text_field(label: str, key: str, value: str) -> Field {
+    Field { label: label.clone(), key: key.clone(), value: value.clone(), kind: .Text }
+}
+
+fn Editor.behaviour_fields(e: Editor, i: u64, mut out: Vec<Field>) {
+    let item: view skull.scene.Item = e.level.items[i]
+    if !(item.light is .None) || item.table == "terrain" || item.table == "car" { return }
+    out.push(text_field("Label", "label", item.logic.label))
+    out.push(numeric_field("Health", "health", item.logic.health.to_f32()))
+    out.push(text_field("Sends", "sends", item.logic.sends))
+    out.push(text_field("Waits for", "on", item.logic.on))
+    out.push(text_field("Tag", "tag", item.logic.tag))
+    out.push(text_field("Script", "script", item.logic.script))
+    if item.role == skull.scene.Role.Player {
+        out.push(switch_field("Click walk", "click_walk", item.logic.click_walk))
+        return
+    }
+    out.push(switch_field("Solid", "solid", item.solid))
+    out.push(switch_field("Physics", "dynamic", !(item.logic.loose is .None)))
+    out.push(switch_field("Clickable", "click", item.logic.click))
+}
+
+fn Editor.flip(mut e: Editor, i: u64, field: Field) -> Step {
+    let on = field.value != "yes"
+    // Only what differs from the usual is written.
+    let usual = field.key == "solid"
+    let changed = if on == usual { e.unset(i, field.key) } else { e.set(i, field.key, if on { "true" } else { "false" }) }
+    if changed { .Write } else { .Redraw }
+}

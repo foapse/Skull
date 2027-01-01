@@ -18,7 +18,7 @@ test "every character has its rows" {
 }
 
 test "characters outside ascii take one cell, and the font has the common ones" {
-    assert cells("Tür") == 3
+    assert cells("Zoë") == 3
     assert MORE.len() == MORE_CODES.len() * LINE
     assert code_at("ü", 0) == (252u32, 2) && code_at("€", 0) == (8364u32, 3)
 }

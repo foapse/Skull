@@ -7,7 +7,7 @@ const FIRST_ROW: f32 = 44.0
 const INSPECTOR_HEADER: f32 = 25.0
 
 @derive(Copy)
-enum FieldKind { Number, Pair, Triple, Color, Text }
+enum FieldKind { Number, Pair, Triple, Color, Text, Switch }
 
 struct Field {
     label: str
@@ -129,6 +129,7 @@ fn Editor.fields(e: Editor, i: u64) -> Vec<Field> {
     } else if !(item.shape is .Empty) {
         out.push(Field { label: "Texture", key: "texture", value: item.texture.clone(), kind: .Text })
     }
+    e.behaviour_fields(i, mut out)
     out
 }
 
@@ -161,24 +162,26 @@ pub fn Editor.blocks_camera(e: Editor, point: math.Vec2, view: View) -> bool {
         gizmo_mode_at(view, point) is .Some(_) || e.over_hierarchy(point, view) || (!e.viewport_only && Inspector.new(view).contains(point))
 }
 
-fn Editor.press_inspector(mut e: Editor, point: math.Vec2, view: View) -> bool {
+// None if the press is not on the panel.
+fn Editor.press_inspector(mut e: Editor, point: math.Vec2, view: View) -> Option<Step> {
     let panel = Inspector.new(view)
-    if e.viewport_only || !panel.contains(point) { return false }
+    if e.viewport_only || !panel.contains(point) { return .None }
     e.field_edit = .None
     e.message = ""
-    if !e.additional.is_empty() { return true }
-    let .Some(i) = e.selected else { return true }
-    if !e.fields_writable(i) { return true }
+    if !e.additional.is_empty() { return .Some(.Redraw) }
+    let .Some(i) = e.selected else { return .Some(.Redraw) }
+    if !e.fields_writable(i) { return .Some(.Redraw) }
     let fields = e.fields(i)
     let start = std.num.min(e.inspector_offset, panel.last_offset(fields.len()))
     for row in start..std.num.min(start + panel.slots(), fields.len()) {
         let y = panel.row_y(row - start)
         if point.y < y || point.y >= y + FIELD_HEIGHT * panel.scale { continue }
         let value = fields[row].value.clone()
+        if fields[row].kind is .Switch { return .Some(e.flip(i, fields[row])) }
         e.field_edit = .Some(FieldEdit { row, cursor: value.len(), text: move value })
         break
     }
-    true
+    .Some(.Redraw)
 }
 
 fn inspector_value(field: FieldKind, draft: str) -> Option<str> {
@@ -282,6 +285,7 @@ fn Editor.type_field(mut e: Editor, input: skull.input.Input) -> Step {
                 .Triple => "three numbers separated by commas"
                 .Color => "a hex color such as #AABBCC"
                 .Text => "a name"
+                .Switch => "yes or no"
             }
             e.message = "${field.label}: enter $expected"
         }
