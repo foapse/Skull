@@ -71,8 +71,26 @@ pub struct Pose {
     pub before_since: u64 = 0
 }
 
-@derive(Copy, Eq)
-pub enum Hull { Box, Ball, Pillar }
+@derive(Copy)
+pub enum Hull {
+    Box
+    Ball
+    Pillar
+    /// Hills; only what is below their surface is inside.
+    Land { ground: skull.scene.Ground }
+}
+
+/// Land whose meshes are to be made, under the name its model has.
+pub struct Land {
+    pub name: str
+    pub ground: skull.scene.Ground
+    pub color: skull.scene.Rgb
+    pub rock: skull.scene.Rgb
+    /// Id from `World.texture`, 0 for none.
+    pub texture: u32
+    /// World units one repeat of the texture covers.
+    pub tile: f32
+}
 
 /// What can be bumped into or touched.
 @derive(Copy)

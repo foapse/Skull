@@ -1,0 +1,53 @@
+namespace skull.map
+
+// `[[terrain]]`, and `ground = true`, which stands things on it.
+
+// The widest and deepest a piece of land can be.
+const MOST_LAND: f32 = 512.0
+
+fn terrain(t: toml.Value, label: str) -> skull.scene.Item fails { BadLevel } {
+    only(t, ["name", "at", "size", "seed", "spread", "color", "rock", "texture", "tile"], label)?
+    let size = vector(t, "size", math.Vec3.new(64.0, 6.0, 64.0), label)?
+    if !(size.x >= 1.0 && size.x <= MOST_LAND && size.z >= 1.0 && size.z <= MOST_LAND && size.y >= 0.0 && size.y <= 200.0) {
+        fail BadLevel { why: "$label: size is [width, height, depth] with sides from 1 to $MOST_LAND and a height up to 200" }
+    }
+    let seed = within(t, "seed", 1.0, 1000000.0, label)?
+    let spread = within(t, "spread", 22.0, 1000.0, label)?
+    let ground = skull.scene.Ground { width: size.x, height: size.y, depth: size.z, seed: seed.to_u64().to_u32(), spread }
+    skull.scene.Item {
+        name: word(t, "name", label)?
+        shape: skull.scene.Shape.Terrain { ground, rock: color(t, "rock", skull.scene.Rgb { r: 124, g: 114, b: 102 }, label)? }
+        at: vector(t, "at", math.Vec3 {}, label)?
+        color: color(t, "color", skull.scene.Rgb { r: 96, g: 142, b: 66 }, label)?
+        roughness: 0.95
+        texture: word(t, "texture", label)?
+        tile: within(t, "tile", 4.0, 10000.0, label)?
+    }
+}
+
+// The point under which `item` is to rest on the land: its own, or that of the copy it is in.
+fn rest(entry: Entry, item: skull.scene.Item) -> Option<math.Vec3> fails { BadLevel } {
+    if entry.rest is .Some(at) { return .Some(at) }
+    if !flag(entry.table, "ground", entry.label)? { return .None }
+    if !(entry.table.get("parent") is .None) { fail BadLevel { why: "${entry.label}: something attached to another cannot rest on the ground" } }
+    .Some(item.at)
+}
+
+// Lifts everything that asked for it by the height of the land under the point noted for it.
+fn settle(mut level: skull.scene.Level, rests: [Option<math.Vec3>], labels: [str]) fails { BadLevel } {
+    for i in 0..level.items.len() {
+        let .Some(at) = rests[i] else { continue }
+        let label = labels[i].clone()
+        let found = false
+        for k in 0..level.items.len() {
+            if level.items[k].shape is .Terrain { ground, rock: _ } {
+                let from = at.sub(level.items[k].at)
+                if std.f32.abs(from.x) > ground.width * 0.5 || std.f32.abs(from.z) > ground.depth * 0.5 { continue }
+                level.items[i].at.y = level.items[i].at.y + level.items[k].at.y + ground.height(from.x, from.z)
+                found = true
+                break
+            }
+        }
+        if !found { fail BadLevel { why: "$label: ground = true, but there is no [[terrain]] under it" } }
+    }
+}

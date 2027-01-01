@@ -37,6 +37,8 @@ pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>
             .Ball { radius } => (if flat { DISC } else { SPHERE }, math.Vec3.splat(radius))
             .Pillar { radius, height } => (CYLINDER, math.Vec3.new(radius, height, radius))
             .Model { scale } => (SHAPES, math.Vec3.splat(scale))
+            // Made into a model when the world was built.
+            .Terrain { ground: _, rock: _ } => continue
         }
         let model = matrices.at(m).mul(math.Mat4.from_scale(size))
         let place = model.w_axis
@@ -101,6 +103,7 @@ fn reach(scene: skull.world.World, visual: skull.world.Visual, m: math.Mat4) -> 
         .Ball { radius: _ } => std.num.max(x, std.num.max(y, z))
         .Pillar { radius: _, height: _ } => std.f32.sqrt(std.num.max(x * x, z * z) + 0.25 * y * y)
         // A moving skeleton can reach further than the pose the radius was measured in.
+        .Terrain { ground: _, rock: _ } => 0.0
         .Model { scale: _ } => scene.model_radius(visual.model) * std.num.max(x, std.num.max(y, z)) * 1.5
     }
 }

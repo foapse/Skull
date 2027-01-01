@@ -1,0 +1,74 @@
+namespace skull.scene
+
+// Hilly land. It is a grid of cells one unit wide whose corners get their height from noise, so
+// that drawing and bumping into it use the very same surface.
+
+@derive(Copy)
+pub struct Ground {
+    pub width: f32
+    /// The highest a hill can be above the base.
+    pub height: f32
+    pub depth: f32
+    pub seed: u32
+    /// About how far apart the hills are.
+    pub spread: f32
+}
+
+pub fn Ground.columns(g: Ground) -> u64 { std.num.max(std.f32.ceil(g.width).to_u64(), 1) }
+
+pub fn Ground.rows(g: Ground) -> u64 { std.num.max(std.f32.ceil(g.depth).to_u64(), 1) }
+
+// A number from 0 to 1 that stays the same for the same place and seed.
+fn noise_at(x: u64, z: u64, seed: u32) -> f32 {
+    let h = ((x & 65535u64) * 73856093u64 ^ (z & 65535u64) * 19349663u64 ^ seed.to_u64() * 83492791u64) & 4294967295u64
+    h = ((h ^ (h >> 13)) * 1274126177u64) & 4294967295u64
+    ((h >> 12) & 65535u64).to_f32() / 65535.0
+}
+
+// Noise between whole places, eased so that slopes do not kink.
+fn smooth(x: f32, z: f32, seed: u32) -> f32 {
+    let (i, k) = (std.f32.floor(x), std.f32.floor(z))
+    let (a, b) = (i.to_u64(), k.to_u64())
+    let fx = (x - i) * (x - i) * (3.0 - 2.0 * (x - i))
+    let fz = (z - k) * (z - k) * (3.0 - 2.0 * (z - k))
+    let near = noise_at(a, b, seed) * (1.0 - fx) + noise_at(a + 1, b, seed) * fx
+    let far = noise_at(a, b + 1, seed) * (1.0 - fx) + noise_at(a + 1, b + 1, seed) * fx
+    near * (1.0 - fz) + far * fz
+}
+
+/// Height above the base of corner `i` across and `k` deep.
+pub fn Ground.corner(g: Ground, i: u64, k: u64) -> f32 {
+    let x = i.to_f32() * g.width / g.columns().to_f32() / std.num.max(g.spread, 1.0)
+    let z = k.to_f32() * g.depth / g.rows().to_f32() / std.num.max(g.spread, 1.0)
+    let sum = 0.0f32
+    let size = 1.0f32
+    let weight = 0.55f32
+    for layer in 0..4u32 {
+        sum += smooth(x * size, z * size, g.seed + layer) * weight
+        size = size * 2.1
+        weight = weight * 0.48
+    }
+    // Wide valleys and clear hills rather than even bumps.
+    let level = std.num.clamp((sum - 0.2) * 1.5, 0.0, 1.0)
+    level * std.f32.sqrt(level) * g.height
+}
+
+/// Height above the base at `x`, `z` from the middle of the land.
+pub fn Ground.height(g: Ground, x: f32, z: f32) -> f32 {
+    let (columns, rows) = (g.columns(), g.rows())
+    let u = std.num.clamp((x / g.width + 0.5) * columns.to_f32(), 0.0, columns.to_f32())
+    let v = std.num.clamp((z / g.depth + 0.5) * rows.to_f32(), 0.0, rows.to_f32())
+    let i = std.num.min(u.to_u64(), columns - 1)
+    let k = std.num.min(v.to_u64(), rows - 1)
+    let fx = u - i.to_f32()
+    let fz = v - k.to_f32()
+    // Each cell is two triangles that share the diagonal from its first to its last corner.
+    let first = g.corner(i, k)
+    let last = g.corner(i + 1, k + 1)
+    if fx >= fz {
+        let side = g.corner(i + 1, k)
+        return first + (side - first) * fx + (last - side) * fz
+    }
+    let side = g.corner(i, k + 1)
+    first + (last - side) * fx + (side - first) * fz
+}

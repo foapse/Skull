@@ -33,6 +33,7 @@ pub fn overlap(center: math.Vec3, half: math.Vec3, other: Collider) -> Option<Pu
         .Ball => ball(d, half, other)
         .Pillar => pillar(d, half, other)
         .Box => block(d, half, other)
+        .Land { ground } => land(d, half, ground)
     }
 }
 
@@ -67,6 +68,14 @@ fn block(d: math.Vec3, half: math.Vec3, other: Collider) -> Option<Push> {
         }
     }
     .Some(Push { normal, depth })
+}
+
+// Below the surface the way out is straight up.
+fn land(d: math.Vec3, half: math.Vec3, ground: skull.scene.Ground) -> Option<Push> {
+    if std.f32.abs(d.x) > ground.width * 0.5 || std.f32.abs(d.z) > ground.depth * 0.5 { return .None }
+    let depth = ground.height(d.x, d.z) - (d.y - half.y)
+    if depth <= 0.0 { return .None }
+    .Some(Push { normal: math.Vec3.Y, depth })
 }
 
 fn ball(d: math.Vec3, half: math.Vec3, other: Collider) -> Option<Push> {

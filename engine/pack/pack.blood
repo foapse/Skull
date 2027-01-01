@@ -86,7 +86,10 @@ fn take(path: str, mut maps: Vec<str>, mut files: Vec<str>) needs { std.sys.Fs }
     let textures = world.textures()
     for i in 0..textures.len() { add(mut files, join(beside, textures[i])) }
     let models = world.models()
-    for i in 0..models.len() { add(mut files, join(beside, models[i])) }
+    for i in 0..models.len() {
+        // Land is made from numbers in the map.
+        if !models[i].starts_with("terrain: ") { add(mut files, join(beside, models[i])) }
+    }
     // Sounds without a dot are built in.
     let sounds = world.sounds()
     for i in 0..sounds.len() {

@@ -1,0 +1,932 @@
+# Hills to walk over, seen over the shoulder. The land is made from a seed, and everything with
+# `ground = true` stands on it wherever it is.
+include = ["parts/village.toml"]
+background = "#8ebfe8"
+
+[camera]
+view = "third"
+position = [0, 3.2, 7]
+target = [0, 1, 0]
+
+[sun]
+from = [0.5, 0.62, 0.35]
+color = "#fff0d0"
+intensity = 1.15
+
+[[terrain]]
+size = [160, 14, 160]
+seed = 4
+spread = 34
+texture = "textures/grass.png"
+tile = 5
+color = "#c8e0b0"
+rock = "#9a8f80"
+
+[[box]]
+name = "me"
+player = true
+ground = true
+at = [0, 1, 20]
+size = [0.7, 1.7, 0.7]
+speed = 8
+jump = 1.6
+
+[[use]]
+prefab = "house"
+at = [-7, 0, 4]
+rotate = 25
+ground = true
+
+[[use]]
+prefab = "house"
+at = [9, 0, -2]
+rotate = -40
+with = { roof = "#4a6a9c" }
+ground = true
+
+[[use]]
+prefab = "campfire"
+at = [1, 0, 8]
+ground = true
+
+[prefab.coin]
+[[prefab.coin.cylinder]]
+at = [0, 1.1, 0]
+radius = 0.4
+height = 0.08
+color = "#ffd040"
+glow = 1.2
+spin = 120
+pickup = true
+
+[[use]]
+prefab = "coin"
+at = [-18, 0, -12]
+ground = true
+
+[[use]]
+prefab = "coin"
+at = [22, 0, 8]
+ground = true
+
+[[use]]
+prefab = "coin"
+at = [4, 0, -34]
+ground = true
+
+[[use]]
+prefab = "coin"
+at = [-30, 0, 22]
+ground = true
+
+[[use]]
+prefab = "coin"
+at = [34, 0, -28]
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-26.4, -0.15, -52.4]
+scale = 1.49
+rotate = 37
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [48.2, -0.15, -60.9]
+scale = 1.42
+rotate = 259
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-42.8, -0.15, -62.1]
+scale = 1.28
+rotate = 123
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-61.4, -0.15, -11.3]
+scale = 1.64
+rotate = 63
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [67.1, -0.15, 19.6]
+scale = 1.42
+rotate = 31
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [11.6, -0.15, -15.5]
+scale = 1.78
+rotate = 23
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [8.5, -0.15, -55.0]
+scale = 1.28
+rotate = 276
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-57.3, -0.15, -28.7]
+scale = 1.63
+rotate = 92
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-59.5, -0.15, 10.7]
+scale = 1.07
+rotate = 49
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [7.2, -0.15, -65.6]
+scale = 0.95
+rotate = 105
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [41.6, -0.15, -5.2]
+scale = 1.73
+rotate = 185
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-30.0, -0.15, 44.2]
+scale = 1.53
+rotate = 124
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-62.7, -0.15, -30.0]
+scale = 1.35
+rotate = 175
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [34.4, -0.15, -31.8]
+scale = 1.78
+rotate = 60
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [1.8, -0.15, -50.3]
+scale = 1.21
+rotate = 250
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-11.7, -0.15, 69.3]
+scale = 0.97
+rotate = 285
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [11.0, -0.15, 56.3]
+scale = 1.18
+rotate = 355
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-22.5, -0.15, -0.5]
+scale = 1.62
+rotate = 35
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [51.0, -0.15, 66.7]
+scale = 1.33
+rotate = 340
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-65.3, -0.15, 34.7]
+scale = 1.18
+rotate = 295
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [74.0, -0.15, 48.3]
+scale = 1.16
+rotate = 197
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [58.1, -0.15, -22.9]
+scale = 1.75
+rotate = 181
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-49.8, -0.15, -57.4]
+scale = 0.95
+rotate = 147
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-55.6, -0.15, -37.9]
+scale = 1.25
+rotate = 254
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-62.9, -0.15, -7.6]
+scale = 1.39
+rotate = 70
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [47.9, -0.15, 54.6]
+scale = 1.15
+rotate = 212
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [73.0, -0.15, 27.4]
+scale = 1.24
+rotate = 118
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-52.4, -0.15, -48.6]
+scale = 1.11
+rotate = 119
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-73.2, -0.15, 49.7]
+scale = 1.06
+rotate = 144
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-74.4, -0.15, -12.2]
+scale = 1.23
+rotate = 289
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-27.2, -0.15, -56.2]
+scale = 1.67
+rotate = 316
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [23.2, -0.15, 36.0]
+scale = 1.31
+rotate = 348
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [44.7, -0.15, -16.1]
+scale = 1.26
+rotate = 53
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-2.8, -0.15, -14.9]
+scale = 1.07
+rotate = 106
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-8.9, -0.15, -58.5]
+scale = 1.44
+rotate = 52
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-75.0, -0.15, -52.3]
+scale = 0.99
+rotate = 186
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [17.1, -0.15, -64.5]
+scale = 1.09
+rotate = 192
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-52.7, -0.15, -37.2]
+scale = 1.21
+rotate = 186
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-3.9, -0.15, -57.7]
+scale = 1.34
+rotate = 238
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-2.9, -0.15, -28.2]
+scale = 1.03
+rotate = 175
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [36.1, -0.15, -3.2]
+scale = 1.52
+rotate = 264
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-71.5, -0.15, 67.6]
+scale = 1.38
+rotate = 75
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [28.5, -0.15, 62.1]
+scale = 1.58
+rotate = 152
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [71.8, -0.15, 54.5]
+scale = 1.53
+rotate = 133
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [2.8, -0.15, 61.2]
+scale = 1.22
+rotate = 114
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [4.9, -0.15, 41.9]
+scale = 1.20
+rotate = 114
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [17.0, -0.15, 43.3]
+scale = 1.58
+rotate = 99
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [45.9, -0.15, 47.7]
+scale = 1.57
+rotate = 116
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-45.0, -0.15, -1.1]
+scale = 1.56
+rotate = 14
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [43.5, -0.15, -4.2]
+scale = 1.07
+rotate = 309
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [68.5, -0.15, -7.9]
+scale = 1.74
+rotate = 178
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [68.3, -0.15, -20.3]
+scale = 1.10
+rotate = 116
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-4.5, -0.15, -24.3]
+scale = 1.33
+rotate = 312
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [51.1, -0.15, -3.1]
+scale = 1.49
+rotate = 329
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-62.3, -0.15, 24.1]
+scale = 1.72
+rotate = 102
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-3.3, -0.15, -48.2]
+scale = 1.61
+rotate = 170
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-62.0, -0.15, 66.9]
+scale = 1.55
+rotate = 237
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-14.8, -0.15, 67.0]
+scale = 1.55
+rotate = 87
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [74.0, -0.15, -70.9]
+scale = 1.43
+rotate = 238
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [46.0, -0.15, -53.1]
+scale = 1.64
+rotate = 242
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [23.6, -0.15, -22.4]
+scale = 1.39
+rotate = 67
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-71.8, -0.15, 44.9]
+scale = 1.55
+rotate = 52
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [4.0, -0.15, 65.0]
+scale = 1.29
+rotate = 99
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [48.9, -0.15, -43.3]
+scale = 1.13
+rotate = 149
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [0.2, -0.15, 39.6]
+scale = 1.19
+rotate = 278
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-12.1, -0.15, -55.3]
+scale = 1.72
+rotate = 181
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [59.7, -0.15, 24.4]
+scale = 1.63
+rotate = 264
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-11.9, -0.15, 62.7]
+scale = 1.35
+rotate = 272
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-52.2, -0.15, 1.6]
+scale = 1.69
+rotate = 93
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [16.3, -0.15, 41.4]
+scale = 1.03
+rotate = 72
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-4.0, -0.15, 33.8]
+scale = 1.40
+rotate = 166
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [27.3, -0.15, 4.6]
+scale = 1.33
+rotate = 54
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [57.5, -0.15, -66.5]
+scale = 1.07
+rotate = 21
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [40.8, -0.15, 1.2]
+scale = 1.41
+rotate = 32
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [28.9, -0.15, -7.1]
+scale = 1.38
+rotate = 244
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [1.2, -0.15, -37.9]
+scale = 1.37
+rotate = 132
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [63.4, -0.15, 58.9]
+scale = 1.08
+rotate = 229
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-54.4, -0.15, -56.8]
+scale = 1.30
+rotate = 37
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [25.7, -0.15, -10.7]
+scale = 1.09
+rotate = 155
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [42.6, -0.15, 59.6]
+scale = 1.04
+rotate = 329
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [24.0, -0.15, -53.6]
+scale = 1.69
+rotate = 239
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-42.1, -0.15, 67.9]
+scale = 1.26
+rotate = 249
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-50.6, -0.15, 25.2]
+scale = 1.10
+rotate = 220
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [74.1, -0.15, -14.4]
+scale = 1.28
+rotate = 182
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-27.2, -0.15, 33.3]
+scale = 0.92
+rotate = 283
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [-6.2, -0.15, 30.5]
+scale = 1.25
+rotate = 264
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [18.6, -0.15, 1.8]
+scale = 0.96
+rotate = 117
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [70.8, -0.15, -59.3]
+scale = 1.14
+rotate = 20
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [60.9, -0.15, -47.8]
+scale = 1.58
+rotate = 216
+ground = true
+
+[[model]]
+file = "models/pine.glb"
+at = [52.4, -0.15, 26.4]
+scale = 1.75
+rotate = 207
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [-49.1, -0.1, 58.7]
+scale = 1.17
+rotate = 358
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [-24.2, -0.1, -30.9]
+scale = 1.40
+rotate = 93
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [-10.5, -0.1, -59.9]
+scale = 1.54
+rotate = 324
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [-57.6, -0.1, -33.5]
+scale = 1.21
+rotate = 113
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [-60.7, -0.1, 50.8]
+scale = 1.05
+rotate = 173
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [69.2, -0.1, -11.5]
+scale = 1.52
+rotate = 318
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [-51.9, -0.1, 3.8]
+scale = 0.84
+rotate = 56
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [65.7, -0.1, -33.3]
+scale = 0.78
+rotate = 159
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [18.0, -0.1, 4.4]
+scale = 0.81
+rotate = 228
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [0.0, -0.1, -45.1]
+scale = 0.95
+rotate = 9
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [69.2, -0.1, -64.8]
+scale = 0.62
+rotate = 258
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [7.1, -0.1, -43.5]
+scale = 1.07
+rotate = 228
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [-55.1, -0.1, 44.6]
+scale = 1.03
+rotate = 253
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [6.4, -0.1, 54.4]
+scale = 1.57
+rotate = 157
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [26.3, -0.1, 67.5]
+scale = 0.94
+rotate = 325
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [-50.4, -0.1, 68.5]
+scale = 1.58
+rotate = 66
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [-68.0, -0.1, 17.6]
+scale = 1.48
+rotate = 220
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [-47.1, -0.1, -58.2]
+scale = 1.44
+rotate = 259
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [23.9, -0.1, -30.5]
+scale = 0.84
+rotate = 150
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [-63.7, -0.1, -44.1]
+scale = 0.87
+rotate = 1
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [-33.1, -0.1, 64.7]
+scale = 1.57
+rotate = 280
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [-24.7, -0.1, -65.2]
+scale = 1.48
+rotate = 111
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [-20.1, -0.1, -69.9]
+scale = 0.98
+rotate = 243
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [-30.9, -0.1, 21.8]
+scale = 0.85
+rotate = 2
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [-57.3, -0.1, 44.4]
+scale = 0.74
+rotate = 300
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [-64.2, -0.1, -66.9]
+scale = 0.90
+rotate = 119
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [-58.2, -0.1, 64.1]
+scale = 1.45
+rotate = 79
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [22.1, -0.1, 30.2]
+scale = 1.48
+rotate = 199
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [37.0, -0.1, 30.9]
+scale = 1.09
+rotate = 145
+ground = true
+
+[[model]]
+file = "models/rock.glb"
+at = [31.4, -0.1, 20.1]
+scale = 0.64
+rotate = 262
+ground = true
+
+[[text]]
+text = "Coins {collected}/{total}"
+anchor = "top"
+offset = [0, 18]
+scale = 3
+color = "#fff2c0"

@@ -56,7 +56,7 @@ Not done yet: despawning looks at every entity, and pools of other packages are 
 
 ## Physics
 
-Solids are boxes, balls and upright cylinders. A `Walker` is an upright box that walks, falls and jumps and gets pushed out of whatever it overlaps. It does not know who steers it: the keyboard steers the player's, a few lines of behaviour steer an enemy's.
+Solids are boxes, balls, upright cylinders and hilly land, which is a function from place to height that drawing and collision share (`skull.scene.Ground`). A `Walker` is an upright box that walks, falls and jumps and gets pushed out of whatever it overlaps. It does not know who steers it: the keyboard steers the player's, a few lines of behaviour steer an enemy's.
 
 A `Space` is how a walker finds what is near. Bodies that never move are worked out once and filed in a grid of 4 unit cells; wide ones such as floors, and everything that moves, are looked at each time. So the cost of a step follows what is close by and what moves, not the size of the level.
 

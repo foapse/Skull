@@ -220,6 +220,32 @@ say = "The bridge is down"
 
 On an object these happen each time it is switched on: touched, taken or destroyed. A `[[rule]]` acts each time its `when` comes true. Comparisons can read the map's values and `health`, `collected`, `defeated`, `falls` and `seconds` since the player last started. Texts show a value as `{score}`. With `shoot = { uses = "ammo" }` every shot takes one and none are left at 0.
 
+## Hills
+
+```toml
+[[terrain]]
+size = [160, 14, 160]
+seed = 4
+spread = 34
+texture = "textures/grass.png"
+
+[[model]]
+file = "models/pine.glb"
+at = [12, 0, -8]
+ground = true
+```
+
+| Key | Meaning |
+|---|---|
+| `size` | width, highest hill and depth; `at` is the middle of its base |
+| `seed` | another number, other hills |
+| `spread` | about how far apart the hills are (22) |
+| `color`, `rock` | of gentle and of steep ground |
+| `texture`, `tile` | an image and how far one repeat of it reaches (4) |
+| `ground` | on any object or `[[use]]`: lifts it by the height of the land below, so `at = [x, 0, z]` stands on it |
+
+The land is solid: walkers climb it, shots and the camera stop at it. `maps/hills.toml` is one.
+
 ## Prefabs and several files
 
 ```toml

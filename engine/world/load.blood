@@ -9,6 +9,14 @@ pub fn build(level: skull.scene.Level) -> World {
         let item = level.items[i]
         let texture = w.texture(item.texture)
         let model = w.model(item.model)
+        let shape = item.shape
+        let color = item.color
+        if item.shape is .Terrain { ground, rock } {
+            // Land becomes a model of its own, made from these numbers instead of read from a file.
+            let name = "terrain: ${ground.width} ${ground.height} ${ground.depth} ${ground.seed} ${ground.spread} ${color.r} ${color.g} ${color.b} ${rock.r} ${rock.g} ${rock.b} $texture ${item.tile}"
+            model = w.model(name)
+            w.lands.push(Land { name: name.clone(), ground, color, rock, texture, tile: item.tile })
+        }
         let e = w.spawn(Transform { position: item.at })
         made.push(e)
         w.items.push(e)
@@ -22,14 +30,18 @@ pub fn build(level: skull.scene.Level) -> World {
         })
         if item.shape is .Empty {} else {
             let layer = (i + 1).to_f32() / level.items.len().to_f32()
+            let land = item.shape is .Terrain { ground: _, rock: _ }
+            let drawn = if land { skull.scene.Shape.Model { scale: 1.0 } } else { shape }
+            // The colors of land are in its parts.
+            let tint = if land { skull.scene.Rgb { r: 255, g: 255, b: 255 } } else { color }
             w.visuals.set(e, Visual {
-                shape: item.shape
-                color: item.color
+                shape: drawn
+                color: tint
                 roughness: item.roughness
                 metallic: item.metallic
                 glow: item.glow
                 layer
-                texture
+                texture: if land { 0u32 } else { texture }
                 tile: item.tile
                 pixelated: item.pixelated
                 model
@@ -91,6 +103,7 @@ fn body(item: skull.scene.Item) -> Option<Body> {
         .Box { size } => (Hull.Box, size.scale(0.5))
         .Ball { radius } => (Hull.Ball, math.Vec3.splat(radius))
         .Pillar { radius, height } => (Hull.Pillar, math.Vec3.new(radius, height * 0.5, radius))
+        .Terrain { ground, rock: _ } => (Hull.Land { ground }, math.Vec3.new(ground.width * 0.5, ground.height, ground.depth * 0.5))
         .Model { scale: _ } => {
             if item.hitbox is .None { return .None }
             (Hull.Box, math.Vec3 {})

@@ -74,6 +74,8 @@ pub enum Shape {
     Pillar { radius: f32, height: f32 }
     /// A loaded model, named by `Item.model`.
     Model { scale: f32 }
+    /// Hills, steep parts of which are `rock` instead of the item's color.
+    Terrain { ground: Ground, rock: Rgb }
 }
 
 /// The `[[use]]` block of the map that made a copy.

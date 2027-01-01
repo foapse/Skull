@@ -18,6 +18,8 @@ struct Entry {
     // Its coordinates are relative to a parent in the same prefab, so only the scale applies.
     hung: bool = false
     placed: Option<skull.scene.Placed> = .None
+    // Set if its whole copy is lifted by the land under this point.
+    rest: Option<math.Vec3> = .None
 }
 
 // What surrounds the `[[use]]` blocks being unfolded.
@@ -34,6 +36,7 @@ struct Around {
     // These are the map's own `[[use]]` blocks, which an editor can rewrite.
     main: bool = false
     placed: Option<skull.scene.Placed> = .None
+    rest: Option<math.Vec3> = .None
 }
 
 // Every object of the map and of what it includes, in the order they are drawn in 2D.
@@ -96,7 +99,7 @@ fn place_uses(uses: [toml.Value], prefabs: Map<str, toml.Value>, kinds: [str], a
     for i in 0..uses.len() {
         let entry = uses[i].clone()
         let label = "${around.label}use #${i + 1}"
-        only(entry, ["prefab", "at", "rotate", "scale", "repeat", "step", "with", "name", "parent"], label)?
+        only(entry, ["prefab", "at", "rotate", "scale", "repeat", "step", "with", "name", "parent", "ground"], label)?
         let wanted = word(entry, "prefab", label)?
         if wanted.is_empty() { fail BadLevel { why: "$label: prefab = \"name\" is missing" } }
         let .Some(found) = prefabs.get_view_str(wanted) else { fail BadLevel { why: "$label: there is no prefab called \"$wanted\"" } }
@@ -136,6 +139,8 @@ fn place_uses(uses: [toml.Value], prefabs: Map<str, toml.Value>, kinds: [str], a
             let here = if own.is_empty() { around.at.add(turned(local, around.turn, flat)) } else { local }
             let heading = if own.is_empty() { around.turn + turn } else { turn }
             let size = around.scale * scale
+            let rest = around.rest
+            if rest is .None && own.is_empty() && flag(entry, "ground", label)? { rest = .Some(here) }
 
             for k in 0..kinds.len() {
                 let kind = kinds[k].clone()
@@ -155,6 +160,7 @@ fn place_uses(uses: [toml.Value], prefabs: Map<str, toml.Value>, kinds: [str], a
                         scale: size
                         hung
                         placed
+                        rest
                     })
                 }
             }
@@ -175,6 +181,7 @@ fn place_uses(uses: [toml.Value], prefabs: Map<str, toml.Value>, kinds: [str], a
                 label: "$label ($wanted), "
                 depth: around.depth + 1
                 placed
+                rest
             }
             place_uses(inner.view_of(), prefabs, kinds, below, flat, mut out)?
         }
@@ -254,6 +261,7 @@ fn put(mut item: skull.scene.Item, entry: Entry, flat: bool) {
             .Ball { radius } => item.shape = skull.scene.Shape.Ball { radius: radius * s }
             .Pillar { radius, height } => item.shape = skull.scene.Shape.Pillar { radius: radius * s, height: height * s }
             .Model { scale } => item.shape = skull.scene.Shape.Model { scale: scale * s }
+            .Terrain { ground: _, rock: _ } => {}
         }
         if item.hitbox is .Some(size) { item.hitbox = .Some(size.scale(s)) }
         if item.light is .Some(light) {

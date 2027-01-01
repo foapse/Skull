@@ -32,6 +32,7 @@ pub struct World {
     pub win: u32 = 0
     pub click: u32 = 0
     pub stomp: u32 = 0
+    pub lands: Vec<Land> = []
     pub shot: u32 = 0
     priv clips: Vec<str> = []
     priv entities: Entities = Entities {}
@@ -321,6 +322,7 @@ pub fn World.bounds(w: World) -> (math.Vec3, f32) {
             .Box { size } => size.length() * 0.5
             .Ball { radius } => radius
             .Pillar { radius, height } => std.f32.sqrt(radius * radius + height * height * 0.25)
+            .Terrain { ground, rock: _ } => std.f32.sqrt(ground.width * ground.width + ground.depth * ground.depth) * 0.5
             .Model { scale } => {
                 let id = w.visuals.items[i].model.to_u64()
                 if id == 0 || id > w.infos.len() { 0.0 } else { w.infos[id - 1].radius * scale }

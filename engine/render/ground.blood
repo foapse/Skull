@@ -1,0 +1,53 @@
+namespace skull.render
+
+// Triangles for hilly land.
+
+// A surface whose normal points up less than this is rock.
+const STEEP: f32 = 0.8
+
+/// Vertices for `ground`, `VERTEX_FLOATS` each: first the gentle parts, then the steep ones.
+/// `tile` is how far one repeat of a texture reaches.
+pub fn ground_mesh(ground: skull.scene.Ground, tile: f32) -> (Vec<f32>, Vec<f32>) {
+    let (columns, rows) = (ground.columns(), ground.rows())
+    let step = math.Vec2.new(ground.width / columns.to_f32(), ground.depth / rows.to_f32())
+    let heights: Vec<f32> = []
+    for k in 0..rows + 1 {
+        for i in 0..columns + 1 { heights.push(ground.corner(i, k)) }
+    }
+    let points: Vec<math.Vec3> = []
+    let normals: Vec<math.Vec3> = []
+    let across = columns + 1
+    for k in 0..rows + 1 {
+        for i in 0..columns + 1 {
+            points.push(math.Vec3.new(i.to_f32() * step.x - ground.width * 0.5, heights[k * across + i], k.to_f32() * step.y - ground.depth * 0.5))
+            let left = heights[k * across + (if i > 0 { i - 1 } else { i })]
+            let right = heights[k * across + std.num.min(i + 1, columns)]
+            let near = heights[(if k > 0 { k - 1 } else { k }) * across + i]
+            let far = heights[std.num.min(k + 1, rows) * across + i]
+            normals.push(math.Vec3.new((left - right) / (step.x * 2.0), 1.0, (near - far) / (step.y * 2.0)).normalize_or_zero())
+        }
+    }
+    let gentle: Vec<f32> = []
+    let steep: Vec<f32> = []
+    let repeat = std.num.max(tile, 0.1)
+    for k in 0..rows {
+        for i in 0..columns {
+            let first = k * across + i
+            // Counterclockwise seen from above.
+            let triangles: [u64; 6] = [first, first + across + 1, first + 1, first, first + across, first + across + 1]
+            for t in 0..2u64 {
+                let (a, b, c) = (triangles[t * 3], triangles[t * 3 + 1], triangles[t * 3 + 2])
+                let flat = points[b].sub(points[a]).cross(points[c].sub(points[a])).normalize_or_zero()
+                let rock = std.f32.abs(flat.y) < STEEP
+                for corner in [a, b, c] {
+                    let p = points[corner]
+                    let n = normals[corner]
+                    for value in [p.x, p.y, p.z, n.x, n.y, n.z, p.x / repeat, p.z / repeat] {
+                        if rock { steep.push(value) } else { gentle.push(value) }
+                    }
+                }
+            }
+        }
+    }
+    (gentle, steep)
+}

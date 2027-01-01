@@ -170,7 +170,11 @@ fn resolve(mut w: Walker, mut center: math.Vec3, half: math.Vec3, nearby: [Colli
         let .Some(i) = found else { break }
         let other = nearby[i]
         let rise = other.center.y + other.half.y - (center.y - half.y)
-        if was_grounded && other.hull != skull.world.Hull.Ball && std.f32.abs(worst.y) < 0.5 && rise > 0.0 && rise <= STEP_UP {
+        let round = match other.hull {
+            .Ball => true
+            _ => false
+        }
+        if was_grounded && !round && std.f32.abs(worst.y) < 0.5 && rise > 0.0 && rise <= STEP_UP {
             center.y = center.y + rise
             worst = math.Vec3.Y
         } else {

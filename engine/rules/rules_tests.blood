@@ -234,3 +234,16 @@ test "values change by pickups and shots, and a rule acts once its condition com
     assert r.game.value("ammo") == 0
     assert r.game.value("score") == 5 && r.game.signal("rich") && r.game.message == "Enough"
 }
+
+const HILLS: str = "[[terrain]]\nsize = [40, 8, 40]\nspread = 12\n[[box]]\nplayer = true\nground = true\nat = [0, 1, 0]\n"
+
+test "what asks for the ground stands on the hills and stays on them while walking" {
+    let r = start(HILLS)
+    let ground = skull.scene.Ground { width: 40.0, height: 8.0, depth: 40.0, seed: 1u32, spread: 12.0 }
+    // The box is one high, and rests with its middle half a unit above the ground.
+    hold(mut r, 1.0, skull.physics.Controls {})
+    assert r.game.walker.grounded && near(at(r).y, ground.height(0.0, 0.0) + 0.5)
+    hold(mut r, 1.5, skull.physics.Controls { walk: math.Vec3.new(1.0, 0.0, 0.0) })
+    let end = at(r)
+    assert end.x > 5.0 && std.f32.abs(end.y - 0.5 - ground.height(end.x, end.z)) < 0.3
+}

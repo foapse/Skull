@@ -68,6 +68,8 @@ fn shell(level: skull.scene.Level, i: u64, world: skull.world.World) -> Shell {
         .Box { size } => size.scale(0.5)
         .Ball { radius } => math.Vec3.splat(radius)
         .Pillar { radius, height } => math.Vec3.new(radius, height * 0.5, radius)
+        // Flat at its base, so that what stands on it is picked first.
+        .Terrain { ground, rock: _ } => math.Vec3.new(ground.width * 0.5, 0.01, ground.depth * 0.5)
         // Lamps and groups have no size but must be clickable.
         .Empty => math.Vec3.splat(0.3)
         .Model { scale } => {
