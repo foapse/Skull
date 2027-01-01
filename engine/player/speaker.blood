@@ -1,5 +1,8 @@
 namespace skull.player
 
+// How far off something that happens can still be heard.
+const EARSHOT: f32 = 60.0
+
 // A loop that belongs to one thing in the world and gets quieter with distance.
 @derive(Copy)
 struct Loop {
@@ -50,18 +53,27 @@ fn Speaker.restart(mut s: Speaker, world: skull.world.World, fresh: bool) needs 
 
 // Plays what just happened and places the loops around the listener.
 fn Speaker.update(mut s: Speaker, mut session: skull.session.Session) needs { skull.audio.Audio } {
+    let ears = skull.session.listener(session)
     if session.game is .Some(_) {
         let .Some(game) = session.game.take() else { return }
         for i in 0..game.events.len() {
             let event = game.events[i]
-            let _ = skull.audio.Audio.play(event.sound, event.volume, event.volume, 1.0, false)
+            let sides = (event.volume, event.volume)
+            if event.at is .Some(source) {
+                if ears is .Some((at, right)) { sides = skull.audio.ears(at, right, source, EARSHOT, event.volume) }
+            }
+            if sides.0 + sides.1 < 0.01 { continue }
+            let _ = skull.audio.Audio.play(event.sound, sides.0, sides.1, 1.0, false)
         }
         game.events.clear()
         session.game = .Some(move game)
     }
     s.drive(session)
     s.walk(session)
-    let .Some((at, right)) = skull.session.listener(session) else { return }
+    let .Some((at, right)) = ears else { return }
+    // The motor of the car being driven has its own voice.
+    let seated: Option<skull.world.Entity> = .None
+    if session.game is .Some(game) { seated = game.ride() }
     if session.world is .Some(world) {
         for i in 0..s.loops.len() {
             let loop_ = s.loops[i]
@@ -71,7 +83,7 @@ fn Speaker.update(mut s: Speaker, mut session: skull.session.Session) needs { sk
             }
             let noise = world.noises.at(n)
             let source = world.matrix_of(loop_.entity, 1.0).transform_point3(math.Vec3 {})
-            let volume = if world.absent(loop_.entity) { 0.0 } else { noise.volume }
+            let volume = if world.absent(loop_.entity) || seated == .Some(loop_.entity) { 0.0 } else { noise.volume }
             let (left, ahead) = skull.audio.ears(at, right, source, noise.range, volume)
             skull.audio.Audio.adjust(loop_.voice, left, ahead)
         }

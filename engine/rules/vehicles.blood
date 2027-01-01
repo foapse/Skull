@@ -33,6 +33,12 @@ pub fn Game.driving(g: Game) -> Option<(f32, f32)> {
     g.pile.heading(g.rides[n].entity)
 }
 
+/// The car the player is in.
+pub fn Game.ride(g: Game) -> Option<skull.world.Entity> {
+    let .Some(n) = g.seat else { return .None }
+    .Some(g.rides[n].entity)
+}
+
 fn Game.get_in_or_out(mut g: Game, mut world: skull.world.World, player: skull.world.Entity) {
     if g.seat is .Some(n) {
         g.leave(mut world, player, n)

@@ -35,9 +35,9 @@ fn Game.crash(mut g: Game, world: skull.world.World, ear: math.Vec3) {
     g.quiet = std.num.max(g.quiet - skull.world.STEP.to_f32(), 0.0)
     let (speed, at) = g.pile.knock()
     if speed < HEARD || g.quiet > 0.0 { return }
-    let volume = std.num.min((speed - HEARD * 0.5) / 14.0, 1.0) / (1.0 + at.distance(ear) * 0.09)
+    let volume = std.num.min((speed - HEARD * 0.5) / 14.0, 1.0)
     if volume < 0.05 { return }
-    g.add(Event { sound: world.thud, volume })
+    g.add(Event { sound: world.thud, volume, at: .Some(at) })
     g.quiet = 0.09
 }
 

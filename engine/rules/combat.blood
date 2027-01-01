@@ -103,7 +103,7 @@ fn Game.hit(mut g: Game, mut world: skull.world.World, e: skull.world.Entity, am
         if g.targets[i].left == 0u32 {
             g.destroy(mut world, e)
         } else {
-            g.add(Event { sound: world.stomp, volume: 0.5 })
+            g.add(Event { sound: world.stomp, volume: 0.5, at: .Some(place_of(world, e)) })
         }
         return
     }
@@ -204,7 +204,7 @@ fn Game.take_aim(mut g: Game, mut world: skull.world.World, i: u64) {
 fn Game.shoot(mut g: Game, mut world: skull.world.World, shot: Shot) {
     if g.shots.len() >= MOST_SHOTS { return }
     g.shots.push(shot)
-    g.add(Event { sound: world.shot, volume: if shot.friendly { 0.5 } else { 0.35 } })
+    g.add(Event { sound: world.shot, volume: if shot.friendly { 0.5 } else { 0.35 }, at: .Some(shot.at) })
 }
 
 fn Game.fly(mut g: Game, mut world: skull.world.World) {

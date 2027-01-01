@@ -65,6 +65,10 @@ pub fn build(level: skull.scene.Level) -> World {
         // Scenery hums all the time; everything else is heard when something happens to it.
         let looping = item.role == skull.scene.Role.Scenery && !acts && !item.logic.walks()
         if sound != 0u32 { w.noises.set(e, Noise { sound, volume: item.volume, range: item.range, looping }) }
+        // A car that drives itself is heard coming.
+        if item.logic.drive is .Some(_) && !item.logic.patrol.is_empty() {
+            w.noises.set(e, Noise { sound: w.sound("engine"), volume: 0.35, range: 25.0, looping: true })
+        }
         if item.logic.gun is .Some(_) || !item.logic.script.is_empty() { w.shot = w.sound("shot") }
         if item.role == skull.scene.Role.Player {
             w.fall = w.sound("hurt")

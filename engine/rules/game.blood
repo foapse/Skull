@@ -6,6 +6,8 @@ pub struct Event {
     /// Id from `World.sound`.
     pub sound: u32
     pub volume: f32
+    /// Where in the world it happens; none for what is heard from everywhere alike.
+    pub at: Option<math.Vec3> = .None
 }
 
 const MOST_EVENTS: u64 = 64
@@ -233,7 +235,7 @@ fn Game.destroy(mut g: Game, mut world: skull.world.World, e: skull.world.Entity
     g.light(world, e)
     g.fired(mut world, e)
     g.collapse(mut world, e)
-    g.add(Event { sound: world.stomp, volume: 1.0 })
+    g.add(Event { sound: world.stomp, volume: 1.0, at: .Some(place_of(world, e)) })
     burst_of(mut world, "puff", e, 26u32)
     g.remove(mut world, e)
     g.defeated += 1
@@ -256,8 +258,10 @@ fn Game.win(mut g: Game, mut world: skull.world.World, goal: Option<skull.world.
 fn Game.hear(mut g: Game, world: skull.world.World, e: skull.world.Entity) {
     let .Some(i) = world.noises.find(e) else { return }
     let noise = world.noises.at(i)
-    g.add(Event { sound: noise.sound, volume: noise.volume })
+    g.add(Event { sound: noise.sound, volume: noise.volume, at: .Some(place_of(world, e)) })
 }
+
+fn place_of(world: skull.world.World, e: skull.world.Entity) -> math.Vec3 { world.matrix_of(e, 1.0).transform_point3(math.Vec3 {}) }
 
 fn Game.add(mut g: Game, event: Event) {
     if event.sound != 0u32 && g.events.len() < MOST_EVENTS { g.events.push(event) }

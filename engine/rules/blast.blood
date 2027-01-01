@@ -50,7 +50,7 @@ fn Game.burn(mut g: Game, mut world: skull.world.World) {
 }
 
 fn Game.blow(mut g: Game, mut world: skull.world.World, fuse: Fuse) {
-    g.add(Event { sound: world.boom, volume: 1.0 })
+    g.add(Event { sound: world.boom, volume: 1.0, at: .Some(fuse.at) })
     burst(mut world, "blast", fuse.at, .None, 70u32)
     burst(mut world, "smoke", fuse.at, .None, 24u32)
     let nearby = g.space.near(world, fuse.entity, fuse.at, fuse.radius)
