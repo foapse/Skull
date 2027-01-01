@@ -26,6 +26,18 @@ pub fn Sun.usual() -> Sun {
     Sun { from: math.Vec3.new(-0.55, 0.72, 0.42), color: Rgb { r: 255, g: 251, b: 238 }, intensity: 1.05 }
 }
 
+/// A sky drawn by direction, with the sun in it. Without one the background fades a little.
+@derive(Copy)
+pub struct Sky {
+    pub on: bool = false
+    /// How much of it clouds cover, from 0 to 1.
+    pub clouds: f32 = 0.0
+    /// How bright the stars are.
+    pub stars: f32 = 0.0
+    /// How fast the clouds move.
+    pub wind: f32 = 1.0
+}
+
 /// What touching something means.
 @derive(Copy, Eq)
 pub enum Role {
@@ -149,6 +161,7 @@ pub struct Level {
     pub background: Rgb
     pub camera: Camera
     pub sun: Sun
+    pub sky: Sky = Sky {}
     /// A WAV file that loops while the level runs.
     pub music: str = ""
     pub items: Vec<Item>

@@ -37,7 +37,10 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
     kinds.push("group")
     kinds.push("emitter")
     let known: Vec<str> = ["mode", "background", "camera", "music", "next", "panel", "text", "button", "values", "rule", "spawn"]
-    if mode == skull.scene.Mode.Space { known.push("sun") }
+    if mode == skull.scene.Mode.Space {
+        known.push("sun")
+        known.push("sky")
+    }
     let shared: Vec<str> = ["include", "prefab", "use"]
     for i in 0..kinds.len() { shared.push(kinds[i].clone()) }
     for i in 0..shared.len() { known.push(shared[i].clone()) }
@@ -52,6 +55,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         background: color(doc, "background", skull.scene.Rgb { r: 27, g: 29, b: 35 }, "the map")?
         camera: camera(doc, mode)?
         sun: sun(doc)?
+        sky: sky(doc)?
         music: word(doc, "music", "the map")?
         items: []
         next: word(doc, "next", "the map")?

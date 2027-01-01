@@ -6,6 +6,9 @@ const START_MAP: str = r##"# Change this while `skull run main.toml` is open, an
 # Move with WASD, jump with space, collect the coins and stay away from the red guard.
 background = "#9cc3e0"
 
+[sky]
+clouds = 0.45
+
 [camera]
 view = "third"
 position = [0, 5, 16]

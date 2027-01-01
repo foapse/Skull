@@ -28,6 +28,11 @@ pub struct Frame {
     /// Eight floats per lamp: position, range, linear color, one unused.
     pub lights: Vec<f32>
     pub background: [f32; 3]
+    /// Seconds the level has run, for what moves in the shaders.
+    pub time: f32 = 0.0
+    /// A sky drawn by direction: how much clouds cover, how bright the stars are and how far the
+    /// wind has carried the clouds. None for a plain one.
+    pub sky: Option<[f32; 3]> = .None
     /// False draws the vertex colors as they are, used for 2D.
     pub lit: bool
     pub parallel: bool = false

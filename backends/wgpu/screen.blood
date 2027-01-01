@@ -50,8 +50,79 @@ struct Back {
     return Back(vec4f(uv * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0), 0.0, 1.0), uv);
 }
 
+// Noise without a texture: random values on a grid, blended.
+fn hash(p: vec2f) -> f32 {
+    var q = fract(vec3f(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+fn noise(p: vec2f) -> f32 {
+    let cell = floor(p);
+    let f = fract(p);
+    let soft = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(cell), hash(cell + vec2f(1.0, 0.0)), soft.x),
+        mix(hash(cell + vec2f(0.0, 1.0)), hash(cell + vec2f(1.0, 1.0)), soft.x), soft.y);
+}
+
+fn billows(p: vec2f) -> f32 {
+    var sum = 0.0;
+    var weight = 0.5;
+    var at = p;
+    for (var i = 0; i < 5; i++) {
+        sum += noise(at) * weight;
+        at = at * 2.03 + vec2f(17.3, 5.1);
+        weight *= 0.5;
+    }
+    return sum / 0.96875;
+}
+
+// The direction a pixel looks in, from the rows of the view matrix.
+fn ray(uv: vec2f) -> vec3f {
+    let m = frame.view_proj;
+    let right = vec3f(m[0].x, m[1].x, m[2].x);
+    let up = vec3f(m[0].y, m[1].y, m[2].y);
+    let ahead = vec3f(m[0].w, m[1].w, m[2].w);
+    let at = uv * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0);
+    return normalize(ahead + right * at.x / dot(right, right) + up * at.y / dot(up, up));
+}
+
+fn open_air(d: vec3f) -> vec3f {
+    let horizon = pow(frame.sky.rgb, vec3f(2.2));
+    var c = mix(horizon, sky_top() * 0.8, pow(saturate(d.y), 0.5));
+    c = mix(c, horizon * 0.55, saturate(-d.y * 6.0));
+
+    let stars = frame.sky.w;
+    if (stars > 0.0 && d.y > 0.0) {
+        let cell = floor(d.xz / (d.y + 1.0) * 420.0);
+        let lucky = saturate((hash(cell) - 0.996) * 250.0);
+        c += vec3f(lucky * (0.4 + 1.2 * hash(cell + 7.0))) * stars * smoothstep(0.0, 0.2, d.y);
+    }
+
+    let toward = max(dot(d, frame.sun.xyz), 0.0);
+    let light = frame.sun_color.rgb;
+    c += light * (smoothstep(0.9993, 0.9996, toward) * 6.0 + pow(toward, 350.0) * 0.5 + pow(toward, 12.0) * 0.08);
+
+    let cover = frame.sun.w;
+    if (cover > 0.0 && d.y > 0.0) {
+        let drift = vec2f(frame.far.z, frame.far.z * 0.35) * 0.012;
+        let p = d.xz / (d.y + 0.16) * 1.1 + drift;
+        let heap = billows(p);
+        let edge = 0.78 - cover * 0.6;
+        let thick = smoothstep(edge, edge + 0.3, heap) * smoothstep(0.0, 0.18, d.y);
+        // Thicker parts are darker underneath, edges toward the sun catch its light.
+        let lit = horizon * 0.7 + light * (0.55 + 0.6 * pow(toward, 6.0));
+        let shade = lit * mix(1.0, 0.62, smoothstep(edge + 0.1, edge + 0.45, heap));
+        c = mix(c, shade, thick * 0.92);
+    }
+    return c;
+}
+
 @fragment fn fs_sky(i: Back) -> @location(0) vec4f {
-    return vec4f(mix(sky_top(), sky_low(), saturate(i.uv.y * 1.25)), 1.0);
+    if (frame.sun_color.w < 0.5 || frame.projection.x > 0.5) {
+        return vec4f(mix(sky_top(), sky_low(), saturate(i.uv.y * 1.25)), 1.0);
+    }
+    return vec4f(open_air(ray(i.uv)), 1.0);
 }
 
 fn tap(uv: vec2f, offset: vec2f) -> vec3f {

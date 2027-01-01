@@ -11,6 +11,7 @@ pub struct World {
     pub mode: skull.scene.Mode = skull.scene.Mode.Space
     pub background: skull.scene.Rgb = skull.scene.Rgb { r: 27, g: 29, b: 35 }
     pub sun: skull.scene.Sun = skull.scene.Sun.usual()
+    pub sky: skull.scene.Sky = skull.scene.Sky {}
     pub visuals: Pool<Visual> = Pool<Visual> {}
     pub lights: Pool<skull.scene.Light> = Pool<skull.scene.Light> {}
     pub emitters: Pool<Spray> = Pool<Spray> {}
@@ -181,6 +182,7 @@ pub fn World.animate(mut w: World, e: Entity, motion: Motion) {
 }
 
 pub fn World.animated(w: World) -> bool {
+    if w.sky.on && w.sky.clouds > 0.0 && w.sky.wind > 0.0 { return true }
     for i in 0..w.visuals.len() {
         if w.visuals.items[i].sheet is .Some(_) { return true }
     }

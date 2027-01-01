@@ -136,6 +136,15 @@ intensity = 5
 range = 9
 ```
 
+Without more, the `background` color fades a little from top to bottom. A 3D map with a `[sky]` gets a sky to look around in, with the sun where its light comes from and `background` at the horizon:
+
+```toml
+[sky]
+clouds = 0.5    # how much of it they cover, 0 to 1
+stars = 0.8     # for nights, 0 to 1
+wind = 1        # how fast the clouds move
+```
+
 ## Playing
 
 Give one object `player = true` and the level can be played: WASD or the arrows walk, space or the gamepad's A button jumps, R restarts. In 2D, up jumps too. `maps/hop.toml` is a 2D example and `maps/trail.toml` a 3D one.

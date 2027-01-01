@@ -18,7 +18,7 @@ struct Frame {
     counts: vec4f,
     lamps: array<Lamp, 64>,
     far_view_proj: mat4x4f,
-    // Whether there is a wider shadow map, and its bias.
+    // Whether there is a wider shadow map, its bias, and how far the wind has come.
     far: vec4f,
     // Scene origin in the output, followed by the full output size.
     output_area: vec4f,

@@ -57,6 +57,13 @@ fn pack(frame: skull.render.Frame) -> [f32; 600] {
         out[40 + i] = frame.background[i]
         out[52 + i] = frame.sun_color[i]
     }
+    out[35] = frame.time
+    if frame.sky is .Some(sky) {
+        out[39] = sky[0]
+        out[43] = sky[1]
+        out[55] = 1.0
+        out[590] = sky[2]
+    }
     out[44] = if frame.lit { 1.0 } else { 0.0 }
     out[45] = frame.shadow_bias
     out[46] = frame.fog_start
