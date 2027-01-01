@@ -1,8 +1,9 @@
 namespace skull.model
 
-/// One material's triangles, with node transforms already applied.
+/// One material's triangles. In a model without a rig the node transforms are already applied.
 pub struct Part {
-    /// Position, normal and texture coordinate, three vertices per triangle.
+    /// Position, normal and texture coordinate, three vertices per triangle. A model with a rig
+    /// adds four joint numbers and four weights to each vertex.
     pub vertices: Vec<f32> = []
     /// The still encoded color image, empty for none.
     pub image: Vec<u8> = []
@@ -18,6 +19,8 @@ pub struct Model {
     pub parts: Vec<Part> = []
     /// Distance from the model's origin to its farthest vertex.
     pub radius: f32 = 0.0
+    /// Set if the model has a skeleton or animations.
+    pub rig: Option<Rig> = .None
 }
 
 @derive(Show)
@@ -26,7 +29,19 @@ pub struct BadModel { pub why: str }
 const MOST_VERTICES: u64 = 3000000
 const DEEPEST: u64 = 64
 
-/// Reads a binary glTF 2.0 file (.glb) with embedded images. Skins and animations are ignored.
+// How a mesh's vertices are to be placed.
+@derive(Copy)
+enum Bind {
+    Baked { place: math.Mat4 }
+    Skinned { first: u32 }
+    Rigid { joint: u32 }
+}
+
+/// Floats per vertex without and with a rig.
+pub const PLAIN: u64 = 8
+pub const RIGGED: u64 = 16
+
+/// Reads a binary glTF 2.0 file (.glb) with embedded images.
 pub fn parse(bytes: [u8]) -> Model fails { BadModel } {
     let (json, binary) = chunks(bytes)?
     let doc = try { std.json.Value.parse_bytes(json.view_of())? } catch {
@@ -35,10 +50,16 @@ pub fn parse(bytes: [u8]) -> Model fails { BadModel } {
     let model = Model {}
     let total = 0u64
     let roots = roots(doc)
+    let rig: Option<Rig> = .None
+    if count(doc, "animations") > 0 || count(doc, "skins") > 0 {
+        rig = .Some(Rig { nodes: skeleton(doc)?, clips: animations(doc, binary.view_of())? })
+    }
     for i in 0..roots.len() {
-        visit(doc, binary.view_of(), roots[i], math.Mat4.IDENTITY, 0, mut model, mut total)?
+        visit(doc, binary.view_of(), roots[i], math.Mat4.IDENTITY, 0, mut model, mut rig, mut total)?
     }
     if total == 0 { fail BadModel { why: "there are no triangles in it" } }
+    model.rig = move rig
+    model.radius = reach(model)
     model
 }
 
@@ -74,31 +95,82 @@ fn roots(doc: std.json.Value) -> Vec<u64> {
     out
 }
 
-fn visit(doc: std.json.Value, binary: [u8], index: u64, above: math.Mat4, depth: u64, mut model: Model, mut total: u64) fails { BadModel } {
+fn count(doc: std.json.Value, list: str) -> u64 {
+    let .Some(all) = doc.get_view(list) else { return 0 }
+    all.len()
+}
+
+fn visit(doc: std.json.Value, binary: [u8], index: u64, above: math.Mat4, depth: u64, mut model: Model, mut rig: Option<Rig>, mut total: u64) fails { BadModel } {
     if depth > DEEPEST { fail BadModel { why: "the nodes form a loop" } }
     let .Some(node) = element(doc, "nodes", index) else { fail BadModel { why: "a node is missing" } }
     let here = above.mul(local(node))
     if number(node, "mesh") is .Some(m) {
         let .Some(mesh) = element(doc, "meshes", m.to_u64()) else { fail BadModel { why: "a mesh is missing" } }
+        let bind = bind(doc, binary, node, index, here, mut rig)?
         let .Some(list) = mesh.get_view("primitives") else { return }
         for i in 0..list.len() {
             let .Some(primitive) = list.at_view(i) else { continue }
-            let part = part(doc, binary, primitive, here)?
-            total += part.vertices.len() / 8
+            let part = part(doc, binary, primitive, bind)?
+            total += part.vertices.len() / (if bind is .Baked { place: _ } { PLAIN } else { RIGGED })
             if total > MOST_VERTICES { fail BadModel { why: "more than a million triangles" } }
-            for k in 0..part.vertices.len() / 8 {
-                let v = math.Vec3.new(part.vertices[k * 8], part.vertices[k * 8 + 1], part.vertices[k * 8 + 2])
-                model.radius = std.num.max(model.radius, v.length())
-            }
             model.parts.push(move part)
         }
     }
     let .Some(children) = node.get_view("children") else { return }
     for i in 0..children.len() {
         if children.at_view(i) is .Some(v) {
-            if v.as_u64() is .Some(child) { visit(doc, binary, child, here, depth + 1, mut model, mut total)? }
+            if v.as_u64() is .Some(child) { visit(doc, binary, child, here, depth + 1, mut model, mut rig, mut total)? }
         }
     }
+}
+
+// Skinned meshes follow their joints; others in a rigged model follow their own node.
+fn bind(doc: std.json.Value, binary: [u8], node: std.json.Value, index: u64, here: math.Mat4, mut rig: Option<Rig>) -> Bind fails { BadModel } {
+    if rig is .None { return Bind.Baked { place: here } }
+    let .Some(skeleton) = rig.take() else { return Bind.Baked { place: here } }
+    let bind = if number(node, "skin") is .Some(skin) {
+        Bind.Skinned { first: skin_joints(doc, binary, skin.to_u64(), mut skeleton)? }
+    } else {
+        skeleton.joints.push(Joint { node: index })
+        Bind.Rigid { joint: (skeleton.joints.len() - 1).to_u32() }
+    }
+    rig = .Some(move skeleton)
+    bind
+}
+
+// The farthest vertex from the origin, in the rest pose.
+fn reach(model: Model) -> f32 {
+    let matrices: Vec<f32> = []
+    let stride = PLAIN
+    if model.rig is .Some(rig) {
+        rig.pose(.None, 0.0, mut matrices)
+        stride = RIGGED
+    }
+    let radius = 0.0f32
+    for p in 0..model.parts.len() {
+        for k in 0..model.parts[p].vertices.len() / stride {
+            let at = k * stride
+            let v = math.Vec3.new(model.parts[p].vertices[at], model.parts[p].vertices[at + 1], model.parts[p].vertices[at + 2])
+            if stride == RIGGED {
+                // The joint with the most weight places the vertex well enough for a radius.
+                let best = 0u64
+                for c in 1..4u64 {
+                    if model.parts[p].vertices[at + 12 + c] > model.parts[p].vertices[at + 12 + best] { best = c }
+                }
+                let joint = model.parts[p].vertices[at + 8 + best].to_u64()
+                if (joint + 1) * 16 <= matrices.len() {
+                    let m = joint * 16
+                    v = math.Vec3.new(
+                        matrices[m] * v.x + matrices[m + 4] * v.y + matrices[m + 8] * v.z + matrices[m + 12],
+                        matrices[m + 1] * v.x + matrices[m + 5] * v.y + matrices[m + 9] * v.z + matrices[m + 13],
+                        matrices[m + 2] * v.x + matrices[m + 6] * v.y + matrices[m + 10] * v.z + matrices[m + 14],
+                    )
+                }
+            }
+            radius = std.num.max(radius, v.length())
+        }
+    }
+    radius
 }
 
 fn local(node: std.json.Value) -> math.Mat4 {
@@ -181,7 +253,11 @@ fn index_at(binary: [u8], a: Access, element: u64) -> u64 {
     }
 }
 
-fn part(doc: std.json.Value, binary: [u8], primitive: std.json.Value, place: math.Mat4) -> Part fails { BadModel } {
+fn part(doc: std.json.Value, binary: [u8], primitive: std.json.Value, bind: Bind) -> Part fails { BadModel } {
+    let place = match bind {
+        .Baked { place } => place
+        _ => math.Mat4.IDENTITY
+    }
     if (number(primitive, "mode") ?? 4.0) != 4.0 { fail BadModel { why: "only triangle meshes are supported" } }
     let .Some(attributes) = primitive.get_view("attributes") else { fail BadModel { why: "a mesh has no vertices" } }
     let .Some(position) = number(attributes, "POSITION") else { fail BadModel { why: "a mesh has no positions" } }
@@ -194,6 +270,10 @@ fn part(doc: std.json.Value, binary: [u8], primitive: std.json.Value, place: mat
     let indices: Option<Access> = .None
     if number(primitive, "indices") is .Some(n) { indices = .Some(access(doc, binary, n.to_u64(), 1)?) }
 
+    let joints: Option<Access> = .None
+    if number(attributes, "JOINTS_0") is .Some(n) { joints = .Some(access(doc, binary, n.to_u64(), 4)?) }
+    let weights: Option<Access> = .None
+    if number(attributes, "WEIGHTS_0") is .Some(n) { weights = .Some(access(doc, binary, n.to_u64(), 4)?) }
     let part = material(doc, binary, number(primitive, "material"))?
     let turn = math.Mat3.from_mat4(place)
     let upright = match turn.try_inverse() {
@@ -211,6 +291,7 @@ fn part(doc: std.json.Value, binary: [u8], primitive: std.json.Value, place: mat
         let normal: [math.Vec3; 3] = [math.Vec3 {}; 3]
         let u: [f32; 3] = [0.0; 3]
         let v: [f32; 3] = [0.0; 3]
+        let index: [u64; 3] = [0; 3]
         for c in 0..3u64 {
             let corner = t * 3 + (if mirrored && c > 0 { 3 - c } else { c })
             let i = match indices {
@@ -218,6 +299,7 @@ fn part(doc: std.json.Value, binary: [u8], primitive: std.json.Value, place: mat
                 .None => corner
             }
             if i >= positions.count { fail BadModel { why: "an index points past the vertices" } }
+            index[c] = i
             let p = math.Vec3.new(read(binary, positions, i, 0), read(binary, positions, i, 1), read(binary, positions, i, 2))
             at[c] = place.transform_point3(p)
             if normals is .Some(a) {
@@ -246,9 +328,30 @@ fn part(doc: std.json.Value, binary: [u8], primitive: std.json.Value, place: mat
             part.vertices.push(normal[c].z)
             part.vertices.push(u[c])
             part.vertices.push(v[c])
+            match bind {
+                .Baked { place: _ } => {}
+                .Rigid { joint } => {
+                    for x in [joint.to_f32(), 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0] { part.vertices.push(x) }
+                }
+                .Skinned { first } => {
+                    weigh(binary, joints, weights, index[c], first, mut part.vertices)?
+                }
+            }
         }
     }
     part
+}
+
+fn weigh(binary: [u8], joints: Option<Access>, weights: Option<Access>, i: u64, first: u32, mut out: Vec<f32>) fails { BadModel } {
+    let bad = BadModel { why: "a skinned mesh has no joints or weights" }
+    let .Some(j) = joints else { fail bad }
+    let .Some(w) = weights else { fail bad }
+    if i >= j.count || i >= w.count { fail bad }
+    let sum = 0.0f32
+    for c in 0..4u64 { sum += read(binary, w, i, c) }
+    if !(sum > 0.0) { sum = 1.0 }
+    for c in 0..4u64 { out.push(first.to_f32() + read(binary, j, i, c)) }
+    for c in 0..4u64 { out.push(read(binary, w, i, c) / sum) }
 }
 
 fn material(doc: std.json.Value, binary: [u8], index: Option<f32>) -> Part fails { BadModel } {

@@ -43,10 +43,13 @@ pub fn Library.problem(lib: Library) -> str {
 pub fn sync(mut lib: Library, mut world: skull.world.World, folder: str) -> bool needs { std.sys.Fs, skull.render.Renderer } {
     let uploaded = sync_textures(mut lib, world.textures(), folder)
     if sync_models(mut lib, world.models(), folder) { uploaded = true }
+    // A reloaded world has not been told about its models yet.
     for i in 0..lib.infos.len() {
-        let info = skull.world.ModelInfo { radius: lib.infos[i].radius }
+        let id = (i + 1).to_u32()
+        if world.part_count(id) == lib.infos[i].parts.len() && !uploaded { continue }
+        let info = skull.world.ModelInfo { radius: lib.infos[i].radius, rig: lib.infos[i].rig.clone() }
         for k in 0..lib.infos[i].parts.len() { info.parts.push(lib.infos[i].parts[k]) }
-        world.describe_model((i + 1).to_u32(), move info)
+        world.describe_model(id, move info)
     }
     uploaded
 }
@@ -239,7 +242,12 @@ fn upload_model(path: str, name: str, mut next: Ids, mut info: skull.world.Model
                 texture = next.texture
                 next.texture += 1u32
             }
-            let code = skull.render.Renderer.mesh(next.mesh, model.parts[i].vertices.view_of())
+            let vertices = model.parts[i].vertices.view_of()
+            let code = if model.rig is .None {
+                skull.render.Renderer.mesh(next.mesh, vertices)
+            } else {
+                skull.render.Renderer.skinned(next.mesh, vertices)
+            }
             if code != 0i32 { fail Broken { why: "$what: graphics error $code" } }
             info.parts.push(skull.world.ModelPart {
                 mesh: next.mesh
@@ -252,6 +260,7 @@ fn upload_model(path: str, name: str, mut next: Ids, mut info: skull.world.Model
             next.mesh += 1u32
         }
         info.radius = model.radius
+        info.rig = model.rig.clone() ?? skull.model.Rig {}
         ""
     } catch {
         Broken { why } => why.clone()

@@ -6,8 +6,9 @@ namespace skull.render
 pub const INSTANCE_FLOATS: u64 = 28
 
 /// Every visible thing of `scene`, grouped by shape and texture: `instances` and batches of
-/// (shape, texture, first, count).
-pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>) -> (Vec<f32>, Vec<u32>) {
+/// (shape, texture, first, count), then the joint matrices of rigged models.
+pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>) -> (Vec<f32>, Vec<u32>, Vec<f32>) {
+    let joints: Vec<f32> = []
     let flat = scene.mode == skull.scene.Mode.Flat
     let shapes = SHAPES.to_u64()
     let groups = scene.textures().len() + 1
@@ -51,6 +52,9 @@ pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>
             add(mut buckets[visual.texture.to_u64() * shapes + mesh.to_u64()].data, columns, material, window)
             continue
         }
+        // For skinned meshes the window slot carries the first joint matrix instead.
+        let window: [f32; 4] = [0.0, 0.0, 1.0, 1.0]
+        if scene.joints(scene.visuals.owner(i), visual.model, mut joints) is .Some(first) { window[0] = first.to_f32() }
         for k in 0..scene.part_count(visual.model) {
             let part = scene.part(visual.model, k)
             let start = starts[visual.model.to_u64() - 1]
@@ -59,7 +63,7 @@ pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>
                 red * part.color.r.to_f32() / 255.0, green * part.color.g.to_f32() / 255.0, blue * part.color.b.to_f32() / 255.0,
                 part.roughness, part.metallic, visual.glow + part.glow, -1.0, 0.0,
             ]
-            add(mut buckets[start + k].data, columns, material, [0.0, 0.0, 1.0, 1.0])
+            add(mut buckets[start + k].data, columns, material, window)
         }
     }
     let out: Vec<f32> = []
@@ -73,7 +77,7 @@ pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>
         batches.push(count.to_u32())
         for k in 0..buckets[at].data.len() { out.push(buckets[at].data[k]) }
     }
-    (out, batches)
+    (out, batches, joints)
 }
 
 // Everything drawn with the same mesh and texture.

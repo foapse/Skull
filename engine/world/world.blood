@@ -16,6 +16,8 @@ pub struct World {
     pub bodies: Pool<Body> = Pool<Body> {}
     pub noises: Pool<Noise> = Pool<Noise> {}
     pub poses: Pool<Pose> = Pool<Pose> {}
+    /// Clip names asked for by the map.
+    pub clips_wanted: Pool<str> = Pool<str> {}
     /// Sound ids of the music and of falling out of the level, 0 for none.
     pub music: u32 = 0
     pub fall: u32 = 0
@@ -70,6 +72,7 @@ pub fn World.despawn(mut w: World, e: Entity) {
         let _ = w.bodies.remove(other)
         let _ = w.noises.remove(other)
         let _ = w.poses.remove(other)
+        let _ = w.clips_wanted.remove(other)
         let _ = w.entities.despawn(other)
     }
 }
@@ -125,6 +128,9 @@ pub fn World.animate(mut w: World, e: Entity, motion: Motion) {
 pub fn World.animated(w: World) -> bool {
     for i in 0..w.visuals.len() {
         if w.visuals.items[i].sheet is .Some(_) { return true }
+    }
+    for i in 0..w.infos.len() {
+        if !w.infos[i].rig.clips.is_empty() { return true }
     }
     for i in 0..w.motions.len() {
         if w.motions.items[i].moves() { return true }

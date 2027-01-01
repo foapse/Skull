@@ -20,6 +20,7 @@ struct Frame {
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
+@group(0) @binding(1) var<storage, read> joints: array<mat4x4f>;
 
 @group(2) @binding(0) var shadow_map: texture_depth_2d;
 @group(2) @binding(1) var shadow_sampler: sampler_comparison;
@@ -84,6 +85,35 @@ fn output(v: In, clip: vec4f, world: vec3f) -> Out {
 @vertex fn vs_shadow(v: In) -> Out {
     let world = place(v);
     return output(v, frame.light_view_proj * world, world.xyz);
+}
+
+struct Skin {
+    @location(10) joints: vec4f,
+    @location(11) weights: vec4f,
+}
+
+// Moves a vertex with its joints. The instance's window slot holds where its matrices start.
+fn bend(v: In, s: Skin) -> In {
+    let first = u32(v.window.x);
+    let m = joints[first + u32(s.joints.x)] * s.weights.x + joints[first + u32(s.joints.y)] * s.weights.y
+        + joints[first + u32(s.joints.z)] * s.weights.z + joints[first + u32(s.joints.w)] * s.weights.w;
+    var out = v;
+    out.pos = (m * vec4f(v.pos, 1.0)).xyz;
+    out.normal = (m * vec4f(v.normal, 0.0)).xyz;
+    out.window = vec4f(0.0, 0.0, 1.0, 1.0);
+    return out;
+}
+
+@vertex fn vs_skinned(v: In, s: Skin) -> Out {
+    let bent = bend(v, s);
+    let world = place(bent);
+    return output(bent, frame.view_proj * world, world.xyz);
+}
+
+@vertex fn vs_skinned_shadow(v: In, s: Skin) -> Out {
+    let bent = bend(v, s);
+    let world = place(bent);
+    return output(bent, frame.light_view_proj * world, world.xyz);
 }
 
 fn texel(uv: vec2f, dx: vec2f, dy: vec2f, pixelated: f32) -> vec4f {

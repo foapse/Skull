@@ -110,4 +110,6 @@ pub struct ModelInfo {
     pub parts: Vec<ModelPart> = []
     /// Distance from the origin to the farthest vertex.
     pub radius: f32 = 0.0
+    /// Without joints for a model that does not move.
+    pub rig: skull.model.Rig = skull.model.Rig {}
 }

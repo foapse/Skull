@@ -18,6 +18,8 @@
 #define MAX_TEXTURES 4096
 #define BATCH_WORDS 4
 #define OVERLAY_FLOATS 6
+#define RIGGED_FLOATS 16
+#define FIRST_JOINTS 256
 #define UNIFORM_FLOATS 572
 #define SAMPLES 4
 #define SCENE_FORMAT WGPUTextureFormat_RGBA16Float
@@ -38,6 +40,7 @@ typedef struct {
 typedef struct {
     WGPUBuffer buffer;
     uint32_t count;
+    int skinned;
 } Mesh;
 
 typedef struct {
@@ -59,11 +62,12 @@ typedef struct {
     WGPUShaderModule module;
     WGPUBindGroupLayout layouts[4];
     WGPUPipelineLayout frame_only, casting, lit, textured;
-    WGPURenderPipeline solid, shadow, sky, bright, down, up;
+    WGPURenderPipeline solid, shadow, solid_skinned, shadow_skinned, sky, bright, down, up;
     WGPUSampler smooth_sampler, wrap_sampler, block_sampler;
     Image images[MAX_TEXTURES];
     Output outputs[2];
-    WGPUBuffer uniforms;
+    WGPUBuffer uniforms, joints;
+    size_t joint_capacity;
     Mesh meshes[MAX_MESHES];
     Stream instances, overlay;
     WGPUBindGroup frame_group, shadow_group, present_group, down_groups[BLOOM_LEVELS], up_groups[BLOOM_LEVELS];
@@ -90,6 +94,8 @@ typedef struct {
     size_t uniform_len;
     const float *overlay;
     size_t overlay_floats;
+    const float *joints;
+    size_t joint_floats;
     uint32_t width, height;
 } Job;
 
@@ -101,6 +107,8 @@ int gpu_new_target(Target *target, uint32_t w, uint32_t h, WGPUTextureFormat for
                       uint32_t samples, WGPUTextureUsage usage);
 void gpu_drop_target(Target *target);
 WGPUBindGroup gpu_new_group(WGPUBindGroupLayout layout, const WGPUBindGroupEntry *entries, size_t count);
+/* Makes room for `floats` joint floats, and rebinds the frame group to the new buffer. */
+int gpu_fit_joints(size_t floats);
 int gpu_setup(const uint8_t *shader, size_t shader_len);
 Output *gpu_output_for(WGPUTextureFormat format);
 int gpu_resize(uint32_t w, uint32_t h);

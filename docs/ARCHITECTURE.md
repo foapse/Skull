@@ -6,7 +6,7 @@
 |---|---|---|---|
 | `skull.scene` | `engine/scene` | level data as written in a map | none |
 | `skull.world` | `engine/world` | the running state: entities, parents, components, fixed time step | none |
-| `skull.model` | `engine/model` | reads glTF models into plain vertex data | none |
+| `skull.model` | `engine/model` | reads glTF models into vertex data, skeletons and clips | none |
 | `skull.physics` | `engine/physics` | the player's movement, collisions, pickups, scripted play | none |
 | `skull.map` | `engine/map` | TOML maps, loading, change detection | files |
 | `skull.input` | `engine/input` | keys, mouse and gamepad as plain data | none |
@@ -56,6 +56,12 @@ Solids are boxes, balls and upright cylinders, and the player is an upright box 
 
 One step in a level with 10,000 solids takes 0.4 ms (`blood bench`). Every step looks at all of them; there is no spatial index yet, and nothing falls or gets pushed except the player.
 
+## Animation
+
+The world holds what each figure is doing and since when. From that the renderer asks the model's skeleton for one matrix per joint, and the graphics card moves the vertices. A sprite sheet works the same way, with a frame in place of the matrices.
+
+Posing 100 figures of 40 joints takes 0.5 ms (`blood bench`). Clips change at once without blending, and every figure is posed each frame whether it is on screen or not.
+
 ## Swapping parts
 
 **Renderer.** Write a package with a `layer` for `skull.render.Renderer` and change one line in `app/main.blood`. Meshes and textures are handed over once and referred to by id; `skull.render.Frame` carries everything else. `Renderer.Blank` is a second implementation that only fills the background; a test uses it to run without a GPU.
@@ -72,7 +78,7 @@ One step in a level with 10,000 solids takes 0.4 ms (`blood bench`). Every step 
 
 - Textures are decoded and their smaller levels computed on the CPU while loading. A changed file is noticed within a quarter of a second.
 - Model triangles are uploaded without an index buffer, and changing one model file loads all models again.
-- Each shape is uploaded once and drawn instanced, in one draw call per shape and texture, or per model part. All instance data is rebuilt every frame something moves, which is about 1.7 ms for 10,000 objects.
+- Each shape is uploaded once and drawn instanced, in one draw call per shape and texture, or per model part. All instance data is rebuilt every frame something moves, which is about 2 ms for 10,000 objects.
 - Nothing outside the view is skipped yet, and round shapes have one level of detail.
 - Every pixel loops over all lamps in the frame, which is fine for dozens and not for thousands. Lamps cast no shadows.
 - While a window is being dragged or resized, Windows holds the program inside its own loop and the picture stands still.

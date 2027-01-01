@@ -30,11 +30,12 @@ pub fn frame(scene: skull.world.World, camera: skull.scene.Camera, alpha: f32, w
     let bg = scene.background
 
     let matrices = scene.matrices(alpha)
-    let (placed, batches) = instances(scene, matrices)
+    let (placed, batches, joints) = instances(scene, matrices)
     let sunlight = linear(scene.sun.color).scale(scene.sun.intensity)
     Frame {
         instances: placed
         batches
+        joints
         camera: multiply(look_at(eye, target), projection)
         light: multiply(
             look_at(center.add(sun.scale(radius * 2.0)), center),

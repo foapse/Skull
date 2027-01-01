@@ -54,3 +54,49 @@ test "refuses broken files" {
     cut.truncate(cut.len() - 8)
     assert refusal(cut.view_of()) == "the file is cut off"
 }
+
+// A triangle whose node slides two units along x within one second, under a parent lifted by a matrix.
+fn moving() -> Vec<u8> {
+    let json = r#"{"asset":{"version":"2.0"},"scenes":[{"nodes":[1]}],
+"nodes":[{"mesh":0},{"children":[0],"matrix":[1,0,0,0,0,1,0,0,0,0,1,0,0,3,0,1]}],
+"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],
+"animations":[{"name":"Walking","channels":[{"sampler":0,"target":{"node":0,"path":"translation"}}],
+"samplers":[{"input":1,"output":2}]}],
+"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},
+{"bufferView":1,"componentType":5126,"count":2,"type":"SCALAR"},
+{"bufferView":2,"componentType":5126,"count":2,"type":"VEC3"}],
+"bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":8},
+{"buffer":0,"byteOffset":44,"byteLength":24}],"buffers":[{"byteLength":68}]}"#
+    let numbers: [f32; 17] = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0]
+    let text = std.bytes.of_str(json)
+    let len = (text.len() + 3) / 4 * 4
+    let out: Vec<u8> = []
+    word(mut out, 0x46546c67u32)
+    word(mut out, 2u32)
+    word(mut out, (12 + 8 + len + 8 + 68).to_u32())
+    word(mut out, len.to_u32())
+    word(mut out, 0x4e4f534au32)
+    for i in 0..len { out.push(if i < text.len() { text[i] } else { 32u8 }) }
+    word(mut out, 68u32)
+    word(mut out, 0x004e4942u32)
+    for n in numbers { word(mut out, std.f32.to_bits(n)) }
+    out
+}
+
+test "an animated node moves its vertices through a joint" {
+    let model = parse(moving().view_of())?
+    assert model.parts[0].vertices.len() == 3 * RIGGED
+    assert model.parts[0].vertices[12] == 1.0
+    let .Some(rig) = model.rig else {
+        assert false
+        return
+    }
+    assert rig.joints.len() == 1
+    assert rig.find(["idle", "walk"]) == .Some(0u64)
+    assert rig.find(["jump"]) == .None
+    let out: Vec<f32> = []
+    rig.pose(.Some(0u64), 0.25, mut out)
+    assert out.len() == 16 && out[12] == 0.5 && out[13] == 3.0
+    rig.pose(.Some(0u64), 1.75, mut out)
+    assert out[28] == 1.5
+}

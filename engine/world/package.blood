@@ -3,6 +3,7 @@ Package {
     caps: []
     test_caps: [.Fs]
     deps: [
+        Dep { name: "skull.model" }
         Dep { name: "skull.scene" }
         Dep { name: "math", source: .Blood }
     ]

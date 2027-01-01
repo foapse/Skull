@@ -57,3 +57,9 @@ test "sheets are checked" {
     assert refusal("[[box]]\nfps = 3\n") == "box #1: fps and clips need frames = [columns, rows]"
     assert refusal("[[box]]\ntexture = \"a.png\"\nframes = [2, 1]\nclips = { walk = [0, 2] }\n") == "box #1: clips: walk must be [first, last] within the sheet"
 }
+
+test "a model as the player needs a hitbox" {
+    assert refusal("[[model]]\nfile = \"a.glb\"\nplayer = true\n") == "model #1: a model that is the player needs a hitbox"
+    let level = parse("[[model]]\nfile = \"a.glb\"\nanimation = \"Wave\"\n")?
+    assert level.items[0].animation == "Wave"
+}

@@ -88,3 +88,39 @@ test "seeking equals stepping" {
     let .Some(b) = jumped.find("b") else { assert false; return }
     assert near(spot(stepped, a, 1.0), spot(jumped, b, 1.0))
 }
+
+// A clip that holds the only joint at `x`.
+fn holding(name: str, x: f32) -> skull.model.Clip {
+    let channel = skull.model.Channel { node: 0u64, property: skull.model.Part3.Position }
+    channel.times.push(0.0f32)
+    for v in [x, 0.0, 0.0] { channel.values.push(v) }
+    let clip = skull.model.Clip { name: name.clone(), length: 1.0 }
+    clip.channels.push(move channel)
+    clip
+}
+
+test "animated models play the clip that fits what they do" {
+    let text = "[[model]]\nfile = \"a.glb\"\nplayer = true\nhitbox = [1, 2, 1]\n[[model]]\nfile = \"a.glb\"\nanimation = \"wave\"\n"
+    let world = build(skull.map.parse(text)?)
+    assert !world.animated()
+    let rig = skull.model.Rig {}
+    rig.nodes.push(skull.model.Node {})
+    rig.joints.push(skull.model.Joint { node: 0u64 })
+    rig.clips.push(holding("Idle", 1.0))
+    rig.clips.push(holding("Walk", 2.0))
+    rig.clips.push(holding("Wave", 3.0))
+    world.describe_model(1u32, skull.world.ModelInfo { rig: move rig })
+    assert world.animated()
+
+    let player = world.visuals.owner(0)
+    let other = world.visuals.owner(1)
+    let out: Vec<f32> = []
+    assert world.joints(player, 1u32, mut out) == .Some(0u64)
+    assert world.joints(other, 1u32, mut out) == .Some(1u64)
+    assert out.len() == 32 && out[12] == 1.0 && out[28] == 3.0
+
+    world.act(player, skull.world.Action.Walk, false)
+    out.truncate(0)
+    let _ = world.joints(player, 1u32, mut out)
+    assert out[12] == 2.0
+}

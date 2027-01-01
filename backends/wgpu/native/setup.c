@@ -5,7 +5,7 @@ typedef struct {
     WGPUPipelineLayout layout;
     WGPUTextureFormat format;
     uint32_t samples, stride, attributes, instanced;
-    WGPUVertexFormat formats[3];
+    WGPUVertexFormat formats[5];
     WGPUCullMode cull;
     int depth, depth_test, blend;
     float slope_bias;
@@ -18,14 +18,15 @@ static WGPURenderPipeline new_pipeline(Recipe r) {
     for (; location < r.attributes; location++) {
         attributes[location].format = r.formats[location];
         attributes[location].offset = offset;
-        attributes[location].shaderLocation = location;
+        /* Joints and weights sit after the instance data in the shader's numbering. */
+        attributes[location].shaderLocation = location < 3 ? location : 10 + (location - 3);
         offset += r.formats[location] == WGPUVertexFormat_Float32x2 ? 8
                 : r.formats[location] == WGPUVertexFormat_Float32x3 ? 12 : 16;
     }
     for (uint32_t i = 0; r.instanced && i < INSTANCE_FLOATS / 4; i++, location++) {
         attributes[location].format = WGPUVertexFormat_Float32x4;
         attributes[location].offset = (uint64_t)i * 16;
-        attributes[location].shaderLocation = location;
+        attributes[location].shaderLocation = 3 + i;
     }
     WGPUVertexBufferLayout buffers[2] = {0};
     buffers[0].stepMode = WGPUVertexStepMode_Vertex;
@@ -104,6 +105,27 @@ static WGPUPipelineLayout new_pipeline_layout(WGPUBindGroupLayout first, WGPUBin
     return wgpuDeviceCreatePipelineLayout(gpu.device, &descriptor);
 }
 
+int gpu_fit_joints(size_t floats) {
+    if (floats <= gpu.joint_capacity) return 1;
+    size_t capacity = floats + floats / 2;
+    uint64_t bytes = (uint64_t)capacity * sizeof(float);
+    RELEASE(BindGroup, gpu.frame_group);
+    RELEASE(Buffer, gpu.joints);
+    gpu.joint_capacity = 0;
+    gpu.joints = gpu_new_buffer(bytes, WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst);
+    if (!gpu.joints || gpu.failed) return 0;
+    WGPUBindGroupEntry entries[2] = {0};
+    entries[0].buffer = gpu.uniforms;
+    entries[0].size = UNIFORM_FLOATS * sizeof(float);
+    entries[1].binding = 1;
+    entries[1].buffer = gpu.joints;
+    entries[1].size = bytes;
+    gpu.frame_group = gpu_new_group(gpu.layouts[0], entries, 2);
+    if (!gpu.frame_group) return 0;
+    gpu.joint_capacity = capacity;
+    return 1;
+}
+
 int gpu_setup(const uint8_t *shader, size_t shader_len) {
     WGPUShaderSourceWGSL source = {0};
     source.chain.sType = WGPUSType_ShaderSourceWGSL;
@@ -114,9 +136,12 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     gpu.module = wgpuDeviceCreateShaderModule(gpu.device, &module_descriptor);
     if (!gpu.module || gpu.failed) return 0;
 
-    WGPUBindGroupLayoutEntry frame_entry = {0};
-    frame_entry.visibility = WGPUShaderStage_Vertex | WGPUShaderStage_Fragment;
-    frame_entry.buffer.type = WGPUBufferBindingType_Uniform;
+    WGPUBindGroupLayoutEntry frame_entries[2] = {0};
+    frame_entries[0].visibility = WGPUShaderStage_Vertex | WGPUShaderStage_Fragment;
+    frame_entries[0].buffer.type = WGPUBufferBindingType_Uniform;
+    frame_entries[1].binding = 1;
+    frame_entries[1].visibility = WGPUShaderStage_Vertex;
+    frame_entries[1].buffer.type = WGPUBufferBindingType_ReadOnlyStorage;
     WGPUBindGroupLayoutEntry shadow_entries[2] = {0};
     shadow_entries[0].visibility = WGPUShaderStage_Fragment;
     shadow_entries[0].texture.sampleType = WGPUTextureSampleType_Depth;
@@ -135,7 +160,7 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     post_entries[2].texture.sampleType = WGPUTextureSampleType_Float;
     post_entries[2].texture.viewDimension = WGPUTextureViewDimension_2D;
 
-    gpu.layouts[0] = new_layout(&frame_entry, 1);
+    gpu.layouts[0] = new_layout(frame_entries, 2);
     gpu.layouts[1] = new_layout(shadow_entries, 2);
     gpu.layouts[2] = new_layout(post_entries, 3);
     WGPUBindGroupLayoutEntry image_entries[3] = {0};
@@ -167,6 +192,20 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     caster.cull = WGPUCullMode_None;
     caster.slope_bias = 2.0f;
     gpu.shadow = new_pipeline(caster);
+    Recipe skinned = mesh;
+    skinned.vertex = "vs_skinned";
+    skinned.stride = RIGGED_FLOATS * 4;
+    skinned.attributes = 5;
+    skinned.formats[3] = WGPUVertexFormat_Float32x4;
+    skinned.formats[4] = WGPUVertexFormat_Float32x4;
+    gpu.solid_skinned = new_pipeline(skinned);
+    Recipe skinned_caster = caster;
+    skinned_caster.vertex = "vs_skinned_shadow";
+    skinned_caster.stride = skinned.stride;
+    skinned_caster.attributes = 5;
+    skinned_caster.formats[3] = skinned.formats[3];
+    skinned_caster.formats[4] = skinned.formats[4];
+    gpu.shadow_skinned = new_pipeline(skinned_caster);
     Recipe sky = {"vs_full", "fs_sky", gpu.frame_only, SCENE_FORMAT, SAMPLES, 0, 0, 0, {0},
                   WGPUCullMode_Back, 1, 0, 0, 0};
     gpu.sky = new_pipeline(sky);
@@ -209,10 +248,8 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     const uint8_t white[4] = {255, 255, 255, 255};
     if (!gpu_store_image(0, 1, 1, white)) return 0;
 
-    WGPUBindGroupEntry uniform_entry = {0};
-    uniform_entry.buffer = gpu.uniforms;
-    uniform_entry.size = UNIFORM_FLOATS * sizeof(float);
-    gpu.frame_group = gpu_new_group(gpu.layouts[0], &uniform_entry, 1);
+    gpu.joint_capacity = 0;
+    if (!gpu_fit_joints(FIRST_JOINTS * 16)) return 0;
 
     WGPUBindGroupEntry shadow_bindings[2] = {0};
     shadow_bindings[0].textureView = gpu.shadow_map.view;
@@ -221,7 +258,7 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     gpu.shadow_group = gpu_new_group(gpu.layouts[1], shadow_bindings, 2);
     wgpuSamplerRelease(sampler);
 
-    return gpu.solid && gpu.shadow && gpu.sky && gpu.bright && gpu.down && gpu.up && gpu.frame_group && gpu.shadow_group && !gpu.failed;
+    return gpu.solid && gpu.shadow && gpu.solid_skinned && gpu.shadow_skinned && gpu.sky && gpu.bright && gpu.down && gpu.up && gpu.frame_group && gpu.shadow_group && !gpu.failed;
 }
 
 Output *gpu_output_for(WGPUTextureFormat format) {

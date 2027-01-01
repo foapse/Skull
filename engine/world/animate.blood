@@ -1,0 +1,29 @@
+namespace skull.world
+
+/// For a rigged model, appends the joint matrices `e` has right now and returns where they start,
+/// counted in matrices.
+pub fn World.joints(w: World, e: Entity, model: u32, mut out: Vec<f32>) -> Option<u64> {
+    if model == 0u32 || model.to_u64() > w.infos.len() { return .None }
+    let at = model.to_u64() - 1
+    let first = out.len() / 16
+    if w.infos[at].rig.joints.is_empty() { return .None }
+    let since = 0u64
+    let clip: Option<u64> = if w.infos[at].rig.clips.is_empty() { .None } else { .Some(0u64) }
+    if w.clips_wanted.find(e) is .Some(i) {
+        let name = w.clips_wanted.at(i)
+        if w.infos[at].rig.find([name.to_owned()]) is .Some(found) { clip = .Some(found) }
+    }
+    if w.poses.find(e) is .Some(i) {
+        let pose = w.poses.at(i)
+        since = pose.since
+        // Exporters name clips differently, so each action accepts a few.
+        let found = match pose.action {
+            .Idle => w.infos[at].rig.find(["idle", "survey", "stand"])
+            .Walk => w.infos[at].rig.find(["walk", "run"])
+            .Jump => w.infos[at].rig.find(["jump", "fall", "idle"])
+        }
+        if found is .Some(_) { clip = found }
+    }
+    w.infos[at].rig.pose(clip, (w.tick - since).to_f64() * STEP, mut out)
+    .Some(first)
+}

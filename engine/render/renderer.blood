@@ -27,11 +27,15 @@ pub struct Frame {
     pub height: u32
     /// 2D triangles drawn last, in pixels: x, y, r, g, b, a per vertex.
     pub overlay: Vec<f32> = []
+    /// Sixteen floats per joint matrix, for skinned meshes.
+    pub joints: Vec<f32> = []
 }
 
 pub service Renderer {
     /// Stores or replaces a mesh, `VERTEX_FLOATS` per vertex, under an id that frames refer to.
     fn mesh(id: u32, vertices: [f32]) -> i32;
+    /// Like `mesh` for vertices that also carry four joints and four weights, `RIGGED_FLOATS` each.
+    fn skinned(id: u32, vertices: [f32]) -> i32;
     /// Stores or replaces an RGBA8 image under an id from 1 up; id 0 is plain white.
     fn texture(id: u32, width: u32, height: u32, pixels: [u8]) -> i32;
     /// Writes RGBA8 rows into `pixels` and returns 0, or a backend specific error code.
@@ -43,6 +47,8 @@ pub service Renderer {
 /// Fills the background only. Lets the engine run where there is no GPU.
 pub layer Renderer.Blank: Renderer {
     fn mesh(id: u32, vertices: [f32]) -> i32 { 0i32 }
+
+    fn skinned(id: u32, vertices: [f32]) -> i32 { 0i32 }
 
     fn texture(id: u32, width: u32, height: u32, pixels: [u8]) -> i32 { 0i32 }
 

@@ -1,0 +1,31 @@
+namespace skull.model
+
+// Chains of eight joints, each turned by the clip.
+fn figure() -> Rig {
+    let rig = Rig {}
+    let clip = Clip { name: "walk", length: 1.0 }
+    for i in 0..40u64 {
+        let parent: Option<u64> = if i % 8 == 0 { .None } else { .Some(i - 1) }
+        rig.nodes.push(Node { parent })
+        rig.joints.push(Joint { node: i })
+        let channel = Channel { node: i, property: Part3.Turn }
+        for k in 0..30u32 {
+            channel.times.push(k.to_f32() / 30.0)
+            for v in [0.0f32, 0.0, 0.0, 1.0] { channel.values.push(v) }
+        }
+        clip.channels.push(move channel)
+    }
+    rig.clips.push(move clip)
+    rig
+}
+
+pub fn bench_pose_100_figures_of_40_joints(mut b: std.perf.Bencher) -> u64 {
+    let rig = figure()
+    let total: u64 = 0
+    while b.step() {
+        let out: Vec<f32> = []
+        for i in 0..100u64 { rig.pose(.Some(0u64), i.to_f64() * 0.01, mut out) }
+        total += out.len()
+    }
+    total
+}

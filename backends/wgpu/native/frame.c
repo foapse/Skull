@@ -37,10 +37,12 @@ static void finish_pass(WGPURenderPassEncoder pass) {
     wgpuRenderPassEncoderRelease(pass);
 }
 
-static void draw_batches(WGPURenderPassEncoder pass, const Job *job) {
+static void draw_batches(WGPURenderPassEncoder pass, const Job *job, WGPURenderPipeline plain,
+                         WGPURenderPipeline skinned) {
     wgpuRenderPassEncoderSetVertexBuffer(pass, 1, gpu.instances.buffer, 0, WGPU_WHOLE_SIZE);
     for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS) {
         const Mesh *mesh = &gpu.meshes[job->batches[i]];
+        wgpuRenderPassEncoderSetPipeline(pass, mesh->skinned ? skinned : plain);
         uint32_t id = job->batches[i + 1];
         WGPUBindGroup image = id < MAX_TEXTURES && gpu.images[id].group ? gpu.images[id].group : gpu.images[0].group;
         wgpuRenderPassEncoderSetBindGroup(pass, 1, image, 0, NULL);
@@ -58,9 +60,8 @@ static void encode_scene(WGPUCommandEncoder encoder, const Job *job) {
     shadow_pass.depthStencilAttachment = &depth;
     WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &shadow_pass);
     if (space && job->batch_words) {
-        wgpuRenderPassEncoderSetPipeline(pass, gpu.shadow);
         wgpuRenderPassEncoderSetBindGroup(pass, 0, gpu.frame_group, 0, NULL);
-        draw_batches(pass, job);
+        draw_batches(pass, job, gpu.shadow, gpu.shadow_skinned);
     }
     finish_pass(pass);
 
@@ -82,9 +83,8 @@ static void encode_scene(WGPUCommandEncoder encoder, const Job *job) {
         wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
     }
     if (job->batch_words) {
-        wgpuRenderPassEncoderSetPipeline(pass, gpu.solid);
         wgpuRenderPassEncoderSetBindGroup(pass, 2, gpu.shadow_group, 0, NULL);
-        draw_batches(pass, job);
+        draw_batches(pass, job, gpu.solid, gpu.solid_skinned);
     }
     finish_pass(pass);
 }
@@ -154,12 +154,16 @@ static int prepare(const Job *job) {
     if (!gpu_resize(job->width, job->height)) return 4;
     if (!upload(&gpu.instances, job->instances, job->instance_floats)) return 5;
     if (!upload(&gpu.overlay, job->overlay, job->overlay_floats)) return 5;
+    if (!gpu_fit_joints(job->joint_floats)) return 5;
+    if (job->joint_floats)
+        wgpuQueueWriteBuffer(gpu.queue, gpu.joints, 0, job->joints, job->joint_floats * sizeof(float));
     wgpuQueueWriteBuffer(gpu.queue, gpu.uniforms, 0, job->uniforms, UNIFORM_FLOATS * sizeof(float));
     return 0;
 }
 
-int32_t skull_wgpu_mesh(const uint8_t *shader, size_t shader_len, uint32_t id, const float *verts, size_t floats) {
-    if (id >= MAX_MESHES || !floats || floats % VERTEX_FLOATS) return 1;
+static int store_mesh(const uint8_t *shader, size_t shader_len, uint32_t id, const float *verts, size_t floats,
+                      uint32_t stride) {
+    if (id >= MAX_MESHES || !floats || floats % stride) return 1;
     int code = ensure_ready(shader, shader_len);
     if (code) return code;
     Mesh *mesh = &gpu.meshes[id];
@@ -167,8 +171,17 @@ int32_t skull_wgpu_mesh(const uint8_t *shader, size_t shader_len, uint32_t id, c
     mesh->buffer = gpu_new_buffer((uint64_t)floats * sizeof(float), WGPUBufferUsage_Vertex | WGPUBufferUsage_CopyDst);
     if (!mesh->buffer) return 5;
     wgpuQueueWriteBuffer(gpu.queue, mesh->buffer, 0, verts, floats * sizeof(float));
-    mesh->count = (uint32_t)(floats / VERTEX_FLOATS);
+    mesh->count = (uint32_t)(floats / stride);
+    mesh->skinned = stride == RIGGED_FLOATS;
     return 0;
+}
+
+int32_t skull_wgpu_mesh(const uint8_t *shader, size_t shader_len, uint32_t id, const float *verts, size_t floats) {
+    return store_mesh(shader, shader_len, id, verts, floats, VERTEX_FLOATS);
+}
+
+int32_t skull_wgpu_skinned(const uint8_t *shader, size_t shader_len, uint32_t id, const float *verts, size_t floats) {
+    return store_mesh(shader, shader_len, id, verts, floats, RIGGED_FLOATS);
 }
 
 int32_t skull_wgpu_texture(const uint8_t *shader, size_t shader_len, uint32_t id, uint32_t w, uint32_t h,
@@ -211,10 +224,10 @@ static int read_back(uint8_t *out) {
 
 int32_t skull_wgpu_draw(const uint8_t *shader, size_t shader_len, const float *instances, size_t instance_floats,
                         const uint32_t *batches, size_t batch_words, const float *uniforms, size_t uniform_len,
-                        const float *overlay, size_t overlay_floats, uint32_t w, uint32_t h,
-                        uint8_t *pixels, size_t pixels_len) {
+                        const float *overlay, size_t overlay_floats, const float *joints, size_t joint_floats,
+                        uint32_t w, uint32_t h, uint8_t *pixels, size_t pixels_len) {
     Job job = {shader, shader_len, instances, instance_floats, batches, batch_words,
-               uniforms, uniform_len, overlay, overlay_floats, w, h};
+               uniforms, uniform_len, overlay, overlay_floats, joints, joint_floats, w, h};
     if (pixels_len < (size_t)w * h * 4) return 1;
     int code = prepare(&job);
     if (code) return code;
@@ -293,9 +306,10 @@ static void configure(uint32_t w, uint32_t h) {
 int32_t skull_wgpu_present(uint64_t window, const uint8_t *shader, size_t shader_len, const float *instances,
                            size_t instance_floats, const uint32_t *batches, size_t batch_words,
                            const float *uniforms, size_t uniform_len, const float *overlay,
-                           size_t overlay_floats, uint32_t w, uint32_t h) {
+                           size_t overlay_floats, const float *joints, size_t joint_floats,
+                           uint32_t w, uint32_t h) {
     Job job = {shader, shader_len, instances, instance_floats, batches, batch_words,
-               uniforms, uniform_len, overlay, overlay_floats, w, h};
+               uniforms, uniform_len, overlay, overlay_floats, joints, joint_floats, w, h};
     int code = prepare(&job);
     if (code) return code;
     if (!attach_window(window)) return 8;

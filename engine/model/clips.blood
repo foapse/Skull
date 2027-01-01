@@ -1,0 +1,111 @@
+namespace skull.model
+
+// Reads the skeleton and the animations of a glTF document.
+
+const MOST_NODES: u64 = 4096
+
+fn skeleton(doc: std.json.Value) -> Vec<Node> fails { BadModel } {
+    let nodes: Vec<Node> = []
+    let .Some(list) = doc.get_view("nodes") else { return nodes }
+    if list.len() > MOST_NODES { fail BadModel { why: "too many nodes" } }
+    for i in 0..list.len() {
+        let node = Node {}
+        if list.at_view(i) is .Some(v) {
+            if v.get_view("matrix") is .Some(_) { node.fixed = .Some(local(v)) }
+            node.position = triple(v, "translation", 0.0)
+            node.size = triple(v, "scale", 1.0)
+            if v.get_view("rotation") is .Some(r) {
+                node.turn = math.Quat.from_xyzw(item(r, 0) ?? 0.0, item(r, 1) ?? 0.0, item(r, 2) ?? 0.0, item(r, 3) ?? 1.0)
+            }
+        }
+        nodes.push(node)
+    }
+    for i in 0..list.len() {
+        let .Some(v) = list.at_view(i) else { continue }
+        let .Some(children) = v.get_view("children") else { continue }
+        for k in 0..children.len() {
+            if item(children, k) is .Some(child) {
+                if child.to_u64() < nodes.len() { nodes[child.to_u64()].parent = .Some(i) }
+            }
+        }
+    }
+    nodes
+}
+
+// Appends the joints of one skin and returns where they start.
+fn skin_joints(doc: std.json.Value, binary: [u8], index: u64, mut rig: Rig) -> u32 fails { BadModel } {
+    let bad = BadModel { why: "a skin is broken" }
+    let .Some(skin) = element(doc, "skins", index) else { fail bad }
+    let .Some(joints) = skin.get_view("joints") else { fail bad }
+    let inverses: Option<Access> = .None
+    if number(skin, "inverseBindMatrices") is .Some(a) { inverses = .Some(access(doc, binary, a.to_u64(), 16)?) }
+    let first = rig.joints.len().to_u32()
+    for i in 0..joints.len() {
+        let .Some(node) = item(joints, i) else { fail bad }
+        if node.to_u64() >= rig.nodes.len() { fail bad }
+        let inverse = math.Mat4.IDENTITY
+        if inverses is .Some(a) {
+            if i < a.count {
+                inverse = math.Mat4.from_cols(
+                    math.Vec4.new(read(binary, a, i, 0), read(binary, a, i, 1), read(binary, a, i, 2), read(binary, a, i, 3)),
+                    math.Vec4.new(read(binary, a, i, 4), read(binary, a, i, 5), read(binary, a, i, 6), read(binary, a, i, 7)),
+                    math.Vec4.new(read(binary, a, i, 8), read(binary, a, i, 9), read(binary, a, i, 10), read(binary, a, i, 11)),
+                    math.Vec4.new(read(binary, a, i, 12), read(binary, a, i, 13), read(binary, a, i, 14), read(binary, a, i, 15)),
+                )
+            }
+        }
+        rig.joints.push(Joint { node: node.to_u64(), inverse })
+    }
+    first
+}
+
+fn animations(doc: std.json.Value, binary: [u8]) -> Vec<Clip> fails { BadModel } {
+    let out: Vec<Clip> = []
+    let .Some(list) = doc.get_view("animations") else { return out }
+    let bad = BadModel { why: "an animation is broken" }
+    for i in 0..list.len() {
+        let .Some(animation) = list.at_view(i) else { fail bad }
+        let name = "clip $i"
+        if animation.get_view("name") is .Some(n) { name = n.as_str() ?? "" }
+        let clip = Clip { name }
+        let .Some(channels) = animation.get_view("channels") else { fail bad }
+        let .Some(samplers) = animation.get_view("samplers") else { fail bad }
+        for k in 0..channels.len() {
+            let .Some(channel) = channels.at_view(k) else { fail bad }
+            let .Some(target) = channel.get_view("target") else { fail bad }
+            let .Some(node) = number(target, "node") else { continue }
+            let property = match target.get_view("path") {
+                .Some(p) => match p.as_str() ?? "" {
+                    "translation" => Part3.Position
+                    "rotation" => Part3.Turn
+                    "scale" => Part3.Size
+                    // Morph target weights are not supported.
+                    _ => continue
+                }
+                .None => fail bad
+            }
+            let .Some(s) = number(channel, "sampler") else { fail bad }
+            let .Some(sampler) = samplers.at_view(s.to_u64()) else { fail bad }
+            let mode = "LINEAR"
+            if sampler.get_view("interpolation") is .Some(m) { mode = m.as_str() ?? "LINEAR" }
+            let .Some(input) = number(sampler, "input") else { fail bad }
+            let .Some(output) = number(sampler, "output") else { fail bad }
+            let width: u64 = if property == Part3.Turn { 4 } else { 3 }
+            let times = access(doc, binary, input.to_u64(), 1)?
+            let values = access(doc, binary, output.to_u64(), width)?
+            // Cubic splines store two tangents around every value; only the values are used.
+            let (each, skip) = if mode == "CUBICSPLINE" { (3u64, 1u64) } else { (1u64, 0u64) }
+            if values.count < times.count * each { fail bad }
+            let made = Channel { node: node.to_u64(), property, held: mode == "STEP" }
+            for t in 0..times.count {
+                let time = read(binary, times, t, 0)
+                made.times.push(time)
+                clip.length = std.num.max(clip.length, time)
+                for c in 0..width { made.values.push(read(binary, values, t * each + skip, c)) }
+            }
+            clip.channels.push(move made)
+        }
+        out.push(move clip)
+    }
+    out
+}

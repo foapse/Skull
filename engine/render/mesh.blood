@@ -12,6 +12,7 @@ pub const SHAPES: u32 = 5
 
 /// Position, normal and texture coordinate per vertex.
 pub const VERTEX_FLOATS: u64 = 8
+pub const RIGGED_FLOATS: u64 = 16
 
 @derive(Copy)
 struct Point { at: math.Vec3, normal: math.Vec3, u: f32 = 0.0, v: f32 = 0.0 }

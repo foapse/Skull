@@ -1,0 +1,126 @@
+namespace skull.model
+
+/// One node of a model's skeleton, relative to its parent.
+@derive(Copy)
+pub struct Node {
+    pub parent: Option<u64> = .None
+    pub position: math.Vec3 = math.Vec3 {}
+    pub turn: math.Quat = math.Quat.IDENTITY
+    pub size: math.Vec3 = math.Vec3 { x: 1.0, y: 1.0, z: 1.0 }
+    /// Replaces the three above for a node given as a matrix, which cannot be animated.
+    pub fixed: Option<math.Mat4> = .None
+}
+
+/// A matrix the vertices refer to: where its node is, seen from where it was bound.
+@derive(Copy)
+pub struct Joint {
+    pub node: u64
+    pub inverse: math.Mat4 = math.Mat4.IDENTITY
+}
+
+@derive(Copy, Eq)
+pub enum Part3 { Position, Turn, Size }
+
+/// Keyframes of one property of one node.
+pub struct Channel {
+    pub node: u64
+    pub property: Part3
+    pub times: Vec<f32> = []
+    pub values: Vec<f32> = []
+    /// Jump from key to key instead of blending.
+    pub held: bool = false
+}
+
+pub struct Clip {
+    pub name: str
+    pub length: f32 = 0.0
+    pub channels: Vec<Channel> = []
+}
+
+pub struct Rig {
+    pub nodes: Vec<Node> = []
+    pub joints: Vec<Joint> = []
+    pub clips: Vec<Clip> = []
+}
+
+/// The clip whose name contains one of `wanted`, trying them in order, without regard to case.
+pub fn Rig.find(rig: Rig, wanted: [str]) -> Option<u64> {
+    for name in wanted {
+        let sought = name.lower()
+        for i in 0..rig.clips.len() {
+            if rig.clips[i].name.lower().contains(sought) { return .Some(i) }
+        }
+    }
+    .None
+}
+
+/// Appends one matrix per joint, sixteen floats each in columns, `seconds` into a looping clip.
+/// Without a clip the rest pose comes out.
+pub fn Rig.pose(rig: Rig, clip: Option<u64>, seconds: f64, mut out: Vec<f32>) {
+    let nodes: Vec<Node> = Vec.with_capacity(rig.nodes.len())
+    for i in 0..rig.nodes.len() { nodes.push(rig.nodes[i]) }
+    if clip is .Some(c) {
+        if c < rig.clips.len() {
+            let length = rig.clips[c].length.to_f64()
+            let at = if length > 0.0 { (seconds - std.f64.floor(seconds / length) * length).to_f32() } else { 0.0 }
+            for k in 0..rig.clips[c].channels.len() { apply(rig.clips[c].channels[k], at, mut nodes) }
+        }
+    }
+    for j in 0..rig.joints.len() {
+        let joint = rig.joints[j]
+        let global = math.Mat4.IDENTITY
+        let current: Option<u64> = .Some(joint.node)
+        // The depth limit guards against a file whose parents form a loop.
+        for _ in 0..64 {
+            let .Some(n) = current else { break }
+            let node = nodes[n]
+            let here = node.fixed ?? math.Mat4.from_scale_rotation_translation(node.size, node.turn, node.position)
+            global = here.mul(global)
+            current = node.parent
+        }
+        let m = global.mul(joint.inverse)
+        for column in [m.x_axis, m.y_axis, m.z_axis, m.w_axis] {
+            out.push(column.x)
+            out.push(column.y)
+            out.push(column.z)
+            out.push(column.w)
+        }
+    }
+}
+
+fn apply(channel: Channel, at: f32, mut nodes: Vec<Node>) {
+    let keys = channel.times.len()
+    if keys == 0 || channel.node >= nodes.len() { return }
+    // The first key later than `at`.
+    let low = 0u64
+    let high = keys
+    while low < high {
+        let middle = (low + high) / 2
+        if channel.times[middle] <= at { low = middle + 1 } else { high = middle }
+    }
+    let after = std.num.min(low, keys - 1)
+    let before = if low == 0 { 0 } else { low - 1 }
+    let span = channel.times[after] - channel.times[before]
+    let blend = if channel.held || !(span > 0.0) { 0.0 } else { std.num.clamp((at - channel.times[before]) / span, 0.0, 1.0) }
+    let width: u64 = if channel.property == Part3.Turn { 4 } else { 3 }
+    if channel.values.len() < keys * width { return }
+    let a = before * width
+    let b = after * width
+    match channel.property {
+        .Turn => {
+            let from = math.Quat.from_xyzw(channel.values[a], channel.values[a + 1], channel.values[a + 2], channel.values[a + 3])
+            let to = math.Quat.from_xyzw(channel.values[b], channel.values[b + 1], channel.values[b + 2], channel.values[b + 3])
+            nodes[channel.node].turn = from.nlerp(to, blend)
+        }
+        property => {
+            let from = math.Vec3.new(channel.values[a], channel.values[a + 1], channel.values[a + 2])
+            let to = math.Vec3.new(channel.values[b], channel.values[b + 1], channel.values[b + 2])
+            let value = from.lerp(to, blend)
+            if property == Part3.Position {
+                nodes[channel.node].position = value
+            } else {
+                nodes[channel.node].size = value
+            }
+        }
+    }
+}

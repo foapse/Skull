@@ -2,7 +2,7 @@
 
 A small code-first game engine written in [Blood](https://github.com/anomalyco/blood). Maps are TOML files, and a running engine picks up changes as soon as you save.
 
-This is an early start. It draws 2D and 3D scenes with simple animation, and runs on Windows only for now. Linux and macOS come later.
+This is an early start. It draws 2D and 3D scenes with animated sprites and models, and runs on Windows only for now. Linux and macOS come later.
 
 ## Build
 
@@ -139,7 +139,9 @@ at = [2, 0, -1]
 scale = 1.5
 ```
 
-Models are binary glTF 2.0 files (`.glb`) with their images embedded, as Blender and most tools export them. `color` tints a copy and `glow` makes it shine. Node transforms, materials and color textures are read; skins and animations are not yet. See `maps/grove.toml`.
+Models are binary glTF 2.0 files (`.glb`) with their images embedded, as Blender and most tools export them. `color` tints a copy and `glow` makes it shine. Node transforms, materials, color textures, skins and animations are read; morph targets are not. See `maps/grove.toml`.
+
+An animated model plays its first clip, or the one named by `animation = "Wave"`. The player plays the clip whose name fits what they do: `idle`, `walk` or `run`, and `jump`. A model that is the player needs a `hitbox` and should face +z. `maps/trail.toml` has one.
 
 ## Lights
 

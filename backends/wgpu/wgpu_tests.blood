@@ -35,3 +35,36 @@ test "textures colour a shape and transparent texels are cut out" {
         assert out[right + 1] == 0u8 && out[right + 2] == 255u8
     }
 }
+
+test "a joint moves the vertices that hang on it" {
+    provide { Backend } {
+        // A triangle left of the picture, hanging on the instance's first joint.
+        let vertices: Vec<f32> = []
+        let corners: [f32; 6] = [-31.0, -1.0, -29.0, -1.0, -30.0, 1.0]
+        for i in 0..3 {
+            for v in [corners[i * 2], corners[i * 2 + 1], 0.0, 0.0, 0.0, 1.0, 0.0, 0.0] { vertices.push(v) }
+            for v in [0.0f32, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0] { vertices.push(v) }
+        }
+        assert skull.render.Renderer.skinned(100u32, vertices.view_of()) == 0i32
+
+        let level = skull.map.parse("mode = \"2d\"\nbackground = \"#000000\"\n")?
+        let frame = skull.render.frame(skull.world.build(level), level.camera, 1.0, 100u32, 100u32)
+        let identity: [f32; 16] = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+        // Model matrix, color and roughness, material, then the first joint in the window slot.
+        for v in identity { frame.instances.push(v) }
+        for v in [1.0f32, 0.0, 0.0, 0.5, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0, 1.0, 1.0] { frame.instances.push(v) }
+        for v in [100u32, 0u32, 0u32, 1u32] { frame.batches.push(v) }
+        // Matrix 0 stays, matrix 1 brings the triangle to the middle.
+        for v in identity { frame.joints.push(v) }
+        for v in identity { frame.joints.push(v) }
+        frame.joints[16 + 12] = 30.0
+
+        let out = skull.render.pixels(frame)?
+        assert out[(50 * 100 + 50) * 4] == 255u8
+
+        // More joints than the backend first made room for.
+        for _ in 0..1000 { for v in identity { frame.joints.push(v) } }
+        let again = skull.render.pixels(frame)?
+        assert again[(50 * 100 + 50) * 4] == 255u8
+    }
+}

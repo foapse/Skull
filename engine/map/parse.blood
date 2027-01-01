@@ -169,6 +169,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         keys.push("scale")
         keys.push("color")
         keys.push("glow")
+        keys.push("animation")
     }
     if solid || mesh {
         for key in ["player", "pickup", "hazard", "solid", "hitbox", "sound", "volume"] { keys.push(key.clone()) }
@@ -180,6 +181,9 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     }
     only(t, keys.view_of(), label)?
     let role = role(t, label)?
+    if mesh && role == skull.scene.Role.Player && t.get("hitbox") is .None {
+        fail BadLevel { why: "$label: a model that is the player needs a hitbox" }
+    }
     let model = word(t, "file", label)?
     if mesh && model.is_empty() { fail BadLevel { why: "$label: file is missing" } }
 
@@ -235,6 +239,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         speed: within(t, "speed", 6.0, 100.0, label)?
         sound: word(t, "sound", label)?
         volume: within(t, "volume", 1.0, 4.0, label)?
+        animation: word(t, "animation", label)?
         sheet: sheet(t, label)?
         range: if solid || mesh { within(t, "range", 12.0, 10000.0, label)? } else { 12.0 }
         jump: within(t, "jump", 2.2, 100.0, label)?
