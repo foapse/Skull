@@ -143,6 +143,7 @@ Without more, the `background` color fades a little from top to bottom. A 3D map
 clouds = 0.5    # how much of it they cover, 0 to 1
 stars = 0.8     # for nights, 0 to 1
 wind = 1        # how fast the clouds move
+haze = 0.35     # how much the distance fades into the horizon, 0 for none
 ```
 
 `water = true` makes a box water: its top is drawn as a waving surface that mirrors the sky, and anything that walks into it wades or floats. Holding jump swims up, and pressing it near the surface jumps out. `maps/pool.toml` shows it.
@@ -208,6 +209,33 @@ Objects talk through signals with names you choose. A signal is on when everythi
 | `stomp` | a hazard that is defeated by landing on it |
 
 Chasers find their way around walls, doors and crates, up stairs and down from low ledges, and keep away from holes. Give one `jump = 1.5` and it also jumps up after the player and drops from higher places. Anything with `chase` or `patrol` walks like the player, with `speed` and gravity, and needs a `hitbox` if it is a model. With `on` and `appear` it joins only once a signal comes, which makes waves: a `[[rule]]` can send one after a time or a score. Dying puts enemies and crates back where they began. `maps/vault.toml` puts it together.
+
+## Landscape
+
+```toml
+[[tree]]
+at = [4, 0, -2]
+ground = true
+
+[[scatter]]
+of = "pine"
+area = [60, 60]
+count = 200
+```
+
+`tree`, `pine`, `bush`, `rock`, `grass` and `flower` are made by the engine, each in four shapes. They take `color`, `scale`, `rotate` and `variant` (0 to 3), trees and pines also `trunk`. Trunks and stones are solid.
+
+`[[scatter]]` spreads many of one kind, or of a prefab, over an area. It skips water and ground too steep to grow on, and the same map looks the same every time. `maps/valley.toml` is built from six of them.
+
+| Key | Meaning |
+|---|---|
+| `of` or `prefab` | what to scatter |
+| `at`, `area` | the middle, and width and depth (40, 40) |
+| `count`, `seed` | how many at most (50), and another number for other places |
+| `spacing` | least distance between two |
+| `scale` | a number, or `[smallest, largest]` |
+| `ground` | stand on the land, by default if the map has some |
+| `steep` | `true` to put them on steep ground too |
 
 ## Figures
 

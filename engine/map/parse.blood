@@ -29,7 +29,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         kinds.push("cylinder")
         kinds.push("light")
         kinds.push("model")
-        kinds.push("figure")
+        for kind in MADE_KINDS { kinds.push(kind.clone()) }
         kinds.push("terrain")
     } else {
         kinds.push("rect")
@@ -43,6 +43,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         known.push("sky")
     }
     let shared: Vec<str> = ["include", "prefab", "use"]
+    if mode == skull.scene.Mode.Space { shared.push("scatter") }
     for i in 0..kinds.len() { shared.push(kinds[i].clone()) }
     for i in 0..shared.len() { known.push(shared[i].clone()) }
     only(doc, known.view_of(), "the map")?
@@ -81,6 +82,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         let next = item(entries[i].table, kind, label, mode)?
         next.table = kind.clone()
         put(mut next, entries[i], flat)
+        if entries[i].clear && !footing(level.items.view_of(), next.at) { continue }
         if !(entries[i].spawned is .None) { spawnable(next, kind, label)? }
         if next.role == skull.scene.Role.Player {
             if player { fail BadLevel { why: "$label: there is already a player" } }
@@ -192,8 +194,8 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     let sized = kind == "box" || kind == "rect"
     let group = kind == "group"
     let lamp = kind == "light"
-    let figure = kind == "figure"
-    let mesh = kind == "model" || figure
+    let made_here = is_made(kind)
+    let mesh = kind == "model" || made_here
     let spraying = kind == "emitter"
     let solid = !group && !lamp && !mesh && !spraying
     let keys: Vec<str> = ["name", "parent", "at", "rotate", "spin", "move", "period"]
@@ -222,8 +224,8 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         keys.push("glow")
     }
     if mesh {
-        if figure {
-            for key in ["pants", "skin", "hair"] { keys.push(key.clone()) }
+        if made_here {
+            made_keys(kind, mut keys)
         } else {
             keys.push("file")
         }
@@ -253,10 +255,10 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     }
     only(t, keys.view_of(), label)?
     let role = role(t, label)?
-    if mesh && !figure && role == skull.scene.Role.Player && t.get("hitbox") is .None {
+    if mesh && kind != "figure" && role == skull.scene.Role.Player && t.get("hitbox") is .None {
         fail BadLevel { why: "$label: a model that is the player needs a hitbox" }
     }
-    let model = if figure { looks(t, label)?.file() } else { word(t, "file", label)? }
+    let model = if made_here { made_model(t, kind, label)? } else { word(t, "file", label)? }
     if mesh && model.is_empty() { fail BadLevel { why: "$label: file is missing" } }
 
     let shape = if mesh {
@@ -285,7 +287,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     // A texture shows its own colors unless a tint is given.
     let plain: u8 = if texture.is_empty() && !mesh { 220 } else { 255 }
     let hitbox: Option<math.Vec3> = if t.get("hitbox") is .None {
-        if figure { .Some(figure_box(t, label)?) } else { .None }
+        if made_here { made_box(t, kind, label)? } else { .None }
     } else {
         let size = if space { vector(t, "hitbox", one, label)? } else { point(t, "hitbox", one, label)? }
         if !(size.x > 0.0 && size.y > 0.0 && (size.z > 0.0 || !space)) { fail BadLevel { why: "$label: hitbox sizes must be positive" } }
@@ -297,8 +299,8 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         name: word(t, "name", label)?
         shape
         at: if space { vector(t, "at", zero, label)? } else { point(t, "at", zero, label)? }
-        // The colors of a figure are in its model.
-        color: if spraying || figure { skull.scene.Rgb { r: plain, g: plain, b: plain } } else { color(t, "color", skull.scene.Rgb { r: plain, g: plain, b: plain }, label)? }
+        // The colors of what the engine makes are in its model.
+        color: if spraying || made_here { skull.scene.Rgb { r: plain, g: plain, b: plain } } else { color(t, "color", skull.scene.Rgb { r: plain, g: plain, b: plain }, label)? }
         roughness: within(t, "roughness", 0.6, 1.0, label)?
         metallic: within(t, "metallic", 0.0, 1.0, label)?
         glow: if spraying { 0.0 } else { within(t, "glow", 0.0, 50.0, label)? }

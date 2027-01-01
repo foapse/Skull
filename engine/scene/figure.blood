@@ -3,7 +3,7 @@ namespace skull.scene
 // A figure the engine makes itself. Maps say how it looks, and that travels as the name of a
 // model, so that everything after the map treats it like any other.
 
-const PREFIX: str = "figure:"
+const FIGURE_PREFIX: str = "figure:"
 
 /// The colors of a figure.
 @derive(Copy)
@@ -16,14 +16,14 @@ pub struct Looks {
 
 /// The model name that stands for a figure with these colors.
 pub fn Looks.file(l: Looks) -> str {
-    let out = PREFIX.clone()
+    let out = FIGURE_PREFIX.clone()
     for c in [l.shirt, l.trousers, l.skin, l.hair] { out = "$out ${c.r} ${c.g} ${c.b}" }
     out
 }
 
 /// The figure a model name stands for, none for the name of a file.
 pub fn Looks.read(file: str) -> Option<Looks> {
-    if !file.starts_with(PREFIX) { return .None }
+    if !file.starts_with(FIGURE_PREFIX) { return .None }
     let words = file.split(" ")
     if words.len() != 13 { return .None }
     let colors: Vec<Rgb> = []

@@ -21,6 +21,8 @@ struct Entry {
     // Set if its whole copy is lifted by the land under this point.
     rest: Option<math.Vec3> = .None
     spawned: Option<skull.scene.Spawned> = .None
+    // Scattered, and dropped where the land is too steep or wet.
+    clear: bool = false
 }
 
 // What surrounds the `[[use]]` blocks being unfolded.
@@ -73,6 +75,18 @@ fn unfold(doc: toml.Value, parts: Parts, kinds: [str], flat: bool) -> (Vec<Entry
     }
     let uses = doc.get_array("use") ?? []
     place_uses(uses.view_of(), prefabs, kinds, Around { main: true }, flat, mut out)?
+    if !flat {
+        let land = doc.get("terrain") is .Some(_)
+        for i in 0..parts.docs.len() {
+            if parts.docs[i].get("terrain") is .Some(_) { land = true }
+        }
+        for i in 0..parts.docs.len() {
+            let list = parts.docs[i].get_array("scatter") ?? []
+            scatter(list.view_of(), mut prefabs, kinds, "${parts.names[i]}: ", land, mut out)?
+        }
+        let list = doc.get_array("scatter") ?? []
+        scatter(list.view_of(), mut prefabs, kinds, "", land, mut out)?
+    }
     let names: Vec<str> = []
     for i in 0..uses.len() {
         let name = uses[i].get_str("name") ?? ""

@@ -36,6 +36,8 @@ pub struct Sky {
     pub stars: f32 = 0.0
     /// How fast the clouds move.
     pub wind: f32 = 1.0
+    /// How much the distance fades into the color of the horizon, from 0 to 1.
+    pub haze: f32 = 0.35
 }
 
 /// What touching something means.

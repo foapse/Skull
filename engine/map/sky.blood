@@ -2,11 +2,12 @@ namespace skull.map
 
 fn sky(doc: toml.Value) -> skull.scene.Sky fails { BadLevel } {
     let .Some(t) = doc.get_table("sky") else { return skull.scene.Sky {} }
-    only(t, ["clouds", "stars", "wind"], "sky")?
+    only(t, ["clouds", "stars", "wind", "haze"], "sky")?
     skull.scene.Sky {
         on: true
         clouds: within(t, "clouds", 0.0, 1.0, "sky")?
         stars: within(t, "stars", 0.0, 1.0, "sky")?
         wind: within(t, "wind", 1.0, 100.0, "sky")?
+        haze: within(t, "haze", 0.35, 1.0, "sky")?
     }
 }

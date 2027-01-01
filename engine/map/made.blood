@@ -1,0 +1,55 @@
+namespace skull.map
+
+// Objects the engine makes itself, standing on `at`: `[[figure]]`, and plants and stones.
+
+const MADE_KINDS: [str; 7] = ["figure", "tree", "pine", "bush", "rock", "grass", "flower"]
+
+fn is_made(kind: str) -> bool { kind == "figure" || skull.scene.Growth.named(kind) is .Some(_) }
+
+// The keys that say how it looks.
+fn made_keys(kind: str, mut keys: Vec<str>) {
+    if kind == "figure" {
+        for key in ["pants", "skin", "hair"] { keys.push(key.clone()) }
+        return
+    }
+    keys.push("variant")
+    if kind == "tree" || kind == "pine" { keys.push("trunk") }
+}
+
+// The model name that stands for it.
+fn made_model(t: toml.Value, kind: str, label: str) -> str fails { BadLevel } {
+    let .Some(growth) = skull.scene.Growth.named(kind) else { return looks(t, label)?.file() }
+    // Without a number of its own, where it stands picks the shape.
+    let at = vector(t, "at", math.Vec3 {}, label)?
+    let place = std.f32.abs(at.x * 7.0 + at.z * 13.0)
+    let variant = within(t, "variant", std.f32.floor(place), 1000000.0, label)?
+    let plant = skull.scene.Plant {
+        growth
+        variant: variant.to_u64().to_u32() % skull.scene.VARIANTS
+        color: color(t, "color", growth.usual(), label)?
+        trunk: color(t, "trunk", skull.scene.Rgb { r: 122, g: 88, b: 58 }, label)?
+    }
+    plant.file()
+}
+
+fn looks(t: toml.Value, label: str) -> skull.scene.Looks fails { BadLevel } {
+    let usual = skull.scene.Looks {}
+    skull.scene.Looks {
+        shirt: color(t, "color", usual.shirt, label)?
+        trousers: color(t, "pants", usual.trousers, label)?
+        skin: color(t, "skin", usual.skin, label)?
+        hair: color(t, "hair", usual.hair, label)?
+    }
+}
+
+// What it bumps into, if the map does not say. Leaves and blades let everything through.
+fn made_box(t: toml.Value, kind: str, label: str) -> Option<math.Vec3> fails { BadLevel } {
+    let size = match kind {
+        "figure" => math.Vec3.new(0.55, 1.75, 0.45)
+        "tree" => math.Vec3.new(0.45, 2.2, 0.45)
+        "pine" => math.Vec3.new(0.5, 2.0, 0.5)
+        "rock" => math.Vec3.new(1.15, 0.7, 0.95)
+        _ => return .None
+    }
+    .Some(size.scale(within(t, "scale", 1.0, 100.0, label)?))
+}

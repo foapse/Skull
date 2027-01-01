@@ -1,0 +1,74 @@
+# Landscape made from a few blocks: hills, woods, stones and grass, all generated.
+background = "#b4cde6"
+
+[camera]
+view = "third"
+position = [0, 5, 14]
+target = [0, 1, 6]
+
+[sun]
+from = [0.5, 0.5, 0.35]
+color = "#ffefd6"
+intensity = 1.15
+
+[sky]
+clouds = 0.45
+
+[[terrain]]
+size = [160, 12, 160]
+seed = 9
+spread = 30
+color = "#7ea356"
+rock = "#8d857a"
+
+[[figure]]
+name = "me"
+player = true
+at = [0, 0, 10]
+ground = true
+rotate = 180
+color = "#d8574a"
+
+[[scatter]]
+of = "tree"
+area = [140, 140]
+count = 260
+spacing = 5
+
+[[scatter]]
+of = "pine"
+at = [-40, 0, -30]
+area = [60, 70]
+count = 220
+seed = 2
+
+[[scatter]]
+of = "bush"
+area = [120, 120]
+count = 260
+seed = 3
+
+[[scatter]]
+of = "rock"
+area = [140, 140]
+count = 120
+seed = 4
+scale = [0.6, 2.2]
+
+[[scatter]]
+of = "grass"
+area = [70, 70]
+count = 3500
+seed = 5
+scale = [0.7, 1.4]
+
+[[scatter]]
+of = "flower"
+area = [60, 60]
+count = 260
+seed = 6
+
+[[text]]
+text = "WASD to walk, space to jump, mouse to look"
+anchor = "top"
+offset = [0, 20]

@@ -106,7 +106,7 @@ The world holds what each figure is doing and since when. From that the renderer
 
 Posing 100 figures of 40 joints takes 0.5 ms (`blood bench`). A change of action fades from the old clip into the new one over 0.18 s, and and a figure is posed only while it or its shadow is in view.
 
-A `[[figure]]` is such a model made in code (`skull.model.person`) instead of read from a file: rounded boxes, eleven joints and three clips. Its colors travel as the model's name, so that nothing between the map and the loader knows figures exist.
+A `[[figure]]` is such a model made in code (`skull.model.person`) instead of read from a file: rounded boxes, eleven joints and three clips. Its colors travel as the model's name, so that nothing between the map and the loader knows figures exist. Plants and stones (`skull.model.grow`) work the same way, with four shapes of each kind so that thousands share a few meshes. `[[scatter]]` is unfolded in `skull.map` like `[[use]]`, so the rest of the engine sees ordinary objects.
 
 ## Interface
 

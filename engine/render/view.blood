@@ -8,6 +8,8 @@ const NEAR: f32 = 0.1
 const FAR: f32 = 2000.0
 // How far from the camera shadows are still drawn at the least.
 const FAR_SHADOWS: f32 = 110.0
+// The share of the color the air takes per unit at full haze.
+const HAZE: f32 = 0.012
 
 /// Pictures `scene` from `camera`. `alpha` blends between the last two simulation steps.
 pub fn frame(scene: skull.world.World, camera: skull.scene.Camera, alpha: f32, width: u32, height: u32) -> Frame {
@@ -67,8 +69,8 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
     }
     let sunlight = linear(scene.sun.color).scale(scene.sun.intensity)
     let time = (scene.time() + alpha.to_f64() * skull.world.STEP).to_f32()
-    let sky: Option<[f32; 3]> = .None
-    if space && scene.sky.on { sky = .Some([scene.sky.clouds, scene.sky.stars, time * scene.sky.wind]) }
+    let sky: Option<[f32; 4]> = .None
+    if space && scene.sky.on { sky = .Some([scene.sky.clouds, scene.sky.stars, time * scene.sky.wind, scene.sky.haze * HAZE]) }
     // Smoke in a night scene must not look lit by day.
     let light: f32 = if space { std.num.clamp(0.35 + scene.sun.intensity * 0.6, 0.0, 1.0) } else { 1.0 }
     Frame {

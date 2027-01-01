@@ -1,0 +1,167 @@
+namespace skull.map
+
+// `[[scatter]]` spreads many copies over an area: of a plant or stone, or of a prefab. Where
+// they stand follows from `seed`, so a map looks the same every time.
+
+const MOST_SCATTERED: f32 = 100000.0
+
+// The generator of the positions.
+@derive(Copy)
+struct Spread { state: u64 }
+
+fn Spread.next(mut s: Spread) -> f32 {
+    s.state = s.state.wrapping_mul(6364136223846793005u64).wrapping_add(1442695040888963407u64)
+    (s.state >> 40).to_f32() / 16777216.0
+}
+
+// Every scatter of one file, unfolded like as many `[[use]]` blocks.
+fn scatter(list: [toml.Value], mut prefabs: Map<str, toml.Value>, kinds: [str], file: str, ground: bool, mut out: Vec<Entry>) fails { BadLevel } {
+    for j in 0..list.len() {
+        let t = list[j].clone()
+        let label = "${file}scatter #${j + 1}"
+        only(t, ["of", "prefab", "at", "area", "count", "seed", "spacing", "scale", "color", "trunk", "ground", "steep"], label)?
+        let of = word(t, "of", label)?
+        let prefab = word(t, "prefab", label)?
+        if of.is_empty() == prefab.is_empty() { fail BadLevel { why: "$label: choose one of of = \"tree\" and prefab = \"name\"" } }
+        let spacing = 1.5f32
+        let (small, large) = (1.0f32, 1.0f32)
+        if !of.is_empty() {
+            if skull.scene.Growth.named(of) is .None { fail BadLevel { why: "$label: of must be tree, pine, bush, rock, grass or flower" } }
+            spacing = if of == "tree" || of == "pine" { 2.5 } else if of == "bush" || of == "rock" { 1.2 } else { 0.0 }
+            small = 0.8
+            large = 1.25
+            prefab = "${file}${of}#${j + 1}"
+            prefabs.insert(prefab.clone(), plant_prefab(t, of))
+        } else if !(t.get("color") is .None && t.get("trunk") is .None) {
+            fail BadLevel { why: "$label: color and trunk belong to of" }
+        }
+        spacing = within(t, "spacing", spacing, 1000.0, label)?
+        if t.get("scale") is .Some(written) {
+            if number(written) is .Some(one) {
+                small = one
+                large = one
+            } else {
+                let .Some(range) = numbers(t, "scale", 2, label)? else { continue }
+                small = range[0]
+                large = range[1]
+            }
+        }
+        if !(small > 0.0 && large >= small && large <= 100.0) { fail BadLevel { why: "$label: scale is a number or [smallest, largest]" } }
+        let area = numbers(t, "area", 2, label)?
+        let (wide, deep) = match area {
+            .Some(a) => (a[0], a[1])
+            .None => (40.0f32, 40.0f32)
+        }
+        if !(wide > 0.0 && wide <= 4000.0 && deep > 0.0 && deep <= 4000.0) { fail BadLevel { why: "$label: area is [width, depth]" } }
+        let at = vector(t, "at", math.Vec3 {}, label)?
+        let count = within(t, "count", 50.0, MOST_SCATTERED, label)?.to_u64()
+        let seed = within(t, "seed", 1.0, 1000000.0, label)?.to_u64()
+        let lifted = if t.get("ground") is .None { ground } else { flag(t, "ground", label)? }
+        let dice = Spread { state: 9277u64 + seed * 1000003u64 + j * 99991u64 }
+
+        let uses: Vec<toml.Value> = []
+        let places = apart(mut dice, count, wide, deep, spacing)
+        for i in 0..places.len() {
+            let entries: Vec<toml.Entry> = []
+            entries.push(toml.Entry { key: "prefab", value: toml.Value.Str { v: prefab.clone() } })
+            entries.push(toml.Entry { key: "at", value: three(at.add(math.Vec3.new(places[i].x, 0.0, places[i].y))) })
+            entries.push(toml.Entry { key: "rotate", value: real(dice.next() * 360.0) })
+            entries.push(toml.Entry { key: "scale", value: real(small + (large - small) * dice.next()) })
+            entries.push(toml.Entry { key: "ground", value: toml.Value.Bool { v: lifted } })
+            if !of.is_empty() {
+                let shape: Vec<toml.Entry> = [toml.Entry { key: "variant", value: real((i % skull.scene.VARIANTS.to_u64()).to_f32()) }]
+                entries.push(toml.Entry { key: "with", value: toml.Value.Table { entries: move shape } })
+            }
+            uses.push(toml.Value.Table { entries: move entries })
+        }
+        let first = out.len()
+        let around = Around { called: label.clone(), prefix: "${file}scatter${j + 1}/" }
+        place_uses(uses.view_of(), prefabs, kinds, around, false, mut out)?
+        if !flag(t, "steep", label)? {
+            for i in first..out.len() { out[i].clear = true }
+        }
+    }
+}
+
+// A prefab of one plant, whose shape each copy picks.
+fn plant_prefab(t: toml.Value, of: str) -> toml.Value {
+    let plant: Vec<toml.Entry> = [toml.Entry { key: "variant", value: toml.Value.Str { v: "$$variant" } }]
+    for key in ["color", "trunk"] {
+        if t.get(key) is .Some(value) { plant.push(toml.Entry { key: key.clone(), value }) }
+    }
+    let list: Vec<toml.Value> = [toml.Value.Table { entries: move plant }]
+    let usual: Vec<toml.Entry> = [toml.Entry { key: "variant", value: real(0.0) }]
+    let entries: Vec<toml.Entry> = []
+    entries.push(toml.Entry { key: "with", value: toml.Value.Table { entries: move usual } })
+    entries.push(toml.Entry { key: of.clone(), value: toml.Value.Array { items: move list } })
+    toml.Value.Table { entries: move entries }
+}
+
+fn real(x: f32) -> toml.Value { toml.Value.Float { v: x.to_f64() } }
+
+fn three(v: math.Vec3) -> toml.Value {
+    let items: Vec<toml.Value> = [real(v.x), real(v.y), real(v.z)]
+    toml.Value.Array { items: move items }
+}
+
+// Up to `count` places around the middle of the area, no two closer than `spacing`.
+fn apart(mut dice: Spread, count: u64, wide: f32, deep: f32, spacing: f32) -> Vec<math.Vec2> {
+    let out: Vec<math.Vec2> = []
+    // A grid of cells at least `spacing` wide, so that only neighbours need a look.
+    let cell = std.num.max(spacing, std.num.max(std.f32.sqrt(wide * deep / 250000.0), 0.5))
+    let across = std.f32.floor(wide / cell).to_i64() + 1
+    let down = std.f32.floor(deep / cell).to_i64() + 1
+    let head: Vec<u64> = []
+    for _ in 0..(across * down).to_u64() { head.push(0) }
+    // One more than the index of the place filed before in the same cell.
+    let next: Vec<u64> = []
+    let tries = count * 8
+    for _ in 0..tries {
+        if out.len() >= count { break }
+        let p = math.Vec2.new((dice.next() - 0.5) * wide, (dice.next() - 0.5) * deep)
+        let x = std.f32.floor((p.x + wide * 0.5) / cell).to_i64()
+        let z = std.f32.floor((p.y + deep * 0.5) / cell).to_i64()
+        let free = true
+        if spacing > 0.0 {
+            for a in x - 1..x + 2 {
+                for b in z - 1..z + 2 {
+                    if a < 0 || b < 0 || a >= across || b >= down { continue }
+                    let k = head[(b * across + a).to_u64()]
+                    while k > 0 {
+                        let (dx, dz) = (out[k - 1].x - p.x, out[k - 1].y - p.y)
+                        if dx * dx + dz * dz < spacing * spacing { free = false }
+                        k = next[k - 1]
+                    }
+                }
+            }
+        }
+        if !free { continue }
+        let slot = (std.num.clamp(z, 0, down - 1) * across + std.num.clamp(x, 0, across - 1)).to_u64()
+        next.push(head[slot])
+        out.push(p)
+        head[slot] = out.len()
+    }
+    out
+}
+
+// Whether something scattered may stand here: not on rock, and not in water.
+fn footing(items: [skull.scene.Item], at: math.Vec3) -> bool {
+    for i in 0..items.len() {
+        match items[i].shape {
+            .Terrain { ground, rock: _ } => {
+                let from = at.sub(items[i].at)
+                if std.f32.abs(from.x) > ground.width * 0.5 || std.f32.abs(from.z) > ground.depth * 0.5 { continue }
+                let rise_x = ground.height(from.x + 0.5, from.z) - ground.height(from.x - 0.5, from.z)
+                let rise_z = ground.height(from.x, from.z + 0.5) - ground.height(from.x, from.z - 0.5)
+                if rise_x * rise_x + rise_z * rise_z > 0.5 { return false }
+            }
+            .Box { size } => {
+                if items[i].role != skull.scene.Role.Water { continue }
+                let from = at.sub(items[i].at)
+                if std.f32.abs(from.x) <= size.x * 0.5 && std.f32.abs(from.z) <= size.z * 0.5 { return false }
+            }
+            _ => {}
+        }
+    }
+    true
+}

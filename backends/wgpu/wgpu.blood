@@ -63,6 +63,7 @@ fn pack(frame: skull.render.Frame) -> [f32; 600] {
         out[43] = sky[1]
         out[55] = 1.0
         out[590] = sky[2]
+        out[591] = sky[3]
     }
     out[44] = if frame.lit { 1.0 } else { 0.0 }
     out[45] = frame.shadow_bias
