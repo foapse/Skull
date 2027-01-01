@@ -23,6 +23,8 @@
 #define MAX_MESHES 4096
 #define MAX_TEXTURES 4096
 #define BATCH_WORDS 4
+/* A lamp, then a batch. */
+#define LAMP_WORDS 5
 #define OVERLAY_FLOATS 6
 #define SPECK_FLOATS 12
 #define RIGGED_FLOATS 16
@@ -110,6 +112,8 @@ typedef struct {
     size_t instance_floats;
     const uint32_t *batches;
     size_t batch_words;
+    const uint32_t *lamp_batches;
+    size_t lamp_words;
     const float *uniforms;
     size_t uniform_len;
     const float *overlay;

@@ -6,12 +6,11 @@ namespace skull.render
 pub const MOST_LIGHTS: u64 = 64
 
 /// Position and range, then linear color, for each lamp.
-pub fn lamps(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>, eye: math.Vec3, seen: Seen) -> Vec<f32> {
+pub fn lamps(scene: skull.world.World, alpha: f32, eye: math.Vec3, seen: Seen) -> Vec<f32> {
     let found: Vec<(f32, u64)> = []
     for i in 0..scene.lights.len() {
         if scene.absent(scene.lights.owner(i)) { continue }
-        let .Some(m) = matrices.find(scene.lights.owner(i)) else { continue }
-        let at = point(matrices.at(m).w_axis)
+        let at = point(scene.matrix_of(scene.lights.owner(i), alpha).w_axis)
         if !seen.holds(at, scene.lights.at(i).range) { continue }
         found.push((at.distance(eye) - scene.lights.at(i).range, i))
     }
@@ -21,8 +20,7 @@ pub fn lamps(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>, ey
     for k in 0..count {
         let i = found[k].1
         let light = scene.lights.at(i)
-        let .Some(m) = matrices.find(scene.lights.owner(i)) else { continue }
-        let at = point(matrices.at(m).w_axis)
+        let at = point(scene.matrix_of(scene.lights.owner(i), alpha).w_axis)
         let color = linear(light.color)
         out.push(at.x)
         out.push(at.y)

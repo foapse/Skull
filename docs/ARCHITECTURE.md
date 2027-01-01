@@ -89,7 +89,7 @@ A new behaviour is a field in `skull.scene.Logic`, its key in `skull.map`, and a
 
 `skull.render` turns a `World` and a camera into a `Frame`, and leaves out what the camera cannot see (`Seen`): objects outside the view whose shadow does not reach into it, and lamps that light nothing in it. The backend draws the sun's shadow map, a second and wider one when the level is larger than the first covers, and six views from each lamp that throws shadows, then the scene, then darkens corners and contacts from the depth picture (ambient occlusion, worked out at half size), adds the glow and tone maps.
 
-Building the frame for a level of 10,000 boxes takes 1.7 ms when most of it is out of view, of which 1 ms is computing the world matrices, which is still done for everything.
+For large levels, what rests and is out of view is left out before its matrix is worked out, what would be smaller than a pixel is dropped unless it glows, small spheres and pillars are drawn with fewer corners, and the views from a lamp draw only what it reaches. `skull perf` on 45,000 posts and balls with six lamps, 18,500 of them in view, takes 4.5 ms to build a frame and 4.4 ms to draw and read it back.
 
 ## Effects
 
@@ -125,9 +125,9 @@ The editor has no format of its own. Each action rewrites the few lines of the m
 
 - Textures are decoded and their smaller levels computed on the CPU while loading. A changed file is noticed within a quarter of a second.
 - Model triangles are uploaded without an index buffer, and changing one model file loads all models again.
-- Each shape is uploaded once and drawn instanced, in one draw call per shape and texture, or per model part. All instance data is rebuilt every frame something moves, which is about 2 ms for 10,000 objects.
-- Nothing behind a wall is skipped, only what is outside the view, and round shapes have one level of detail.
-- Every pixel loops over all lamps in the frame, which is fine for dozens and not for thousands. The six nearest lamps throw shadows, each from six 512 pixel views that draw every instance of the frame again; which six they are can change as the camera moves. With 5,000 boxes and six such lamps a desktop GPU still holds 165 frames a second.
+- Each shape is uploaded once and drawn instanced, in one draw call per shape and texture, or per model part. All instance data is rebuilt every frame something moves.
+- Nothing behind a wall is skipped, only what is outside the view. Culling looks at every object one by one, without a grid or tree, and models and terrain have one level of detail.
+- Every pixel loops over all lamps in the frame, which is fine for dozens and not for thousands. The six nearest lamps throw shadows, each from six 512 pixel views of what it reaches; which six they are can change as the camera moves.
 - While a window is being dragged or resized, Windows holds the program inside its own loop and the picture stands still.
 
 ## Sound

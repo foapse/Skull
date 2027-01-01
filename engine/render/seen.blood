@@ -14,11 +14,45 @@ pub struct Seen {
     pub hidden: Option<skull.world.Entity> = .None
     // Position and range of the lamps that throw shadows.
     casting: Vec<math.Vec4> = []
+    // Where the camera is, and the radius per unit of distance that is too small for a pixel.
+    eye: math.Vec3 = math.Vec3 {}
+    smallest: f32 = 0.0
 }
 
 /// The same view with one thing left out.
 pub fn Seen.without(s: Seen, hidden: Option<skull.world.Entity>) -> Seen {
-    Seen { planes: s.planes, sun: s.sun, floor: s.floor, hidden, casting: s.casting.clone() }
+    Seen { planes: s.planes, sun: s.sun, floor: s.floor, hidden, casting: s.casting.clone(), eye: s.eye, smallest: s.smallest }
+}
+
+/// Also leaves out what is smaller than a pixel from `eye`; `pixel` is the height of one at a
+/// distance of one.
+pub fn Seen.from(mut s: Seen, eye: math.Vec3, pixel: f32) {
+    s.eye = eye
+    s.smallest = pixel * 0.5
+}
+
+pub fn Seen.tiny(s: Seen, center: math.Vec3, radius: f32) -> bool {
+    s.smallest > 0.0 && radius < s.smallest * center.distance(s.eye)
+}
+
+/// The radius on the screen of a ball around `center`, in pixels. Huge where sizes do not shrink
+/// with distance.
+pub fn Seen.pixels(s: Seen, center: math.Vec3, radius: f32) -> f32 {
+    let reach = s.smallest * 2.0 * center.distance(s.eye)
+    if !(reach > 0.0) { return 1000000.0 }
+    radius / reach
+}
+
+/// One bit for each lamp that throws shadows and reaches into a ball around `center`.
+pub fn Seen.lamps_at(s: Seen, center: math.Vec3, radius: f32) -> u32 {
+    let mask = 0u32
+    let bit = 1u32
+    for i in 0..s.casting.len() {
+        let lamp = s.casting[i]
+        if center.distance(math.Vec3.new(lamp.x, lamp.y, lamp.z)) < lamp.w + radius { mask = mask | bit }
+        bit = bit * 2u32
+    }
+    mask
 }
 
 /// Also keeps what stands in the light of a lamp that throws shadows, given as position and range.
@@ -64,10 +98,7 @@ pub fn Seen.holds(s: Seen, center: math.Vec3, radius: f32) -> bool {
 
 /// Whether any of a ball, or of the shadow it throws, can be seen.
 pub fn Seen.shows(s: Seen, center: math.Vec3, radius: f32) -> bool {
-    for i in 0..s.casting.len() {
-        let lamp = s.casting[i]
-        if center.distance(math.Vec3.new(lamp.x, lamp.y, lamp.z)) < lamp.w + radius { return true }
-    }
+    if s.lamps_at(center, radius) != 0u32 { return true }
     if s.sun.y == 0.0 && s.sun.x == 0.0 && s.sun.z == 0.0 { return s.holds(center, radius) }
     // A low sun throws long shadows; past this nothing is worth following.
     let length: f32 = 500.0

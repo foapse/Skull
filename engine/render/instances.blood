@@ -6,8 +6,9 @@ namespace skull.render
 pub const INSTANCE_FLOATS: u64 = 28
 
 /// Every thing of `scene` that `seen` shows, grouped by shape and texture: `instances` and batches of
-/// (shape, texture, first, count), then the joint matrices of rigged models.
-pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>, seen: Seen) -> (Vec<f32>, Vec<u32>, Vec<f32>) {
+/// (shape, texture, first, count), then the joint matrices of rigged models, then batches of
+/// (lamp, shape, texture, first, count) for what throws shadows in the light of a lamp.
+pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>, Vec<u32>, Vec<f32>, Vec<u32>) {
     let joints: Vec<f32> = []
     let flat = scene.mode == skull.scene.Mode.Flat
     let shapes = SHAPES.to_u64()
@@ -28,9 +29,9 @@ pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>
     }
     for i in 0..scene.visuals.len() {
         let visual = scene.visuals.at(i)
-        if !scene.shown(scene.visuals.owner(i)) { continue }
-        if seen.hidden is .Some(own) { if own == scene.visuals.owner(i) { continue } }
-        let .Some(m) = matrices.find(scene.visuals.owner(i)) else { continue }
+        let owner = scene.visuals.owner(i)
+        if !scene.shown(owner) { continue }
+        if seen.hidden is .Some(own) { if own == owner { continue } }
         let (mesh, size) = match visual.shape {
             .Empty => continue
             .Box { size } => (if flat { QUAD } else { BOX }, size)
@@ -40,10 +41,26 @@ pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>
             // Made into a model when the world was built.
             .Terrain { ground: _, rock: _ } => continue
         }
-        let model = matrices.at(m).mul(math.Mat4.from_scale(size))
+        // Most of a large level rests out of view, and is left out before its matrix is worked out.
+        let still = scene.resting(owner)
+        let basis = math.Mat4.IDENTITY
+        let at = math.Vec3 {}
+        if still is .Some(t) {
+            at = t.position
+        } else {
+            basis = scene.matrix_of(owner, alpha)
+            at = point(basis.w_axis)
+        }
+        if flat { at.z = visual.layer }
+        let radius = reach(scene, visual, size)
+        if !(visual.glow > 0.0) && seen.tiny(at, radius) { continue }
+        if !seen.shows(at, radius) { continue }
+        let lit = seen.lamps_at(at, radius)
+        let drawn = detail(mesh, seen.pixels(at, radius))
+        if still is .Some(t) { basis = t.matrix() }
+        let model = basis.mul(math.Mat4.from_scale(size))
         let place = model.w_axis
         if flat { place.z = visual.layer }
-        if !seen.shows(point(place), reach(scene, visual, model)) { continue }
         let columns: [math.Vec4; 4] = [model.x_axis, model.y_axis, model.z_axis, place]
         let red = visual.color.r.to_f32() / 255.0
         let green = visual.color.g.to_f32() / 255.0
@@ -54,7 +71,7 @@ pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>
                 visual.roughness, visual.metallic, visual.glow, visual.tile, if visual.pixelated { 1.0 } else { 0.0 },
             ]
             let window = window(scene, scene.visuals.owner(i), visual)
-            add(mut buckets[visual.texture.to_u64() * shapes + mesh.to_u64()].data, columns, material, window)
+            add(mut buckets[visual.texture.to_u64() * shapes + drawn.to_u64()], columns, material, window, lit)
             continue
         }
         // For skinned meshes the window slot carries the first joint matrix instead.
@@ -68,7 +85,7 @@ pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>
                 red * part.color.r.to_f32() / 255.0, green * part.color.g.to_f32() / 255.0, blue * part.color.b.to_f32() / 255.0,
                 part.roughness, part.metallic, visual.glow + part.glow, -1.0, 0.0,
             ]
-            add(mut buckets[start + k].data, columns, material, window)
+            add(mut buckets[start + k], columns, material, window, lit)
         }
     }
     let out: Vec<f32> = []
@@ -80,9 +97,41 @@ pub fn instances(scene: skull.world.World, matrices: skull.world.Pool<math.Mat4>
         batches.push(buckets[at].texture)
         batches.push((out.len() / INSTANCE_FLOATS).to_u32())
         batches.push(count.to_u32())
-        for k in 0..buckets[at].data.len() { out.push(buckets[at].data[k]) }
+        out.append_copy(buckets[at].data)
     }
-    (out, batches, joints)
+    let lamps = lamp_batches(mut out, buckets)
+    (out, batches, joints, lamps)
+}
+
+// Appends once more what each lamp reaches, so that its views draw only that.
+fn lamp_batches(mut out: Vec<f32>, buckets: Vec<Bucket>) -> Vec<u32> {
+    let batches: Vec<u32> = []
+    let reached = 0u32
+    for at in 0..buckets.len() {
+        for k in 0..buckets[at].lit.len() { reached = reached | buckets[at].lit[k] }
+    }
+    let lamp = 0u32
+    let bit = 1u32
+    while bit <= reached {
+        for at in 0..buckets.len() {
+            let first = out.len() / INSTANCE_FLOATS
+            for k in 0..buckets[at].lit.len() {
+                if buckets[at].lit[k] & bit == 0u32 { continue }
+                let from = k * INSTANCE_FLOATS
+                for f in 0..INSTANCE_FLOATS { out.push(buckets[at].data[from + f]) }
+            }
+            let count = out.len() / INSTANCE_FLOATS - first
+            if count == 0 { continue }
+            batches.push(lamp)
+            batches.push(buckets[at].mesh)
+            batches.push(buckets[at].texture)
+            batches.push(first.to_u32())
+            batches.push(count.to_u32())
+        }
+        lamp += 1u32
+        bit = bit * 2u32
+    }
+    batches
 }
 
 // Everything drawn with the same mesh and texture.
@@ -90,13 +139,15 @@ struct Bucket {
     mesh: u32
     texture: u32
     data: Vec<f32> = []
+    // For each of them, the lamps that reach it.
+    lit: Vec<u32> = []
 }
 
-// The radius of a ball around the origin of `visual` that holds all of it, placed by `m`.
-fn reach(scene: skull.world.World, visual: skull.world.Visual, m: math.Mat4) -> f32 {
-    let x = point(m.x_axis).length()
-    let y = point(m.y_axis).length()
-    let z = point(m.z_axis).length()
+// The radius of a ball around the origin of `visual` that holds all of it, scaled by `size`.
+fn reach(scene: skull.world.World, visual: skull.world.Visual, size: math.Vec3) -> f32 {
+    let x = std.num.max(size.x, -size.x)
+    let y = std.num.max(size.y, -size.y)
+    let z = std.num.max(size.z, -size.z)
     match visual.shape {
         .Empty => 0.0
         .Box { size: _ } => 0.5 * std.f32.sqrt(x * x + y * y + z * z)
@@ -144,15 +195,16 @@ fn window(scene: skull.world.World, e: skull.world.Entity, visual: skull.world.V
     out
 }
 
-fn add(mut data: Vec<f32>, columns: [math.Vec4; 4], material: [f32; 8], window: [f32; 4]) {
+fn add(mut bucket: Bucket, columns: [math.Vec4; 4], material: [f32; 8], window: [f32; 4], lit: u32) {
     for column in columns {
-        data.push(column.x)
-        data.push(column.y)
-        data.push(column.z)
-        data.push(column.w)
+        bucket.data.push(column.x)
+        bucket.data.push(column.y)
+        bucket.data.push(column.z)
+        bucket.data.push(column.w)
     }
-    for x in material { data.push(x) }
-    for x in window { data.push(x) }
+    for x in material { bucket.data.push(x) }
+    for x in window { bucket.data.push(x) }
+    bucket.lit.push(lit)
 }
 
 fn point(v: math.Vec4) -> math.Vec3 { math.Vec3.new(v.x, v.y, v.z) }

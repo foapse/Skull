@@ -15,16 +15,16 @@ test "the camera target lands in the middle of the screen" {
 test "moving things move" {
     let scene = skull.world.build(skull.map.parse("[[box]]\nmove = [4, 0, 0]\nperiod = 2\n")?)
     assert scene.animated()
-    let (start, _, _) = instances(scene, scene.matrices(1.0), Seen {})
+    let (start, _, _, _) = instances(scene, 1.0, Seen {})
     scene.seek(60u64)
-    let (half, _, _) = instances(scene, scene.matrices(1.0), Seen {})
+    let (half, _, _, _) = instances(scene, 1.0, Seen {})
     assert half[12] - start[12] > 3.9
 }
 
 test "instances are grouped by shape and groups are left out" {
     let scene = skull.world.build(skull.map.parse("[[sphere]]\n[[box]]\nsize = [2, 3, 4]\n[[sphere]]\n[[group]]\n")?)
     assert scene.count() == 4
-    let (data, batches, _) = instances(scene, scene.matrices(1.0), Seen {})
+    let (data, batches, _, _) = instances(scene, 1.0, Seen {})
     assert data.len() == 3 * INSTANCE_FLOATS
     assert batches.len() == 8
     assert batches[0] == BOX && batches[3] == 1u32
@@ -36,7 +36,7 @@ test "each texture gets its own batch" {
     let text = "[[box]]\ntexture = \"a.png\"\n[[box]]\n[[box]]\ntexture = \"b.png\"\n[[box]]\ntexture = \"a.png\"\n"
     let scene = skull.world.build(skull.map.parse(text)?)
     assert scene.textures().len() == 2
-    let (_, batches, _) = instances(scene, scene.matrices(1.0), Seen {})
+    let (_, batches, _, _) = instances(scene, 1.0, Seen {})
     assert batches.len() == 12
     assert batches[1] == 0u32 && batches[3] == 1u32
     assert batches[5] == 1u32 && batches[7] == 2u32
@@ -46,12 +46,12 @@ test "each texture gets its own batch" {
 test "sheets show one frame and mirror when facing left" {
     let text = "mode = \"2d\"\n[[rect]]\nplayer = true\ntexture = \"a.png\"\nframes = [4, 2]\nfps = 10\nclips = { walk = [4, 7] }\n"
     let scene = skull.world.build(skull.map.parse(text)?)
-    let (still, _, _) = instances(scene, scene.matrices(1.0), Seen {})
+    let (still, _, _, _) = instances(scene, 1.0, Seen {})
     assert still[24] == 0.0 && still[26] == 0.25 && still[27] == 0.5
     let player = scene.visuals.owner(0)
     scene.act(player, skull.world.Action.Walk, true)
     scene.seek(scene.tick() + 7u64)
-    let (walking, _, _) = instances(scene, scene.matrices(1.0), Seen {})
+    let (walking, _, _, _) = instances(scene, 1.0, Seen {})
     assert walking[24] == 0.5 && walking[25] == 0.5 && walking[26] == -0.25
 }
 
@@ -92,14 +92,14 @@ test "the blank renderer fills the background" {
 
 test "lamps follow their parents and the nearest ones win" {
     let scene = skull.world.build(skull.map.parse("[[group]]\nname = \"g\"\nat = [5, 0, 0]\n[[light]]\nparent = \"g\"\nat = [0, 2, 0]\n")?)
-    let out = lamps(scene, scene.matrices(1.0), math.Vec3 {}, Seen {})
+    let out = lamps(scene, 1.0, math.Vec3 {}, Seen {})
     assert out.len() == 8
     assert out[0] == 5.0 && out[1] == 2.0 && out[3] == 8.0
 }
 
 test "every part of a model is drawn once it is known" {
     let scene = skull.world.build(skull.map.parse("[[model]]\nfile = \"a.glb\"\nscale = 2\n[[model]]\nfile = \"a.glb\"\n")?)
-    let (nothing, _, _) = instances(scene, scene.matrices(1.0), Seen {})
+    let (nothing, _, _, _) = instances(scene, 1.0, Seen {})
     assert nothing.is_empty()
     let info = skull.world.ModelInfo { radius: 1.0 }
     for mesh in [7u32, 8u32] {
@@ -113,7 +113,7 @@ test "every part of a model is drawn once it is known" {
         })
     }
     scene.describe_model(1u32, move info)
-    let (data, batches, _) = instances(scene, scene.matrices(1.0), Seen {})
+    let (data, batches, _, _) = instances(scene, 1.0, Seen {})
     assert data.len() == 4 * INSTANCE_FLOATS
     assert batches.len() == 8
     assert batches[0] == 7u32 && batches[3] == 2u32 && batches[4] == 8u32

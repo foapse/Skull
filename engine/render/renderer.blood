@@ -10,6 +10,8 @@ pub struct Frame {
     pub instances: Vec<f32>
     /// Four values per batch: mesh id, texture id, first instance and count.
     pub batches: Vec<u32>
+    /// What each lamp that throws shadows reaches, five values per batch: the lamp, then as above.
+    pub lamp_batches: Vec<u32> = []
     /// World to clip space, row vectors, depth 0 to 1.
     pub camera: [f32; 16]
     /// World to shadow map, same convention.

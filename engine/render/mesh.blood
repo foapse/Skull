@@ -8,7 +8,12 @@ pub const SPHERE: u32 = 1
 pub const CYLINDER: u32 = 2
 pub const QUAD: u32 = 3
 pub const DISC: u32 = 4
-pub const SHAPES: u32 = 5
+// Round shapes with fewer corners, for when they are small on the screen.
+pub const SPHERE_MID: u32 = 5
+pub const SPHERE_LOW: u32 = 6
+pub const CYLINDER_MID: u32 = 7
+pub const CYLINDER_LOW: u32 = 8
+pub const SHAPES: u32 = 9
 
 /// Position, normal and texture coordinate per vertex.
 pub const VERTEX_FLOATS: u64 = 8
@@ -22,13 +27,26 @@ pub fn shape(id: u32) -> Vec<f32> {
     let out: Vec<f32> = []
     match id {
         0u32 => cube(mut out)
-        1u32 => sphere(mut out)
-        2u32 => cylinder(mut out)
+        1u32 => sphere(40u32, 24u32, mut out)
+        2u32 => cylinder(48u32, mut out)
         3u32 => face(math.Vec3 {}, math.Vec3.new(0.5, 0.0, 0.0), math.Vec3.new(0.0, 0.5, 0.0), math.Vec3.Z, mut out)
         4u32 => disc(mut out)
+        5u32 => sphere(24u32, 14u32, mut out)
+        6u32 => sphere(12u32, 8u32, mut out)
+        7u32 => cylinder(24u32, mut out)
+        8u32 => cylinder(12u32, mut out)
         _ => {}
     }
     out
+}
+
+/// The shape to draw for `mesh` when its radius covers `pixels` on the screen. A circle of 12
+/// corners is then off by less than a third of a pixel up to a radius of 8, one of 24 up to 32.
+pub fn detail(mesh: u32, pixels: f32) -> u32 {
+    if pixels >= 32.0 { return mesh }
+    if mesh == SPHERE { return if pixels < 8.0 { SPHERE_LOW } else { SPHERE_MID } }
+    if mesh == CYLINDER { return if pixels < 8.0 { CYLINDER_LOW } else { CYLINDER_MID } }
+    mesh
 }
 
 fn push(p: Point, mut out: Vec<f32>) {
@@ -103,21 +121,20 @@ fn flat(turned: math.Vec3) -> Point {
     Point { at: math.Vec3.new(turned.x, turned.z, 0.0), normal: math.Vec3.Z, u: 0.5 + turned.x * 0.5, v: 0.5 - turned.z * 0.5 }
 }
 
-fn sphere(mut out: Vec<f32>) {
-    let around = ring(40u32)
-    let rings = 24u32
+fn sphere(columns: u32, rings: u32, mut out: Vec<f32>) {
+    let around = ring(columns)
     let profile: Vec<math.Vec3> = []
     for i in 0..=rings {
         let pitch = i.to_f32() / rings.to_f32() * (TAU * 0.5)
         let width = if i == 0u32 || i == rings { 0.0 } else { std.f32.sin(pitch) }
         profile.push(math.Vec3.new(width, std.f32.cos(pitch), 0.0))
     }
-    for i in 0..24u64 {
-        for j in 0..40u64 {
-            let top = i.to_f32() / 24.0
-            let bottom = (i + 1).to_f32() / 24.0
-            let left = j.to_f32() / 40.0
-            let right = (j + 1).to_f32() / 40.0
+    for i in 0..rings.to_u64() {
+        for j in 0..columns.to_u64() {
+            let top = i.to_f32() / rings.to_f32()
+            let bottom = (i + 1).to_f32() / rings.to_f32()
+            let left = j.to_f32() / columns.to_f32()
+            let right = (j + 1).to_f32() / columns.to_f32()
             let a = on_sphere(profile[i], around[j], left, top)
             let b = on_sphere(profile[i + 1], around[j], left, bottom)
             let c = on_sphere(profile[i + 1], around[j + 1], right, bottom)
@@ -133,17 +150,17 @@ fn on_sphere(level: math.Vec3, turned: math.Vec3, u: f32, v: f32) -> Point {
     Point { at, normal: at, u, v }
 }
 
-fn cylinder(mut out: Vec<f32>) {
-    let points = ring(48u32)
+fn cylinder(segments: u32, mut out: Vec<f32>) {
+    let points = ring(segments)
     let up = math.Vec3.new(0.0, 0.5, 0.0)
     let down = up.neg()
     let top = Point { at: up, normal: math.Vec3.Y, u: 0.5, v: 0.5 }
     let bottom = Point { at: down, normal: math.Vec3.NEG_Y, u: 0.5, v: 0.5 }
-    for i in 0..48u64 {
+    for i in 0..segments.to_u64() {
         let a = points[i]
         let b = points[i + 1]
-        let left = i.to_f32() / 48.0
-        let right = (i + 1).to_f32() / 48.0
+        let left = i.to_f32() / segments.to_f32()
+        let right = (i + 1).to_f32() / segments.to_f32()
         let low_a = Point { at: a.add(down), normal: a, u: left, v: 1.0 }
         let low_b = Point { at: b.add(down), normal: b, u: right, v: 1.0 }
         let high_a = Point { at: a.add(up), normal: a, u: left, v: 0.0 }

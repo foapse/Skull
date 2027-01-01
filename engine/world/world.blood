@@ -284,6 +284,15 @@ fn World.apply_motions(mut w: World) {
     }
 }
 
+/// The transform of something that hangs on nothing and did not move in the last step, so it needs
+/// no blending and no chain of parents.
+pub fn World.resting(w: World, e: Entity) -> Option<Transform> {
+    let .Some(i) = w.nodes.find(e) else { return .None }
+    let node = w.nodes.items[i]
+    if node.parent is .Some(_) || !node.previous.same(node.local) { return .None }
+    .Some(node.local)
+}
+
 /// World matrix of one entity, blended like `matrices`.
 pub fn World.matrix_of(w: World, e: Entity, alpha: f32) -> math.Mat4 {
     let out = math.Mat4.IDENTITY

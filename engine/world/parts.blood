@@ -10,6 +10,12 @@ pub fn Transform.matrix(t: Transform) -> math.Mat4 {
     math.Mat4.from_rotation_translation(t.rotation, t.position)
 }
 
+fn Transform.same(a: Transform, b: Transform) -> bool {
+    let (p, q) = (a.position, b.position)
+    let (r, s) = (a.rotation, b.rotation)
+    p.x == q.x && p.y == q.y && p.z == q.z && r.x == s.x && r.y == s.y && r.z == s.z && r.w == s.w
+}
+
 pub fn Transform.blend(a: Transform, b: Transform, alpha: f32) -> Transform {
     Transform { position: a.position.lerp(b.position, alpha), rotation: a.rotation.nlerp(b.rotation, alpha) }
 }

@@ -37,23 +37,28 @@ static void finish_pass(WGPURenderPassEncoder pass) {
     wgpuRenderPassEncoderRelease(pass);
 }
 
+static void draw_batch(WGPURenderPassEncoder pass, const uint32_t *batch, WGPURenderPipeline plain,
+                       WGPURenderPipeline skinned) {
+    const Mesh *mesh = &gpu.meshes[batch[0]];
+    wgpuRenderPassEncoderSetPipeline(pass, mesh->skinned ? skinned : plain);
+    uint32_t id = batch[1];
+    WGPUBindGroup image = id < MAX_TEXTURES && gpu.images[id].group ? gpu.images[id].group : gpu.images[0].group;
+    wgpuRenderPassEncoderSetBindGroup(pass, 1, image, 0, NULL);
+    wgpuRenderPassEncoderSetVertexBuffer(pass, 0, mesh->buffer, 0, WGPU_WHOLE_SIZE);
+    wgpuRenderPassEncoderDraw(pass, mesh->count, batch[3], 0, batch[2]);
+}
+
 static void draw_batches(WGPURenderPassEncoder pass, const Job *job, WGPURenderPipeline plain,
                          WGPURenderPipeline skinned) {
     wgpuRenderPassEncoderSetVertexBuffer(pass, 1, gpu.instances.buffer, 0, WGPU_WHOLE_SIZE);
-    for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS) {
-        const Mesh *mesh = &gpu.meshes[job->batches[i]];
-        wgpuRenderPassEncoderSetPipeline(pass, mesh->skinned ? skinned : plain);
-        uint32_t id = job->batches[i + 1];
-        WGPUBindGroup image = id < MAX_TEXTURES && gpu.images[id].group ? gpu.images[id].group : gpu.images[0].group;
-        wgpuRenderPassEncoderSetBindGroup(pass, 1, image, 0, NULL);
-        wgpuRenderPassEncoderSetVertexBuffer(pass, 0, mesh->buffer, 0, WGPU_WHOLE_SIZE);
-        wgpuRenderPassEncoderDraw(pass, mesh->count, job->batches[i + 3], 0, job->batches[i + 2]);
-    }
+    for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS)
+        draw_batch(pass, job->batches + i, plain, skinned);
 }
 
-/* Depth as seen through the matrix in `slot`. */
+/* Depth as seen through the matrix in `slot`, of everything or of what `lamp` reaches if that is
+   not negative. */
 static void encode_view(WGPUCommandEncoder encoder, const Job *job, WGPUTextureView target, uint32_t slot,
-                        WGPURenderPipeline plain, WGPURenderPipeline skinned) {
+                        int lamp, WGPURenderPipeline plain, WGPURenderPipeline skinned) {
     WGPURenderPassDepthStencilAttachment depth = depth_attachment(target);
     WGPURenderPassDescriptor descriptor = {0};
     descriptor.depthStencilAttachment = &depth;
@@ -62,7 +67,14 @@ static void encode_view(WGPUCommandEncoder encoder, const Job *job, WGPUTextureV
         uint32_t offset = slot * FACE_STRIDE;
         wgpuRenderPassEncoderSetBindGroup(pass, 0, gpu.frame_group, 0, NULL);
         wgpuRenderPassEncoderSetBindGroup(pass, 2, gpu.face_group, 1, &offset);
-        draw_batches(pass, job, plain, skinned);
+        if (lamp < 0) {
+            draw_batches(pass, job, plain, skinned);
+        } else {
+            wgpuRenderPassEncoderSetVertexBuffer(pass, 1, gpu.instances.buffer, 0, WGPU_WHOLE_SIZE);
+            for (size_t i = 0; i + LAMP_WORDS <= job->lamp_words; i += LAMP_WORDS)
+                if (job->lamp_batches[i] == (uint32_t)lamp)
+                    draw_batch(pass, job->lamp_batches + i + 1, plain, skinned);
+        }
     }
     finish_pass(pass);
 }
@@ -82,9 +94,9 @@ static void encode_scene(WGPUCommandEncoder encoder, const Job *job) {
     finish_pass(pass);
 
     if (space && u[FAR_FLAG] > 0.5f)
-        encode_view(encoder, job, gpu.far_map.view, FAR_SLOT, gpu.far_sun, gpu.far_sun_skinned);
+        encode_view(encoder, job, gpu.far_map.view, FAR_SLOT, -1, gpu.far_sun, gpu.far_sun_skinned);
     for (uint32_t face = 0; space && face < job->face_floats / 16; face++)
-        encode_view(encoder, job, gpu.lamp_faces[face], face, gpu.lamp, gpu.lamp_skinned);
+        encode_view(encoder, job, gpu.lamp_faces[face], face, (int)(face / 6), gpu.lamp, gpu.lamp_skinned);
 
     WGPURenderPassColorAttachment color = color_attachment(gpu.color.view);
     color.resolveTarget = gpu.resolved.view;
@@ -189,6 +201,11 @@ static int prepare(const Job *job) {
         if (job->batches[i] >= MAX_MESHES || !gpu.meshes[job->batches[i]].buffer) return 9;
         if ((uint64_t)job->batches[i + 2] + job->batches[i + 3] > count) return 1;
     }
+    for (size_t i = 0; i + LAMP_WORDS <= job->lamp_words; i += LAMP_WORDS) {
+        const uint32_t *batch = job->lamp_batches + i + 1;
+        if (batch[0] >= MAX_MESHES || !gpu.meshes[batch[0]].buffer) return 9;
+        if ((uint64_t)batch[2] + batch[3] > count) return 1;
+    }
     gpu.failed = 0;
     if (!gpu_resize((uint32_t)u[SCENE_WIDTH], (uint32_t)u[SCENE_HEIGHT])) return 4;
     if (!upload(&gpu.instances, job->instances, job->instance_floats)) return 5;
@@ -267,10 +284,10 @@ static int read_back(uint8_t *out) {
 }
 
 int32_t skull_wgpu_draw(const uint8_t *shader, size_t shader_len, const float *instances, size_t instance_floats,
-                        const uint32_t *batches, size_t batch_words, const float *uniforms, size_t uniform_len,
+                        const uint32_t *batches, size_t batch_words, const uint32_t *lamp_batches, size_t lamp_words, const float *uniforms, size_t uniform_len,
                         const float *overlay, size_t overlay_floats, const float *joints, size_t joint_floats,
                         const float *specks, size_t speck_floats, const float *faces, size_t face_floats, uint32_t w, uint32_t h, uint8_t *pixels, size_t pixels_len) {
-    Job job = {shader, shader_len, instances, instance_floats, batches, batch_words,
+    Job job = {shader, shader_len, instances, instance_floats, batches, batch_words, lamp_batches, lamp_words,
                uniforms, uniform_len, overlay, overlay_floats, joints, joint_floats, specks, speck_floats, faces, face_floats, w, h};
     if (pixels_len < (size_t)w * h * 4) return 1;
     int code = prepare(&job);
@@ -354,10 +371,10 @@ static void configure(uint32_t w, uint32_t h) {
 
 int32_t skull_wgpu_present(uint64_t window, const uint8_t *shader, size_t shader_len, const float *instances,
                            size_t instance_floats, const uint32_t *batches, size_t batch_words,
-                           const float *uniforms, size_t uniform_len, const float *overlay,
+                           const uint32_t *lamp_batches, size_t lamp_words, const float *uniforms, size_t uniform_len, const float *overlay,
                            size_t overlay_floats, const float *joints, size_t joint_floats,
                            const float *specks, size_t speck_floats, const float *faces, size_t face_floats, uint32_t w, uint32_t h) {
-    Job job = {shader, shader_len, instances, instance_floats, batches, batch_words,
+    Job job = {shader, shader_len, instances, instance_floats, batches, batch_words, lamp_batches, lamp_words,
                uniforms, uniform_len, overlay, overlay_floats, joints, joint_floats, specks, speck_floats, faces, face_floats, w, h};
     int code = prepare(&job);
     if (code) return code;

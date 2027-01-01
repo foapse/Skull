@@ -1,0 +1,44 @@
+namespace skull.app
+
+// How long each part of a frame takes, without a window.
+
+// Left out of the average while caches and pipelines fill.
+const WARMUP: u64 = 5
+
+fn perf(path: str, frames: u64) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.sys.Process, skull.render.Renderer, skull.script.Library } {
+    try {
+        let level = skull.map.load(path)?
+        let world = skull.world.build(level)
+        let game = skull.rules.Game.new(level, mut world)
+        if !scripts_ready(game, path) { return 1u8 }
+        skull.render.load_shapes()?
+        let library = skull.assets.Library.new()
+        let _ = skull.assets.sync(mut library, mut world, skull.session.folder_of(path))
+        if !library.problem().is_empty() { skull.player.say("error: ${library.problem()}") }
+        let (stepping, building, drawing) = (0u64, 0u64, 0u64)
+        let drawn = 0u32
+        for i in 0..WARMUP + frames {
+            let clock = std.time.Timer.start()
+            skull.session.step(mut game, mut world, skull.physics.Controls {})
+            let stepped = clock.elapsed_ns()
+            let (view, hidden) = eyes(level, game, world)
+            let frame = skull.render.frame_without(world, view, 1.0, 1280u32, 720u32, hidden)
+            let built = clock.elapsed_ns()
+            drawn = 0u32
+            for k in 0..frame.batches.len() / 4 { drawn += frame.batches[k * 4 + 3] }
+            let _ = skull.render.pixels(frame)?
+            if i < WARMUP { continue }
+            stepping += stepped
+            building += built - stepped
+            drawing += clock.elapsed_ns() - built
+        }
+        skull.player.say("$path: ${world.count()} objects, $drawn drawn")
+        skull.player.say("per frame: step ${millis(stepping, frames)} ms, build ${millis(building, frames)} ms, draw and read back ${millis(drawing, frames)} ms")
+        0u8
+    } catch {
+        skull.map.BadLevel { why } => { skull.player.say("error: $why"); 1u8 }
+        skull.render.NoFrame { code } => { skull.player.say("error: graphics error $code"); 1u8 }
+    }
+}
+
+fn millis(total: u64, count: u64) -> f64 { std.f64.round(total.to_f64() / count.to_f64() / 10000.0) / 100.0 }
