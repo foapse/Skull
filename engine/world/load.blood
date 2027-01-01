@@ -79,6 +79,14 @@ pub fn build(level: skull.scene.Level) -> World {
         }
         if !item.name.is_empty() { let _ = w.name(e, item.name) }
     }
+    // A script names what it wants to be heard only while running, so the effects wait for it.
+    for i in 0..level.items.len() {
+        if level.items[i].logic.script.is_empty() { continue }
+        for name in ["jump", "coin", "hurt", "land", "win", "click", "shot", "splash", "thud", "boom", "step", "door", "powerup", "pop", "laser"] {
+            let _ = w.sound(name)
+        }
+        break
+    }
     w.music = w.sound(level.music)
     // Rain is heard without being asked for.
     w.ambient = w.sound(if level.ambient.is_empty() && level.sky.rain > 0.0 { "rain" } else { level.ambient })

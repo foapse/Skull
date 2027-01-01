@@ -173,6 +173,17 @@ pub fn Me.visible(mut me: Me, on: bool) {
     me.said.push("shown $shown\n")
 }
 
+/// Play a built-in sound such as "pop" or "boom", heard from where the object is.
+pub fn Me.sound(mut me: Me, name: str) { me.said.push("sound $name\n") }
+
+/// Let `count` particles of an effect such as "puff", "sparkle" or "blast" fly from the object.
+pub fn Me.burst(mut me: Me, effect: str, count: i64) { me.said.push("burst $effect $count\n") }
+
+/// The same at a place counted from home.
+pub fn Me.burst_at(mut me: Me, effect: str, count: i64, x: f32, y: f32, z: f32) {
+    me.said.push("burst $effect $count $x $y $z\n")
+}
+
 /// Replace a text of `[values]`.
 pub fn Me.write(mut me: Me, name: str, text: str) {
     let line = text.replace("\n", " ")
