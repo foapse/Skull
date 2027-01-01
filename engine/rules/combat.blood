@@ -68,6 +68,7 @@ fn Game.arm(mut g: Game, level: skull.scene.Level, i: u64, e: skull.world.Entity
 
 // Full health again, and nothing left in the air.
 fn Game.recover(mut g: Game, mut world: skull.world.World) {
+    g.stop_stroll(g.taken)
     g.health = g.full_health
     g.grace = 0.0
     g.cooling = 0.0

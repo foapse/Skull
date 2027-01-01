@@ -58,6 +58,9 @@ pub struct Game {
     played: f32 = 0.0
     held: Option<skull.world.Entity> = .None
     click: Option<Click> = .None
+    // The players who walk to where they click, and those who are on their way.
+    clickers: Vec<skull.world.Entity> = []
+    strolls: Vec<Stroll> = []
     fallen: Vec<Fallen> = []
     // Seconds until the next knock may be heard.
     quiet: f32 = 0.0
@@ -116,6 +119,7 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
     for i in 0..std.num.min(level.items.len(), world.items.len()) {
         if level.items[i].role != skull.scene.Role.Player || world.bodies.find(world.items[i]) is .None { continue }
         players.push(world.items[i])
+        if level.items[i].logic.click_walk { game.clickers.push(world.items[i]) }
     }
     // A level played with the mouse alone needs nobody to walk in it. What the camera looks at
     // then counts as where the player is.

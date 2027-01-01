@@ -153,6 +153,7 @@ fn lower(climb: f32, height: f32) -> f32 {
 
 // After the player lost, everyone starts over where they began.
 fn Game.send_home(mut g: Game, mut world: skull.world.World) {
+    g.strolls.clear()
     for i in 0..g.walkers.len() {
         g.walkers[i].walker = skull.physics.Walker.new()
         g.walkers[i].next = 0

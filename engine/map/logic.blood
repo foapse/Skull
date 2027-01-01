@@ -68,6 +68,7 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         patrol: points(t, "patrol", if space { 3 } else { 2 }, label)?
         stomp
         click: flag(t, "click", label)?
+        click_walk: flag(t, "click_walk", label)?
         push: flag(t, "push", label)?
         loose: loose(t, label)?
         pins: points(t, "pin", 3, label)?
@@ -263,6 +264,11 @@ fn signals_connect(level: skull.scene.Level, labels: [str]) fails { BadLevel } {
             let label = labels[i].clone()
             fail BadLevel { why: "$label: nothing sends \"$wanted\"" }
         }
+    }
+    for i in 0..level.items.len() {
+        if !level.items[i].logic.click_walk { continue }
+        let label = labels[i].clone()
+        if level.items[i].role != skull.scene.Role.Player || !level.camera.cursor { fail BadLevel { why: "$label: click_walk is for a player, with cursor = true in [camera]" } }
     }
     for i in 0..level.items.len() {
         if !level.items[i].logic.click { continue }

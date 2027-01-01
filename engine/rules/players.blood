@@ -104,7 +104,8 @@ fn Game.pilot_of(g: Game, e: skull.world.Entity) -> Option<u64> {
 }
 
 // Moves the player taken up: into or out of a car, driving or walking.
-fn Game.advance(mut g: Game, mut world: skull.world.World, controls: skull.physics.Controls) -> Turn {
+fn Game.advance(mut g: Game, mut world: skull.world.World, asked: skull.physics.Controls) -> Turn {
+    let controls = asked
     let turn = Turn { there: false, moved: nobody(), walk: math.Vec3 {}, asked: controls }
     let .Some(player) = g.player else { return turn }
     if controls.act { g.use_key(mut world, player, controls) }
@@ -112,6 +113,7 @@ fn Game.advance(mut g: Game, mut world: skull.world.World, controls: skull.physi
         turn.moved = g.ride(mut world, player, n, controls)
         turn.asked.fire = false
     } else {
+        controls = g.stroll(world, player, controls)
         let falling = if g.walker.grounded { 0.0 } else { g.walker.velocity.y }
         let .Some(walked) = g.walker.walk(mut world, g.space, player, controls) else { return turn }
         turn.moved = walked

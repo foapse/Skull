@@ -1,0 +1,87 @@
+namespace skull.rules
+
+// A player on the way to where they clicked.
+
+// Near enough to have arrived.
+const THERE: f32 = 0.25
+// Seconds without getting closer before giving up.
+const GIVE_UP: f32 = 1.5
+const STROLL_REACH: f32 = 48.0
+
+struct Stroll {
+    pilot: u64
+    goal: math.Vec3
+    closest: f32 = 1000000.0
+    waited: f32 = 0.0
+    field: skull.nav.Field = skull.nav.Field {}
+}
+
+fn Game.set_out(mut g: Game, world: skull.world.World, pilot: u64, goal: math.Vec3) {
+    if pilot >= g.pilots.len() { return }
+    let player = if pilot == g.taken { g.player ?? g.pilots[pilot].player } else { g.pilots[pilot].player }
+    let clicks = false
+    for i in 0..g.clickers.len() {
+        if g.clickers[i] == player { clicks = true }
+    }
+    if !clicks { return }
+    let .Some(body) = skull.physics.collider(world, player) else { return }
+    g.stop_stroll(pilot)
+    let stroll = Stroll { pilot, goal }
+    if world.mode == skull.scene.Mode.Space {
+        let reach = std.num.min(goal.sub(body.center).length() * 1.4 + 6.0, STROLL_REACH)
+        let solids: Vec<skull.physics.Collider> = []
+        let nearby = g.space.near(world, player, body.center, reach * 1.5)
+        for i in 0..nearby.len() {
+            if nearby[i].solid { solids.push(nearby[i]) }
+        }
+        stroll.field.build(solids.view_of(), goal, goal.y, reach, 0.4, 0.0)
+    }
+    g.strolls.push(move stroll)
+}
+
+fn Game.stop_stroll(mut g: Game, pilot: u64) {
+    let i = 0u64
+    while i < g.strolls.len() {
+        if g.strolls[i].pilot == pilot {
+            try { let _ = g.strolls.remove(i)? } catch { std.NotFound { .. } => return }
+        } else {
+            i += 1
+        }
+    }
+}
+
+// Steers the player taken up towards where they clicked. Any key of their own ends that.
+fn Game.stroll(mut g: Game, world: skull.world.World, player: skull.world.Entity, controls: skull.physics.Controls) -> skull.physics.Controls {
+    let at = g.taken
+    let found: Option<u64> = .None
+    for i in 0..g.strolls.len() {
+        if g.strolls[i].pilot == at { found = .Some(i) }
+    }
+    let .Some(i) = found else { return controls }
+    let .Some(body) = skull.physics.collider(world, player) else { return controls }
+    if controls.walk.length() > 0.1 || g.seat is .Some(_) {
+        g.stop_stroll(at)
+        return controls
+    }
+    let flat = world.mode == skull.scene.Mode.Flat
+    let goal = g.strolls[i].goal
+    let ahead = goal.sub(body.center)
+    ahead.y = 0.0
+    ahead.z = if flat { 0.0 } else { ahead.z }
+    let far = ahead.length()
+    if far < g.strolls[i].closest - 0.05 {
+        g.strolls[i].closest = far
+        g.strolls[i].waited = 0.0
+    } else {
+        g.strolls[i].waited += skull.world.STEP.to_f32()
+    }
+    if far < THERE || g.strolls[i].waited > GIVE_UP {
+        g.stop_stroll(at)
+        return controls
+    }
+    let heading = ahead.normalize_or_zero()
+    if !flat && g.strolls[i].field.way(body.center, body.center.y - body.half.y) is .Some(way) { heading = way.walk }
+    let out = controls
+    out.walk = heading
+    out
+}

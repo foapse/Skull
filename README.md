@@ -203,6 +203,8 @@ click = true
 toggle = true
 ```
 
+A player with `click_walk = true` walks to wherever is clicked and finds the way around walls; any movement key takes over.
+
 With `click = true` the mouse does what touching does: once by default, back and forth with `toggle`, and with `hold` every click counts anew, which makes a button. Scripts hear where was clicked. In `skull sim`, `click:2:-4` clicks the ground at x 2, z -4, in 2D at x 2, y -4.
 
 ## Doors, switches, crates and enemies
