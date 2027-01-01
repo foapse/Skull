@@ -69,6 +69,10 @@ test "collects pickups and restarts after a hazard" {
     hold(mut r, 0.4, Controls { walk: math.Vec3.new(1.0, 0.0, 0.0) })
     assert r.game.falls == 1
     assert at(r).x < 2.0
+    let sounds = r.world.sounds()
+    assert r.game.events.len() == 2
+    assert sounds[r.game.events[0].sound.to_u64() - 1] == "coin"
+    assert sounds[r.game.events[1].sound.to_u64() - 1] == "hurt"
 }
 
 test "a moving platform carries the player" {

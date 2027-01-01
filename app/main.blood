@@ -3,7 +3,7 @@ namespace skull.app
 const USAGE: str = "usage:\n  skull run <map> [--headless | --no-ui]\n  skull shot <map> [out.png] [seconds]\n  skull sim <map> \"right 1, right+jump 0.5\" [out.png]\n  skull check <map>"
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, skull.win32.Backend, skull.wgpu.Backend } {
+    provide { std.sys.Host, skull.win32.Backend, skull.wgpu.Backend, skull.wasapi.Backend } {
         let args = std.os.args()
         if args.len() < 2 { skull.player.say(USAGE); return 2u8 }
         let path = args[1].clone()
@@ -76,11 +76,16 @@ fn sim(path: str, script: str, out: str) -> u8 needs { std.sys.Fs, std.sys.Stdio
         }
         for command in script.split(",") {
             game.drive(mut world, command)?
+            let heard = ""
+            let names = world.sounds()
+            for i in 0..game.events.len() { heard = "$heard ${names[game.events[i].sound.to_u64() - 1]}" }
+            game.events.clear()
+            if !heard.is_empty() { heard = ", sounds:$heard" }
             let at = game.position(world) ?? math.Vec3 {}
             let depth = if level.mode == skull.scene.Mode.Space { ", ${tenths(at.z)}" } else { "" }
             let footing = if game.grounded { "on the ground" } else { "in the air" }
             let word = command.trim()
-            skull.player.say("$word: at (${tenths(at.x)}, ${tenths(at.y)}$depth), $footing, collected ${game.collected}/${game.total}, falls ${game.falls}")
+            skull.player.say("$word: at (${tenths(at.x)}, ${tenths(at.y)}$depth), $footing, collected ${game.collected}/${game.total}, falls ${game.falls}$heard")
         }
         if out.is_empty() { return 0u8 }
         picture(mut world, level.camera, game, path, out)

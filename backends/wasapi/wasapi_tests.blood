@@ -1,0 +1,23 @@
+namespace skull.wasapi
+
+// The mixer is tested without opening a device.
+test "mixes, loops and stops voices" {
+    provide { Backend } {
+        let samples: [f32; 2] = [0.5, 0.5]
+        assert Native.load(7u32, samples, 1u32, 48000u32) == 0i32
+        Native.stop(0u32)
+        let once = Native.play(7u32, 1.0, 0.5, 1.0, 0u32)
+        assert once != 0u32
+        let out: [f32; 8] = [0.0; 8]
+        Native.render(mut out)
+        assert out[0] == 0.5 && out[1] == 0.25 && out[2] == 0.5
+        assert out[4] == 0.0 && out[5] == 0.0
+        let forever = Native.play(7u32, 1.0, 1.0, 1.0, 1u32)
+        Native.render(mut out)
+        assert out[6] == 0.5
+        Native.stop(forever)
+        Native.render(mut out)
+        assert out[0] == 0.0
+        assert Native.play(999u32, 1.0, 1.0, 1.0, 0u32) == 0u32
+    }
+}

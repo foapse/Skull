@@ -1,0 +1,49 @@
+namespace skull.audio
+
+const RATE: u32 = 44100
+const TAU: f32 = 6.2831853
+
+/// A built-in effect by name: jump, coin, hurt or land. Games have sound before any file exists.
+pub fn builtin(name: str) -> Option<Sound> {
+    match name {
+        "jump" => .Some(sweep(0.16, 260.0, 620.0, 0.5, 0.0))
+        "coin" => .Some(chime())
+        "hurt" => .Some(sweep(0.35, 420.0, 70.0, 0.55, 0.35))
+        "land" => .Some(sweep(0.09, 150.0, 60.0, 0.6, 0.5))
+        _ => .None
+    }
+}
+
+// A tone gliding from one pitch to another, partly mixed with noise.
+fn sweep(seconds: f32, from: f32, to: f32, loud: f32, noise: f32) -> Sound {
+    let count = (seconds * RATE.to_f32()).to_u64()
+    let out = Sound { rate: RATE }
+    let phase = 0.0f32
+    let random = 2463534242u32
+    for i in 0..count {
+        let t = i.to_f32() / count.to_f32()
+        phase += (from + (to - from) * t) / RATE.to_f32()
+        random = random ^ (random << 13u32)
+        random = random ^ (random >> 17u32)
+        random = random ^ (random << 5u32)
+        let hiss = (random >> 8u32).to_f32() / 8388608.0 - 1.0
+        let tone = if std.f32.fract(phase) < 0.5 { 0.6 } else { -0.6 } + std.f32.sin(phase * TAU) * 0.4
+        let fade = (1.0 - t) * std.num.min(t * 40.0, 1.0)
+        out.samples.push((tone * (1.0 - noise) + hiss * noise) * loud * fade)
+    }
+    out
+}
+
+// Two bright notes, the second a fourth higher.
+fn chime() -> Sound {
+    let count = (0.28 * RATE.to_f32()).to_u64()
+    let out = Sound { rate: RATE }
+    for i in 0..count {
+        let seconds = i.to_f32() / RATE.to_f32()
+        let note = if seconds < 0.07 { 988.0 } else { 1319.0 }
+        let fade = std.num.min(seconds * 300.0, 1.0) * (1.0 - i.to_f32() / count.to_f32())
+        let wave = std.f32.sin(seconds * note * TAU) * 0.8 + std.f32.sin(seconds * note * 2.0 * TAU) * 0.2
+        out.samples.push(wave * fade * 0.45)
+    }
+    out
+}

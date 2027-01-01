@@ -36,12 +36,26 @@ pub fn build(level: skull.scene.Level) -> World {
         }
         if item.light is .Some(light) { w.lights.set(e, light) }
         if body(item) is .Some(found) { w.bodies.set(e, found) }
+        let name = if item.sound.is_empty() { usual_sound(item.role) } else { item.sound.clone() }
+        let sound = w.sound(name)
+        if sound != 0u32 { w.noises.set(e, Noise { sound, volume: item.volume, range: item.range }) }
+        if item.role == skull.scene.Role.Player { w.fall = w.sound("hurt") }
         if !item.name.is_empty() { let _ = w.name(e, item.name) }
     }
+    w.music = w.sound(level.music)
     for i in 0..level.items.len() {
         if level.items[i].parent is .Some(p) { let _ = w.attach(made[i], made[p]) }
     }
     w
+}
+
+fn usual_sound(role: skull.scene.Role) -> str {
+    match role {
+        .Player => "jump"
+        .Pickup => "coin"
+        .Hazard => "hurt"
+        .Scenery => ""
+    }
 }
 
 // Lamps, groups and models without a hitbox have nothing to bump into.

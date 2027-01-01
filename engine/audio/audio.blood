@@ -1,0 +1,43 @@
+namespace skull.audio
+
+/// Decoded audio, interleaved when it has two channels.
+pub struct Sound {
+    pub samples: Vec<f32> = []
+    pub channels: u32 = 1
+    pub rate: u32 = 44100
+}
+
+/// Playback. Voices are the numbers `play` returns; 0 means none.
+pub service Audio {
+    /// Opens the output device and returns 0, or a backend specific error code.
+    fn start() -> i32;
+    /// Stores or replaces a sound under an id.
+    fn load(id: u32, samples: [f32], channels: u32, rate: u32) -> i32;
+    fn play(id: u32, left: f32, right: f32, pitch: f32, looping: bool) -> u32;
+    fn adjust(voice: u32, left: f32, right: f32);
+    /// Stops one voice, or all of them for 0.
+    fn stop(voice: u32);
+    fn volume(level: f32);
+}
+
+/// No sound at all, for tools, tests and machines without a device.
+pub layer Audio.Silent: Audio {
+    fn start() -> i32 { 0i32 }
+    fn load(id: u32, samples: [f32], channels: u32, rate: u32) -> i32 { 0i32 }
+    fn play(id: u32, left: f32, right: f32, pitch: f32, looping: bool) -> u32 { 0u32 }
+    fn adjust(voice: u32, left: f32, right: f32) {}
+    fn stop(voice: u32) {}
+    fn volume(level: f32) {}
+}
+
+/// Loudness for the left and right ear of a sound at `source`: it fades to nothing at `range`
+/// and moves towards the side it is on. `right` points to the listener's right.
+pub fn ears(listener: math.Vec3, right: math.Vec3, source: math.Vec3, range: f32, volume: f32) -> (f32, f32) {
+    let toward = source.sub(listener)
+    let distance = toward.length()
+    if !(range > 0.0) || distance >= range { return (0.0, 0.0) }
+    let near = 1.0 - distance / range
+    let loud = volume * near * near
+    let side = if distance > 0.001 { toward.dot(right) / distance } else { 0.0 }
+    (loud * std.num.min(1.0, 1.0 - side * 0.8), loud * std.num.min(1.0, 1.0 + side * 0.8))
+}

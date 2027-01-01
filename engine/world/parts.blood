@@ -72,6 +72,15 @@ pub struct Body {
     pub jump: f32 = 0.0
 }
 
+/// What an entity sounds like: on an event for the player, pickups and hazards, all the time otherwise.
+@derive(Copy)
+pub struct Noise {
+    /// Id from `World.sound`.
+    pub sound: u32
+    pub volume: f32
+    pub range: f32
+}
+
 /// One draw of a loaded model: a mesh and how it looks.
 @derive(Copy)
 pub struct ModelPart {

@@ -28,3 +28,16 @@ test "files are only read again after they change" {
         assert lib.problem().is_empty()
     }
 }
+
+test "sounds are built in or read from files" {
+    provide { std.sys.Host, skull.audio.Audio.Silent } {
+        let lib = Library.new()
+        let names: Vec<str> = ["coin", "gone.wav", "boom"]
+        assert sync_sounds(mut lib, names.view_of(), ".")
+        assert !sync_sounds(mut lib, names.view_of(), ".")
+        assert lib.problem() == "sound \"gone.wav\": cannot read the file"
+        let world = level("[[box]]\nsound = \"boom\"\n")
+        let problems = check(world, ".")
+        assert problems.len() == 1 && problems[0].contains("not built in")
+    }
+}

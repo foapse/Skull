@@ -1,0 +1,14 @@
+Package {
+    name: "skull.wasapi"
+    caps: []
+    deps: [
+        Dep { name: "skull.audio" }
+    ]
+    ffi: .Some { value: Ffi {
+        symbols: ["skull_audio_*"]
+        windows: Link {
+            c_sources: ["native/mixer.c", "native/device.c"]
+            libs: ["ole32"]
+        }
+    } }
+}

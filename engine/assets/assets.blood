@@ -18,6 +18,8 @@ pub struct Library {
     priv models: Vec<Slot> = []
     priv model_problems: Vec<str> = []
     priv infos: Vec<skull.world.ModelInfo> = []
+    priv sounds: Vec<Slot> = []
+    priv sound_problems: Vec<str> = []
 }
 
 pub fn Library.new() -> Library { Library {} }
@@ -29,6 +31,9 @@ pub fn Library.problem(lib: Library) -> str {
     }
     for i in 0..lib.model_problems.len() {
         if !lib.model_problems[i].is_empty() { return lib.model_problems[i].clone() }
+    }
+    for i in 0..lib.sound_problems.len() {
+        if !lib.sound_problems[i].is_empty() { return lib.sound_problems[i].clone() }
     }
     ""
 }
@@ -89,6 +94,52 @@ fn sync_models(mut lib: Library, files: [str], folder: str) -> bool needs { std.
     true
 }
 
+/// The same for the world's sounds and the audio device. Names without a dot are built in.
+pub fn sync_sounds(mut lib: Library, names: [str], folder: str) -> bool needs { std.sys.Fs, skull.audio.Audio } {
+    let loaded = false
+    for i in 0..names.len() {
+        let path = if names[i].contains(".") { beside(folder, names[i]) } else { names[i].clone() }
+        let stamp = skull.map.stamp(path)
+        if i < lib.sounds.len() {
+            if lib.sounds[i].file == path && lib.sounds[i].stamp == stamp { continue }
+            lib.sounds[i] = Slot { file: path.clone(), stamp }
+        } else {
+            lib.sounds.push(Slot { file: path.clone(), stamp })
+            lib.sound_problems.push("")
+        }
+        lib.sound_problems[i] = upload_sound((i + 1).to_u32(), path, names[i])
+        loaded = true
+    }
+    lib.sounds.truncate(names.len())
+    lib.sound_problems.truncate(names.len())
+    loaded
+}
+
+fn read_sound(path: str, name: str) -> skull.audio.Sound needs { std.sys.Fs } fails { Broken } {
+    let what = "sound \"$name\""
+    if !name.contains(".") {
+        let .Some(sound) = skull.audio.builtin(name) else {
+            fail Broken { why: "$what: not built in; built in are jump, coin, hurt and land" }
+        }
+        return sound
+    }
+    let bytes = read_file(path, what)?
+    try { skull.audio.wav(bytes.view_of())? } catch {
+        skull.audio.BadSound { why } => fail Broken { why: "$what: $why" }
+    }
+}
+
+fn upload_sound(id: u32, path: str, name: str) -> str needs { std.sys.Fs, skull.audio.Audio } {
+    try {
+        let sound = read_sound(path, name)?
+        let code = skull.audio.Audio.load(id, sound.samples.view_of(), sound.channels, sound.rate)
+        if code != 0i32 { return "sound \"$name\": audio error $code" }
+        ""
+    } catch {
+        Broken { why } => why.clone()
+    }
+}
+
 /// Problems with the files, without touching a renderer.
 pub fn check(world: skull.world.World, folder: str) -> Vec<str> needs { std.sys.Fs } {
     let out: Vec<str> = []
@@ -96,6 +147,14 @@ pub fn check(world: skull.world.World, folder: str) -> Vec<str> needs { std.sys.
     for i in 0..textures.len() {
         try {
             let _ = read_image(beside(folder, textures[i]), textures[i])?
+        } catch {
+            Broken { why } => out.push(why.clone())
+        }
+    }
+    let sounds = world.sounds()
+    for i in 0..sounds.len() {
+        try {
+            let _ = read_sound(beside(folder, sounds[i]), sounds[i])?
         } catch {
             Broken { why } => out.push(why.clone())
         }

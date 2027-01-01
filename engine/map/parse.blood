@@ -24,7 +24,7 @@ pub fn parse(text: str) -> skull.scene.Level fails { BadLevel } {
         kinds.push("circle")
     }
     kinds.push("group")
-    let known: Vec<str> = ["mode", "background", "camera"]
+    let known: Vec<str> = ["mode", "background", "camera", "music"]
     if mode == skull.scene.Mode.Space { known.push("sun") }
     for i in 0..kinds.len() { known.push(kinds[i].clone()) }
     only(doc, known.view_of(), "the map")?
@@ -34,6 +34,7 @@ pub fn parse(text: str) -> skull.scene.Level fails { BadLevel } {
         background: color(doc, "background", skull.scene.Rgb { r: 27, g: 29, b: 35 }, "the map")?
         camera: camera(doc, mode)?
         sun: sun(doc)?
+        music: word(doc, "music", "the map")?
         items: []
     }
 
@@ -169,7 +170,8 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         keys.push("glow")
     }
     if solid || mesh {
-        for key in ["player", "pickup", "hazard", "solid", "hitbox"] { keys.push(key.clone()) }
+        for key in ["player", "pickup", "hazard", "solid", "hitbox", "sound", "volume"] { keys.push(key.clone()) }
+        if !(t.get("sound") is .None) { keys.push("range") }
         if flag(t, "player", label)? {
             keys.push("speed")
             keys.push("jump")
@@ -230,6 +232,9 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         solid: if t.get("solid") is .None { true } else { flag(t, "solid", label)? }
         hitbox
         speed: within(t, "speed", 6.0, 100.0, label)?
+        sound: word(t, "sound", label)?
+        volume: within(t, "volume", 1.0, 4.0, label)?
+        range: if solid || mesh { within(t, "range", 12.0, 10000.0, label)? } else { 12.0 }
         jump: within(t, "jump", 2.2, 100.0, label)?
         rotate: scalar(t, "rotate", 0.0, label)?
         spin: scalar(t, "spin", 0.0, label)?

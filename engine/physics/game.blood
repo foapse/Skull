@@ -18,6 +18,16 @@ pub struct Controls {
     pub jump_held: bool = false
 }
 
+/// Something that happened and should be heard.
+@derive(Copy)
+pub struct Event {
+    /// Id from `World.sound`.
+    pub sound: u32
+    pub volume: f32
+}
+
+const MOST_EVENTS: u64 = 64
+
 /// The state of play on top of a world: the player's movement and the score.
 pub struct Game {
     pub player: Option<skull.world.Entity> = .None
@@ -27,6 +37,8 @@ pub struct Game {
     pub total: u64 = 0
     pub falls: u64 = 0
     pub spawn: math.Vec3 = math.Vec3 {}
+    /// What happened since whoever plays the sounds last cleared this.
+    pub events: Vec<Event> = []
     ground: Option<skull.world.Entity> = .None
     floor: f32 = -1000.0
     coyote: f32 = 0.0
@@ -120,6 +132,7 @@ pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: Controls) 
         g.coyote = 0.0
         g.grounded = false
         g.ground = .None
+        g.hear(world, player)
     }
     let pull = if g.velocity.y > 0.0 && !controls.jump_held { GRAVITY * CUT } else { GRAVITY }
     g.velocity.y = std.num.max(g.velocity.y - pull * dt, -FASTEST_FALL)
@@ -160,21 +173,39 @@ pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: Controls) 
     world.place(player, transform)
 
     let lost = center.y < g.floor
+    let killer: Option<skull.world.Entity> = .None
     for i in 0..nearby.len() {
         let other = nearby[i]
         if other.role != skull.scene.Role.Pickup && other.role != skull.scene.Role.Hazard { continue }
         if overlap(center, half, other) is .None { continue }
         if other.role == skull.scene.Role.Hazard {
             lost = true
+            killer = .Some(other.entity)
         } else if world.alive(other.entity) {
+            g.hear(world, other.entity)
             world.despawn(other.entity)
             g.collected += 1
         }
     }
     if lost {
         g.falls += 1
+        if killer is .Some(hazard) {
+            g.hear(world, hazard)
+        } else {
+            g.add(Event { sound: world.fall, volume: 1.0 })
+        }
         g.respawn(mut world)
     }
+}
+
+fn Game.hear(mut g: Game, world: skull.world.World, e: skull.world.Entity) {
+    let .Some(i) = world.noises.find(e) else { return }
+    let noise = world.noises.at(i)
+    g.add(Event { sound: noise.sound, volume: noise.volume })
+}
+
+fn Game.add(mut g: Game, event: Event) {
+    if event.sound != 0u32 && g.events.len() < MOST_EVENTS { g.events.push(event) }
 }
 
 // Pushes the player out of everything solid, deepest overlap first.

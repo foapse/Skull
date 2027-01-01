@@ -181,6 +181,18 @@ pub fn advance(mut s: Session, seconds: f64) {
     s.world = .Some(move world)
 }
 
+/// Where sounds are heard from and which way is right: at the followed player, else the camera.
+pub fn listener(s: Session) -> Option<(math.Vec3, math.Vec3)> {
+    let .Some(camera) = s.camera else { return .None }
+    let .Some(mode) = mode_of(s) else { return .None }
+    let view = skull.render.aim(follow(camera, mode, s.focus), mode, s.rig)
+    if mode == skull.scene.Mode.Flat {
+        return .Some((math.Vec3.new(view.at.x, view.at.y, 0.0), math.Vec3.X))
+    }
+    let right = view.target.sub(view.at).cross(math.Vec3.Y).normalize_or_zero()
+    .Some((if view.follow { s.focus } else { view.at }, right))
+}
+
 pub fn frame(s: Session, width: u32, height: u32) -> Option<skull.render.Frame> {
     let .Some(camera) = s.camera else { return .None }
     match s.world {

@@ -1,0 +1,62 @@
+namespace skull.audio
+
+@derive(Show)
+pub struct BadSound { pub why: str }
+
+const LONGEST: u64 = 60000000
+
+/// Reads a WAV file with 8 or 16 bit integer or 32 bit float samples, mono or stereo.
+pub fn wav(bytes: [u8]) -> Sound fails { BadSound } {
+    if bytes.len() < 12 || !tag(bytes, 0, "RIFF") || !tag(bytes, 8, "WAVE") {
+        fail BadSound { why: "not a WAV file" }
+    }
+    let format = 0u16
+    let bits = 0u16
+    let sound = Sound {}
+    let at = 12u64
+    while at + 8 <= bytes.len() {
+        let len = std.bytes.load_u32_le(bytes, at + 4).to_u64()
+        let body = at + 8
+        if len > bytes.len() - body { fail BadSound { why: "the file is cut off" } }
+        if tag(bytes, at, "fmt ") && len >= 16 {
+            format = std.bytes.load_u16_le(bytes, body)
+            sound.channels = std.bytes.load_u16_le(bytes, body + 2).to_u32()
+            sound.rate = std.bytes.load_u32_le(bytes, body + 4)
+            bits = std.bytes.load_u16_le(bytes, body + 14)
+            // The extensible form names the real format further in.
+            if format == 65534u16 && len >= 26 { format = std.bytes.load_u16_le(bytes, body + 24) }
+        }
+        if tag(bytes, at, "data") {
+            if sound.channels != 1u32 && sound.channels != 2u32 { fail BadSound { why: "only mono and stereo are supported" } }
+            if sound.rate < 4000u32 || sound.rate > 192000u32 { fail BadSound { why: "the sample rate is unusual" } }
+            let size: u64 = match (format, bits) {
+                (1u16, 8u16) => 1
+                (1u16, 16u16) => 2
+                (3u16, 32u16) => 4
+                _ => fail BadSound { why: "use 8 or 16 bit PCM, or 32 bit float" }
+            }
+            let count = len / size
+            if count > LONGEST { fail BadSound { why: "the sound is too long" } }
+            sound.samples.reserve(count)
+            for i in 0..count {
+                let p = body + i * size
+                sound.samples.push(match size {
+                    1 => (bytes[p].to_f32() - 128.0) / 128.0
+                    2 => std.bytes.load_i16_le(bytes, p).to_f32() / 32768.0
+                    _ => std.f32.from_bits(std.bytes.load_u32_le(bytes, p))
+                })
+            }
+        }
+        // Chunks start on even offsets.
+        at = body + len + len % 2
+    }
+    if sound.samples.is_empty() { fail BadSound { why: "there is no audio in it" } }
+    sound
+}
+
+fn tag(bytes: [u8], at: u64, name: str) -> bool {
+    for i in 0..4u64 {
+        if bytes[at + i] != name.byte(i) { return false }
+    }
+    true
+}

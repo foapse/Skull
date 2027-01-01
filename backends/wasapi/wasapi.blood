@@ -1,0 +1,30 @@
+namespace skull.wasapi
+
+pub extern service Native {
+    fn start() -> i32 = "skull_audio_start"
+    fn load(id: u32, samples: [f32], channels: u32, rate: u32) -> i32 = "skull_audio_load"
+    fn play(id: u32, left: f32, right: f32, pitch: f32, looping: u32) -> u32 = "skull_audio_play"
+    fn adjust(voice: u32, left: f32, right: f32) = "skull_audio_adjust"
+    fn stop(voice: u32) = "skull_audio_stop"
+    fn volume(level: f32) = "skull_audio_volume"
+    /// Mixes the next stereo frames into `out` instead of the device, for tests.
+    fn render(mut out: [f32]) = "skull_audio_render"
+}
+
+pub layer Wasapi: skull.audio.Audio needs { Native } {
+    fn start() -> i32 { Native.start() }
+
+    fn load(id: u32, samples: [f32], channels: u32, rate: u32) -> i32 { Native.load(id, samples, channels, rate) }
+
+    fn play(id: u32, left: f32, right: f32, pitch: f32, looping: bool) -> u32 {
+        Native.play(id, left, right, pitch, if looping { 1u32 } else { 0u32 })
+    }
+
+    fn adjust(voice: u32, left: f32, right: f32) { Native.adjust(voice, left, right) }
+
+    fn stop(voice: u32) { Native.stop(voice) }
+
+    fn volume(level: f32) { Native.volume(level) }
+}
+
+pub layer Backend = { Native, Wasapi }

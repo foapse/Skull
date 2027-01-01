@@ -1,0 +1,68 @@
+namespace skull.player
+
+// A loop that belongs to one thing in the world and gets quieter with distance.
+@derive(Copy)
+struct Loop {
+    entity: skull.world.Entity
+    voice: u32
+}
+
+// What is currently sounding.
+struct Speaker {
+    loops: Vec<Loop> = []
+    music: str = ""
+    playing: u32 = 0
+    muted: bool = false
+}
+
+// Starts over after the level or a sound file changed. Music that stays the same keeps playing.
+fn Speaker.restart(mut s: Speaker, world: skull.world.World, fresh: bool) needs { skull.audio.Audio } {
+    for i in 0..s.loops.len() { skull.audio.Audio.stop(s.loops[i].voice) }
+    s.loops.clear()
+    for i in 0..world.noises.len() {
+        let e = world.noises.owner(i)
+        if world.bodies.find(e) is .Some(b) {
+            if world.bodies.at(b).role != skull.scene.Role.Scenery { continue }
+        }
+        let voice = skull.audio.Audio.play(world.noises.at(i).sound, 0.0, 0.0, 1.0, true)
+        if voice != 0u32 { s.loops.push(Loop { entity: e, voice }) }
+    }
+    let music = ""
+    if world.music != 0u32 { music = world.sounds()[world.music.to_u64() - 1].clone() }
+    if music == s.music && !fresh { return }
+    if s.playing != 0u32 { skull.audio.Audio.stop(s.playing) }
+    s.music = music
+    s.playing = if world.music == 0u32 { 0u32 } else { skull.audio.Audio.play(world.music, 0.7, 0.7, 1.0, true) }
+}
+
+// Plays what just happened and places the loops around the listener.
+fn Speaker.update(mut s: Speaker, mut session: skull.session.Session) needs { skull.audio.Audio } {
+    if session.game is .Some(_) {
+        let .Some(game) = session.game.take() else { return }
+        for i in 0..game.events.len() {
+            let event = game.events[i]
+            let _ = skull.audio.Audio.play(event.sound, event.volume, event.volume, 1.0, false)
+        }
+        game.events.clear()
+        session.game = .Some(move game)
+    }
+    let .Some((at, right)) = skull.session.listener(session) else { return }
+    if session.world is .Some(world) {
+        for i in 0..s.loops.len() {
+            let loop_ = s.loops[i]
+            let .Some(n) = world.noises.find(loop_.entity) else {
+                skull.audio.Audio.stop(loop_.voice)
+                continue
+            }
+            let noise = world.noises.at(n)
+            let source = world.matrix_of(loop_.entity, 1.0).transform_point3(math.Vec3 {})
+            let (left, ahead) = skull.audio.ears(at, right, source, noise.range, noise.volume)
+            skull.audio.Audio.adjust(loop_.voice, left, ahead)
+        }
+    }
+}
+
+fn Speaker.mute(mut s: Speaker) needs { skull.audio.Audio } {
+    s.muted = !s.muted
+    skull.audio.Audio.volume(if s.muted { 0.0 } else { 1.0 })
+}

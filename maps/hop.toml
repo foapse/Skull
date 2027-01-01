@@ -1,6 +1,7 @@
 # A small 2D jump level. Move with A and D or the arrows, jump with space.
 mode = "2d"
 background = "#a8d8f0"
+music = "sounds/hop.wav"
 
 [camera]
 height = 12

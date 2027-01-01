@@ -1,0 +1,74 @@
+namespace skull.audio
+
+fn sample() -> Vec<u8> {
+    let out: Vec<u8> = []
+    text(mut out, "RIFF")
+    number(mut out, 40u32, 4u32)
+    text(mut out, "WAVEfmt ")
+    number(mut out, 16u32, 4u32)
+    number(mut out, 1u32, 2u32)
+    number(mut out, 1u32, 2u32)
+    number(mut out, 22050u32, 4u32)
+    number(mut out, 44100u32, 4u32)
+    number(mut out, 2u32, 2u32)
+    number(mut out, 16u32, 2u32)
+    text(mut out, "data")
+    number(mut out, 4u32, 4u32)
+    number(mut out, 16384u32, 2u32)
+    number(mut out, 49152u32, 2u32)
+    out
+}
+
+fn text(mut out: Vec<u8>, value: str) {
+    for i in 0..value.len() { out.push(value.byte(i)) }
+}
+
+fn number(mut out: Vec<u8>, value: u32, width: u32) {
+    for k in 0..width { out.push(((value >> (k * 8u32)) & 255u32).to_u8()) }
+}
+
+test "reads 16 bit mono" {
+    let sound = wav(sample().view_of())?
+    assert sound.rate == 22050u32 && sound.channels == 1u32
+    assert sound.samples.len() == 2
+    assert sound.samples[0] == 0.5 && sound.samples[1] == -0.5
+}
+
+fn refusal(bytes: [u8]) -> str {
+    try {
+        let _ = wav(bytes)?
+        ""
+    } catch {
+        BadSound { why } => why.clone()
+    }
+}
+
+test "refuses what it cannot play" {
+    assert refusal(std.bytes.of_str("definitely not audio").view_of()) == "not a WAV file"
+    let cut = sample()
+    cut.truncate(cut.len() - 2)
+    assert refusal(cut.view_of()) == "the file is cut off"
+}
+
+test "built-in effects are short, audible and within range" {
+    for name in ["jump", "coin", "hurt", "land"] {
+        let .Some(sound) = builtin(name) else {
+            assert false
+            return
+        }
+        let peak = 0.0f32
+        for i in 0..sound.samples.len() { peak = std.num.max(peak, std.f32.abs(sound.samples[i])) }
+        assert peak > 0.2 && peak <= 1.0
+        assert sound.samples.len() < 44100
+    }
+    assert builtin("unknown") is .None
+}
+
+test "far sounds are quiet and sides are heard" {
+    let (near_left, near_right) = ears(math.Vec3 {}, math.Vec3.X, math.Vec3 {}, 10.0, 1.0)
+    assert near_left == 1.0 && near_right == 1.0
+    let (left, right) = ears(math.Vec3 {}, math.Vec3.X, math.Vec3.new(5.0, 0.0, 0.0), 10.0, 1.0)
+    assert right > left && left > 0.0
+    let (gone, _) = ears(math.Vec3 {}, math.Vec3.X, math.Vec3.new(0.0, 0.0, 20.0), 10.0, 1.0)
+    assert gone == 0.0
+}

@@ -101,6 +101,10 @@ Give one object `player = true` and the level can be played: WASD or the arrows 
 
 `skull sim` takes commands separated by commas: `left`, `right`, `forward`, `back`, `jump` and `wait`, joined with `+`, each followed by seconds. A third argument saves a picture of where it ended up.
 
+## Sound
+
+Jumping, collecting and dying make a sound out of the box. Set `sound` on the player, a pickup or a hazard to change it: `jump`, `coin`, `hurt`, `land`, `none`, or a WAV file next to the map. On any other object the sound loops and is heard up to `range` units away, quieter with distance and from the side it is on. `music = "theme.wav"` at the top of a map loops a track, `volume` scales a sound, and M mutes.
+
 ## Textures
 
 ```toml

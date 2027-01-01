@@ -3,6 +3,7 @@ Package {
     caps: [.Fs, .Stdio, .Clock]
     deps: [
         Dep { name: "skull.assets", caps: [.Fs] }
+        Dep { name: "skull.audio" }
         Dep { name: "skull.input" }
         Dep { name: "skull.physics" }
         Dep { name: "skull.render" }

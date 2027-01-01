@@ -96,3 +96,6 @@ file = "models/rock.glb"
 at = [5, 0, 3]
 scale = 1.4
 hitbox = [1.8, 0.9, 1.8]
+# Heard only nearby, from the side the rock is on.
+sound = "sounds/crickets.wav"
+range = 9

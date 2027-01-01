@@ -89,6 +89,11 @@ pub struct Item {
     /// Units per second and jump height of the player.
     pub speed: f32 = 6.0
     pub jump: f32 = 2.2
+    /// A built-in effect or a WAV file next to the map. Empty picks the usual one for the role.
+    pub sound: str = ""
+    pub volume: f32 = 1.0
+    /// How far a sound without a role can be heard.
+    pub range: f32 = 12.0
 }
 
 pub struct Level {
@@ -96,5 +101,7 @@ pub struct Level {
     pub background: Rgb
     pub camera: Camera
     pub sun: Sun
+    /// A WAV file that loops while the level runs.
+    pub music: str = ""
     pub items: Vec<Item>
 }

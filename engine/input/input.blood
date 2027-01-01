@@ -16,6 +16,7 @@ pub const KEY_DOWN: u8 = 40
 pub const KEY_A: u8 = 65
 pub const KEY_D: u8 = 68
 pub const KEY_H: u8 = 72
+pub const KEY_M: u8 = 77
 pub const KEY_R: u8 = 82
 pub const KEY_S: u8 = 83
 pub const KEY_W: u8 = 87

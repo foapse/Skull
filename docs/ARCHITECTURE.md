@@ -12,12 +12,14 @@
 | `skull.input` | `engine/input` | keys, mouse and gamepad as plain data | none |
 | `skull.window` | `engine/window` | the `Window` service | none |
 | `skull.render` | `engine/render` | meshes, camera math, lighting setup, the `Renderer` service | none |
+| `skull.audio` | `engine/audio` | the `Audio` service, WAV files, built-in effects, loudness by distance | none |
 | `skull.text` | `engine/text` | pixel font and rectangles for overlays | none |
 | `skull.assets` | `engine/assets` | images and models, loaded into the renderer and reloaded when they change | files |
 | `skull.session` | `engine/session` | a running level: reload, camera control, frames | files, clock |
 | `skull.player` | `engine/player` | the main loop, with and without a window | files, output, clock |
 | `skull.win32` | `backends/win32` | `Window` on Win32 with XInput | its C library |
 | `skull.wgpu` | `backends/wgpu` | `Renderer` on wgpu, shaders | its C library |
+| `skull.wasapi` | `backends/wasapi` | `Audio` on WASAPI with its own mixer | its C library |
 | `skull.app` | `app` | command line, picks the backends | all |
 
 ```
@@ -60,6 +62,8 @@ One step in a level with 10,000 solids takes 0.4 ms (`blood bench`). Every step 
 
 **Window.** The same with `skull.window.Window`: open, poll into a `skull.input.Input`, close. The main loop in `skull.player` knows nothing about the platform. The renderer gets the window handle and presents into it.
 
+**Audio.** The same with `skull.audio.Audio`: load sounds under ids, play, adjust and stop voices. `Audio.Silent` is used where there is nothing to hear.
+
 **Map format.** `skull.map` is the only package that knows about TOML. `skull.world` builds from `skull.scene.Level`, and everything after that works on the `World`.
 
 **GPU API.** wgpu runs on Direct3D 12, Vulkan and Metal. The backend asks for Vulkan first because that starts fastest on Windows, and falls back to whatever else is there.
@@ -72,6 +76,10 @@ One step in a level with 10,000 solids takes 0.4 ms (`blood bench`). Every step 
 - Nothing outside the view is skipped yet, and round shapes have one level of detail.
 - Every pixel loops over all lamps in the frame, which is fine for dozens and not for thousands. Lamps cast no shadows.
 - While a window is being dragged or resized, Windows holds the program inside its own loop and the picture stands still.
+
+## Sound
+
+The mixer has 64 voices at 48 kHz with a 20 ms buffer, and runs in its own thread in C because it must never wait for the game. When all voices are busy, the oldest one-off sound makes room. Mixing 10 ms with all 64 voices busy takes 0.15 ms.
 
 ## Size
 
