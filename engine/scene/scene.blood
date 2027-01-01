@@ -144,6 +144,8 @@ pub struct Item {
     pub emitter: Option<Emitter> = .None
     /// Image file next to the map, empty for a plain surface.
     pub texture: str = ""
+    /// Normal map for the same places as the texture, which it does not need.
+    pub normal: str = ""
     /// World units one repeat of the texture covers; 0 stretches it once over each face.
     pub tile: f32 = 0.0
     /// Keeps hard pixel edges instead of smoothing.

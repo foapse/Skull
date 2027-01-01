@@ -6,7 +6,7 @@ namespace skull.map
 const MOST_LAND: f32 = 512.0
 
 fn terrain(t: toml.Value, label: str) -> skull.scene.Item fails { BadLevel } {
-    only(t, ["name", "at", "size", "seed", "spread", "color", "rock", "texture", "tile"], label)?
+    only(t, ["name", "at", "size", "seed", "spread", "color", "rock", "texture", "normal", "tile"], label)?
     let size = vector(t, "size", math.Vec3.new(64.0, 6.0, 64.0), label)?
     if !(size.x >= 1.0 && size.x <= MOST_LAND && size.z >= 1.0 && size.z <= MOST_LAND && size.y >= 0.0 && size.y <= 200.0) {
         fail BadLevel { why: "$label: size is [width, height, depth] with sides from 1 to $MOST_LAND and a height up to 200" }
@@ -21,6 +21,7 @@ fn terrain(t: toml.Value, label: str) -> skull.scene.Item fails { BadLevel } {
         color: color(t, "color", skull.scene.Rgb { r: 96, g: 142, b: 66 }, label)?
         roughness: 0.95
         texture: word(t, "texture", label)?
+        normal: word(t, "normal", label)?
         tile: within(t, "tile", 4.0, 10000.0, label)?
     }
 }

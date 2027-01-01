@@ -182,6 +182,7 @@ fn shards(item: skull.scene.Item, of: u64) -> Vec<skull.scene.Item> {
                     roughness: item.roughness
                     metallic: item.metallic
                     texture: item.texture.clone()
+                    normal: item.normal.clone()
                     tile
                     solid: false
                     logic: skull.scene.Logic { loose: .Some(skull.scene.Loose { bounce: 0.1, friction: 0.7 }) }

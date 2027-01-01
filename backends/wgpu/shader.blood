@@ -199,6 +199,10 @@ fn bumped(n: vec3f, px: vec3f, py: vec3f, du: vec2f, dv: vec2f, bump: vec3f) -> 
     return normalize(t * (bump.x * scale) - b * (bump.y * scale) + n * bump.z);
 }
 
+fn tilt(uv: vec2f, du: vec2f, dv: vec2f) -> vec3f {
+    return textureSampleGrad(bumps, blurry, uv, du, dv).xyz * 2.0 - 1.0;
+}
+
 // Transparent parts of a texture are cut out, so sprites and leaves cast their own shape.
 @fragment fn fs_shadow(i: Out) {
     if (painted(i).a < 0.5) {
@@ -337,6 +341,9 @@ fn shine(n: vec3f, v: vec3f, l: vec3f, diffuse: vec3f, f0: vec3f, roughness: f32
     let dv = dpdy(uv);
     let px = dpdx(i.world);
     let py = dpdy(i.world);
+    let p = i.local / max(i.surface.z, 1e-4);
+    let tx = dpdx(p);
+    let ty = dpdy(p);
     if (paint.a < 0.5) {
         discard;
     }
@@ -347,9 +354,20 @@ fn shine(n: vec3f, v: vec3f, l: vec3f, diffuse: vec3f, f0: vec3f, roughness: f32
     var n = normalize(i.normal);
     var material = vec2f(i.color.a, i.surface.x);
     if (i.surface.z <= 0.0) {
-        let bump = textureSampleGrad(bumps, blurry, uv, du, dv).xyz * 2.0 - 1.0;
-        n = bumped(n, px, py, du, dv, bump);
         material *= textureSampleGrad(shine_map, blurry, uv, du, dv).gb;
+    }
+    // A single texel stands for no normal map.
+    if (textureDimensions(bumps).x > 1u) {
+        if (i.surface.z <= 0.0) {
+            n = bumped(n, px, py, du, dv, tilt(uv, du, dv));
+        } else {
+            var weight = pow(abs(normalize(i.facing)), vec3f(8.0));
+            weight /= weight.x + weight.y + weight.z;
+            let side = bumped(n, px, py, tx.zy, ty.zy, tilt(p.zy, tx.zy, ty.zy));
+            let top = bumped(n, px, py, tx.xz, ty.xz, tilt(p.xz, tx.xz, ty.xz));
+            let front = bumped(n, px, py, tx.xy, ty.xy, tilt(p.xy, tx.xy, ty.xy));
+            n = normalize(side * weight.x + top * weight.y + front * weight.z);
+        }
     }
     let view = normalize(frame.eye.xyz - i.world);
     var albedo = pow(base, vec3f(2.2));

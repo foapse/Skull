@@ -233,6 +233,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     if solid {
         keys.push("color")
         keys.push("texture")
+        keys.push("normal")
         keys.push("tile")
         keys.push("pixelated")
         for key in ["frames", "fps", "clips"] { keys.push(key.clone()) }
@@ -337,6 +338,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         light
         emitter: if spraying { .Some(emitter(t, label, space)?) } else { .None }
         tile: within(t, "tile", 0.0, 10000.0, label)?
+        normal: word(t, "normal", label)?
         pixelated: flag(t, "pixelated", label)?
         texture
         model

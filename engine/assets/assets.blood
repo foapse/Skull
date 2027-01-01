@@ -41,7 +41,7 @@ pub fn Library.problem(lib: Library) -> str {
 /// Brings the renderer and `world` up to date with the files the world names, relative to
 /// `folder`. Only new or changed files are read; true if anything was uploaded.
 pub fn sync(mut lib: Library, mut world: skull.world.World, folder: str) -> bool needs { std.sys.Fs, skull.render.Renderer } {
-    let uploaded = sync_textures(mut lib, world.textures(), folder)
+    let uploaded = sync_textures(mut lib, world.textures(), world.normals(), folder)
     if sync_models(mut lib, world.models(), world.lands.view_of(), folder) { uploaded = true }
     // A reloaded world has not been told about its models yet.
     for i in 0..lib.infos.len() {
@@ -54,11 +54,11 @@ pub fn sync(mut lib: Library, mut world: skull.world.World, folder: str) -> bool
     uploaded
 }
 
-fn sync_textures(mut lib: Library, files: [str], folder: str) -> bool needs { std.sys.Fs, skull.render.Renderer } {
+fn sync_textures(mut lib: Library, files: [str], normals: [str], folder: str) -> bool needs { std.sys.Fs, skull.render.Renderer } {
     let uploaded = false
     for i in 0..files.len() {
-        let path = beside(folder, files[i])
-        let stamp = skull.map.stamp(path)
+        let path = "${files[i]}|${normals[i]}|$folder"
+        let stamp = skull.map.stamp_all(beside(folder, files[i]), [beside(folder, normals[i])])
         if i < lib.textures.len() {
             if lib.textures[i].file == path && lib.textures[i].stamp == stamp { continue }
             lib.textures[i] = Slot { file: path.clone(), stamp }
@@ -66,7 +66,7 @@ fn sync_textures(mut lib: Library, files: [str], folder: str) -> bool needs { st
             lib.textures.push(Slot { file: path.clone(), stamp })
             lib.texture_problems.push("")
         }
-        lib.texture_problems[i] = upload_texture((i + 1).to_u32(), path, files[i])
+        lib.texture_problems[i] = upload_texture((i + 1).to_u32(), folder, files[i], normals[i])
         uploaded = true
     }
     lib.textures.truncate(files.len())
@@ -153,8 +153,13 @@ fn upload_sound(id: u32, path: str, name: str) -> str needs { std.sys.Fs, skull.
 /// Problems with the files, without touching a renderer.
 pub fn check(world: skull.world.World, folder: str) -> Vec<str> needs { std.sys.Fs } {
     let out: Vec<str> = []
-    let textures = world.textures()
+    let textures: Vec<str> = []
+    for i in 0..world.textures().len() {
+        textures.push(world.textures()[i].clone())
+        textures.push(world.normals()[i].clone())
+    }
     for i in 0..textures.len() {
+        if textures[i].is_empty() { continue }
         try {
             let _ = read_image(beside(folder, textures[i]), textures[i])?
         } catch {
@@ -233,17 +238,33 @@ fn sent(code: i32, what: str) fails { Broken } {
     if code != 0i32 { fail Broken { why: "$what: graphics error $code" } }
 }
 
-fn upload_texture(id: u32, path: str, name: str) -> str needs { std.sys.Fs, skull.render.Renderer } {
+fn upload_texture(id: u32, folder: str, name: str, normal: str) -> str needs { std.sys.Fs, skull.render.Renderer } {
     try {
-        let picture = read_image(path, name)?
-        send(id, picture, "texture \"$name\"")?
-        ""
+        if name.is_empty() {
+            send_white(id, "normal map \"$normal\"")?
+        } else {
+            send(id, read_image(beside(folder, name), name)?, "texture \"$name\"")?
+        }
     } catch {
         Broken { why } => {
             missing(id)
-            why.clone()
+            return why.clone()
         }
     }
+    if normal.is_empty() { return "" }
+    // Without its normal map a surface still shows its texture.
+    try {
+        let picture = read_image(beside(folder, normal), normal)?
+        sent(skull.render.Renderer.detail(id, skull.render.BUMPS, picture.w, picture.h, picture.pixels.view_of()), "normal map \"$normal\"")?
+        ""
+    } catch {
+        Broken { why } => why.clone()
+    }
+}
+
+fn send_white(id: u32, what: str) needs { skull.render.Renderer } fails { Broken } {
+    let white: [u8] = [255u8, 255u8, 255u8, 255u8]
+    sent(skull.render.Renderer.texture(id, 1u32, 1u32, white), what)?
 }
 
 @derive(Copy)
@@ -259,8 +280,7 @@ fn upload_model(path: str, name: str, mut next: Ids, mut info: skull.world.Model
             let plain = model.parts[i].image.is_empty()
             if !plain || !model.parts[i].bumps.is_empty() || !model.parts[i].shine.is_empty() {
                 if plain {
-                    let white: [u8] = [255u8, 255u8, 255u8, 255u8]
-                    sent(skull.render.Renderer.texture(next.texture, 1u32, 1u32, white), what)?
+                    send_white(next.texture, what)?
                 } else {
                     let picture = decode(model.parts[i].image.view_of(), what)?
                     if model.parts[i].opaque {

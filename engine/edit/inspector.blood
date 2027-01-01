@@ -128,6 +128,7 @@ fn Editor.fields(e: Editor, i: u64) -> Vec<Field> {
         out.push(Field { label: "Model file", key: "file", value: item.model.clone(), kind: .Text })
     } else if !(item.shape is .Empty) {
         out.push(Field { label: "Texture", key: "texture", value: item.texture.clone(), kind: .Text })
+        out.push(Field { label: "Normal map", key: "normal", value: item.normal.clone(), kind: .Text })
     }
     e.behaviour_fields(i, mut out)
     out

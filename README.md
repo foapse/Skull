@@ -548,7 +548,7 @@ ground = true
 | `seed` | another number, other hills |
 | `spread` | about how far apart the hills are (22) |
 | `color`, `rock` | of gentle and of steep ground |
-| `texture`, `tile` | an image and how far one repeat of it reaches (4) |
+| `texture`, `normal`, `tile` | an image, its normal map, and how far one repeat reaches (4) |
 | `ground` | on any object or `[[use]]`: lifts it by the height of the land below, so `at = [x, 0, z]` stands on it |
 
 The land is solid: walkers climb it, shots and the camera stop at it. `maps/hills.toml` is one.
@@ -665,6 +665,8 @@ tile = 3
 ```
 
 `texture` names an image file relative to the map. Without `tile` every face shows it once; with `tile` it repeats every so many units. `color` tints it, `pixelated = true` keeps hard pixel edges, and transparent pixels are cut out, which is all a 2D sprite needs. Changed image files are reloaded like the map. See `maps/keep.toml` and `maps/meadow.toml`.
+
+`normal = "textures/brick_n.png"` adds a normal map that lies where the texture does, so that light catches bumps and joints. It works with or without a texture, and expects the usual OpenGL kind, green pointing up.
 
 ## Animation
 
