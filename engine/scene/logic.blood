@@ -91,6 +91,8 @@ pub struct Logic {
     pub harm: u32 = 0
     /// How far it blows up around itself when destroyed, 0 for not at all.
     pub blast: f32 = 0.0
+    /// How high it throws a player who lands on it, 0 for not at all.
+    pub launch: f32 = 0.0
     pub gun: Option<Gun> = .None
     /// Switches its signal on after this many seconds of play.
     pub after: f32 = 0.0

@@ -1,6 +1,8 @@
 namespace skull.physics
 
 pub const GRAVITY: f32 = 28.0
+const CLIMB: f32 = 4.5
+const SLIDE: f32 = 2.0
 const FASTEST_FALL: f32 = 30.0
 // Extra pull once the jump key is let go on the way up, for short hops.
 const CUT: f32 = 2.5
@@ -59,6 +61,8 @@ pub struct Walker {
     coyote: f32 = 0.0
     buffer: f32 = 0.0
     wet: f32 = 0.0
+    // Thrown up by something, which letting go of jump does not cut short.
+    thrown: bool = false
 }
 
 /// Where a walker ended up.
@@ -82,6 +86,14 @@ pub fn Walker.bounce(mut w: Walker, height: f32) {
 
 /// Moves `e` through one step of `skull.world.STEP` seconds. Call after `World.step`. Nothing
 /// happens to an entity without a body.
+/// Throws the walker `height` up, wherever it stands.
+pub fn Walker.fling(mut w: Walker, height: f32) {
+    w.bounce(height)
+    w.thrown = true
+    w.grounded = false
+    w.coyote = 0.0
+}
+
 pub fn Walker.walk(mut w: Walker, mut world: skull.world.World, space: Space, e: skull.world.Entity, controls: Controls) -> Option<Moved> {
     let .Some(body_at) = world.bodies.find(e) else { return .None }
     let body = world.bodies.at(body_at)
@@ -128,10 +140,14 @@ pub fn Walker.walk(mut w: Walker, mut world: skull.world.World, space: Space, e:
         w.coyote = 0.0
         jumped = true
     }
+    w.thrown = w.thrown && w.velocity.y > 0.0
     if wet > 0.0 {
         w.float(wet, body.jump, controls, world.gravity, dt)
+    } else if on_ladder(nearby.view_of(), center, half) && !w.thrown {
+        // Jump climbs; without it one slides down slowly.
+        w.velocity.y = if controls.jump_held { CLIMB } else { -SLIDE }
     } else {
-        let pull = if w.velocity.y > 0.0 && !controls.jump_held { GRAVITY * CUT } else { GRAVITY }
+        let pull = if w.velocity.y > 0.0 && !controls.jump_held && !w.thrown { GRAVITY * CUT } else { GRAVITY }
         w.velocity.y = std.num.max(w.velocity.y - pull * world.gravity * dt, -FASTEST_FALL)
     }
 

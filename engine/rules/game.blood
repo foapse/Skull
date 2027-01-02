@@ -101,6 +101,7 @@ pub struct Game {
     charges: Vec<Charge> = []
     fuses: Vec<Fuse> = []
     stings: Vec<Sting> = []
+    pads: Vec<Pad> = []
     gunners: Vec<Gunner> = []
     shots: Vec<Shot> = []
     clocks: Vec<Clock> = []
@@ -261,7 +262,7 @@ fn Game.touch(mut g: Game, mut world: skull.world.World, moved: skull.physics.Mo
     let nearby = g.space.near(world, player, moved.center, moved.half.length() + 1.0)
     for i in 0..nearby.len() {
         let other = nearby[i]
-        if other.role == skull.scene.Role.Scenery || other.role == skull.scene.Role.Water { continue }
+        if other.role == skull.scene.Role.Scenery || other.role == skull.scene.Role.Water || other.role == skull.scene.Role.Ladder { continue }
         if skull.physics.overlap(moved.center, moved.half, other) is .None { continue }
         if other.role == skull.scene.Role.Goal {
             g.win(mut world, .Some(other.entity))

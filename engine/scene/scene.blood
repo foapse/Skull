@@ -99,6 +99,8 @@ pub enum Role {
     Goal
     /// Can be walked into and swum in.
     Water
+    /// Can be walked into and climbed.
+    Ladder
 }
 
 /// A texture cut into equal cells, numbered left to right and top to bottom.

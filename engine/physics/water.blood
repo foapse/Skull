@@ -5,6 +5,13 @@ namespace skull.physics
 // The share of a body's height that stays under when it floats.
 const DRAUGHT: f32 = 0.62
 
+fn on_ladder(nearby: [Collider], center: math.Vec3, half: math.Vec3) -> bool {
+    for i in 0..nearby.len() {
+        if nearby[i].role == skull.scene.Role.Ladder && overlap(center, half, nearby[i]) is .Some(_) { return true }
+    }
+    false
+}
+
 // How much of a box of this size is under water, from 0 to 1.
 fn submerged(nearby: [Collider], center: math.Vec3, half: math.Vec3) -> f32 {
     let most = 0.0f32

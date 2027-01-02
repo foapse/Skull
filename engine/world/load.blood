@@ -125,6 +125,7 @@ fn usual_sound(role: skull.scene.Role) -> str {
         .Goal => ""
         .Scenery => ""
         .Water => ""
+        .Ladder => ""
     }
 }
 

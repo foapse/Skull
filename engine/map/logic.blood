@@ -83,6 +83,7 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         shatter: flag(t, "shatter", label)?
         harm
         blast
+        launch: within(t, "launch", 0.0, 100.0, label)?
         gun: gun(t, label)?
         after
         every

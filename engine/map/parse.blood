@@ -273,6 +273,8 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         for key in ["player", "pickup", "hazard", "goal", "solid", "hitbox", "sound", "volume"] { keys.push(key.clone()) }
         if !(t.get("sound") is .None) { keys.push("range") }
         if space && sized { keys.push("water") }
+        if sized { keys.push("climb") }
+        keys.push("launch")
         if flag(t, "player", label)? {
             keys.push("speed")
             keys.push("jump")
@@ -397,7 +399,11 @@ fn role(t: toml.Value, label: str) -> skull.scene.Role fails { BadLevel } {
         found = skull.scene.Role.Water
         count += 1
     }
-    if count > 1 { fail BadLevel { why: "$label: choose one of player, pickup, hazard, goal and water" } }
+    if flag(t, "climb", label)? {
+        found = skull.scene.Role.Ladder
+        count += 1
+    }
+    if count > 1 { fail BadLevel { why: "$label: choose one of player, pickup, hazard, goal, water and climb" } }
     found
 }
 

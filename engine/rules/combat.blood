@@ -12,6 +12,13 @@ const KICK: f32 = 0.18
 const BELOW_TOP: f32 = 0.3
 const CHEST: f32 = 0.25
 
+// Something that throws the player up.
+@derive(Copy)
+struct Pad {
+    entity: skull.world.Entity
+    height: f32
+}
+
 // Something that can be damaged.
 @derive(Copy)
 struct Target {
@@ -60,6 +67,7 @@ fn Game.arm(mut g: Game, level: skull.scene.Level, i: u64, e: skull.world.Entity
     }
     if health > 0u32 { g.targets.push(Target { entity: e, full: health, left: health }) }
     if level.items[i].logic.blast > 0.0 { g.charges.push(Charge { entity: e, radius: level.items[i].logic.blast }) }
+    if level.items[i].logic.launch > 0.0 { g.pads.push(Pad { entity: e, height: level.items[i].logic.launch }) }
     if harm > 0u32 { g.stings.push(Sting { entity: e, harm, hazard: level.items[i].role == skull.scene.Role.Hazard }) }
     // A script decides itself when to fire.
     if !level.items[i].logic.script.is_empty() { return }
@@ -140,6 +148,14 @@ fn Game.fight(mut g: Game, mut world: skull.world.World, moved: skull.physics.Mo
         let .Some(other) = skull.physics.collider(world, g.stings[i].entity) else { continue }
         if skull.physics.overlap(moved.center, reach, other) is .None { continue }
         if g.wound(mut world, g.stings[i].harm) { g.add(Event { sound: world.fall, volume: 0.8 }) }
+    }
+    for i in 0..g.pads.len() {
+        let .Some(pad) = skull.physics.collider(world, g.pads[i].entity) else { continue }
+        // Only from above.
+        if moved.center.y - moved.half.y < pad.center.y + pad.half.y - 0.3 || g.walker.velocity.y > 0.0 { continue }
+        if skull.physics.overlap(moved.center, reach, pad) is .None { continue }
+        g.walker.fling(g.pads[i].height)
+        g.hear(world, player)
     }
     g.fire(mut world, player, moved, controls)
 }

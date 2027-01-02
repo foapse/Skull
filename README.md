@@ -401,6 +401,20 @@ pin = [[0, 4, 0]]
 
 The player's weight presses on what they stand on. Very heavy things on very light links stretch a chain; give the links some `mass`. `maps/pins.toml` shows all of these.
 
+`launch = 5` makes a box or rect a jump pad: a player who lands on it is thrown that many units up. `climb = true` turns one into a ladder or a climbable wall, walked into like water: holding jump climbs, letting go slides down.
+
+```toml
+[[box]]
+at = [4, 0.1, 0]
+size = [1.5, 0.2, 1.5]
+launch = 5
+
+[[box]]
+at = [8, 3, -1]
+size = [1, 6, 0.4]
+climb = true
+```
+
 ## Health and shooting
 
 ```toml
