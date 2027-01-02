@@ -40,7 +40,7 @@ fn bone(i: u64) -> (math.Vec3, Option<u64>) {
 // One rounded shape of the body: what it is made of, where it is and which joint it follows.
 @derive(Copy)
 struct Blob {
-    // Shirt, trousers, skin, hair or dark.
+    // Shirt, trousers, skin, hair or dark, and of what is carried steel, wood or flame.
     cloth: u64
     center: math.Vec3
     half: math.Vec3
@@ -73,9 +73,34 @@ fn flesh() -> Vec<Blob> {
     out
 }
 
+// What lies in the right hand, which is at the end of the forearm.
+fn carried(holds: skull.scene.Holds, mut out: Vec<Blob>) {
+    match holds {
+        .Nothing => {}
+        .Sword => {
+            out.push(held(6u64, 0.755, 0.05, math.Vec3.new(0.022, 0.022, 0.085), 0.6))
+            out.push(held(5u64, 0.755, 0.15, math.Vec3.new(0.03, 0.13, 0.022), 0.35))
+            out.push(held(5u64, 0.755, 0.6, math.Vec3.new(0.018, 0.06, 0.44), 0.35))
+        }
+        .Gun => {
+            out.push(held(4u64, 0.79, 0.14, math.Vec3.new(0.032, 0.042, 0.15), 0.25))
+            out.push(held(4u64, 0.72, 0.035, math.Vec3.new(0.026, 0.065, 0.032), 0.35))
+        }
+        .Torch => {
+            out.push(held(6u64, 0.96, 0.13, math.Vec3.new(0.028, 0.26, 0.028), 0.5))
+            out.push(held(7u64, 1.3, 0.13, math.Vec3.new(0.07, 0.11, 0.07), 0.9))
+        }
+    }
+}
+
+fn held(cloth: u64, y: f32, z: f32, half: math.Vec3, round: f32) -> Blob {
+    Blob { cloth, center: math.Vec3.new(-0.292, y, z), half, round, bottom: 1.0, joint: ELBOW_RIGHT }
+}
+
 /// Builds the meshes, skeleton and clips of a figure in these colors.
 pub fn person(looks: skull.scene.Looks) -> Model {
     let blobs = flesh()
+    carried(looks.holds, mut blobs)
     let model = clothed(looks, blobs.view_of(), true)
     model.radius = 2.0
     model.rig = .Some(bones())
@@ -113,9 +138,12 @@ pub fn limb(looks: skull.scene.Looks, i: u64) -> Model {
 
 fn clothed(looks: skull.scene.Looks, blobs: [Blob], rigged: bool) -> Model {
     let black = skull.scene.Rgb { r: 38, g: 34, b: 34 }
-    let colors = [looks.shirt, looks.trousers, looks.skin, looks.hair, black]
+    let steel = skull.scene.Rgb { r: 200, g: 206, b: 214 }
+    let wood = skull.scene.Rgb { r: 112, g: 78, b: 48 }
+    let flame = skull.scene.Rgb { r: 255, g: 168, b: 56 }
+    let colors = [looks.shirt, looks.trousers, looks.skin, looks.hair, black, steel, wood, flame]
     let model = Model {}
-    for cloth in 0..5u64 {
+    for cloth in 0..colors.len() {
         let vertices: Vec<f32> = []
         for k in 0..blobs.len() {
             if blobs[k].cloth == cloth { blob(mut vertices, blobs[k], rigged) }
@@ -125,9 +153,13 @@ fn clothed(looks: skull.scene.Looks, blobs: [Blob], rigged: bool) -> Model {
             2 => 0.7
             3 => 0.75
             4 => 0.55
+            5 => 0.3
             _ => 0.85
         }
-        model.parts.push(dyed(move vertices, colors[cloth], roughness))
+        let part = dyed(move vertices, colors[cloth], roughness)
+        if cloth == 5 { part.metallic = 0.7 }
+        if cloth == 7 { part.glow = 2.5 }
+        model.parts.push(move part)
     }
     model
 }

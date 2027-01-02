@@ -66,7 +66,7 @@ fn Editor.transform_source(mut e: Editor, i: u64, change: TransformEdit) -> Opti
             } else {
                 match resized(e.level.items[i].shape, axis, factor) {
                     .Box { size } => if e.painted(i) {
-                        values.push(("scale", field_number(size.x)))
+                        values.push(("scale", field_number(size.y / 1.5)))
                     } else {
                         let dims = vector_field("", "size", size, e.level.mode)
                         values.push(("size", "[${dims.value}]"))

@@ -9,7 +9,7 @@ fn is_made(kind: str) -> bool { kind == "figure" || kind == "car" || skull.scene
 // The keys that say how it looks.
 fn made_keys(kind: str, mut keys: Vec<str>) {
     if kind == "figure" {
-        for key in ["pants", "skin", "hair"] { keys.push(key.clone()) }
+        for key in ["pants", "skin", "hair", "holds"] { keys.push(key.clone()) }
         return
     }
     if kind == "car" {
@@ -39,18 +39,48 @@ fn made_model(t: toml.Value, kind: str, label: str) -> str fails { BadLevel } {
 
 fn looks(t: toml.Value, label: str) -> skull.scene.Looks fails { BadLevel } {
     let usual = skull.scene.Looks {}
+    let holds: skull.scene.Holds = .Nothing
+    if !(t.get("holds") is .None) {
+        let .Some(found) = skull.scene.Holds.named(word(t, "holds", label)?) else {
+            fail BadLevel { why: "$label: holds must be sword, gun or torch" }
+        }
+        holds = found
+    }
     skull.scene.Looks {
         shirt: color(t, "color", usual.shirt, label)?
         trousers: color(t, "pants", usual.trousers, label)?
         skin: color(t, "skin", usual.skin, label)?
         hair: color(t, "hair", usual.hair, label)?
+        holds
     }
+}
+
+// The light of a torch in a figure's hand, which goes where the figure goes.
+fn held_light(item: skull.scene.Item, at: u64) -> Option<skull.scene.Item> {
+    let (looks, above) = match item.shape {
+        .Model { scale } => (skull.scene.Looks.read(item.model), math.Vec3.new(-0.29, 1.34, 0.28).scale(scale))
+        .Box { size } => (skull.scene.Looks.read_sprite(item.texture), math.Vec3.new(0.0, 0.25 * size.y, 0.0))
+        _ => return .None
+    }
+    let .Some(found) = looks else { return .None }
+    if found.holds != skull.scene.Holds.Torch { return .None }
+    .Some(skull.scene.Item {
+        table: item.table.clone()
+        placed: item.placed
+        spawned: item.spawned
+        parent: .Some(at)
+        shape: skull.scene.Shape.Empty
+        at: above
+        color: skull.scene.Rgb { r: 255, g: 255, b: 255 }
+        model: ""
+        light: .Some(skull.scene.Light { color: skull.scene.Rgb { r: 255, g: 170, b: 80 }, intensity: 3.0, range: 9.0 })
+    })
 }
 
 // `at` is where its feet are, as in 3D.
 fn sprite(t: toml.Value, mut item: skull.scene.Item, label: str) fails { BadLevel } {
     let size = within(t, "scale", 1.0, 100.0, label)?
-    item.shape = skull.scene.Shape.Box { size: math.Vec3.new(size, 1.5 * size, 1.0) }
+    item.shape = skull.scene.Shape.Box { size: math.Vec3.new(1.5 * size, 1.5 * size, 1.0) }
     item.before_ground = .Some(item.at)
     item.at.y += 0.75 * size
     if t.get("hitbox") is .None { item.hitbox = .Some(math.Vec3.new(0.55 * size, 1.5 * size, 1.0)) }

@@ -108,7 +108,7 @@ fn Editor.fields(e: Editor, i: u64) -> Vec<Field> {
     } else {
         match item.shape {
             .Box { size } => if e.painted(i) {
-                out.push(numeric_field("Scale", "scale", size.x))
+                out.push(numeric_field("Scale", "scale", size.y / 1.5))
             } else {
                 out.push(vector_field("Size", "size", size, e.level.mode))
             }
@@ -147,6 +147,10 @@ fn Editor.fields(e: Editor, i: u64) -> Vec<Field> {
                 break
             }
         }
+    }
+    if item.table == "figure" && !(item.shape is .Empty) {
+        let looks = skull.scene.Looks.read(item.model) ?? skull.scene.Looks.read_sprite(item.texture) ?? skull.scene.Looks {}
+        out.push(Field { label: "Holds", key: "holds", value: looks.holds.word(), kind: .Text })
     }
     out.push(Field { label: "Name", key: "name", value: item.name.clone(), kind: .Text })
     if item.table != "terrain" && item.role != skull.scene.Role.Player { out.push(e.parent_field(i)) }

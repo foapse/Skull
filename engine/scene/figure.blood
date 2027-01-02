@@ -6,13 +6,37 @@ namespace skull.scene
 const FIGURE_PREFIX: str = "figure:"
 const SPRITE_PREFIX: str = "sprite:"
 
-/// The colors of a figure.
+/// What a figure carries in its right hand.
+@derive(Copy, Eq)
+pub enum Holds { Nothing, Sword, Gun, Torch }
+
+const HELD: [str; 3] = ["sword", "gun", "torch"]
+
+pub fn Holds.named(word: str) -> Option<Holds> {
+    if word == HELD[0] { return .Some(.Sword) }
+    if word == HELD[1] { return .Some(.Gun) }
+    if word == HELD[2] { return .Some(.Torch) }
+    .None
+}
+
+/// The word maps use for it, empty for an empty hand.
+pub fn Holds.word(h: Holds) -> str {
+    match h {
+        .Nothing => ""
+        .Sword => HELD[0].clone()
+        .Gun => HELD[1].clone()
+        .Torch => HELD[2].clone()
+    }
+}
+
+/// The colors of a figure and what it carries.
 @derive(Copy)
 pub struct Looks {
     pub shirt: Rgb = Rgb { r: 220, g: 82, b: 76 }
     pub trousers: Rgb = Rgb { r: 62, g: 74, b: 104 }
     pub skin: Rgb = Rgb { r: 232, g: 184, b: 146 }
     pub hair: Rgb = Rgb { r: 88, g: 58, b: 40 }
+    pub holds: Holds = .Nothing
 }
 
 /// The model name that stands for a figure with these colors.
@@ -29,6 +53,7 @@ pub fn Looks.sheet() -> Sheet {
 fn Looks.named(l: Looks, prefix: str) -> str {
     let out = prefix.clone()
     for c in [l.shirt, l.trousers, l.skin, l.hair] { out = "$out ${c.r} ${c.g} ${c.b}" }
+    if l.holds != .Nothing { out = "$out ${l.holds.word()}" }
     out
 }
 
@@ -40,14 +65,19 @@ pub fn Looks.read_sprite(file: str) -> Option<Looks> { Looks.colored(file, SPRIT
 fn Looks.colored(file: str, prefix: str) -> Option<Looks> {
     if !file.starts_with(prefix) { return .None }
     let words = file.split(" ")
-    if words.len() != 13 { return .None }
+    if words.len() != 13 && words.len() != 14 { return .None }
+    let holds: Holds = .Nothing
+    if words.len() == 14 {
+        let .Some(found) = Holds.named(words[13]) else { return .None }
+        holds = found
+    }
     let colors: Vec<Rgb> = []
     for i in 0..4u64 {
         let channel: [u8; 3] = [0, 0, 0]
         for k in 0..3u64 { channel[k] = (std.num.parse_u64(words[1 + i * 3 + k]) ?? 0).to_u8() }
         colors.push(Rgb { r: channel[0], g: channel[1], b: channel[2] })
     }
-    .Some(Looks { shirt: colors[0], trousers: colors[1], skin: colors[2], hair: colors[3] })
+    .Some(Looks { shirt: colors[0], trousers: colors[1], skin: colors[2], hair: colors[3], holds })
 }
 
 /// Whether the engine makes this model or texture itself, so that no file stands behind the name.

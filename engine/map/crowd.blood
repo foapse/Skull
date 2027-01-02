@@ -22,7 +22,9 @@ pub fn load_for(path: str, players: u64) -> skull.scene.Level needs { std.sys.Fs
             extra.name = ""
             extra.block = .None
             dress(mut extra, k)
+            let lamp = held_light(extra, level.items.len())
             level.items.push(move extra)
+            if lamp is .Some(light) { level.items.push(light) }
             break
         }
     }
@@ -40,6 +42,13 @@ fn dress(mut item: skull.scene.Item, k: u64) {
         skull.scene.Rgb { r: 226, g: 110, b: 168 },
     ]
     let color = colors[(k - 1) % 7]
+    // A painted figure changes its shirt, anything else is tinted.
+    if skull.scene.Looks.read_sprite(item.texture) is .Some(looks) {
+        let other = looks
+        other.shirt = color
+        item.texture = other.sprite()
+        return
+    }
     item.color = color
     if skull.scene.Looks.read(item.model) is .Some(looks) {
         let other = looks

@@ -377,7 +377,7 @@ player = true
 color = "#d05050"
 ```
 
-A `[[figure]]` is a person the engine makes itself. `at` is where its feet are. In 3D it has a skeleton that stands, runs and jumps, and looks along +z until it walks or is turned with `rotate`. In 2D it is pixel art the engine paints, which also walks, jumps and strikes, and faces the way it goes; `scale = 2` makes it twice as big. It works wherever a model does: as the player, an enemy with `chase` or `script`, or someone who just stands there.
+A `[[figure]]` is a person the engine makes itself. `at` is where its feet are. In 3D it has a skeleton that stands, runs and jumps, and looks along +z until it walks or is turned with `rotate`. In 2D it is pixel art the engine paints, which also walks, jumps and strikes, and faces the way it goes; `scale = 2` makes it twice as big. `holds = "sword"`, `"gun"` or `"torch"` puts that in its right hand; a torch also gives light, so a 2D map with one is dim elsewhere. It works wherever a model does: as the player, an enemy with `chase` or `script`, or someone who just stands there.
 
 | Key | Meaning |
 |---|---|
