@@ -124,12 +124,19 @@ pub fn Game.ask(mut g: Game, world: skull.world.World, i: u64) -> Option<Ask> {
         g.minds[i].look_in = if first { (i % 12).to_f32() * dt + dt } else { LOOK_EVERY }
         g.minds[i].saw = distance < SIGHT && g.open_way(world, e, center, prey, false) >= 1.0
     }
+    let (grounded, swimming) = (false, false)
+    if g.minds[i].walker is .Some(walker) {
+        grounded = walker.grounded
+        swimming = walker.swimming()
+    }
     let senses = skull.script.Senses {
         touching: g.touched(world, e)
         distance
         sees: g.minds[i].saw
         health: health.to_f32()
         hurt
+        grounded
+        swimming
         player_health: g.health_of(who).to_f32()
         time: g.minds[i].age
         dt

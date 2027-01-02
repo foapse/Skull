@@ -32,6 +32,8 @@ pub struct Me {
     pub fire_key: bool
     pub health: f32
     pub hurt: bool
+    pub grounded: bool
+    pub swimming: bool
     pub player_health: f32
     /// Seconds this object has been there, and the length of one step.
     pub time: f32
@@ -311,7 +313,9 @@ fn read(data: [f32], heard: str) -> Me {
         home_y: data[51]
         home_z: data[52]
         health: data[2]
-        hurt: data[3] > 0.5
+        hurt: data[3].to_i64() % 2 == 1
+        grounded: (data[3].to_i64() / 2) % 2 == 1
+        swimming: data[3].to_i64() / 4 == 1
         player_health: data[4]
         time: data[5]
         dt: data[6]

@@ -20,6 +20,9 @@ pub struct Senses {
     pub sees: bool
     pub health: f32
     pub hurt: bool
+    /// Whether it stands on something, and whether it is in water deep enough to swim.
+    pub grounded: bool
+    pub swimming: bool
     pub player_health: f32
     pub time: f32
     pub dt: f32
@@ -96,7 +99,7 @@ pub fn run(name: str, senses: Senses, mut memory: Vec<f32>, things: [f32], heard
     data[0] = senses.distance
     data[1] = flag(senses.sees)
     data[2] = senses.health
-    data[3] = flag(senses.hurt)
+    data[3] = flag(senses.hurt) + 2.0 * flag(senses.grounded) + 4.0 * flag(senses.swimming)
     data[4] = senses.player_health
     data[5] = senses.time
     data[6] = senses.dt

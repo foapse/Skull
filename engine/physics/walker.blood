@@ -101,6 +101,8 @@ pub struct Moved {
 pub fn Walker.new() -> Walker { Walker {} }
 
 /// Sends the walker upwards, high enough to rise by `height`.
+pub fn Walker.swimming(w: Walker) -> bool { w.wet > 0.3 }
+
 pub fn Walker.bounce(mut w: Walker, height: f32) {
     w.velocity.y = std.f32.sqrt(2.0 * GRAVITY * height)
     w.grounded = false

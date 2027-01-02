@@ -579,6 +579,7 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 | `me.distance`, `me.sees` | to the player, and whether nothing is in between |
 | `me.health`, `me.hurt`, `me.player_health` | |
 | `me.touching` | the player is against it |
+| `me.grounded`, `me.swimming` | it stands on something, or is in water deep enough to swim; once the script has told it to walk or jump |
 | `me.time`, `me.dt` | seconds the object has been there, and one step |
 | `me.x y z`, `me.player_x y z` | places counted from where the map put the object |
 | `me.memory[0..16]` | numbers it keeps from step to step |
