@@ -122,11 +122,11 @@ at = [8, 4.6]
 repeat = [3, 1]
 step = [1, 0]
 
-[[rect]]
-at = [3, 0.4]
-size = [0.8, 0.8]
+[[slime]]
+at = [3, 0]
 color = "#e0503a"
 hazard = true
+harm = 1
 stomp = true
 script = "guard"
 

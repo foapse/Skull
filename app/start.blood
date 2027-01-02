@@ -3,7 +3,8 @@ namespace skull.app
 // `skull new`: a small game to change, with a script next to it.
 
 const START_MAP: str = r##"# Change this while `skull run main.toml` is open, and watch.
-# Move with WASD, jump with space, collect the coins and stay away from the red guard.
+# Move with WASD, jump with space, collect the coins, stay away from the red guard and jump
+# on the slime.
 background = "#9cc3e0"
 music = "happy"
 ambient = "birds"
@@ -103,6 +104,14 @@ area = [26, 26]
 count = 70
 seed = 5
 
+[[slime]]
+at = [-4.5, 0, 1.5]
+hazard = true
+harm = 1
+stomp = true
+chase = 6
+speed = 2
+
 [[figure]]
 at = [0, 0, -9]
 color = "#e0503a"
@@ -157,7 +166,7 @@ Building blocks, each described in `GUIDE.md`:
 | moving and acting | `jumps = 2`, `dash = 4`, `wall_jump = true`, `strike = true` or `shoot = true` on the player |
 | slopes | `ramp = true` on a box, `rotate` on a 2D rect |
 | things to do | `pickup`, `hazard`, `goal`, `health`, `talk`, `sends` and `on`, `[[rule]]`, `[values]`, `win` and `over` |
-| enemies | `chase`, `patrol`, `fly = true`, `shoot` |
+| enemies | `[[slime]]`, `[[wolf]]`, `[[spider]]`, `[[bat]]` or `[[figure]]` with `hazard` and `chase`, `patrol` or `shoot` |
 | belts, wind, updrafts | `flow = [x, y, z]` |
 | depth in 2D | `parallax` |
 | another level or place | `next`, or `goto = "cave.toml"` or `goto = "#name"` on a door |
