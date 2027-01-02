@@ -20,6 +20,8 @@ fn Editor.behaviour_fields(e: Editor, i: u64, mut out: Vec<Field>) {
     out.push(text_field("Waits for", "on", item.logic.on))
     out.push(text_field("Tag", "tag", item.logic.tag))
     out.push(text_field("Script", "script", item.logic.script))
+    out.push(text_field("Says", "say", item.logic.does.say))
+    out.push(text_field("Goes to", "goto", item.logic.does.leads))
     if item.role == skull.scene.Role.Player {
         out.push(switch_field("Click walk", "click_walk", item.logic.click_walk))
         return
