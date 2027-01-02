@@ -107,7 +107,7 @@ fn house_parts(t: toml.Value, house: skull.scene.Item, at: u64, scale: f32, labe
     let out: Vec<skull.scene.Item> = []
     out.push(covered(house, at, math.Vec3.new(w - 2.0 * WALL, 0.04, d - 2.0 * WALL).scale(scale), math.Vec3.new(0.0, 0.02 * scale, 0.0), white, "planks"))
     // On hills the floor is level and the slope is not.
-    if !(t.get("ground") is .None) {
+    if flag(t, "ground", label)? {
         out.push(covered(house, at, math.Vec3.new(w - 0.02, 2.0, d - 0.02).scale(scale), math.Vec3.new(0.0, -1.005 * scale, 0.0), white, "stone"))
     }
     // How large each stretch of wall is, and where.
