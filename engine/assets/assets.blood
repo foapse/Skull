@@ -4,7 +4,10 @@ const LARGEST: u32 = 4096
 
 // Ids the map's own textures do not reach.
 const MODEL_TEXTURES: u32 = 2048
-const MOST_PARTS: u64 = 2000
+// Mesh ids for the parts of models and their coarser copies.
+const MOST_PARTS: u64 = 4000
+// Parts with fewer triangles than this are not worth a coarser copy.
+const DETAILED: u64 = 1500
 
 struct Slot {
     file: str
@@ -309,7 +312,7 @@ fn upload_model(path: str, name: str, mut next: Ids, mut info: skull.world.Model
     try {
         let model = read_model(path, name)?
         let what = "model \"$name\""
-        if next.mesh.to_u64() + model.parts.len() > MOST_PARTS { fail Broken { why: "$what: too many parts in this level" } }
+        if next.mesh.to_u64() + model.parts.len() * 3 > MOST_PARTS { fail Broken { why: "$what: too many parts in this level" } }
         for i in 0..model.parts.len() {
             let texture = 0u32
             let plain = model.parts[i].image.is_empty()
@@ -332,22 +335,35 @@ fn upload_model(path: str, name: str, mut next: Ids, mut info: skull.world.Model
                 texture = next.texture
                 next.texture += 1u32
             }
-            let vertices = model.parts[i].vertices.view_of()
-            let code = if model.rig is .None {
-                skull.render.Renderer.mesh(next.mesh, vertices)
-            } else {
-                skull.render.Renderer.skinned(next.mesh, vertices)
+            let rigged = !(model.rig is .None)
+            let mesh = next.mesh
+            send_mesh(mesh, model.parts[i].vertices.view_of(), rigged, what)?
+            next.mesh += 1u32
+            let stride = if rigged { skull.model.RIGGED } else { skull.model.PLAIN }
+            let (middle, far) = (0u32, 0u32)
+            let left = model.parts[i].vertices.len()
+            if left / stride / 3 > DETAILED {
+                for level in 0..2u64 {
+                    // Cubes of this size stay within a couple of pixels where the level is used.
+                    let cell = model.radius / (if level == 0 { 64.0 } else { 20.0 })
+                    let coarse = skull.model.simplified(model.parts[i].vertices.view_of(), stride, cell)
+                    if coarse.is_empty() || coarse.len() * 10 > left * 6 { continue }
+                    left = coarse.len()
+                    send_mesh(next.mesh, coarse.view_of(), rigged, what)?
+                    if level == 0 { middle = next.mesh } else { far = next.mesh }
+                    next.mesh += 1u32
+                }
             }
-            if code != 0i32 { fail Broken { why: "$what: graphics error $code" } }
             info.parts.push(skull.world.ModelPart {
-                mesh: next.mesh
+                mesh
+                middle
+                far
                 texture
                 color: model.parts[i].color
                 roughness: model.parts[i].roughness
                 metallic: model.parts[i].metallic
                 glow: model.parts[i].glow
             })
-            next.mesh += 1u32
         }
         info.radius = model.radius
         info.rig = model.rig.clone() ?? skull.model.Rig {}
@@ -355,6 +371,11 @@ fn upload_model(path: str, name: str, mut next: Ids, mut info: skull.world.Model
     } catch {
         Broken { why } => why.clone()
     }
+}
+
+fn send_mesh(id: u32, vertices: [f32], rigged: bool, what: str) needs { skull.render.Renderer } fails { Broken } {
+    let code = if rigged { skull.render.Renderer.skinned(id, vertices) } else { skull.render.Renderer.mesh(id, vertices) }
+    sent(code, what)?
 }
 
 // The meshes of a piece of land, gentle and steep.

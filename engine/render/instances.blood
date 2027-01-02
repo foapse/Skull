@@ -25,14 +25,14 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
     // Which models are land.
     let gives: Vec<f32> = []
     for id in 0..scene.models().len() { gives.push(give(scene.models()[id])) }
-    // One bucket for every part of every model, after the built-in shapes.
+    // One bucket for every level of detail of every part of every model, after the built-in shapes.
     let starts: Vec<u64> = []
     for id in 0..scene.models().len() {
         starts.push(buckets.len())
         let model = (id + 1).to_u32()
         for k in 0..scene.part_count(model) {
             let part = scene.part(model, k)
-            buckets.push(Bucket { mesh: part.mesh, texture: part.texture })
+            for level in 0..LEVELS { buckets.push(Bucket { mesh: level_of(part, level), texture: part.texture }) }
         }
     }
     // What can be seen through is drawn one by one, the farthest first.
@@ -75,7 +75,8 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
         // Water and glass cast no shadow.
         let clear = visual.opacity < 1.0 && !visual.water
         let lit = if visual.water || clear { 0u32 } else { seen.lamps_at(at, radius) }
-        let drawn = detail(mesh, seen.pixels(at, radius))
+        let pixels = seen.pixels(at, radius)
+        let drawn = detail(mesh, pixels)
         if still is .Some(t) { basis = t.matrix() }
         let model = basis.mul(math.Mat4.from_scale(size))
         let place = model.w_axis
@@ -108,6 +109,8 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
         // For skinned meshes the window slot carries the first joint matrix instead.
         let window: [f32; 4] = [0.0, 0.0, 1.0, 1.0]
         if scene.joints(scene.visuals.owner(i), visual.model, mut joints) is .Some(first) { window[0] = first.to_f32() }
+        // The radius counts half as much again for what an animation may reach.
+        let level: u64 = if pixels >= 220.0 { 0 } else if pixels >= 70.0 { 1 } else { 2 }
         for k in 0..scene.part_count(visual.model) {
             let part = scene.part(visual.model, k)
             let start = starts[visual.model.to_u64() - 1]
@@ -118,13 +121,13 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
             ]
             if clear {
                 material[3] = thinned(visual.opacity, part.roughness)
-                let one = Bucket { mesh: part.mesh + GLASS, texture: part.texture }
+                let one = Bucket { mesh: level_of(part, level) + GLASS, texture: part.texture }
                 add(mut one, columns, material, window, 0u32)
                 order.push((-seen.depth(at), glass.len()))
                 glass.push(move one)
                 continue
             }
-            add(mut buckets[start + k], columns, material, window, lit)
+            add(mut buckets[start + k * LEVELS + level], columns, material, window, lit)
         }
     }
     let out: Vec<f32> = []
@@ -149,6 +152,15 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
     }
     let lamps = lamp_batches(mut out, buckets)
     (out, batches, joints, lamps)
+}
+
+const LEVELS: u64 = 3
+
+// The mesh of a part at a level of detail, the next finer one where it has none.
+fn level_of(part: skull.world.ModelPart, level: u64) -> u32 {
+    if level == 2 && part.far != 0u32 { return part.far }
+    if level >= 1 && part.middle != 0u32 { return part.middle }
+    part.mesh
 }
 
 // Appends once more what each lamp reaches, so that its views draw only that.

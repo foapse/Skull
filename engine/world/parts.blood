@@ -151,6 +151,9 @@ pub struct Noise {
 @derive(Copy)
 pub struct ModelPart {
     pub mesh: u32
+    /// Coarser meshes for when it is small and tiny on the screen, 0 for none.
+    pub middle: u32 = 0
+    pub far: u32 = 0
     pub texture: u32
     pub color: skull.scene.Rgb
     pub roughness: f32
