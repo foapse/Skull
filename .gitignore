@@ -5,4 +5,5 @@ shot.png
 /out/
 *.save
 *.options
+*.records
 .skull/

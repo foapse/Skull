@@ -48,6 +48,11 @@ pub struct Session {
     pub options: Options = Options {}
     options_read: bool = false
     options_changed: bool = false
+    bests: Vec<Best> = []
+    bests_changed: bool = false
+    bests_kept: f64 = 0.0
+    // The level was taken up halfway: from a checkpoint or on coming back to it.
+    partial: bool = false
     /// Time played, without pauses and menus.
     pub seconds: f64 = 0.0
     mouse_down: bool = false
@@ -129,6 +134,7 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock, std.s
             s.pending = ""
         }
         game.play_as(s.local)
+        if s.game is .None || restart { s.partial = resumed || !s.entry.is_empty() }
         if s.game is .None || restart {
             s.focus = game.spawn
             if game.subject(built) is .Some(e) { s.focus = built.matrix_of(e, 1.0).transform_point3(math.Vec3 {}) }
@@ -388,7 +394,10 @@ pub fn settle(mut s: Session, seconds: f64) {
     if s.game.take() is .Some(playing) {
         if playing.subject(world) is .Some(e) { track(mut s, world, e, seconds) }
         if playing.driving() is .Some((yaw, speed)) { chase(mut s, yaw, speed, seconds) }
-        if s.screen == skull.scene.Screen.Play && playing.won { go(mut s, skull.scene.Screen.Won) }
+        if s.screen == skull.scene.Screen.Play {
+            note_records(mut s, playing)
+            if playing.won { go(mut s, skull.scene.Screen.Won) }
+        }
         s.game = .Some(move playing)
     }
     s.world = .Some(move world)

@@ -40,14 +40,18 @@ pub fn Area.holds(a: Area, point: math.Vec2) -> bool {
     point.x >= a.x && point.y >= a.y && point.x < a.x + a.w && point.y < a.y + a.h
 }
 
-/// `text` with `{collected}`, `{total}`, `{falls}`, `{health}` and `{time}` filled in.
-pub fn fill(text: str, values: Values) -> str {
-    let tenths = (values.seconds * 10.0).to_u64()
+/// A time in tenths of a second as minutes and seconds, such as "1:07.4".
+pub fn clock_text(tenths: u64) -> str {
     let minutes = tenths / 600
     let seconds = tenths / 10 % 60
     let tenth = tenths % 10
     let pad = if seconds < 10 { "0" } else { "" }
-    let time = "$minutes:$pad$seconds.$tenth"
+    "$minutes:$pad$seconds.$tenth"
+}
+
+/// `text` with `{collected}`, `{total}`, `{falls}`, `{health}` and `{time}` filled in.
+pub fn fill(text: str, values: Values) -> str {
+    let time = clock_text((values.seconds * 10.0).to_u64())
     let out = text.replace("{collected}", "${values.collected}")
         .replace("{total}", "${values.total}")
         .replace("{falls}", "${values.falls}")

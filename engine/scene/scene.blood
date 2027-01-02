@@ -251,6 +251,7 @@ pub struct Level {
     pub widgets: Vec<Widget> = []
     pub values: Vec<Value> = []
     pub words: Vec<Word> = []
+    pub records: Vec<Record> = []
     pub rules: Vec<Rule> = []
     pub spawners: Vec<Spawner> = []
     pub cutscenes: Vec<Cutscene> = []

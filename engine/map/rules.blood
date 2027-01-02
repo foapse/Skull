@@ -25,6 +25,40 @@ fn values(doc: toml.Value) -> Vec<skull.scene.Value> fails { BadLevel } {
     out
 }
 
+fn records(doc: toml.Value) -> Vec<skull.scene.Record> fails { BadLevel } {
+    let out: Vec<skull.scene.Record> = []
+    if doc.get("records") is .None { return out }
+    let bad = BadLevel { why: "records are written as name = { least = \"seconds\" } or { most = \"score\" }" }
+    let .Some(table) = doc.get_table("records") else { fail bad }
+    let .Table { entries } = table else { fail bad }
+    for i in 0..entries.len() {
+        let name = entries[i].key.clone()
+        let label = "records: $name"
+        if !(entries[i].value is .Table { .. }) { fail bad }
+        only(entries[i].value, ["least", "most"], label)?
+        let least = word(entries[i].value, "least", label)?
+        let most = word(entries[i].value, "most", label)?
+        if least.is_empty() == most.is_empty() { fail BadLevel { why: "$label: choose one of least and most" } }
+        let higher = !most.is_empty()
+        out.push(skull.scene.Record { name: name.clone(), of: if higher { most } else { least }, most: higher })
+    }
+    out
+}
+
+// A record is filled into texts by its name, so that must not mean something else already.
+fn records_known(level: skull.scene.Level) fails { BadLevel } {
+    for i in 0..level.records.len() {
+        let name = level.records[i].name.clone()
+        let label = "records: $name"
+        let read = level.records[i].of.clone()
+        if !declared(level, read) && !built_in(read) { fail BadLevel { why: "$label: there is no value \"$read\" in [values]" } }
+        let taken = built_in(name) || declared(level, name)
+        for other in ["time", "total", "volume", "mouse"] { if name == other { taken = true } }
+        for j in 0..level.words.len() { if level.words[j].name == name { taken = true } }
+        if taken || name.contains(" ") { fail BadLevel { why: "$label: choose another name, such as \"best_time\"" } }
+    }
+}
+
 fn words(doc: toml.Value) -> Vec<skull.scene.Word> {
     let out: Vec<skull.scene.Word> = []
     let .Some(table) = doc.get_table("values") else { return out }
@@ -120,6 +154,7 @@ fn condition(mut rule: skull.scene.Rule, when: str, label: str) fails { BadLevel
 
 // Every value that is read or changed must be one the map has.
 fn values_known(level: skull.scene.Level, labels: [str]) fails { BadLevel } {
+    records_known(level)?
     for i in 0..level.items.len() {
         let label = labels[i].clone()
         changeable(level, level.items[i].logic.does.changes.view_of(), label)?

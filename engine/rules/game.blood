@@ -110,6 +110,8 @@ pub struct Game {
     // The value shots take from.
     ammo: str = ""
     vars: Vec<Var> = []
+    /// The bests the map wants remembered.
+    pub records: Vec<skull.scene.Record> = []
     words: Vec<Phrase> = []
     watches: Vec<Watch> = []
     broods: Vec<Brood> = []

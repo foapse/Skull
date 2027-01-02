@@ -1,0 +1,93 @@
+namespace skull.session
+
+// The bests of a game, kept next to its first map. Each level has its own.
+
+struct Best {
+    level: str
+    name: str
+    // Times are in tenths of a second.
+    value: i64
+}
+
+fn records_file(s: Session) -> str {
+    let end = if s.save_file.ends_with(".save") { s.save_file.len() - 5 } else { s.save_file.len() }
+    "${s.save_file[0..end]}.records"
+}
+
+fn read_records(mut s: Session) needs { std.sys.Fs } {
+    let text = try { std.sys.Fs.read_text(records_file(s))? } catch {
+        // Nothing was reached yet, or the file is beyond use.
+        std.sys.IoError { .. } => return
+        std.Malformed { .. } => return
+    }
+    for line in text.split("\n") {
+        // The level comes last, as its path may contain spaces.
+        let first = line.find(" ") ?? continue
+        let rest = line[first + 1..line.len()].clone()
+        let second = rest.find(" ") ?? continue
+        let value = std.num.parse_i64(rest[0..second].clone()) ?? continue
+        let level = rest[second + 1..rest.len()].trim().clone()
+        s.bests.push(Best { level, name: line[0..first].clone(), value })
+    }
+}
+
+fn best_of(s: Session, level: str, name: str) -> Option<u64> {
+    for i in 0..s.bests.len() {
+        if s.bests[i].name == name && s.bests[i].level == level { return .Some(i) }
+    }
+    .None
+}
+
+// Takes note of what was reached, while the level is played.
+fn note_records(mut s: Session, game: skull.rules.Game) {
+    if s.players > 1 { return }
+    let level = room(s)
+    for i in 0..game.records.len() {
+        let most = game.records[i].most
+        let timed = game.records[i].of == "seconds"
+        // The clock of a level taken up halfway would make too good a time.
+        if !most && (!game.won || (timed && s.partial)) { continue }
+        let value = if timed { (s.seconds * 10.0).to_i64() } else { game.value(game.records[i].of) }
+        let name = game.records[i].name.clone()
+        if best_of(s, level, name) is .Some(at) {
+            let old = s.bests[at].value
+            if (most && value <= old) || (!most && value >= old) { continue }
+            s.bests[at].value = value
+        } else {
+            s.bests.push(Best { level: level.clone(), name: name.clone(), value })
+        }
+        s.bests_changed = true
+        s.dirty = true
+    }
+}
+
+// Puts the bests of this level in the place of the dashes.
+fn told_bests(s: Session, mut values: skull.ui.Values) {
+    let .Some(game) = s.game else { return }
+    let level = room(s)
+    for i in 0..game.records.len() {
+        let name = game.records[i].name.clone()
+        let .Some(at) = best_of(s, level, name) else { continue }
+        let value = s.bests[at].value
+        let text = if game.records[i].of == "seconds" { skull.ui.clock_text(value.to_u64()) } else { "$value" }
+        for t in 0..values.texts.len() {
+            if values.texts[t].0 == name { values.texts[t].1 = text.clone() }
+        }
+    }
+}
+
+// Writes the file if a best changed: at once while nothing is played, else once a second, as a
+// record of the longest time changes all the while.
+fn keep_records(mut s: Session, at_once: bool) needs { std.sys.Fs } {
+    if !s.bests_changed { return }
+    if !at_once && s.screen == skull.scene.Screen.Play && s.seconds >= s.bests_kept && s.seconds - s.bests_kept < 1.0 { return }
+    s.bests_changed = false
+    s.bests_kept = s.seconds
+    // A playtest in the editor leaves no trace.
+    if s.test_save is .Some(_) { return }
+    let text = ""
+    for i in 0..s.bests.len() { text = "$text${s.bests[i].name} ${s.bests[i].value} ${s.bests[i].level}\n" }
+    try { std.sys.Fs.write(records_file(s), std.bytes.of_str(text))? } catch {
+        std.sys.IoError { .. } => s.error = "cannot keep the records"
+    }
+}

@@ -29,6 +29,9 @@ struct Watch {
 }
 
 fn Game.learn(mut g: Game, level: skull.scene.Level) {
+    for i in 0..level.records.len() {
+        g.records.push(skull.scene.Record { name: level.records[i].name.clone(), of: level.records[i].of.clone(), most: level.records[i].most })
+    }
     for i in 0..level.values.len() {
         g.vars.push(Var { name: level.values[i].name.clone(), value: level.values[i].start })
     }

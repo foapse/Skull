@@ -16,6 +16,7 @@ pub fn values(s: Session) -> skull.ui.Values {
             if listener(s) is .Some((_, right)) { complete(mut out, s.widgets.view_of(), game, world, right) }
         }
     }
+    told_bests(s, mut out)
     out.volume = s.options.volume.to_u64()
     out.mouse = s.options.mouse.to_u64()
     out
@@ -23,6 +24,8 @@ pub fn values(s: Session) -> skull.ui.Values {
 
 /// What texts may mention about a game that has been played for `seconds`.
 pub fn values_of(game: skull.rules.Game, seconds: f64) -> skull.ui.Values {
+    let texts = game.texts()
+    for i in 0..game.records.len() { texts.push((game.records[i].name.clone(), "-")) }
     skull.ui.Values {
         collected: game.collected
         total: game.total
@@ -31,7 +34,7 @@ pub fn values_of(game: skull.rules.Game, seconds: f64) -> skull.ui.Values {
         full_health: game.full_health.to_u64()
         seconds
         named: game.numbers()
-        texts: game.texts()
+        texts
     }
 }
 
@@ -81,7 +84,15 @@ pub fn write_tags(mut out: skull.render.Frame, game: skull.rules.Game, world: sk
 /// The widgets of a level: its own, and the usual screens and lines it does without.
 pub fn widgets_of(level: skull.scene.Level, game: skull.rules.Game) -> Vec<skull.scene.Widget> {
     let needs = skull.ui.Needs { playable: game.player is .Some(_), has_next: !level.next.is_empty(), hurtable: game.full_health > 1u32, saves: saves(level), looks: level.camera.view != skull.scene.View.Fixed }
-    skull.ui.widgets(level.widgets.view_of(), needs)
+    let out = skull.ui.widgets(level.widgets.view_of(), needs)
+    // The usual screen for winning also names the time to beat.
+    for i in 0..level.records.len() {
+        if level.records[i].most || level.records[i].of != "seconds" { continue }
+        for w in 0..out.len() {
+            if out[w].text == "Time {time}" { out[w].text = "Time {time}   Best {${level.records[i].name}}" }
+        }
+    }
+    out
 }
 
 // The buttons on the screen that are there to be pressed, as indices into the widgets.

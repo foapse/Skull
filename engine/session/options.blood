@@ -43,6 +43,7 @@ fn read_options(mut s: Session) needs { std.sys.Fs } {
     if s.options_read { return }
     s.options_read = true
     if s.test_save is .Some(_) { return }
+    read_records(mut s)
     let text = try { std.sys.Fs.read_text(options_file(s))? } catch {
         // Nothing was chosen yet, or the file is beyond use.
         std.sys.IoError { .. } => return

@@ -163,6 +163,7 @@ fn play_window(path: str, handle: u64, mut input: skull.input.Input, mut library
         }
         rate.count(clock.elapsed_ms())
     }
+    skull.session.finish(mut session)
     skull.window.Window.capture(handle, false)
     skull.audio.Audio.stop(0u32)
     if speaker.level != 1.0 { skull.audio.Audio.volume(1.0) }

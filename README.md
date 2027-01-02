@@ -613,6 +613,23 @@ say = "Checkpoint"
 
 From then on the player starts over there, and the progress is written next to the first map (`arena.toml` writes `arena.save`): what was collected, defeated and switched on, crates, health and the values. The pause menu gets a "Last checkpoint" button, and a `[[button]]` with `action = "continue"` can put the same on a title screen. A save is ignored if objects were added to or removed from the map since.
 
+## Records
+
+```toml
+[values]
+score = 0
+
+[records]
+best_time = { least = "seconds" }
+top = { most = "score" }
+
+[[text]]
+text = "Score {score}   Top {top}"
+anchor = "top"
+```
+
+A record is kept between starts of the game, one per level, in a file next to the first map (`arena.records`). `most` is the highest the value ever was. `least` is the lowest with which the level was won. It reads a value of `[values]` or `health`, `collected`, `defeated`, `falls` or `seconds`, and texts show it by its name, with a dash until there is one. A `least` time also appears on the usual screen for winning; a run taken up from a checkpoint does not count for it. Playing together keeps no records.
+
 ## Hills
 
 ```toml
