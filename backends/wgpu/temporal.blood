@@ -44,6 +44,33 @@ fn gathered(uv: vec2f) -> vec3f {
     return max(sum / (up + left + core + right + down), vec3f(0.0));
 }
 
+// All four samples of a pixel, or an edge far off drops out in some frames.
+fn closest(p: vec2i) -> f32 {
+    var d = textureLoad(depths, p, 0);
+    for (var s = 1; s < 4; s++) {
+        d = min(d, textureLoad(depths, p, s));
+    }
+    return d;
+}
+
+// Whether something about `away` far still stands two pixels off. Then it has not left, it was
+// only this frame's spot that missed it.
+fn beside(pixel: vec2i, away: f32) -> bool {
+    let size = vec2i(textureDimensions(source));
+    for (var y = -2; y <= 2; y++) {
+        for (var x = -2; x <= 2; x++) {
+            if (max(abs(x), abs(y)) < 2) {
+                continue;
+            }
+            let there = reach(closest(clamp(pixel + vec2i(x, y), vec2i(0), size - 1)));
+            if (away >= there * 0.9 - 0.1) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 // `jitter.z` is the share of the new picture, and `jitter.w` says that the camera stands and
 // nothing moves, so that everything gathered is averaged as it is. The alpha of the gathered
 // picture keeps how far away the nearest thing around each pixel was.
@@ -61,7 +88,7 @@ fn gathered(uv: vec2f) -> vec3f {
     for (var y = -1; y <= 1; y++) {
         for (var x = -1; x <= 1; x++) {
             let p = clamp(pixel + vec2i(x, y), vec2i(0), size - 1);
-            let d = textureLoad(depths, p, 0);
+            let d = closest(p);
             if (d < depth) {
                 depth = d;
                 nearest = p;
@@ -91,7 +118,7 @@ fn gathered(uv: vec2f) -> vec3f {
 
     // Something nearer stood here before and has since left, so what was gathered shows it.
     let stored = textureLoad(history, clamp(vec2i(earlier * vec2f(size)), vec2i(0), size - 1), 0).a;
-    if (stored < then.w * away * 0.9 - 0.1) {
+    if (stored < then.w * away * 0.9 - 0.1 && !beside(pixel, stored / then.w)) {
         return vec4f(now, away);
     }
 
