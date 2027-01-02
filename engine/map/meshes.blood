@@ -5,14 +5,19 @@ namespace skull.map
 
 const MOST_FACETS: u64 = 200000
 
-// A mesh stands still and is only there: what moves, fights or reacts takes a box.
-fn still_meshes(level: skull.scene.Level) fails { BadLevel } {
+// What leans or is bumped into as it is shaped stands still and is only there: what moves,
+// fights or reacts takes an upright box.
+fn still_shapes(level: skull.scene.Level) fails { BadLevel } {
     for i in 0..level.items.len() {
-        if !level.items[i].mesh_hitbox { continue }
-        let name = level.items[i].model.clone()
+        let leans = level.items[i].tilt.x != 0.0 || level.items[i].tilt.y != 0.0
+        if !level.items[i].mesh_hitbox && !leans { continue }
+        let what = if level.items[i].model.is_empty() { "a ${level.items[i].table}" } else { "model \"${level.items[i].model}\"" }
+        let key = if leans { "tilt" } else { "hitbox = \"mesh\"" }
         let moves = level.items[i].travel.length() > 0.0 || !level.items[i].path.is_empty() || level.items[i].spin != 0.0 || !(level.items[i].parent is .None)
         let acts = level.items[i].role != skull.scene.Role.Scenery || level.items[i].logic.walks() || level.items[i].logic.click || level.items[i].logic.health > 0u32 || !(level.items[i].logic.loose is .None) || !(level.items[i].logic.drive is .None) || !level.items[i].logic.sends.is_empty() || !level.items[i].logic.does.nothing()
-        if moves || acts { fail BadLevel { why: "model \"$name\": hitbox = \"mesh\" is for scenery that stays where it is; give it a box instead" } }
+        if moves || acts { fail BadLevel { why: "$what: $key is for scenery that stays where it is" } }
+        if leans && level.items[i].ramp { fail BadLevel { why: "$what: a ramp takes no tilt; tilt a flat box instead" } }
+        if leans && !(level.items[i].hitbox is .None) && level.items[i].solid { fail BadLevel { why: "$what: a hitbox stays upright; with tilt use hitbox = \"mesh\"" } }
     }
 }
 

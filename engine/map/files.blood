@@ -33,7 +33,7 @@ pub fn load(path: str) -> skull.scene.Level needs { std.sys.Fs } fails { BadLeve
         _ => fail BadLevel { why: "cannot read $path" }
     }
     let level = parse_with(text, parts(path, text))?
-    still_meshes(level)?
+    still_shapes(level)?
     shape_meshes(mut level, path)?
     level
 }

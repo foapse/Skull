@@ -29,7 +29,20 @@ pub fn build(level: skull.scene.Level) -> World {
         made.push(e)
         w.items.push(e)
         if !item.footstep.is_empty() { w.treads.set(e, w.sound(item.footstep)) }
-        if !item.facets.is_empty() { w.stand_mesh(e, item) }
+        if !item.facets.is_empty() {
+            let scale = match item.shape {
+                .Model { scale } => scale
+                _ => 1.0
+            }
+            w.stand_mesh(e, item, item.facets.view_of(), scale)
+        }
+        // A leaning box is collided with as the triangles of its sides.
+        if leans(item) && item.solid {
+            if item.shape is .Box { size } {
+                let sides = box_sides(size)
+                w.stand_mesh(e, item, sides.view_of(), 1.0)
+            }
+        }
         if !(item.piece_of is .None) { w.gone.set(e, true) }
         if item.lid {
             if item.shape is .Box { size } { w.lids.set(e, size.scale(0.5)) }
@@ -50,6 +63,7 @@ pub fn build(level: skull.scene.Level) -> World {
             base: item.at
             axis
             angle: item.rotate
+            tilt: item.tilt
             spin: item.spin
             travel
             period: item.period
@@ -148,22 +162,38 @@ pub fn build(level: skull.scene.Level) -> World {
 }
 
 // Places the triangles of a model where the map has it. They do not move afterwards.
-fn World.stand_mesh(mut w: World, e: Entity, item: skull.scene.Item) {
+fn World.stand_mesh(mut w: World, e: Entity, item: skull.scene.Item, facets: [f32], scale: f32) {
     let axis = if w.mode == skull.scene.Mode.Space { math.Vec3.Y } else { math.Vec3.Z }
-    let scale = match item.shape {
-        .Model { scale } => scale
-        _ => 1.0
-    }
-    let t = w.posed(Motion { path: 0, base: item.at, axis, angle: item.rotate, spin: 0.0, travel: math.Vec3 {}, period: item.period }, 0.0)
-    for i in 0..item.facets.len() / 9 {
+    let t = w.posed(Motion { path: 0, base: item.at, axis, angle: item.rotate, tilt: item.tilt, spin: 0.0, travel: math.Vec3 {}, period: item.period }, 0.0)
+    for i in 0..facets.len() / 9 {
         let corners: [math.Vec3; 3] = [math.Vec3 {}; 3]
         for c in 0..3u64 {
             let at = i * 9 + c * 3
-            let local = math.Vec3.new(item.facets[at], item.facets[at + 1], item.facets[at + 2])
+            let local = math.Vec3.new(facets[at], facets[at + 1], facets[at + 2])
             corners[c] = t.position.add(t.rotation.mul_vec3(local.scale(scale)))
         }
-        w.facets.push(Facet { entity: e, a: corners[0], b: corners[1], c: corners[2] })
+        w.facets.push(Facet { entity: e, a: corners[0], b: corners[1], c: corners[2], lid: item.lid, slippery: item.slippery })
     }
+}
+
+fn leans(item: skull.scene.Item) -> bool { item.tilt.x != 0.0 || item.tilt.y != 0.0 }
+
+// The six sides of a box around its middle, two triangles each, facing out.
+fn box_sides(size: math.Vec3) -> Vec<f32> {
+    let half = size.scale(0.5)
+    // Corner `i` lies on the far side of x, y and z as its bits 1, 2 and 4 say.
+    let sides: [u32; 24] = [1, 3, 7, 5, 4, 6, 2, 0, 2, 6, 7, 3, 0, 1, 5, 4, 4, 5, 7, 6, 1, 0, 2, 3]
+    let order: [u64; 6] = [0, 1, 2, 0, 2, 3]
+    let out: Vec<f32> = []
+    for side in 0..6u64 {
+        for corner in order {
+            let i = sides[side * 4 + corner]
+            out.push(if i & 1 != 0 { half.x } else { -half.x })
+            out.push(if i & 2 != 0 { half.y } else { -half.y })
+            out.push(if i & 4 != 0 { half.z } else { -half.z })
+        }
+    }
+    out
 }
 
 fn usual_sound(role: skull.scene.Role) -> str {
@@ -182,7 +212,10 @@ fn usual_sound(role: skull.scene.Role) -> str {
 fn body(item: skull.scene.Item) -> Option<Body> {
     let (hull, half) = match item.shape {
         .Empty => return .None
-        .Box { size } => (if item.ramp { Hull.Wedge } else { Hull.Box }, size.scale(0.5))
+        .Box { size } => {
+            if leans(item) { return .None }
+            (if item.ramp { Hull.Wedge } else { Hull.Box }, size.scale(0.5))
+        }
         .Ball { radius } => (Hull.Ball, math.Vec3.splat(radius))
         .Pillar { radius, height } => (Hull.Pillar, math.Vec3.new(radius, height * 0.5, radius))
         .Terrain { ground, rock: _ } => (Hull.Land { ground }, math.Vec3.new(ground.width * 0.5, ground.height, ground.depth * 0.5))

@@ -234,7 +234,10 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         }
     }
     let car = space && (kind == "box" || mesh) && flag(t, "car", label)?
-    if space && (kind == "box" || mesh) { keys.push("car") }
+    if space && (kind == "box" || mesh) {
+        keys.push("car")
+        keys.push("tilt")
+    }
     if car {
         for key in CAR_KEYS { keys.push(key.clone()) }
     }
@@ -288,6 +291,11 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     let texture = word(t, "texture", label)?
     // A texture shows its own colors unless a tint is given.
     let plain: u8 = if texture.is_empty() && !mesh { 220 } else { 255 }
+    let leaning = numbers(t, "tilt", 2, label)?
+    let tilt = match leaning {
+        .Some(n) => math.Vec2.new(n[0], n[1])
+        .None => math.Vec2 {}
+    }
     let shaped = (t.get_str("hitbox") ?? "") == "mesh"
     if shaped && !(mesh && space) { fail BadLevel { why: "$label: hitbox = \"mesh\" is for models in 3D" } }
     let hitbox: Option<math.Vec3> = if t.get("hitbox") is .None || shaped {
@@ -327,6 +335,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         sound: word(t, "sound", label)?
         footstep: word(t, "footstep", label)?
         mesh_hitbox: shaped
+        tilt
         volume: within(t, "volume", 1.0, 4.0, label)?
         animation: word(t, "animation", label)?
         sheet: sheet(t, label)?

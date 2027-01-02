@@ -90,6 +90,8 @@ fn Space.file_facet(mut s: Space, f: skull.world.Facet) {
         hull: skull.world.Hull.Triangle { a: f.a, b: f.b, c: f.c }
         center: low.add(high).scale(0.5)
         half: high.sub(low).scale(0.5)
+        lid: f.lid
+        slippery: f.slippery
     })
     let (a0, a1) = (facet_cell(low.x), facet_cell(high.x))
     let (b0, b1) = (facet_cell(low.z), facet_cell(high.z))

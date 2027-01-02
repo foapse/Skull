@@ -126,6 +126,7 @@ color = "#cfc8b8"
 |---|---|
 | `at` | center of the object |
 | `rotate` | angle in degrees |
+| `tilt` | `[x, z]`: degrees a box or model in 3D leans about its own sides, for slopes and roofs. It then stands still, and a solid model needs `hitbox = "mesh"` |
 | `spin` | degrees per second |
 | `opacity` | below 1, what is behind shows through: glass, ghosts, force fields |
 | `move` | offset the object travels to and back |

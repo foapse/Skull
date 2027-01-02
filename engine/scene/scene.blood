@@ -186,6 +186,8 @@ pub struct Item {
     pub before_ground: Option<math.Vec3> = .None
     pub color: Rgb
     pub rotate: f32 = 0.0
+    /// Degrees a still box or model leans about its own x and z axes.
+    pub tilt: math.Vec2 = math.Vec2 {}
     pub spin: f32 = 0.0
     pub travel: math.Vec3 = math.Vec3 {}
     /// Places it goes round by, counted from `at`, taking `period` seconds.

@@ -26,6 +26,8 @@ pub struct Motion {
     pub base: math.Vec3
     pub axis: math.Vec3
     pub angle: f32 = 0.0
+    // Degrees it leans about its own x and z axes, after turning.
+    pub tilt: math.Vec2 = math.Vec2 {}
     pub spin: f32 = 0.0
     pub travel: math.Vec3 = math.Vec3 {}
     pub period: f32 = 0.0
@@ -44,7 +46,13 @@ pub fn Motion.pose(m: Motion, time: f64) -> Transform {
     }
     let turns = (m.angle.to_f64() + m.spin.to_f64() * time) / 360.0
     let radians = std.f64.fract(turns).to_f32() * 6.2831853
-    Transform { position, rotation: math.Quat.from_axis_angle(m.axis, radians) }
+    let rotation = math.Quat.from_axis_angle(m.axis, radians)
+    if m.tilt.x != 0.0 || m.tilt.y != 0.0 {
+        let pitch = math.Quat.from_axis_angle(math.Vec3.X, m.tilt.x * 0.01745329252)
+        let roll = math.Quat.from_axis_angle(math.Vec3.new(0.0, 0.0, 1.0), m.tilt.y * 0.01745329252)
+        rotation = rotation.mul(pitch).mul(roll)
+    }
+    Transform { position, rotation }
 }
 
 @derive(Copy)
@@ -107,6 +115,8 @@ pub struct Facet {
     pub a: math.Vec3
     pub b: math.Vec3
     pub c: math.Vec3
+    pub lid: bool = false
+    pub slippery: bool = false
 }
 
 /// Land whose meshes are to be made, under the name its model has.
