@@ -4,4 +4,5 @@
 shot.png
 /out/
 *.save
+*.options
 .skull/

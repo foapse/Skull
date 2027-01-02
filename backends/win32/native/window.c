@@ -30,6 +30,9 @@ static struct {
     float look_x, look_y;
     /* What the program asked for, and what the window holds right now. */
     int capture, held;
+    /* Where the window was before it covered the screen. */
+    int full;
+    WINDOWPLACEMENT place;
     DWORD pad_retry;
     DWORD(WINAPI *pad_state)(DWORD, XINPUT_STATE *);
 } g;
@@ -220,11 +223,35 @@ void skull_win_capture(uint64_t handle_value, uint32_t on) {
     if (g.hwnd && handle_value == (uint64_t)(uintptr_t)g.hwnd) g.capture = on != 0;
 }
 
+void skull_win_fullscreen(uint64_t handle_value, uint32_t on) {
+    if (!g.hwnd || handle_value != (uint64_t)(uintptr_t)g.hwnd || g.full == (on != 0)) return;
+    g.full = on != 0;
+    LONG style = GetWindowLongW(g.hwnd, GWL_STYLE);
+    if (g.full) {
+        MONITORINFO screen = {sizeof(screen)};
+        g.place.length = sizeof(g.place);
+        GetWindowPlacement(g.hwnd, &g.place);
+        GetMonitorInfoW(MonitorFromWindow(g.hwnd, MONITOR_DEFAULTTOPRIMARY), &screen);
+        SetWindowLongW(g.hwnd, GWL_STYLE, style & ~WS_OVERLAPPEDWINDOW);
+        SetWindowPos(g.hwnd, HWND_TOP, screen.rcMonitor.left, screen.rcMonitor.top,
+                     screen.rcMonitor.right - screen.rcMonitor.left,
+                     screen.rcMonitor.bottom - screen.rcMonitor.top, SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+    } else {
+        SetWindowLongW(g.hwnd, GWL_STYLE, style | WS_OVERLAPPEDWINDOW);
+        SetWindowPlacement(g.hwnd, &g.place);
+        SetWindowPos(g.hwnd, NULL, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+    }
+    /* A held pointer is fenced in again, by the new edges. */
+    hold(0);
+}
+
 void skull_win_close(uint64_t handle_value) {
     if (g.hwnd && handle_value == (uint64_t)(uintptr_t)g.hwnd) {
         g.capture = 0;
         hold(0);
         DestroyWindow(g.hwnd);
         g.hwnd = NULL;
+        g.full = 0;
     }
 }

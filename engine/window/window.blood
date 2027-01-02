@@ -17,4 +17,6 @@ pub service Window {
     fn close(handle: u64);
     /// While `on`, the pointer is hidden and held, and `Input.look` reports how the mouse moves.
     fn capture(handle: u64, on: bool);
+    /// Covers the whole screen, without a frame.
+    fn fullscreen(handle: u64, on: bool);
 }

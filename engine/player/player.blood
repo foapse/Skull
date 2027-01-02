@@ -76,6 +76,7 @@ fn play_window(path: str, handle: u64, mut input: skull.input.Input, mut library
     let rate = Rate {}
     let exit = PlayExit.Return
     let speaker = Speaker {}
+    let full = false
     if skull.audio.Audio.start() != 0i32 { say("no audio device, playing without sound") }
     let checked = 0u64
 
@@ -119,7 +120,12 @@ fn play_window(path: str, handle: u64, mut input: skull.input.Input, mut library
         if session.quit { break }
         skull.window.Window.capture(handle, skull.session.wants_mouse(session))
         speaker.update(mut session)
-        if input.pressed(skull.input.KEY_M) { speaker.mute() }
+        if input.pressed(skull.input.KEY_M) { speaker.muted = !speaker.muted }
+        speaker.loudness(session.options.volume)
+        if session.options.fullscreen != full {
+            full = session.options.fullscreen
+            skull.window.Window.fullscreen(handle, full)
+        }
         let redraw = skull.session.take_dirty(mut session) || skull.session.animated(session)
         if size.0 != window.width || size.1 != window.height { redraw = true }
         if input.pressed(skull.input.KEY_H) {
@@ -159,7 +165,9 @@ fn play_window(path: str, handle: u64, mut input: skull.input.Input, mut library
     }
     skull.window.Window.capture(handle, false)
     skull.audio.Audio.stop(0u32)
-    if speaker.muted { skull.audio.Audio.volume(1.0) }
+    if speaker.level != 1.0 { skull.audio.Audio.volume(1.0) }
+    // The editor gets its window back as it was.
+    if full && preview { skull.window.Window.fullscreen(handle, false) }
     exit
 }
 

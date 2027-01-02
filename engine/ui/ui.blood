@@ -19,6 +19,9 @@ pub struct Values {
     pub on: Vec<str> = []
     /// What a radar may show: where it is from the player, right and ahead, and what it is.
     pub blips: Vec<(math.Vec2, Blip)> = []
+    /// The player's own choices, percent.
+    pub volume: u64 = 100
+    pub mouse: u64 = 100
 }
 
 @derive(Copy, Eq)
@@ -58,7 +61,8 @@ pub fn fill(text: str, values: Values) -> str {
         let name = values.texts[i].0.clone()
         out = out.replace("{$name}", values.texts[i].1)
     }
-    out
+    // Last, so that values of the map with these names win.
+    out.replace("{volume}", "${values.volume}").replace("{mouse}", "${values.mouse}")
 }
 
 /// A line of text across the upper part of the picture, for what a game says in passing.

@@ -92,6 +92,7 @@ fn widget(t: toml.Value, name: str, label: str) -> skull.scene.Widget fails { Ba
 
 fn known_action(action: str) -> bool {
     action == "start" || action == "resume" || action == "restart" || action == "next" || action == "continue" || action == "quit"
+        || action == "volume" || action == "mouse" || action == "fullscreen"
         || action.ends_with(".toml") || (action.starts_with("send:") && action.len() > 5 && !action.contains(" "))
 }
 

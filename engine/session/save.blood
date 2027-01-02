@@ -21,6 +21,7 @@ fn save_of(path: str) -> str {
 
 /// Keeps the save if a checkpoint was reached since the last call.
 pub fn persist(mut s: Session) needs { std.sys.Fs } {
+    keep_options(mut s)
     let .Some(game) = s.game.take() else { return }
     if game.wants_save && !s.editing && s.players == 1 {
         game.wants_save = false

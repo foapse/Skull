@@ -1,0 +1,72 @@
+namespace skull.session
+
+// What the player chooses for themselves, kept next to the first map.
+
+@derive(Copy)
+pub struct Options {
+    /// Percent.
+    pub volume: u32 = 100
+    /// How far the view turns with the mouse, percent.
+    pub mouse: u32 = 100
+    pub fullscreen: bool = false
+}
+
+// True if `action` changed an option.
+fn choose(mut s: Session, action: str) -> bool {
+    match action {
+        "volume" => s.options.volume = if s.options.volume < 25u32 { 100u32 } else { s.options.volume - 25u32 }
+        "mouse" => s.options.mouse = match s.options.mouse {
+            100 => 150u32
+            150 => 200u32
+            200 => 50u32
+            50 => 75u32
+            _ => 100u32
+        }
+        "fullscreen" => s.options.fullscreen = !s.options.fullscreen
+        _ => return false
+    }
+    s.options_changed = true
+    s.dirty = true
+    true
+}
+
+// Radians for one step of the mouse.
+fn feel(s: Session) -> f32 { FEEL * s.options.mouse.to_f32() / 100.0 }
+
+fn options_file(s: Session) -> str {
+    let end = if s.save_file.ends_with(".save") { s.save_file.len() - 5 } else { s.save_file.len() }
+    "${s.save_file[0..end]}.options"
+}
+
+// Read once, before the first level is shown. A playtest in the editor starts with the usual ones.
+fn read_options(mut s: Session) needs { std.sys.Fs } {
+    if s.options_read { return }
+    s.options_read = true
+    if s.test_save is .Some(_) { return }
+    let text = try { std.sys.Fs.read_text(options_file(s))? } catch {
+        // Nothing was chosen yet, or the file is beyond use.
+        std.sys.IoError { .. } => return
+        std.Malformed { .. } => return
+    }
+    for line in text.split("\n") {
+        let space = line.find(" ") ?? continue
+        let value = line[space + 1..line.len()].trim().parse_u64() ?? continue
+        match line[0..space] {
+            "volume" => s.options.volume = std.num.min(value, 100u64).to_u32()
+            "mouse" => s.options.mouse = std.num.clamp(value, 25u64, 400u64).to_u32()
+            "fullscreen" => s.options.fullscreen = value != 0u64
+            _ => {}
+        }
+    }
+}
+
+fn keep_options(mut s: Session) needs { std.sys.Fs } {
+    if !s.options_changed { return }
+    s.options_changed = false
+    if s.test_save is .Some(_) { return }
+    let o = s.options
+    let text = "volume ${o.volume}\nmouse ${o.mouse}\nfullscreen ${if o.fullscreen { 1u32 } else { 0u32 }}\n"
+    try { std.sys.Fs.write(options_file(s), std.bytes.of_str(text))? } catch {
+        std.sys.IoError { .. } => s.error = "cannot keep the options"
+    }
+}

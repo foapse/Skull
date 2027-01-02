@@ -11,6 +11,8 @@ pub struct Needs {
     pub hurtable: bool = false
     /// The level has checkpoints to go back to.
     pub saves: bool = false
+    /// The mouse turns the view.
+    pub looks: bool = false
 }
 
 /// The widgets of a level: its own, and the usual pause and won screens where it has none.
@@ -27,20 +29,9 @@ pub fn widgets(own: [skull.scene.Widget], needs: Needs) -> Vec<skull.scene.Widge
     }
     if !needs.playable { return out }
     if needs.hurtable && !health { out.push(health_line()) }
-    if !pause {
-        menu(mut out, skull.scene.Screen.Pause, "Paused", "")
-        // One more button moves them all up.
-        let y: f32 = if needs.saves { -40.0 } else { 0.0 }
-        out.push(button(skull.scene.Screen.Pause, "Resume", "resume", y))
-        if needs.saves {
-            y += 60.0
-            out.push(button(skull.scene.Screen.Pause, "Last checkpoint", "continue", y))
-        }
-        out.push(button(skull.scene.Screen.Pause, "Restart", "restart", y + 60.0))
-        out.push(button(skull.scene.Screen.Pause, "Quit", "quit", y + 120.0))
-    }
+    if !pause { pause_menu(mut out, needs) }
     if !won {
-        menu(mut out, skull.scene.Screen.Won, "Level complete", "Time {time}")
+        menu(mut out, skull.scene.Screen.Won, "Level complete", "Time {time}", 360.0)
         let y = 0.0f32
         if needs.has_next {
             out.push(button(skull.scene.Screen.Won, "Next level", "next", y))
@@ -50,6 +41,40 @@ pub fn widgets(own: [skull.scene.Widget], needs: Needs) -> Vec<skull.scene.Widge
         out.push(button(skull.scene.Screen.Won, "Quit", "quit", y + 60.0))
     }
     out
+}
+
+fn pause_menu(mut out: Vec<skull.scene.Widget>, needs: Needs) {
+    let screen = skull.scene.Screen.Pause
+    let rows: f32 = 4.0
+    if needs.saves { rows += 1.0 }
+    if needs.looks { rows += 1.0 }
+    // The panel grows with its rows, and they stay in its middle.
+    let tall = 180.0 + rows * 60.0
+    menu(mut out, screen, "Paused", "", tall)
+    let y = 180.0 - tall * 0.5
+    out.push(button(screen, "Resume", "resume", y))
+    if needs.saves {
+        y += 60.0
+        out.push(button(screen, "Last checkpoint", "continue", y))
+    }
+    y += 60.0
+    out.push(button(screen, "Restart", "restart", y))
+    y += 60.0
+    let sound = button(screen, "Sound {volume}%", "volume", y)
+    sound.scale = 2.0
+    sound.size.x = 136.0
+    sound.offset.x = -72.0
+    out.push(move sound)
+    let full = button(screen, "Full screen", "fullscreen", y)
+    full.scale = 2.0
+    full.size.x = 136.0
+    full.offset.x = 72.0
+    out.push(move full)
+    if needs.looks {
+        y += 60.0
+        out.push(button(screen, "Mouse {mouse}%", "mouse", y))
+    }
+    out.push(button(screen, "Quit", "quit", y + 60.0))
 }
 
 fn health_line() -> skull.scene.Widget {
@@ -84,10 +109,10 @@ fn copy(w: skull.scene.Widget) -> skull.scene.Widget {
 }
 
 // A panel with a headline and an optional second line.
-fn menu(mut out: Vec<skull.scene.Widget>, screen: skull.scene.Screen, title: str, line: str) {
+fn menu(mut out: Vec<skull.scene.Widget>, screen: skull.scene.Screen, title: str, line: str, tall: f32) {
     out.push(skull.scene.Widget {
         kind: skull.scene.WidgetKind.Panel
-        size: math.Vec2.new(440.0, 360.0)
+        size: math.Vec2.new(440.0, tall)
         color: skull.scene.Rgb { r: 16, g: 20, b: 32 }
         opacity: 0.88
         show: .Some(screen)
@@ -95,7 +120,7 @@ fn menu(mut out: Vec<skull.scene.Widget>, screen: skull.scene.Screen, title: str
     out.push(skull.scene.Widget {
         kind: skull.scene.WidgetKind.Text
         text: title.clone()
-        offset: math.Vec2.new(0.0, -125.0)
+        offset: math.Vec2.new(0.0, 55.0 - tall * 0.5)
         scale: 5.0
         show: .Some(screen)
     })

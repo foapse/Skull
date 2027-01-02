@@ -29,6 +29,7 @@ pub extern service Native {
     fn poll(handle: u64, mut state: Raw, mut keys: [u8]) = "skull_win_poll"
     fn close(handle: u64) = "skull_win_close"
     fn capture(handle: u64, on: u32) = "skull_win_capture"
+    fn fullscreen(handle: u64, on: u32) = "skull_win_fullscreen"
 }
 
 pub layer Win32: skull.window.Window needs { Native } {
@@ -64,6 +65,10 @@ pub layer Win32: skull.window.Window needs { Native } {
 
     fn capture(handle: u64, on: bool) {
         Native.capture(handle, if on { 1u32 } else { 0u32 })
+    }
+
+    fn fullscreen(handle: u64, on: bool) {
+        Native.fullscreen(handle, if on { 1u32 } else { 0u32 })
     }
 }
 

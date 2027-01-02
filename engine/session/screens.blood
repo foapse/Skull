@@ -9,14 +9,16 @@ fn go(mut s: Session, screen: skull.scene.Screen) {
 }
 
 pub fn values(s: Session) -> skull.ui.Values {
+    let out = skull.ui.Values { seconds: s.seconds }
     if s.game is .Some(game) {
-        let out = values_of(game, s.seconds)
+        out = values_of(game, s.seconds)
         if s.world is .Some(world) {
             if listener(s) is .Some((_, right)) { complete(mut out, s.widgets.view_of(), game, world, right) }
         }
-        return out
     }
-    skull.ui.Values { seconds: s.seconds }
+    out.volume = s.options.volume.to_u64()
+    out.mouse = s.options.mouse.to_u64()
+    out
 }
 
 /// What texts may mention about a game that has been played for `seconds`.
@@ -78,7 +80,7 @@ pub fn write_tags(mut out: skull.render.Frame, game: skull.rules.Game, world: sk
 
 /// The widgets of a level: its own, and the usual screens and lines it does without.
 pub fn widgets_of(level: skull.scene.Level, game: skull.rules.Game) -> Vec<skull.scene.Widget> {
-    let needs = skull.ui.Needs { playable: game.player is .Some(_), has_next: !level.next.is_empty(), hurtable: game.full_health > 1u32, saves: saves(level) }
+    let needs = skull.ui.Needs { playable: game.player is .Some(_), has_next: !level.next.is_empty(), hurtable: game.full_health > 1u32, saves: saves(level), looks: level.camera.view != skull.scene.View.Fixed }
     skull.ui.widgets(level.widgets.view_of(), needs)
 }
 
@@ -107,6 +109,7 @@ pub fn activate(mut s: Session, action: str) {
         s.pressing = skull.physics.signal_code(action[5..action.len()])
         return
     }
+    if choose(mut s, action) { return }
     // In company only this machine's menus may be used.
     if s.players > 1 && action != "start" && action != "resume" && action != "quit" { return }
     match action {

@@ -45,6 +45,9 @@ pub struct Session {
     entry: str = ""
     rooms: Vec<(str, str)> = []
     choice: u64 = 0
+    pub options: Options = Options {}
+    options_read: bool = false
+    options_changed: bool = false
     /// Time played, without pauses and menus.
     pub seconds: f64 = 0.0
     mouse_down: bool = false
@@ -81,6 +84,7 @@ pub fn preview(path: str) -> Session {
 
 /// Loads the map again if the file changed. A broken file keeps the last good level.
 pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock, std.sys.Process, skull.script.Library } {
+    read_options(mut s)
     if s.resume { resume(mut s) }
     let now = skull.map.stamp_all(s.path, s.included.view_of())
     if now == s.seen && !s.restart { return .Same }
@@ -162,6 +166,7 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock, std.s
 pub fn control(mut s: Session, input: skull.input.Input) {
     let pressed = input.button(skull.input.MOUSE_LEFT) && !s.mouse_down
     s.pointer = input.mouse
+    if input.pressed(skull.input.KEY_F11) { let _ = choose(mut s, "fullscreen") }
     if menus(mut s, input) {
         s.drag_from = .None
         s.slide = math.Vec2 {}
@@ -182,7 +187,7 @@ pub fn control(mut s: Session, input: skull.input.Input) {
     }
     s.stick = if input.pad.connected { input.pad.right } else { math.Vec2 {} }
     if wants_mouse(s) {
-        if input.look.x != 0.0 || input.look.y != 0.0 { turn(mut s, input.look.x * FEEL, input.look.y * FEEL) }
+        if input.look.x != 0.0 || input.look.y != 0.0 { turn(mut s, input.look.x * feel(s), input.look.y * feel(s)) }
         steer(mut s, input)
         return
     }

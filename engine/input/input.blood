@@ -34,6 +34,7 @@ pub const KEY_X: u8 = 88
 pub const KEY_Y: u8 = 89
 pub const KEY_Z: u8 = 90
 pub const KEY_F5: u8 = 116
+pub const KEY_F11: u8 = 122
 
 pub const MOUSE_LEFT: u8 = 1
 pub const MOUSE_RIGHT: u8 = 2

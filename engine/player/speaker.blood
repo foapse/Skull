@@ -22,6 +22,8 @@ struct Speaker {
     // The last footstep, counted in thirds of a second of the level.
     stride: u64 = 0
     muted: bool = false
+    // The loudness the mixer was last told.
+    level: f32 = 1.0
 }
 
 // Starts over after the level or a sound file changed. Music that stays the same keeps playing.
@@ -130,7 +132,9 @@ fn Speaker.drive(mut s: Speaker, session: skull.session.Session) needs { skull.a
     skull.audio.Audio.adjust(s.motor, loud, loud)
 }
 
-fn Speaker.mute(mut s: Speaker) needs { skull.audio.Audio } {
-    s.muted = !s.muted
-    skull.audio.Audio.volume(if s.muted { 0.0 } else { 1.0 })
+fn Speaker.loudness(mut s: Speaker, percent: u32) needs { skull.audio.Audio } {
+    let level: f32 = if s.muted { 0.0 } else { percent.to_f32() / 100.0 }
+    if level == s.level { return }
+    s.level = level
+    skull.audio.Audio.volume(level)
 }

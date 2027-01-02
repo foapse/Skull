@@ -32,7 +32,7 @@ skull sim maps/hop.toml "right 1, right+jump 0.5"
                                            play without a window, report where the player is
 ```
 
-In the window, drag with the left button to look around, use the wheel to zoom, press R to start over, H to hide the overlay and Esc to pause a game or close anything else.
+In the window, drag with the left button to look around, use the wheel to zoom, press R to start over, H to hide the overlay, M to mute, F11 to fill the screen and Esc to pause a game or close anything else.
 
 `skull pack` copies the program, named after the folder, together with the first map and everything it leads to: further maps, included files, textures, models and sounds. Starting that program plays the game, without a console or the overlay. The files have to lie in the folder of the first map or below.
 
@@ -690,10 +690,12 @@ offset = [-20, 20]
 | `size` | `[width, height]` of a panel, bar, radar or button; a button without one fits its text |
 | `scale`, `color`, `opacity` | size of the letters (3), color, and how solid a panel or text is |
 | `show` | `play` (if left out), `title`, `pause`, `won` or `always` |
-| `action` | of a button: `start`, `resume`, `restart`, `next`, `quit`, a map file to load, or `send:name` |
+| `action` | of a button: `start`, `resume`, `restart`, `next`, `quit`, `volume`, `mouse`, `fullscreen`, a map file to load, or `send:name` |
 | `when` | only there while this signal is on or this value of `[values]` is not 0 |
 
 A button with `action = "send:buy"` switches the signal `buy` on for a moment, which objects, rules and scripts hear: enough for a shop or a build menu, which `when` opens and closes. In `skull sim`, `press:buy` presses it. `maps/board.toml` has two.
+
+The usual pause menu lets a player set loudness, full screen and, where the mouse turns the view, how fast it does. The choices are kept next to the first map (`arena.options`). A menu of your own does the same with the actions `volume`, `fullscreen` and `mouse`, and shows them with `{volume}` and `{mouse}`.
 
 A level with a button on the title screen starts there. A game gets a pause menu and a screen for winning without asking; widgets with `show = "pause"` or `show = "won"` replace them. `next` names the map that follows, and `skull check` makes sure it loads. Menus work with mouse, keyboard and gamepad.
 
