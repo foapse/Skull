@@ -211,6 +211,7 @@ Give one object `player = true` and the level can be played: WASD or the arrows 
 | `speed`, `jump` | of the player: units per second (6) and jump height (2.2) |
 | `jumps` | how often the player can jump before landing again: 2 for a double jump (1) |
 | `dash` | how far the player dashes with Shift or the gamepad's B button, once per flight (0, none) |
+| `wall_jump` | `true` lets the player slide down a wall they push against and jump off it, to climb between two walls |
 | `pickup` | disappears and is counted when touched |
 | `hazard` | sends the player back to the start, as does falling out of the level |
 | `goal` | wins the level when touched; without a goal, collecting every pickup wins |

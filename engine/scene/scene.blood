@@ -216,6 +216,8 @@ pub struct Item {
     /// Of the player: how often they can jump before landing again, and how far a dash takes them.
     pub jumps: u32 = 1
     pub dash: f32 = 0.0
+    /// Of the player: slides down walls and can jump off them.
+    pub wall_jump: bool = false
     /// A built-in effect or a WAV file next to the map. Empty picks the usual one for the role.
     pub sound: str = ""
     pub volume: f32 = 1.0

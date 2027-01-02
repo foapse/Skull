@@ -148,9 +148,9 @@ Building blocks, each described in `GUIDE.md`:
 |---|---|
 | a level in rows of letters | `[[grid]]` with `legend` and `rows` |
 | many copies of one thing | `[prefab.name]`, `[[use]]`, `[[scatter]]` |
-| moving and acting | `jumps = 2`, `dash = 4`, `strike = true` or `shoot = true` on the player |
+| moving and acting | `jumps = 2`, `dash = 4`, `wall_jump = true`, `strike = true` or `shoot = true` on the player |
 | slopes | `ramp = true` on a box, `rotate` on a 2D rect |
-| things to do | `pickup`, `hazard`, `goal`, `health`, `talk`, `sends` and `on`, `[[rule]]`, `[values]` |
+| things to do | `pickup`, `hazard`, `goal`, `health`, `talk`, `sends` and `on`, `[[rule]]`, `[values]`, `win` and `over` |
 | belts, wind, updrafts | `flow = [x, y, z]` |
 | depth in 2D | `parallax` |
 | another level or place | `next`, or `goto = "cave.toml"` or `goto = "#name"` on a door |

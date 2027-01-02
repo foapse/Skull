@@ -10,6 +10,12 @@ const COYOTE: f32 = 0.1
 const BUFFER: f32 = 0.12
 const DASH_SPEED: f32 = 18.0
 const DASH_REST: f32 = 0.45
+// Against a wall: how fast one slides down, how hard the kick off it is and how long it holds
+// before steering counts again, and how late after touching it a jump is still taken.
+const WALL_SLIDE: f32 = 3.0
+const WALL_KICK: f32 = 8.0
+const KICK_HOLD: f32 = 0.22
+const CLING: f32 = 0.12
 const STEP_UP: f32 = 0.35
 const SNAP: f32 = 0.25
 
@@ -75,6 +81,11 @@ pub struct Walker {
     way: math.Vec3 = math.Vec3 {}
     rested: f32 = 0.0
     dashed: bool = false
+    // The wall last touched, pointing away from it, for how long that still counts, and how
+    // long the kick off it still goes on.
+    wall: math.Vec3 = math.Vec3 {}
+    clung: f32 = 0.0
+    kicked: f32 = 0.0
 }
 
 /// Where a walker ended up.
@@ -143,8 +154,11 @@ pub fn Walker.walk(mut w: Walker, mut world: skull.world.World, space: Space, e:
     let grip = if w.grounded { 70.0 } else { 30.0 }
     // Wading and swimming are slower than walking.
     let speed = body.speed * (1.0 - 0.45 * std.num.min(wet * 2.0, 1.0))
-    w.velocity.x = approach(w.velocity.x, walk.x * speed, grip * dt)
-    w.velocity.z = approach(w.velocity.z, walk.z * speed, grip * dt)
+    w.kicked = w.kicked - dt
+    if w.kicked <= 0.0 || w.grounded {
+        w.velocity.x = approach(w.velocity.x, walk.x * speed, grip * dt)
+        w.velocity.z = approach(w.velocity.z, walk.z * speed, grip * dt)
+    }
 
     let jumped = false
     w.buffer = if controls.jump { BUFFER } else { w.buffer - dt }
@@ -152,6 +166,17 @@ pub fn Walker.walk(mut w: Walker, mut world: skull.world.World, space: Space, e:
     if w.grounded || wet > 0.0 {
         w.air = 0
         w.dashed = false
+    }
+    w.clung = w.clung - dt
+    if body.wall_jump && w.buffer > 0.0 && w.clung > 0.0 && w.coyote <= 0.0 && wet == 0.0 && body.jump > 0.0 {
+        w.bounce(body.jump)
+        w.velocity.x = w.wall.x * WALL_KICK
+        w.velocity.z = w.wall.z * WALL_KICK
+        w.kicked = KICK_HOLD
+        w.thrown = false
+        w.buffer = 0.0
+        w.clung = 0.0
+        jumped = true
     }
     // Further jumps in the air, which water and ladders have no use for.
     let again = w.coyote <= 0.0 && w.air + 1 < body.jumps && wet == 0.0
@@ -184,6 +209,7 @@ pub fn Walker.walk(mut w: Walker, mut world: skull.world.World, space: Space, e:
         let pull = if w.velocity.y > 0.0 && !controls.jump_held && !w.thrown { GRAVITY * CUT } else { GRAVITY }
         w.velocity.y = std.num.max(w.velocity.y - pull * world.gravity * dt, -FASTEST_FALL)
     }
+    if body.wall_jump && w.clung > 0.0 && !w.grounded { w.velocity.y = std.num.max(w.velocity.y, -WALL_SLIDE) }
     if w.dashing > 0.0 {
         // Straight on, without falling.
         w.dashing = w.dashing - dt
@@ -310,6 +336,10 @@ fn resolve(mut w: Walker, mut center: math.Vec3, half: math.Vec3, nearby: [Colli
         } else if worst.y < -0.7 {
             if w.velocity.y > 0.0 { w.velocity.y = 0.0 }
         } else {
+            if std.f32.abs(worst.y) < 0.3 {
+                w.wall = worst
+                w.clung = CLING
+            }
             let into = w.velocity.dot(worst)
             if into < 0.0 { w.velocity = w.velocity.sub(worst.scale(into)) }
         }

@@ -124,6 +124,7 @@ pub struct Body {
     pub jump: f32 = 0.0
     pub jumps: u32 = 1
     pub dash: f32 = 0.0
+    pub wall_jump: bool = false
     /// False lets others pass through although it can be touched.
     pub solid: bool = true
     /// The speed at which it carries along what is on or in it.
