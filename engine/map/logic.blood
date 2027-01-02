@@ -77,6 +77,7 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         loose: loose(t, label)?
         pins: points(t, "pin", if space { 3 } else { 2 }, label)?
         talk: lines(t, "talk", label)?
+        answers: answers(t, label)?
         wants: identifier(t, "wants", label)?
         waiting: lines(t, "waiting", label)?
         health
@@ -143,6 +144,24 @@ fn gun(t: toml.Value, label: str) -> Option<skull.scene.Gun> fails { BadLevel } 
     }
     if !(out.speed > 0.0) { fail BadLevel { why: "$inside: speed must be positive" } }
     .Some(out)
+}
+
+// `answers = [{ text = "Yes", sends = "quest" }, { text = "No" }]`
+fn answers(t: toml.Value, label: str) -> Vec<skull.scene.Answer> fails { BadLevel } {
+    let out: Vec<skull.scene.Answer> = []
+    if t.get("answers") is .None { return out }
+    let list = t.get_array("answers") ?? []
+    for i in 0..list.len() {
+        let entry = list[i].clone()
+        let inside = "$label: answer #${i + 1}"
+        only(entry, ["text", "sends", "add", "set", "say", "win", "lose", "save", "shake", "goto"], inside)?
+        let text = word(entry, "text", inside)?
+        if text.is_empty() { fail BadLevel { why: "$inside needs text" } }
+        out.push(skull.scene.Answer { text, sends: word(entry, "sends", inside)?, does: does(entry, inside)? })
+    }
+    if out.is_empty() || out.len() > 9 { fail BadLevel { why: "$label: answers must be a list of 1 to 9 tables" } }
+    if t.get("talk") is .None { fail BadLevel { why: "$label: answers need talk" } }
+    out
 }
 
 // The length of the way through `points` and back to the start.
@@ -273,6 +292,9 @@ fn signals_connect(level: skull.scene.Level, labels: [str]) fails { BadLevel } {
     }
     for i in 0..level.items.len() {
         if !level.items[i].logic.sends.is_empty() { sent.insert(level.items[i].logic.sends.clone(), i) }
+        for k in 0..level.items[i].logic.answers.len() {
+            if !level.items[i].logic.answers[k].sends.is_empty() { sent.insert(level.items[i].logic.answers[k].sends.clone(), i) }
+        }
     }
     for i in 0..level.widgets.len() {
         let action = level.widgets[i].action.clone()

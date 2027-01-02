@@ -44,6 +44,13 @@ pub fn Does.nothing(d: Does) -> bool {
 @derive(Copy, Eq)
 pub enum Compare { Equal, Unequal, Less, AtMost, More, AtLeast }
 
+/// One thing to say back in a conversation, and what saying it brings about.
+pub struct Answer {
+    pub text: str
+    pub sends: str = ""
+    pub does: Does
+}
+
 /// Does something each time its condition comes true.
 pub struct Rule {
     /// The signal waited for. Without it and without `value` the rule runs when the level starts.

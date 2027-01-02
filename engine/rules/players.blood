@@ -158,6 +158,8 @@ pub fn Game.step_all(mut g: Game, mut world: skull.world.World, controls: [skull
         let asked = if i < controls.len() { controls[i] } else { skull.physics.Controls {} }
         turns.push(g.advance(mut world, asked))
     }
+    g.take(0)
+    g.reply(mut world)
     for i in 0..g.pilots.len() {
         if !turns[i].there || g.pilots.is_empty() { continue }
         g.take(i)

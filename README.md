@@ -358,6 +358,16 @@ sends = "gate"
 
 E next to someone with `talk` shows one line per press; they turn to the player. When the last line is through, `sends` switches on and `add`, `set`, `say` and the like happen. With `wants`, they say `waiting` until that signal is on.
 
+`answers` lets the player say something back: they are listed with the last line, and a number key picks one. Each may `sends`, `add`, `set`, `say`, `goto` and the like; with answers, those of the object itself are left out.
+
+```toml
+talk = "Will you find my key?"
+answers = [
+  { text = "Of course", sends = "quest" },
+  { text = "What do I get?", say = "My thanks" },
+]
+```
+
 ## Physics
 
 ```toml

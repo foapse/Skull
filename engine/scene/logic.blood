@@ -63,6 +63,8 @@ pub struct Logic {
     pub shatter: bool = false
     /// What it says, one line for each press of the use key.
     pub talk: Vec<str> = []
+    /// What can be answered once `talk` is through, picked with the number keys.
+    pub answers: Vec<Answer> = []
     /// The signal it waits for before saying that, and what it says until then.
     pub wants: str = ""
     pub waiting: Vec<str> = []

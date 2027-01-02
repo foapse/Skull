@@ -74,6 +74,12 @@ fn unheard(level: skull.scene.Level, mut out: Vec<str>) {
     for i in 0..level.cutscenes.len() { waited.push(level.cutscenes[i].on.clone()) }
     let told: Vec<str> = []
     for i in 0..level.items.len() {
+        for k in 0..level.items[i].logic.answers.len() {
+            let answer = level.items[i].logic.answers[k].sends.clone()
+            if answer.is_empty() || has(waited.view_of(), answer) || has(told.view_of(), answer) || out.len() >= MOST_ADVICE { continue }
+            out.push("${called(level, i)} answers \"$answer\", which nothing waits for")
+            told.push(answer)
+        }
         let signal = level.items[i].logic.sends.clone()
         if signal.is_empty() || has(waited.view_of(), signal) || has(told.view_of(), signal) || out.len() >= MOST_ADVICE { continue }
         out.push("${called(level, i)} sends \"$signal\", which nothing waits for")
