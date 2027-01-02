@@ -26,6 +26,10 @@ fn Editor.behaviour_fields(e: Editor, i: u64, mut out: Vec<Field>) {
         out.push(switch_field("Click walk", "click_walk", item.logic.click_walk))
         return
     }
+    out.push(numeric_field("Jump pad", "launch", item.logic.launch))
+    // Only a box or rect can be climbed.
+    if item.shape is .Box { size: _ } { out.push(switch_field("Climbable", "climb", item.role == skull.scene.Role.Ladder)) }
+    out.push(text_field("Drops", "drops", item.logic.drops))
     out.push(switch_field("Solid", "solid", item.solid))
     out.push(switch_field("Physics", "dynamic", !(item.logic.loose is .None)))
     out.push(switch_field("Clickable", "click", item.logic.click))
