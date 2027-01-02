@@ -647,6 +647,21 @@ A prefab is written once as `[prefab.name]` with the usual tables inside it, suc
 
 A signal starting with `self.` belongs to one copy, so each placed door can have its own switch. Files listed in `include` add prefabs, objects and uses, and saving one of them reloads the level. In the editor a copy moves as a whole. `maps/village.toml` shows all of it.
 
+## Levels in rows
+
+```toml
+[[grid]]
+at = [0, 0]
+legend = { "#" = "wall", "o" = "coin", "P" = "hero" }
+rows = [
+  "#..........#",
+  "#..P..oo...#",
+  "############",
+]
+```
+
+A `[[grid]]` draws a level with letters: each stands for a prefab of the `legend`, placed in the middle of its cell. A dot or a space stays empty. `at` is the middle of the first cell, at the top left in 2D, where rows go down, and at the far left in 3D, where the rows make a floor plan. `cell` is the size of one, 1 or `[width, height]`, and `ground = true` stands each on the land. `maps/maze.toml` is one.
+
 ## Effects
 
 ```toml

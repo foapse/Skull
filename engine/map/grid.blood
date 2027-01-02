@@ -1,0 +1,79 @@
+namespace skull.map
+
+// `[[grid]]` draws a level in rows of letters, each standing for a prefab: walls, coins and
+// foes of a platformer, or the floor plan of a maze.
+
+const MOST_CELLS: u64 = 100000
+
+// Every grid of one file, unfolded like as many `[[use]]` blocks.
+fn grids(list: [toml.Value], prefabs: Map<str, toml.Value>, kinds: [str], file: str, flat: bool, mut out: Vec<Entry>) fails { BadLevel } {
+    for j in 0..list.len() {
+        let t = list[j].clone()
+        let label = "${file}grid #${j + 1}"
+        only(t, ["at", "cell", "rows", "legend", "ground"], label)?
+        let at = if flat { point(t, "at", math.Vec3 {}, label)? } else { vector(t, "at", math.Vec3 {}, label)? }
+        let (wide, tall) = cell_size(t, label)?
+        let lifted = flag(t, "ground", label)?
+        let rows = t.get_array("rows") ?? []
+        if rows.is_empty() { fail BadLevel { why: "$label: rows = [\"..##..\", \"######\"] is missing" } }
+        let .Some(legend) = t.get("legend") else { fail BadLevel { why: "$label: legend = { \"#\" = \"wall\" } is missing" } }
+        let .Table { entries } = legend else { fail BadLevel { why: "$label: legend must be a table" } }
+        let letters: Vec<u8> = []
+        let names: Vec<str> = []
+        for i in 0..entries.len() {
+            let key = entries[i].key.clone()
+            if key.len() != 1 || key == "." || key == " " {
+                fail BadLevel { why: "$label: \"$key\" cannot stand for anything: use one letter or sign, not a dot or space" }
+            }
+            let .Str { v } = entries[i].value else { fail BadLevel { why: "$label: legend names a prefab for each letter" } }
+            letters.push(std.bytes.of_str(key)[0])
+            names.push(v.clone())
+        }
+
+        let uses: Vec<toml.Value> = []
+        for y in 0..rows.len() {
+            let .Str { v } = rows[y] else { fail BadLevel { why: "$label: rows are texts" } }
+            let row = v.clone()
+            let bytes = std.bytes.of_str(row)
+            for x in 0..bytes.len() {
+                if bytes[x] == 46u8 || bytes[x] == 32u8 { continue }
+                let which = letters.len()
+                for i in 0..letters.len() {
+                    if letters[i] == bytes[x] { which = i }
+                }
+                if which == letters.len() { fail BadLevel { why: "$label: row ${y + 1}, column ${x + 1} is not in the legend" } }
+                if uses.len() >= MOST_CELLS { fail BadLevel { why: "$label: more than $MOST_CELLS filled cells" } }
+                // Rows go down the picture in 2D and towards the viewer in 3D.
+                let along = x.to_f32() * wide
+                let down = y.to_f32() * tall
+                let spot = at.add(if flat { math.Vec3.new(along, -down, 0.0) } else { math.Vec3.new(along, 0.0, down) })
+                let placed: Vec<toml.Entry> = []
+                placed.push(toml.Entry { key: "prefab", value: toml.Value.Str { v: names[which].clone() } })
+                placed.push(toml.Entry { key: "at", value: if flat { two(spot) } else { three(spot) } })
+                if lifted { placed.push(toml.Entry { key: "ground", value: toml.Value.Bool { v: true } }) }
+                uses.push(toml.Value.Table { entries: move placed })
+            }
+        }
+        let around = Around { called: label.clone(), prefix: "${file}grid${j + 1}/" }
+        place_uses(uses.view_of(), prefabs, kinds, around, flat, mut out)?
+    }
+}
+
+// `cell = 1` for squares, or `[width, height]`; in 3D the height runs along the ground.
+fn cell_size(t: toml.Value, label: str) -> (f32, f32) fails { BadLevel } {
+    let size = (1.0f32, 1.0f32)
+    if t.get("cell") is .Some(written) {
+        if number(written) is .Some(one) {
+            size = (one, one)
+        } else if numbers(t, "cell", 2, label)? is .Some(pair) {
+            size = (pair[0], pair[1])
+        }
+    }
+    if !(size.0 > 0.0 && size.1 > 0.0) { fail BadLevel { why: "$label: cell is a size above 0, or [width, height]" } }
+    size
+}
+
+fn two(v: math.Vec3) -> toml.Value {
+    let items: Vec<toml.Value> = [real(v.x), real(v.y)]
+    toml.Value.Array { items: move items }
+}

@@ -75,6 +75,12 @@ fn unfold(doc: toml.Value, parts: Parts, kinds: [str], flat: bool) -> (Vec<Entry
     }
     let uses = doc.get_array("use") ?? []
     place_uses(uses.view_of(), prefabs, kinds, Around { main: true }, flat, mut out)?
+    for i in 0..parts.docs.len() {
+        let list = parts.docs[i].get_array("grid") ?? []
+        grids(list.view_of(), prefabs, kinds, "${parts.names[i]}: ", flat, mut out)?
+    }
+    let drawn = doc.get_array("grid") ?? []
+    grids(drawn.view_of(), prefabs, kinds, "", flat, mut out)?
     if !flat {
         let land = doc.get("terrain") is .Some(_)
         for i in 0..parts.docs.len() {

@@ -43,7 +43,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         known.push("sky")
         known.push("cutscene")
     }
-    let shared: Vec<str> = ["include", "prefab", "use"]
+    let shared: Vec<str> = ["include", "prefab", "use", "grid"]
     if mode == skull.scene.Mode.Space { shared.push("scatter") }
     for i in 0..kinds.len() { shared.push(kinds[i].clone()) }
     for i in 0..shared.len() { known.push(shared[i].clone()) }
