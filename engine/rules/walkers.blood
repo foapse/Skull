@@ -90,10 +90,14 @@ fn Game.roam(mut g: Game, mut world: skull.world.World) {
         if !world.alive(e) || world.absent(e) || g.talking(e) { continue }
         let from = world.transform(e) ?? skull.world.Transform {}
         let (who, prey) = g.quarry(world, from.position) ?? (0u64, math.Vec3 {})
-        // The ways are worked out to the first player only; another is run at straight.
-        let field = if who == 0 { g.field } else { skull.nav.Field {} }
-        let high = if who == 0 { g.high } else { skull.nav.Field {} }
-        let controls = g.walkers[i].decide(world, prey, field, high)
+        // The ways are worked out to the first player only; another is run at straight. They are
+        // passed on where they lie, as each is large.
+        let controls = if who == 0 {
+            g.walkers[i].decide(world, prey, g.field, g.high)
+        } else {
+            let (none, no_high) = (skull.nav.Field {}, skull.nav.Field {})
+            g.walkers[i].decide(world, prey, none, no_high)
+        }
         let walker = g.walkers[i].walker
         if walker.walk(mut world, g.space, e, controls) is .Some(moved) {
             if moved.center.y < g.floor { g.remove(mut world, e) }
