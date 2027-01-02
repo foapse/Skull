@@ -239,7 +239,7 @@ pub fn Editor.add(mut e: Editor, table: str, at: math.Vec3) -> bool {
         }
     }
     if table == "cylinder" { lines.push("height = 1") }
-    if flat && (table == "box" || table == "sphere" || table == "cylinder" || table == "light") { return false }
+    if flat && (table == "box" || table == "sphere" || table == "cylinder") { return false }
     let source = Source.new(e.text)
     source.append(lines.view_of())
     if !e.commit(source.text()) { return false }
@@ -390,7 +390,7 @@ fn Editor.keys(mut e: Editor, input: skull.input.Input, world: skull.world.World
     }
 
     let flat = e.level.mode == skull.scene.Mode.Flat
-    for n in 0..tool_count(e.level.mode) {
+    for n in 0..TOOLS {
         if !input.pressed(skull.input.KEY_1 + n.to_u8()) { continue }
         let point = if view.in_scene(input.mouse) { input.mouse } else { view.center() }
         return e.place(n, point, view)

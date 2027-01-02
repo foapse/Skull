@@ -88,6 +88,8 @@ pub struct Look {
     pub outline: f32 = 0.0
     /// Shafts of light from the sun of a sky.
     pub rays: f32 = 0.0
+    /// How dark a 2D level is where no lamp shines, from 0 to 1.
+    pub dark: f32 = 0.0
 }
 
 /// What touching something means.

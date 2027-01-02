@@ -36,6 +36,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         kinds.push("rect")
         kinds.push("circle")
         kinds.push("figure")
+        kinds.push("light")
     }
     kinds.push("group")
     kinds.push("emitter")
@@ -148,6 +149,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
     link(mut level, parents.view_of(), labels.view_of(), named)?
     signals_connect(level, labels.view_of())?
     values_known(level, labels.view_of())?
+    darkness(mut level, doc)?
     level
 }
 

@@ -108,5 +108,6 @@ fn pack(frame: skull.render.Frame) -> [f32; 612] {
     out[607] = look.vignette
     out[608] = look.outline
     out[609] = look.rays
+    out[610] = look.dark
     out
 }

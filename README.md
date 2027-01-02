@@ -180,6 +180,7 @@ contrast = 1.0    # up to 2
 tint = "#ffffff"  # colors are multiplied by this
 vignette = 0.0    # darker corners, 0 to 1
 outline = 0.0     # lines along the edges of things as in a comic, 0 to 1; 3D
+dark = 0.0        # how dark a 2D map is away from its lamps, 0 to 1
 rays = 0.0        # shafts of light from the sun of a [sky], 0 to 1; 3D
 ```
 
@@ -853,6 +854,8 @@ An animated model plays its first clip, or the one named by `animation = "Wave"`
 A `[[light]]` shines in all directions up to `range` and can move and attach like any object. Of the lamps that light something in view the 64 nearest are used, and the first 6 of those throw shadows, as the sun does. What glows lets a lamp's light through, so a lamp can sit inside a bulb or a flame. See `maps/gallery.toml`.
 
 A `[[group]]` is not drawn. It is a pivot that carries whatever is attached to it, as in `maps/orrery.toml`, where a moon circles a planet that circles a sun.
+
+In a 2D map `[[light]]` works too, for torches and caves. A map with a lamp is dim wherever none shines; `dark` under `[look]` says how dim, from 0 to 1 (0.7), and what glows stays bright. 2D lamps throw no shadows.
 
 With `mode = "2d"` you place `[[rect]]` and `[[circle]]` entries using two coordinates, and the camera takes `at` and `height`. See `maps/ledge.toml`. Y points up in both modes.
 

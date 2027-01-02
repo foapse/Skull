@@ -2,7 +2,7 @@ namespace skull.map
 
 fn look(doc: toml.Value) -> skull.scene.Look fails { BadLevel } {
     let .Some(t) = doc.get_table("look") else { return skull.scene.Look {} }
-    only(t, ["exposure", "bloom", "saturation", "contrast", "tint", "vignette", "outline", "rays"], "look")?
+    only(t, ["exposure", "bloom", "saturation", "contrast", "tint", "vignette", "outline", "rays", "dark"], "look")?
     skull.scene.Look {
         exposure: within(t, "exposure", 1.0, 4.0, "look")?
         bloom: within(t, "bloom", 1.0, 4.0, "look")?
@@ -12,6 +12,24 @@ fn look(doc: toml.Value) -> skull.scene.Look fails { BadLevel } {
         vignette: within(t, "vignette", 0.0, 1.0, "look")?
         outline: within(t, "outline", 0.0, 1.0, "look")?
         rays: within(t, "rays", 0.0, 1.0, "look")?
+        dark: within(t, "dark", 0.0, 1.0, "look")?
+    }
+}
+
+// A 2D level with lamps is dim around them unless it says how dark it is.
+fn darkness(mut level: skull.scene.Level, doc: toml.Value) fails { BadLevel } {
+    let given = false
+    if doc.get_table("look") is .Some(t) { given = !(t.get("dark") is .None) }
+    if level.mode == skull.scene.Mode.Space {
+        if given { fail BadLevel { why: "look: dark is for 2D maps; in 3D turn the [sun] down" } }
+        return
+    }
+    if given { return }
+    for i in 0..level.items.len() {
+        if !(level.items[i].light is .None) {
+            level.look.dark = 0.7
+            return
+        }
     }
 }
 

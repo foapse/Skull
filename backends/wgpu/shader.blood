@@ -26,7 +26,7 @@ struct Frame {
     // Exposure, bloom, saturation and contrast, then the tint and the vignette.
     grade: vec4f,
     tint: vec4f,
-    // How strong outlines and the rays of the sun are.
+    // How strong outlines and the rays of the sun are, and how dark a flat level is.
     extra: vec4f,
 }
 
@@ -367,7 +367,18 @@ fn shaded(i: Out) -> vec4f {
     let base = i.color.rgb * paint.rgb;
     if (frame.options.x < 0.5) {
         // Flat levels show colors as they are; what glows is brighter than white and blooms.
-        return vec4f(base * (1.0 + i.surface.y), 1.0);
+        var lit = vec3f(1.0);
+        if (frame.extra.z > 0.0) {
+            // The dark, but for what lamps reach and what glows by itself.
+            var light = vec3f(1.0 - frame.extra.z);
+            for (var k = 0u; k < u32(frame.counts.x); k++) {
+                let lamp = frame.lamps[k];
+                let near = saturate(1.0 - distance(lamp.place.xy, i.world.xy) / lamp.place.w);
+                light += lamp.color.rgb * smoothstep(0.0, 1.0, near) * 0.5;
+            }
+            lit = pow(max(light, vec3f(saturate(i.surface.y * 2.0))), vec3f(1.0 / 2.2));
+        }
+        return vec4f(base * (lit + i.surface.y), 1.0);
     }
     var n = normalize(i.normal);
     var material = vec2f(i.color.a, i.surface.x);

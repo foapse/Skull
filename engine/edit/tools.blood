@@ -16,14 +16,14 @@ fn made_here(table: str) -> bool {
 }
 
 // The buttons of the first row, with "More" where there are more.
-fn row_count(mode: skull.scene.Mode) -> u64 { if mode == skull.scene.Mode.Flat { tool_count(mode) } else { tool_count(mode) + 1 } }
+fn row_count(mode: skull.scene.Mode) -> u64 { if mode == skull.scene.Mode.Flat { TOOLS } else { TOOLS + 1 } }
 
-fn tool_count(mode: skull.scene.Mode) -> u64 { if mode == skull.scene.Mode.Flat { 4u64 } else { 5u64 } }
+const TOOLS: u64 = 5
 
 fn tool_table(mode: skull.scene.Mode, index: u64) -> str {
     if index >= MADE { return MADE_TOOLS[index - MADE].clone() }
     let choices: [str; 5] = if mode == skull.scene.Mode.Flat {
-        ["rect", "circle", "figure", "group", ""]
+        ["rect", "circle", "figure", "light", "group"]
     } else {
         ["box", "sphere", "cylinder", "light", "group"]
     }
@@ -84,7 +84,7 @@ fn Editor.press_tool(mut e: Editor, view: View, point: math.Vec2) -> bool {
     if !e.show_tools(view) { return false }
     let pressed: Option<u64> = .None
     if tool_under(view, point, play_button_top(view), row_count(e.level.mode)) is .Some(i) {
-        if i == tool_count(e.level.mode) {
+        if i == TOOLS {
             e.more = !e.more
             e.placing = .None
             return true
@@ -109,11 +109,11 @@ fn Editor.draw_tool(e: Editor, view: View, x: f32, y: f32, label: str, active: b
 fn Editor.draw_tools(e: Editor, view: View, mut out: Vec<f32>) {
     if !e.show_tools(view) { return }
     let scale = editor_scale(view)
-    for i in 0..tool_count(e.level.mode) {
+    for i in 0..TOOLS {
         e.draw_tool(view, tool_left(i, scale), play_button_top(view), tool_label(tool_table(e.level.mode, i)), e.placing == .Some(i), mut out)
     }
     if e.level.mode == skull.scene.Mode.Flat { return }
-    e.draw_tool(view, tool_left(tool_count(e.level.mode), scale), play_button_top(view), "More", e.more, mut out)
+    e.draw_tool(view, tool_left(TOOLS, scale), play_button_top(view), "More", e.more, mut out)
     if !e.more { return }
     for i in 0..MADE_TOOLS.len() {
         e.draw_tool(view, tool_left(i, scale), second_row(view), tool_label(MADE_TOOLS[i]), e.placing == .Some(MADE + i), mut out)
