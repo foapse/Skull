@@ -51,6 +51,8 @@ pub struct Controls {
     /// name two corners seen from above, or from the side in 2D.
     pub boxed: bool = false
     pub sides: [f32; 16] = [0.0; 16]
+    /// Keys, mouse and gamepad as they are. Only scripts care.
+    pub devices: Devices = Devices {}
 }
 
 /// A signal's name as a number, which travels in `Controls`.

@@ -30,7 +30,12 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 | `me.clicked`, `me.click`, `me.click_x y z` | the mouse clicked this object, or anything, and where |
 | `me.dragged`, `me.boxed` | a rectangle was dragged, and this object lay under it |
 | `me.number` | the number key from 1 to 9 just pressed, 0 for none |
-| `me.stick_x`, `me.stick_z`, `me.jump_key`, `me.use_key`, `me.fire_key` | what the first player is steering and pressing |
+| `me.stick_x`, `me.stick_z`, `me.jump_key`, `me.use_key`, `me.fire_key` | what the first player is steering and pressing, by the keys of the map |
+| `me.key("w")`, `me.pressed("space")` | a key of the first player is held, or went down since the step before: `a` to `z`, `0` to `9`, `space`, `shift`, `control`, `alt`, `tab`, `enter`, `backspace`, `delete`, `home`, `left`, `up`, `right`, `down`, `f1` to `f12`; Escape belongs to the menus |
+| `me.button("left")`, `me.button_pressed("right")` | a mouse button: `left`, `right`, `middle` |
+| `me.mouse_x`, `me.mouse_y`, `me.mouse_dx`, `me.mouse_dy`, `me.wheel` | where the pointer is, from 0 to 1 across and down the picture; how far the mouse moved and the wheel turned since the step before |
+| `me.pad("a")`, `me.pad_pressed("start")` | a button of the gamepad: `a`, `b`, `x`, `y`, `up`, `down`, `left`, `right`, `lb`, `rb`, `lstick`, `rstick`, `start`, `back` |
+| `me.pad_left_x y`, `me.pad_right_x y`, `me.pad_left_trigger`, `me.pad_right_trigger` | the sticks, from -1 to 1 with up as y, and the triggers |
 
 | A script does | |
 |---|---|

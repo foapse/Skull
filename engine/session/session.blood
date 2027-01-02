@@ -196,6 +196,7 @@ pub fn control(mut s: Session, input: skull.input.Input) {
         s.dirty = true
     }
     s.stick = if input.pad.connected { input.pad.right } else { math.Vec2 {} }
+    gather(mut s, input)
     if wants_mouse(s) {
         if input.look.x != 0.0 || input.look.y != 0.0 { turn(mut s, input.look.x * feel(s), input.look.y * feel(s)) }
         steer(mut s, input)
@@ -212,6 +213,30 @@ pub fn control(mut s: Session, input: skull.input.Input) {
         s.rig.drag(world.mode, camera.height, input.moved.x, input.moved.y, s.view_height)
         s.dirty = true
     }
+}
+
+// Notes every key, button and stick for the scripts. What happens once waits for a step.
+fn gather(mut s: Session, input: skull.input.Input) {
+    let d = s.controls.devices
+    d.held = 0u64
+    for i in 0..skull.physics.KEY_CODES.len() {
+        let key = skull.physics.KEY_CODES[i]
+        let bit = 1u64 << i.to_u32()
+        if input.down(key) { d.held = d.held | bit }
+        if input.pressed(key) { d.pressed = d.pressed | bit }
+    }
+    d.clicked = d.clicked | (input.buttons & (input.buttons ^ d.buttons))
+    d.buttons = input.buttons
+    d.mouse = math.Vec2.new(input.mouse.x / std.num.max(s.view_width, 1.0), input.mouse.y / std.num.max(s.view_height, 1.0))
+    d.motion = d.motion.add(if wants_mouse(s) { input.look } else { input.moved })
+    d.wheel = d.wheel + input.wheel
+    let pad = if input.pad.connected { input.pad } else { skull.input.Pad {} }
+    d.left = pad.left
+    d.right = pad.right
+    d.triggers = [(std.num.clamp(pad.left_trigger, 0.0, 1.0) * 255.0).to_u8(), (std.num.clamp(pad.right_trigger, 0.0, 1.0) * 255.0).to_u8()]
+    d.pad_pressed = d.pad_pressed | (pad.buttons & (pad.buttons ^ d.pad))
+    d.pad = pad.buttons
+    s.controls.devices = d
 }
 
 // Turns what is pressed into world directions as seen from the camera.
@@ -247,7 +272,7 @@ fn steer(mut s: Session, input: skull.input.Input) {
     let (click, click_from, click_way) = (s.controls.click, s.controls.click_from, s.controls.click_way)
     let (boxed, sides) = (s.controls.boxed, s.controls.sides)
     let number = if actions.number != 0u8 { actions.number } else { s.controls.number }
-    s.controls = skull.physics.Controls { walk, jump, jump_held: held, fire: fire || s.controls.fire, aim, drive: actions.walk, act: used || s.controls.act, dash, click, click_from, click_way, number, press: s.controls.press, boxed, sides }
+    s.controls = skull.physics.Controls { walk, jump, jump_held: held, fire: fire || s.controls.fire, aim, drive: actions.walk, act: used || s.controls.act, dash, click, click_from, click_way, number, press: s.controls.press, boxed, sides, devices: s.controls.devices }
 }
 
 fn mode_of(s: Session) -> Option<skull.scene.Mode> {
@@ -366,6 +391,7 @@ pub fn intent(mut s: Session) -> skull.physics.Controls {
     s.controls.number = 0u8
     s.controls.press = 0u32
     s.controls.fire = false
+    s.controls.devices.seen()
     controls
 }
 

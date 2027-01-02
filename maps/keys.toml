@@ -1,0 +1,23 @@
+# A box that a script moves with the keys and the mouse it reads itself, see scripts/keys.blood.
+background = "#1a2030"
+
+[camera]
+position = [0, 6, 10]
+target = [0, 0, 0]
+
+[[box]]
+at = [0, -0.5, 0]
+size = [20, 1, 20]
+color = "#6a6660"
+
+[[box]]
+name = "player"
+player = true
+at = [-6, 1, 4]
+size = [0.8, 1.6, 0.8]
+
+[[box]]
+at = [0, 0.5, 0]
+name = "slider"
+script = "slider"
+color = "#e06030"

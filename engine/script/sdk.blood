@@ -30,6 +30,27 @@ pub struct Me {
     pub jump_key: bool
     pub use_key: bool
     pub fire_key: bool
+    /// Where the pointer is, from 0 to 1 across and down the picture, and how far the mouse moved
+    /// and its wheel turned since the step before.
+    pub mouse_x: f32
+    pub mouse_y: f32
+    pub mouse_dx: f32
+    pub mouse_dy: f32
+    pub wheel: f32
+    /// The sticks of the gamepad, from -1 to 1, up being y, and its triggers from 0 to 1.
+    pub pad_left_x: f32
+    pub pad_left_y: f32
+    pub pad_right_x: f32
+    pub pad_right_y: f32
+    pub pad_left_trigger: f32
+    pub pad_right_trigger: f32
+    // Keys held and keys just pressed, 24 to a number, then the same of the buttons.
+    keys: [u32; 3]
+    taps: [u32; 3]
+    mouse_held: u32
+    mouse_taps: u32
+    pad_held: u32
+    pad_taps: u32
     pub grounded: bool
     pub swimming: bool
     /// Seconds this object has been there, and the length of one step.
@@ -88,6 +109,66 @@ pub fn Me.walk(mut me: Me, x: f32, z: f32) {
 }
 
 pub fn Me.jump(mut me: Me) { me.jumps = true }
+
+/// Whether a key is held: "a" to "z", "0" to "9", "space", "shift", "control", "alt", "tab",
+/// "enter", "backspace", "delete", "home", "left", "up", "right", "down" or "f1" to "f12".
+pub fn Me.key(me: Me, name: str) -> bool { named_key(me.keys, name) }
+
+/// Whether it went down since the step before.
+pub fn Me.pressed(me: Me, name: str) -> bool { named_key(me.taps, name) }
+
+/// Whether a mouse button is held: "left", "right" or "middle".
+pub fn Me.button(me: Me, name: str) -> bool { me.mouse_held & mouse_bit(name) != 0u32 }
+
+pub fn Me.button_pressed(me: Me, name: str) -> bool { me.mouse_taps & mouse_bit(name) != 0u32 }
+
+/// Whether a button of the gamepad is held: "a", "b", "x", "y", "up", "down", "left", "right",
+/// "lb", "rb", "lstick", "rstick", "start" or "back".
+pub fn Me.pad(me: Me, name: str) -> bool { me.pad_held & pad_bit(name) != 0u32 }
+
+pub fn Me.pad_pressed(me: Me, name: str) -> bool { me.pad_taps & pad_bit(name) != 0u32 }
+
+fn named_key(bits: [u32; 3], name: str) -> bool {
+    let names: [str; 61] = [
+        "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
+        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+        "space", "shift", "control", "alt", "tab", "enter", "backspace", "delete", "home", "left", "up", "right", "down",
+        "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12",
+    ]
+    for i in 0..61u64 {
+        if names[i] == name { return (bits[i / 24] >> (i % 24).to_u32()) & 1u32 != 0u32 }
+    }
+    false
+}
+
+fn mouse_bit(name: str) -> u32 {
+    match name {
+        "left" => 1u32
+        "right" => 2u32
+        "middle" => 4u32
+        _ => 0u32
+    }
+}
+
+fn pad_bit(name: str) -> u32 {
+    match name {
+        "up" => 1u32
+        "down" => 2u32
+        "left" => 4u32
+        "right" => 8u32
+        "start" => 16u32
+        "back" => 32u32
+        "lstick" => 64u32
+        "rstick" => 128u32
+        "lb" => 256u32
+        "rb" => 512u32
+        "a" => 4096u32
+        "b" => 8192u32
+        "x" => 16384u32
+        "y" => 32768u32
+        _ => 0u32
+    }
+}
 
 /// The nearest thing with this `tag`, counted from home like `x y z`.
 pub fn Me.nearest(me: Me, tag: str) -> Option<(f32, f32, f32)> {
@@ -276,9 +357,9 @@ pub fn Me.random(mut me: Me) -> f32 {
 }
 
 fn listed(data: [f32]) -> Vec<f32> {
-    let count = data[64].to_u64()
+    let count = data[96].to_u64()
     let out: Vec<f32> = Vec.with_capacity(count)
-    for i in 0..count { out.push(data[65u64 + i]) }
+    for i in 0..count { out.push(data[97u64 + i]) }
     out
 }
 
@@ -305,6 +386,23 @@ fn read(data: [f32], heard: str) -> Me {
         home_x: data[50]
         home_y: data[51]
         home_z: data[52]
+        mouse_x: data[72]
+        mouse_y: data[73]
+        mouse_dx: data[74]
+        mouse_dy: data[75]
+        wheel: data[76]
+        pad_left_x: data[77]
+        pad_left_y: data[78]
+        pad_right_x: data[79]
+        pad_right_y: data[80]
+        pad_left_trigger: data[81]
+        pad_right_trigger: data[82]
+        keys: [data[64].to_u64().to_u32(), data[65].to_u64().to_u32(), data[66].to_u64().to_u32()]
+        taps: [data[67].to_u64().to_u32(), data[68].to_u64().to_u32(), data[69].to_u64().to_u32()]
+        mouse_held: data[70].to_u64().to_u32()
+        mouse_taps: data[71].to_u64().to_u32()
+        pad_held: data[83].to_u64().to_u32()
+        pad_taps: data[84].to_u64().to_u32()
         grounded: data[3].to_i64() % 2 == 1
         swimming: data[3].to_i64() / 2 == 1
         time: data[5]

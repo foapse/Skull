@@ -22,7 +22,7 @@ Items are done from top to bottom, one at a time. Only the owner of the reposito
 
 ## 2. Scripts that can run a game
 
-- [ ] Read every key, mouse button, mouse movement and gamepad control.
+- [x] Read every key, mouse button, mouse movement and gamepad control.
 - [ ] Place and turn the camera and set its field of view.
 - [ ] Cast rays and ask what lies within a shape.
 - [ ] Set velocities and apply forces to free bodies and walkers.

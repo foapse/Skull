@@ -10,7 +10,9 @@ pub extern service Library {
 
 /// How many numbers a script keeps from step to step.
 pub const MEMORY: u64 = 16
-const FIXED: u64 = 64
+const FIXED: u64 = 96
+// Where keys, mouse and gamepad start.
+const DEVICES: u64 = 64
 
 @derive(Copy)
 pub struct Senses {
@@ -45,6 +47,8 @@ pub struct Senses {
     pub jump_key: bool = false
     pub use_key: bool = false
     pub fire_key: bool = false
+    /// Keys, mouse and gamepad, as `skull.physics.Devices.numbers` gives them.
+    pub devices: [f32; 21] = [0.0; 21]
 }
 
 @derive(Copy)
@@ -112,6 +116,7 @@ pub fn run(name: str, senses: Senses, mut memory: Vec<f32>, things: [f32], heard
     data[61] = flag(senses.jump_key)
     data[62] = flag(senses.use_key)
     data[63] = flag(senses.fire_key)
+    for i in 0..21u64 { data[DEVICES + i] = senses.devices[i] }
     data[50] = senses.home.x
     data[51] = senses.home.y
     data[52] = senses.home.z

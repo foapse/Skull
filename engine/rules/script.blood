@@ -13,8 +13,8 @@ pub struct Command {
 }
 
 /// Reads a command for a run without a window, such as "right 1.5" or "right+jump 0.4". The words are
-/// left, right, forward, back, jump, fire, use and wait; directions are the world's axes, and at
-/// the wheel of a car they steer and give gas.
+/// left, right, forward, back, jump, fire, use, wait and "key:q" for a key as a script reads it;
+/// directions are the world's axes, and at the wheel of a car they steer and give gas.
 pub fn plan(command: str) -> Command fails { BadScript } {
     let trimmed = command.trim()
     let words = trimmed.split(" ")
@@ -38,6 +38,18 @@ pub fn plan(command: str) -> Command fails { BadScript } {
             controls.boxed = true
             controls.click_from = math.Vec3.new(n[0], n[1], 0.0)
             controls.click_way = math.Vec3.new(n[2], n[3], 0.0)
+            continue
+        }
+        if word.starts_with("key:") {
+            let name = word[4..word.len()].clone()
+            let found = false
+            for i in 0..skull.physics.KEY_NAMES.len() {
+                if skull.physics.KEY_NAMES[i] != name { continue }
+                controls.devices.held = controls.devices.held | (1u64 << i.to_u32())
+                controls.devices.pressed = controls.devices.held
+                found = true
+            }
+            if !found { fail BadScript { why: "there is no key \"$name\"" } }
             continue
         }
         if word.starts_with("press:") {
@@ -94,6 +106,7 @@ pub fn Command.pressed(c: Command, i: u64) -> skull.physics.Controls {
     if i > 0 {
         now.number = 0u8
         now.press = 0u32
+        now.devices.seen()
     }
     now
 }

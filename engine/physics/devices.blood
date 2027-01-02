@@ -1,0 +1,64 @@
+namespace skull.physics
+
+// Everything under a player's hands as it is, for scripts. It travels in `Controls`, so that all
+// machines see the same.
+
+/// The keys that can be asked for, by name; `KEY_CODES` has their codes in the same order, and
+/// their place in this list is their bit. `sdk.blood` of `skull.script` has the same list.
+pub const KEY_NAMES: [str; 61] = [
+    "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+    "space", "shift", "control", "alt", "tab", "enter", "backspace", "delete", "home", "left", "up", "right", "down",
+    "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12",
+]
+
+pub const KEY_CODES: [u8; 61] = [
+    65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90,
+    48, 49, 50, 51, 52, 53, 54, 55, 56, 57,
+    32, 16, 17, 18, 9, 13, 8, 46, 36, 37, 38, 39, 40,
+    112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123,
+]
+
+/// How many numbers `Devices.numbers` gives.
+pub const DEVICE_NUMBERS: u64 = 21
+
+/// Keys and buttons held, those that went down since the step before, and what moved. Each key
+/// is the bit of its place in `KEY_NAMES`; mouse and gamepad buttons are as `skull.input` has them.
+@derive(Copy)
+pub struct Devices {
+    pub held: u64 = 0
+    pub pressed: u64 = 0
+    pub buttons: u8 = 0
+    pub clicked: u8 = 0
+    /// Where the pointer is, from 0 to 1 across and down the picture.
+    pub mouse: math.Vec2 = math.Vec2 {}
+    /// How far the mouse moved and how far its wheel turned since the step before.
+    pub motion: math.Vec2 = math.Vec2 {}
+    pub wheel: f32 = 0.0
+    pub left: math.Vec2 = math.Vec2 {}
+    pub right: math.Vec2 = math.Vec2 {}
+    /// The left and right trigger, from 0 to 255 as a gamepad reports them.
+    pub triggers: [u8; 2] = [0u8; 2]
+    pub pad: u16 = 0
+    pub pad_pressed: u16 = 0
+}
+
+/// What happened once is over; what is held stays.
+pub fn Devices.seen(mut d: Devices) {
+    d.pressed = 0u64
+    d.clicked = 0u8
+    d.pad_pressed = 0u16
+    d.motion = math.Vec2 {}
+    d.wheel = 0.0
+}
+
+/// As scripts get it: every number is one an f32 holds exactly, so keys come 24 at a time.
+pub fn Devices.numbers(d: Devices) -> [f32; 21] {
+    let part = 0xffffffu64
+    [
+        (d.held & part).to_u32().to_f32(), ((d.held >> 24) & part).to_u32().to_f32(), (d.held >> 48).to_u32().to_f32(),
+        (d.pressed & part).to_u32().to_f32(), ((d.pressed >> 24) & part).to_u32().to_f32(), (d.pressed >> 48).to_u32().to_f32(),
+        d.buttons.to_f32(), d.clicked.to_f32(), d.mouse.x, d.mouse.y, d.motion.x, d.motion.y, d.wheel,
+        d.left.x, d.left.y, d.right.x, d.right.y, d.triggers[0].to_f32() / 255.0, d.triggers[1].to_f32() / 255.0, d.pad.to_f32(), d.pad_pressed.to_f32(),
+    ]
+}

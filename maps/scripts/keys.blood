@@ -1,0 +1,14 @@
+namespace scripts
+
+// Moves while i, j, k or l are held, jumps in height on t and says what it read.
+pub fn slider(mut me: Me) {
+    let speed = 3.0 * me.dt
+    if me.key("l") { me.memory[0] += speed }
+    if me.key("j") { me.memory[0] -= speed }
+    if me.key("k") { me.memory[1] += speed }
+    if me.key("i") { me.memory[1] -= speed }
+    if me.pressed("t") { me.memory[2] += 1.0 }
+    me.move_to(me.memory[0], me.memory[2], me.memory[1])
+    let x = std.f32.floor(me.memory[0] * 10.0 + 0.5).to_i64()
+    me.label("${x} ${me.memory[2].to_i64()}")
+}

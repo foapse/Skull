@@ -3,7 +3,7 @@ namespace skull.net
 // What goes over the wire. Numbers travel as their bits, so that all machines compute with
 // exactly the same ones.
 
-const FRAME: u64 = 131
+const FRAME: u64 = 191
 
 /// What one player did in one tick, and a mark of what their game looked like before it.
 @derive(Copy)
@@ -32,6 +32,19 @@ fn write(mut out: std.bytes.Bytes, f: Frame) {
     for i in 0..16u64 { out.push_u32_le(std.f32.to_bits(c.sides[i])) }
     out.push_u32_le(f.mark)
     out.push_byte(if c.dash { 1u8 } else { 0u8 })
+    let d = c.devices
+    for keys in [d.held, d.pressed] {
+        out.push_u32_le((keys & 0xffffffffu64).to_u32())
+        out.push_u32_le((keys >> 32).to_u32())
+    }
+    out.push_byte(d.buttons)
+    out.push_byte(d.clicked)
+    for x in [d.mouse.x, d.mouse.y, d.motion.x, d.motion.y, d.wheel, d.left.x, d.left.y, d.right.x, d.right.y] {
+        out.push_u32_le(std.f32.to_bits(x))
+    }
+    out.push_byte(d.triggers[0])
+    out.push_byte(d.triggers[1])
+    out.push_u32_le(d.pad.to_u32() | (d.pad_pressed.to_u32() << 16))
 }
 
 fn word(bytes: std.bytes.Bytes, at: u64) -> u32 {
@@ -47,6 +60,23 @@ fn read(bytes: std.bytes.Bytes, at: u64) -> Frame {
     let flags = bytes.byte(at + 56)
     let sides: [f32; 16] = [0.0; 16]
     for i in 0..16u64 { sides[i] = std.f32.from_bits(word(bytes, at + 62 + i * 4)) }
+    let y: [f32; 9] = [0.0; 9]
+    for i in 0..9u64 { y[i] = std.f32.from_bits(word(bytes, at + 149 + i * 4)) }
+    let pads = word(bytes, at + 187)
+    let devices = skull.physics.Devices {
+        held: word(bytes, at + 131).to_u64() | (word(bytes, at + 135).to_u64() << 32)
+        pressed: word(bytes, at + 139).to_u64() | (word(bytes, at + 143).to_u64() << 32)
+        buttons: bytes.byte(at + 147)
+        clicked: bytes.byte(at + 148)
+        mouse: math.Vec2.new(y[0], y[1])
+        motion: math.Vec2.new(y[2], y[3])
+        wheel: y[4]
+        left: math.Vec2.new(y[5], y[6])
+        right: math.Vec2.new(y[7], y[8])
+        triggers: [bytes.byte(at + 185), bytes.byte(at + 186)]
+        pad: (pads & 0xffffu32).to_u16()
+        pad_pressed: (pads >> 16).to_u16()
+    }
     let controls = skull.physics.Controls {
         walk: math.Vec3.new(x[0], x[1], x[2])
         aim: math.Vec3.new(x[3], x[4], x[5])
@@ -64,6 +94,7 @@ fn read(bytes: std.bytes.Bytes, at: u64) -> Frame {
         boxed: flags & 64u8 != 0u8
         sides
         dash: bytes.byte(at + 130) != 0u8
+        devices
     }
     Frame { controls, mark: word(bytes, at + 126) }
 }
