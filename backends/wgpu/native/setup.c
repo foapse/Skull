@@ -364,6 +364,11 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     water.blend = 1;
     gpu.water = new_pipeline(water);
 
+    /* Adds reflections to the finished solid picture, reading a copy of it. */
+    Recipe mirror = {"vs_full", "fs_mirror", gpu.watery, SCENE_FORMAT, SAMPLES, 0, 0, 0, {0},
+                     WGPUCullMode_None, 0, 0, 2, 0, 0};
+    gpu.mirror = new_pipeline(mirror);
+
     Recipe glass = mesh;
     glass.fragment = "fs_glass";
     glass.depth_test = 2;
@@ -442,7 +447,7 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     gpu.shadow_group = gpu_new_group(gpu.layouts[1], shadow_bindings, 4);
     wgpuSamplerRelease(sampler);
 
-    return gpu.solid && gpu.shadow && gpu.solid_skinned && gpu.shadow_skinned && gpu.lamp && gpu.lamp_skinned && gpu.far_sun && gpu.far_sun_skinned && gpu.sky && gpu.speck && gpu.water && gpu.glass && gpu.glass_skinned && gpu.bright && gpu.down && gpu.up && gpu.occlude && gpu.frame_group && gpu.shadow_group && !gpu.failed;
+    return gpu.solid && gpu.shadow && gpu.solid_skinned && gpu.shadow_skinned && gpu.lamp && gpu.lamp_skinned && gpu.far_sun && gpu.far_sun_skinned && gpu.sky && gpu.speck && gpu.water && gpu.mirror && gpu.glass && gpu.glass_skinned && gpu.bright && gpu.down && gpu.up && gpu.occlude && gpu.frame_group && gpu.shadow_group && !gpu.failed;
 }
 
 Output *gpu_output_for(WGPUTextureFormat format) {

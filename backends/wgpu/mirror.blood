@@ -1,0 +1,93 @@
+namespace skull.wgpu
+
+// What is on screen, seen again in water, polished floors and metal.
+const MIRROR: str = r#"
+// What of the picture shows in the mirror: the ray is followed until it passes behind
+// something, which is then seen there. `a` is how much to believe it.
+fn reflected(start: vec3f, way: vec3f, jitter: f32) -> vec4f {
+    let size = vec2f(textureDimensions(under));
+    var t = 0.0;
+    var stride = 0.12 * (0.85 + jitter * 0.3);
+    var before = 0.0;
+    for (var k = 0; k < 40; k++) {
+        before = t;
+        t += stride;
+        stride *= 1.12;
+        let clip = frame.view_proj * vec4f(start + way * t, 1.0);
+        if (clip.w <= 0.0) {
+            break;
+        }
+        let uv = clip.xy / clip.w * vec2f(0.5, -0.5) + 0.5;
+        if (any(uv < vec2f(0.0)) || any(uv >= vec2f(1.0))) {
+            break;
+        }
+        let behind_by = reach(clip.z / clip.w) - reach(textureLoad(under, vec2i(uv * size), 0));
+        // Far behind it the ray is passing by, not hitting.
+        if (behind_by <= 0.0 || behind_by > (t - before) * 1.5 + 0.4) {
+            continue;
+        }
+        var low = before;
+        var high = t;
+        var at = uv;
+        for (var r = 0; r < 5; r++) {
+            let middle = (low + high) * 0.5;
+            let point = frame.view_proj * vec4f(start + way * middle, 1.0);
+            let place = point.xy / point.w * vec2f(0.5, -0.5) + 0.5;
+            if (reach(point.z / point.w) > reach(textureLoad(under, vec2i(place * size), 0))) {
+                high = middle;
+                at = place;
+            } else {
+                low = middle;
+            }
+        }
+        // Toward the rim of the picture there is nothing more to go by.
+        let rim = min(min(at.x, 1.0 - at.x), min(at.y, 1.0 - at.y));
+        return vec4f(textureSampleLevel(behind, behind_sampler, at, 0.0).rgb, smoothstep(0.0, 0.08, rim));
+    }
+    return vec4f(0.0);
+}
+
+// Where the surface drawn at a pixel is.
+fn surface_at(pixel: vec2i) -> vec3f {
+    let size = vec2i(textureDimensions(under));
+    let p = clamp(pixel, vec2i(0), size - 1);
+    let way = ray((vec2f(p) + 0.5) / vec2f(size));
+    let m = frame.view_proj;
+    let ahead = normalize(vec3f(m[0].w, m[1].w, m[2].w));
+    return frame.eye.xyz + way * (reach(textureLoad(under, p, 0)) / dot(way, ahead));
+}
+
+// Toward the neighbour on whichever side lies nearer, so that edges do not bend it.
+fn nearer(before: vec3f, here: vec3f, after: vec3f) -> vec3f {
+    if (distance(after, here) < distance(here, before)) {
+        return after - here;
+    }
+    return here - before;
+}
+
+// Adds to smooth surfaces the difference between what they mirror on screen and the sky they
+// were lit with. The picture's alpha says how much each pixel mirrors.
+@fragment fn fs_mirror(i: Back) -> @location(0) vec4f {
+    let pixel = vec2i(i.pos.xy);
+    let shine = textureLoad(behind, pixel, 0).a;
+    if (shine < 0.015 || frame.projection.x > 0.5 || textureLoad(under, pixel, 0) >= 1.0) {
+        discard;
+    }
+    let here = surface_at(pixel);
+    let across = nearer(surface_at(pixel - vec2i(1, 0)), here, surface_at(pixel + vec2i(1, 0)));
+    let down = nearer(surface_at(pixel - vec2i(0, 1)), here, surface_at(pixel + vec2i(0, 1)));
+    var normal = normalize(cross(down, across));
+    let toward = frame.eye.xyz - here;
+    let away = length(toward);
+    let view = toward / max(away, 1e-4);
+    if (dot(normal, view) < 0.0) {
+        normal = -normal;
+    }
+    let way = reflect(-view, normal);
+    let jitter = fract(52.9829189 * fract(dot(i.pos.xy, vec2f(0.06711056, 0.00583715))));
+    // Lifted off, so that the surface does not find itself.
+    let found = reflected(here + normal * (0.02 + away * 0.002), way, jitter);
+    let change = (found.rgb - mirrored_surroundings(way, 0.1)) * found.a * shine * (1.0 - fogged(away));
+    return vec4f(change, 0.0);
+}
+"#

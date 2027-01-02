@@ -58,7 +58,7 @@ pub layer Backend = { Native, Wgpu }
 
 // One module for the GPU, kept in three files.
 fn source() -> Vec<u8> {
-    std.bytes.of_str("$SHADER$SCREEN$WATER")
+    std.bytes.of_str("$SHADER$SCREEN$WATER$MIRROR")
 }
 
 // Same order as the uniform block in the shader.

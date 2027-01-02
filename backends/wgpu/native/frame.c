@@ -80,6 +80,23 @@ static void encode_view(WGPUCommandEncoder encoder, const Job *job, WGPUTextureV
     finish_pass(pass);
 }
 
+static void keep_picture(WGPUCommandEncoder encoder) {
+    WGPUTexelCopyTextureInfo from = {0}, to = {0};
+    from.texture = gpu.resolved.texture;
+    to.texture = gpu.behind.texture;
+    from.aspect = to.aspect = WGPUTextureAspect_All;
+    WGPUExtent3D size = {gpu.width, gpu.height, 1};
+    wgpuCommandEncoderCopyTextureToTexture(encoder, &from, &to, &size);
+}
+
+/* Everything a pass that reads the picture drawn so far binds. */
+static void bind_behind(WGPURenderPassEncoder pass) {
+    wgpuRenderPassEncoderSetBindGroup(pass, 0, gpu.frame_group, 0, NULL);
+    wgpuRenderPassEncoderSetBindGroup(pass, 1, gpu.images[0].group, 0, NULL);
+    wgpuRenderPassEncoderSetBindGroup(pass, 2, gpu.shadow_group, 0, NULL);
+    wgpuRenderPassEncoderSetBindGroup(pass, 3, gpu.behind_group, 0, NULL);
+}
+
 static void encode_scene(WGPUCommandEncoder encoder, const Job *job) {
     const float *u = job->uniforms;
     int space = u[44] > 0.5f;
@@ -104,7 +121,6 @@ static void encode_scene(WGPUCommandEncoder encoder, const Job *job) {
         if (job->batches[i] == WATER_MESH) wet = 1;
     WGPURenderPassColorAttachment color = color_attachment(gpu.color.view);
     color.resolveTarget = gpu.resolved.view;
-    color.storeOp = wet ? WGPUStoreOp_Store : WGPUStoreOp_Discard;
     color.clearValue.r = u[40];
     color.clearValue.g = u[41];
     color.clearValue.b = u[42];
@@ -123,25 +139,32 @@ static void encode_scene(WGPUCommandEncoder encoder, const Job *job) {
         wgpuRenderPassEncoderSetBindGroup(pass, 2, gpu.shadow_group, 0, NULL);
         draw_batches(pass, job, gpu.solid, gpu.solid_skinned);
     }
-    /* Water looks at what is behind it, so that has to be finished and copied first. */
-    if (wet) {
+    finish_pass(pass);
+
+    /* What follows draws over the solid picture. */
+    color.loadOp = WGPULoadOp_Load;
+    if (space && job->batch_words) {
+        keep_picture(encoder);
+        WGPURenderPassDescriptor mirror_pass = main_pass;
+        mirror_pass.depthStencilAttachment = NULL;
+        pass = wgpuCommandEncoderBeginRenderPass(encoder, &mirror_pass);
+        bind_behind(pass);
+        wgpuRenderPassEncoderSetPipeline(pass, gpu.mirror);
+        wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
         finish_pass(pass);
-        WGPUTexelCopyTextureInfo from = {0}, to = {0};
-        from.texture = gpu.resolved.texture;
-        to.texture = gpu.behind.texture;
-        from.aspect = to.aspect = WGPUTextureAspect_All;
-        WGPUExtent3D size = {gpu.width, gpu.height, 1};
-        wgpuCommandEncoderCopyTextureToTexture(encoder, &from, &to, &size);
-        color.loadOp = WGPULoadOp_Load;
-        color.storeOp = WGPUStoreOp_Discard;
-        depth.depthLoadOp = WGPULoadOp_Undefined;
-        depth.depthStoreOp = WGPUStoreOp_Undefined;
-        depth.depthReadOnly = 1;
-        pass = wgpuCommandEncoderBeginRenderPass(encoder, &main_pass);
-        wgpuRenderPassEncoderSetBindGroup(pass, 0, gpu.frame_group, 0, NULL);
-        wgpuRenderPassEncoderSetBindGroup(pass, 2, gpu.shadow_group, 0, NULL);
-        wgpuRenderPassEncoderSetBindGroup(pass, 3, gpu.behind_group, 0, NULL);
-        wgpuRenderPassEncoderSetVertexBuffer(pass, 1, gpu.instances.buffer, 0, WGPU_WHOLE_SIZE);
+    }
+    /* Water looks at what is behind it, so that has to be finished and copied first. */
+    if (wet) keep_picture(encoder);
+    color.storeOp = WGPUStoreOp_Discard;
+    depth.depthLoadOp = WGPULoadOp_Undefined;
+    depth.depthStoreOp = WGPUStoreOp_Undefined;
+    depth.depthReadOnly = 1;
+    pass = wgpuCommandEncoderBeginRenderPass(encoder, &main_pass);
+    wgpuRenderPassEncoderSetBindGroup(pass, 0, gpu.frame_group, 0, NULL);
+    wgpuRenderPassEncoderSetBindGroup(pass, 2, gpu.shadow_group, 0, NULL);
+    if (job->batch_words) wgpuRenderPassEncoderSetVertexBuffer(pass, 1, gpu.instances.buffer, 0, WGPU_WHOLE_SIZE);
+    if (wet) {
+        bind_behind(pass);
         for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS)
             if (job->batches[i] == WATER_MESH) draw_batch(pass, job->batches + i, gpu.water, gpu.water);
     }

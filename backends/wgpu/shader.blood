@@ -530,7 +530,10 @@ fn shaded(i: Out) -> vec4f {
     c += (diffuse * surroundings(n) + mirrored_surroundings(blurred, roughness) * grazing * (1.0 - roughness * 0.7)) * (1.0 - frame.projection.y) * open;
     c += pow(given, vec3f(2.2)) * i.surface.y;
 
+    // How much of what is around it a smooth surface mirrors, for the pass that adds it.
+    let mirrors = dot(grazing, vec3f(0.333)) * (1.0 - roughness * 0.7) * smoothstep(0.55, 0.2, roughness) * (1.0 - frame.projection.y) * open;
+
     c = mix(c, air(i.world - frame.eye.xyz), fogged(distance(frame.eye.xyz, i.world)));
-    return vec4f(c, 1.0);
+    return vec4f(c, mirrors);
 }
 "#

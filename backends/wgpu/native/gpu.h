@@ -87,7 +87,7 @@ typedef struct {
     WGPUShaderModule module;
     WGPUBindGroupLayout layouts[7];
     WGPUPipelineLayout frame_only, casting, lamp_casting, lit, textured, occluding, watery;
-    WGPURenderPipeline solid, shadow, solid_skinned, shadow_skinned, lamp, lamp_skinned, far_sun, far_sun_skinned, sky, bright, down, up, occlude, speck, water, glass, glass_skinned;
+    WGPURenderPipeline solid, shadow, solid_skinned, shadow_skinned, lamp, lamp_skinned, far_sun, far_sun_skinned, sky, bright, down, up, occlude, speck, water, mirror, glass, glass_skinned;
     WGPUSampler smooth_sampler, wrap_sampler, block_sampler;
     Image images[MAX_TEXTURES];
     /* A normal map that tilts nothing. */
