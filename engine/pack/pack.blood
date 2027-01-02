@@ -107,8 +107,8 @@ fn take(path: str, mut maps: Vec<str>, mut files: Vec<str>) needs { std.sys.Fs }
     let textures = world.textures()
     let normals = world.normals()
     for i in 0..textures.len() {
-        if !textures[i].is_empty() && !skull.scene.made_name(textures[i]) { add(mut files, join(beside, textures[i])) }
-        if !normals[i].is_empty() && !skull.scene.made_name(normals[i]) { add(mut files, join(beside, normals[i])) }
+        if !textures[i].is_empty() { add(mut files, join(beside, textures[i])) }
+        if !normals[i].is_empty() { add(mut files, join(beside, normals[i])) }
     }
     let models = world.models()
     for i in 0..models.len() {
@@ -118,11 +118,8 @@ fn take(path: str, mut maps: Vec<str>, mut files: Vec<str>) needs { std.sys.Fs }
         take_parts(join(beside, models[i]), mut files)
     }
     if !world.panorama.is_empty() { add(mut files, join(beside, world.panorama)) }
-    // Sounds without a dot are built in.
-    let sounds = world.sounds()
-    for i in 0..sounds.len() {
-        if sounds[i].contains(".") { add(mut files, join(beside, sounds[i])) }
-    }
+    let sounds = world.sound_files()
+    for i in 0..sounds.len() { add(mut files, join(beside, sounds[i])) }
 }
 
 // A .gltf model keeps parts of itself in files next to it. One that cannot be read is left to

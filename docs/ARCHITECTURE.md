@@ -18,7 +18,7 @@
 | `skull.input` | `engine/input` | keys, mouse and gamepad as plain data | none |
 | `skull.window` | `engine/window` | the `Window` service | none |
 | `skull.render` | `engine/render` | meshes, camera math, lighting setup, the `Renderer` service | none |
-| `skull.audio` | `engine/audio` | the `Audio` service, WAV files, built-in effects, loudness by distance | none |
+| `skull.audio` | `engine/audio` | the `Audio` service, WAV files, loudness by distance | none |
 | `skull.text` | `engine/text` | pixel font and rectangles for overlays | none |
 | `skull.assets` | `engine/assets` | images and models, loaded into the renderer and reloaded when they change | files |
 | `skull.ui` | `engine/ui` | texts, buttons and panels of a game: placing, drawing, clicking, the usual menus | none |
@@ -115,7 +115,7 @@ The world holds what each character is doing and since when. From that the rende
 
 Posing 100 figures of 40 joints takes 0.5 ms (`blood bench`). A change of action fades from the old clip into the new one over 0.18 s, and and a figure is posed only while it or its shadow is in view.
 
-The engine ships no characters, plants or buildings: models come from glTF files and sprite sheets from images. Only the textures named without a dot are painted in code (`skull.model.surface`). `[[scatter]]` is unfolded in `skull.map` like `[[use]]`, so the rest of the engine sees ordinary objects.
+The engine ships no characters, plants, buildings, textures or sounds: models come from glTF files, pictures and sprite sheets from images, and sounds from WAV files that a map lists under `[sounds]`. `[[scatter]]` is unfolded in `skull.map` like `[[use]]`, so the rest of the engine sees ordinary objects.
 
 ## Interface
 
@@ -148,7 +148,7 @@ The editor has no format of its own. Each action rewrites the few lines of the m
 
 ## Sound
 
-Built-in sounds, from clicks to rain, are computed by `skull.audio` when a level loads, which takes about a tenth of a second for a loop and happens once. The mixer has 64 voices at 48 kHz with a 20 ms buffer, and runs in its own thread in C because it must never wait for the game. When all voices are busy, the oldest one-off sound makes room. Mixing 10 ms with all 64 voices busy takes 0.15 ms.
+The mixer has 64 voices at 48 kHz with a 20 ms buffer, and runs in its own thread in C because it must never wait for the game. When all voices are busy, the oldest one-off sound makes room. Mixing 10 ms with all 64 voices busy takes 0.15 ms.
 
 ## Size
 

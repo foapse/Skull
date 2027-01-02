@@ -149,11 +149,11 @@ fn sync_models(mut lib: Library, files: [str], lands: [skull.world.Land], folder
     true
 }
 
-/// The same for the world's sounds and the audio device. Names without a dot are built in.
+/// The same for the world's sound files and the audio device.
 pub fn sync_sounds(mut lib: Library, names: [str], folder: str) -> bool needs { std.sys.Fs, skull.audio.Audio } {
     let loaded = false
     for i in 0..names.len() {
-        let path = if names[i].contains(".") { beside(folder, names[i]) } else { names[i].clone() }
+        let path = beside(folder, names[i])
         let stamp = skull.map.stamp(path)
         if i < lib.sounds.len() {
             if lib.sounds[i].file == path && lib.sounds[i].stamp == stamp { continue }
@@ -172,12 +172,7 @@ pub fn sync_sounds(mut lib: Library, names: [str], folder: str) -> bool needs { 
 
 fn read_sound(path: str, name: str) -> skull.audio.Sound needs { std.sys.Fs } fails { Broken } {
     let what = "sound \"$name\""
-    if !name.contains(".") {
-        let .Some(sound) = skull.audio.builtin(name) else {
-            fail Broken { why: "$what: not built in; see the list of sounds in the README" }
-        }
-        return sound
-    }
+    if !name.contains(".") { fail Broken { why: "$what: not a file; name a WAV file or list the name under [sounds]" } }
     let bytes = read_file(path, what)?
     try { skull.audio.wav(bytes.view_of())? } catch {
         skull.audio.BadSound { why } => fail Broken { why: "$what: $why" }
@@ -218,7 +213,7 @@ pub fn check(world: skull.world.World, folder: str) -> Vec<str> needs { std.sys.
             Broken { why } => out.push(why.clone())
         }
     }
-    let sounds = world.sounds()
+    let sounds = world.sound_files()
     for i in 0..sounds.len() {
         try {
             let _ = read_sound(beside(folder, sounds[i]), sounds[i])?
@@ -259,15 +254,9 @@ fn decode(bytes: [u8], what: str) -> image.Image fails { Broken } {
 }
 
 fn read_image(path: str, name: str) -> image.Image needs { std.sys.Fs } fails { Broken } {
-    if skull.scene.surface_named(name) is .Some(which) { return picture_of(skull.model.surface(which)) }
-    if skull.scene.bumps_named(name) is .Some(which) { return picture_of(skull.model.surface_bumps(which)) }
     let what = "texture \"$name\""
     let bytes = read_file(path, what)?
     decode(bytes.view_of(), what)?
-}
-
-fn picture_of(painted: skull.model.Painted) -> image.Image {
-    image.Image { w: painted.w, h: painted.h, pixels: painted.pixels.clone() }
 }
 
 // `also` is told the other files the model is read from, also the ones that are missing.

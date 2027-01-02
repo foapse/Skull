@@ -37,7 +37,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
     }
     kinds.push("group")
     kinds.push("emitter")
-    let known: Vec<str> = ["mode", "background", "camera", "music", "ambient", "next", "panel", "text", "button", "bar", "radar", "values", "records", "rule", "spawn", "look", "gravity", "keys"]
+    let known: Vec<str> = ["mode", "background", "camera", "music", "ambient", "sounds", "next", "panel", "text", "button", "bar", "radar", "values", "records", "rule", "spawn", "look", "gravity", "keys"]
     if mode == skull.scene.Mode.Space {
         known.push("sun")
         known.push("sky")
@@ -68,6 +68,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         gravity: within(doc, "gravity", 1.0, 5.0, "the map")?
         music: word(doc, "music", "the map")?
         ambient: word(doc, "ambient", "the map")?
+        sounds: sounds(doc)?
         items: []
         next: word(doc, "next", "the map")?
         keys: rebinds(doc)?
@@ -212,7 +213,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         for key in ["file", "scale", "color", "glow", "opacity", "animation"] { keys.push(key.clone()) }
     }
     if solid || mesh {
-        for key in ["player", "pickup", "hazard", "goal", "solid", "hitbox", "sound", "volume"] { keys.push(key.clone()) }
+        for key in ["player", "pickup", "hazard", "goal", "solid", "hitbox", "sound", "footstep", "volume"] { keys.push(key.clone()) }
         if !(t.get("sound") is .None) { keys.push("range") }
         if space && sized {
             keys.push("water")
@@ -312,8 +313,8 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         ramp: flag(t, "ramp", label)?
         light
         emitter: if spraying { .Some(emitter(t, label, space)?) } else { .None }
-        tile: within(t, "tile", if skull.scene.surface_named(texture) is .Some(_) { 2.0 } else { 0.0 }, 10000.0, label)?
-        normal: normal_map(t, texture, space, label)?
+        tile: within(t, "tile", 0.0, 10000.0, label)?
+        normal: word(t, "normal", label)?
         pixelated: flag(t, "pixelated", label)?
         texture
         model
@@ -322,6 +323,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         hitbox
         speed: if spraying { 6.0 } else { within(t, "speed", 6.0, 100.0, label)? }
         sound: word(t, "sound", label)?
+        footstep: word(t, "footstep", label)?
         volume: within(t, "volume", 1.0, 4.0, label)?
         animation: word(t, "animation", label)?
         sheet: sheet(t, label)?
@@ -354,10 +356,18 @@ fn backdrop(mut item: skull.scene.Item, label: str) fails { BadLevel } {
     item.solid = false
 }
 
-// A surface of the engine's own brings its bumps along, which only 3D lights.
-fn normal_map(t: toml.Value, texture: str, space: bool, label: str) -> str fails { BadLevel } {
-    if space && t.get("normal") is .None && skull.scene.surface_named(texture) is .Some(_) { return skull.scene.bumps_of(texture) }
-    word(t, "normal", label)?
+// The names a map gives its sounds: `jump = "sfx/jump.wav"`.
+fn sounds(doc: toml.Value) -> Vec<skull.scene.NamedSound> fails { BadLevel } {
+    let out: Vec<skull.scene.NamedSound> = []
+    if doc.get("sounds") is .None { return out }
+    let bad = BadLevel { why: "sounds are written as name = \"file.wav\"" }
+    let .Some(table) = doc.get_table("sounds") else { fail bad }
+    let .Table { entries } = table else { fail bad }
+    for i in 0..entries.len() {
+        let .Str { v } = entries[i].value else { fail bad }
+        out.push(skull.scene.NamedSound { name: entries[i].key.clone(), file: v.clone() })
+    }
+    out
 }
 
 fn word(t: toml.Value, key: str, label: str) -> str fails { BadLevel } {

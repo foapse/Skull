@@ -52,6 +52,10 @@ pub struct World {
     pub lands: Vec<Land> = []
     pub shot: u32 = 0
     priv clips: Vec<str> = []
+    // The file behind each of them.
+    priv clip_files: Vec<str> = []
+    /// The names the map gives its own sounds.
+    pub listed_sounds: Vec<skull.scene.NamedSound> = []
     priv entities: Entities = Entities {}
     priv nodes: Pool<Node> = Pool<Node> {}
     priv motions: Pool<Motion> = Pool<Motion> {}
@@ -328,18 +332,34 @@ pub fn World.part_count(w: World, id: u32) -> u64 {
 
 pub fn World.part(w: World, id: u32, k: u64) -> ModelPart { w.infos[id.to_u64() - 1].parts[k] }
 
-/// The id of a sound by name or file, counted like texture ids. "none" and "" are silence.
+/// The id of a sound by listed name or file, counted like texture ids. "none" and "" are silence.
 pub fn World.sound(mut w: World, name: str) -> u32 {
     if name.is_empty() || name == "none" { return 0u32 }
     for i in 0..w.clips.len() {
         if w.clips[i] == name { return (i + 1).to_u32() }
     }
+    let file = name.clone()
+    for i in 0..w.listed_sounds.len() {
+        if w.listed_sounds[i].name == name { file = w.listed_sounds[i].file.clone() }
+    }
     w.clips.push(name.clone())
+    w.clip_files.push(move file)
     w.clips.len().to_u32()
+}
+
+/// The id of the sound the map lists under `name`, 0 if it lists none.
+pub fn World.listed(mut w: World, name: str) -> u32 {
+    for i in 0..w.listed_sounds.len() {
+        if w.listed_sounds[i].name == name { return w.sound(name) }
+    }
+    0u32
 }
 
 /// Sounds in use; the one with id `n` is at index `n - 1`.
 pub fn World.sounds(w: World) -> [str] { w.clips.view_of() }
+
+/// The file behind each of `sounds`.
+pub fn World.sound_files(w: World) -> [str] { w.clip_files.view_of() }
 
 /// Advances the world by one fixed step.
 pub fn World.step(mut w: World) {

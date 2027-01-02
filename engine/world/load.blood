@@ -6,6 +6,11 @@ const CAR_RIDES: f32 = 0.85
 /// Builds the starting state described by a level. Item order is draw order in 2D.
 pub fn build(level: skull.scene.Level) -> World {
     let w = World { mode: level.mode, background: level.background, sun: level.sun, sky: level.sky, look: level.look, panorama: level.panorama.clone(), gravity: level.gravity }
+    for i in 0..level.sounds.len() {
+        w.listed_sounds.push(skull.scene.NamedSound { name: level.sounds[i].name.clone(), file: level.sounds[i].file.clone() })
+    }
+    // Scripts and rules may ask for any of them while the level runs.
+    for i in 0..level.sounds.len() { let _ = w.sound(level.sounds[i].name) }
     let axis = if level.mode == skull.scene.Mode.Space { math.Vec3.Y } else { math.Vec3.Z }
     let made: Vec<Entity> = []
     for i in 0..level.items.len() {
@@ -23,8 +28,7 @@ pub fn build(level: skull.scene.Level) -> World {
         let e = w.spawn(Transform { position: item.at })
         made.push(e)
         w.items.push(e)
-        let tread = skull.scene.tread_of(item.texture)
-        if !tread.is_empty() { w.treads.set(e, w.sound(tread)) }
+        if !item.footstep.is_empty() { w.treads.set(e, w.sound(item.footstep)) }
         if !(item.piece_of is .None) { w.gone.set(e, true) }
         if item.lid {
             if item.shape is .Box { size } { w.lids.set(e, size.scale(0.5)) }
@@ -87,53 +91,42 @@ pub fn build(level: skull.scene.Level) -> World {
         if body(item) is .Some(found) { w.bodies.set(e, found) }
         let acts = !item.logic.sends.is_empty() || !item.logic.does.nothing()
         let usual = if acts && item.role == skull.scene.Role.Scenery { "click" } else { usual_sound(item.role) }
-        let name = if item.sound.is_empty() { usual.clone() } else { item.sound.clone() }
-        let sound = w.sound(name)
+        let sound = if item.sound.is_empty() { w.listed(usual) } else { w.sound(item.sound) }
         // Scenery hums all the time; everything else is heard when something happens to it.
         let looping = item.role == skull.scene.Role.Scenery && !acts && !item.logic.walks()
         if sound != 0u32 { w.noises.set(e, Noise { sound, volume: item.volume, range: item.range, looping }) }
         // A car that drives itself is heard coming.
         if item.logic.drive is .Some(_) && !item.logic.patrol.is_empty() {
-            w.noises.set(e, Noise { sound: w.sound("engine"), volume: 0.35, range: 25.0, looping: true })
+            let motor = w.listed("engine")
+            if motor != 0u32 { w.noises.set(e, Noise { sound: motor, volume: 0.35, range: 25.0, looping: true }) }
         }
-        if item.logic.gun is .Some(_) || !item.logic.script.is_empty() { w.shot = w.sound("shot") }
-        if item.logic.strike is .Some(_) { w.swing = w.sound("swing") }
+        if item.logic.gun is .Some(_) || !item.logic.script.is_empty() { w.shot = w.listed("shot") }
+        if item.logic.strike is .Some(_) { w.swing = w.listed("swing") }
         if item.role == skull.scene.Role.Player {
-            w.fall = w.sound("hurt")
-            w.win = w.sound("win")
-            w.click = w.sound("click")
-            w.step = w.sound("step")
-            w.stomp = w.sound("land")
+            w.fall = w.listed("hurt")
+            w.win = w.listed("win")
+            w.click = w.listed("click")
+            w.step = w.listed("step")
+            w.stomp = w.listed("land")
         }
         if !item.name.is_empty() { let _ = w.name(e, item.name) }
-    }
-    // A script names what it wants to be heard only while running, so the effects wait for it.
-    for i in 0..level.items.len() {
-        if level.items[i].logic.script.is_empty() { continue }
-        for name in ["jump", "coin", "hurt", "land", "win", "click", "shot", "splash", "thud", "boom", "step", "door", "powerup", "pop", "laser", "swing"] {
-            let _ = w.sound(name)
-        }
-        for name in ["step_stone", "step_wood", "step_metal", "step_grass", "step_dirt", "step_sand", "step_ice", "step_water"] {
-            let _ = w.sound(name)
-        }
-        break
     }
     w.music = w.sound(level.music)
     let tunes = level.tunes()
     for i in 0..tunes.len() { let _ = w.sound(tunes[i]) }
-    // Rain is heard without being asked for.
-    w.ambient = w.sound(if level.ambient.is_empty() && level.sky.rain > 0.0 { "rain" } else { level.ambient })
+    w.ambient = w.sound(level.ambient)
+    if w.ambient == 0u32 && level.sky.rain > 0.0 { w.ambient = w.listed("rain") }
     for i in 0..level.items.len() {
-        if level.items[i].logic.loose is .Some(_) && w.thud == 0u32 { w.thud = w.sound("thud") }
+        if level.items[i].logic.loose is .Some(_) && w.thud == 0u32 { w.thud = w.listed("thud") }
         let charged = level.items[i].logic.blast > 0.0
         if level.items[i].logic.gun is .Some(gun) {
             if gun.blast > 0.0 { charged = true }
         }
-        if charged && w.boom == 0u32 { w.boom = w.sound("boom") }
-        if level.items[i].logic.drive is .Some(_) && w.engine == 0u32 { w.engine = w.sound("engine") }
+        if charged && w.boom == 0u32 { w.boom = w.listed("boom") }
+        if level.items[i].logic.drive is .Some(_) && w.engine == 0u32 { w.engine = w.listed("engine") }
         if level.items[i].role == skull.scene.Role.Water && w.splash == 0u32 {
-            w.splash = w.sound("splash")
-            w.wade = w.sound("step_water")
+            w.splash = w.listed("splash")
+            w.wade = w.listed("wade")
         }
     }
     for i in 0..level.items.len() {

@@ -596,7 +596,7 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 | `me.color("#ff4030")`, `me.glow(2)`, `me.visible(false)` | paint the object, let it shine, hide it; for a lamp, its color, brightness and switch |
 | `me.opacity(0.3)` | how solid the object looks |
 | `me.write("title", "..")`, `me.text("title")` | a text of `[values]`, such as `title = "Wave 1"`, which widgets show as `{title}` |
-| `me.sound("boom")`, `me.burst("sparkle", 20)`, `me.burst_at("puff", 12, x, y, z)` | a built-in sound or a file the map names; particles of a ready-made effect |
+| `me.sound("boom")`, `me.burst("sparkle", 20)`, `me.burst_at("puff", 12, x, y, z)` | a name from `[sounds]`; particles of a ready-made effect |
 | `me.shake(0.3)` | shakes the view |
 | `me.say("..")`, `me.send("alarm")`, `me.set("score", 0)`, `me.add("score", 1)` | |
 | `me.spawn("crate")`, `me.spawn_at("crate", x, y, z)` | a copy of the `[[spawn]]` with that `id`, here or elsewhere |
@@ -792,14 +792,32 @@ A level with a button on the title screen starts there. A game gets a pause menu
 
 ## Sound
 
-Jumping, collecting and dying make a sound out of the box, and so do falling bodies, water and cars, whose motor rises with their speed. All of it is made by the engine, so a game sounds like something before it has a single file. Music is the game's own:
+The engine ships no sounds. A game brings its own WAV files and says once what they are for:
 
 ```toml
-music = "theme.wav" # a WAV file next to the map
-ambient = "birds"   # or wind, night, stream, rain
+music = "theme.wav"          # loops while the level runs
+ambient = "forest.wav"       # a second loop under it: the sound of the place
+
+[sounds]
+jump = "sfx/jump.wav"
+coin = "sfx/coin.wav"
+step = "sfx/step.wav"
+boom = "sfx/explosion.wav"
+bang = "sfx/bang.wav"        # any further name, for objects, rules and scripts
 ```
 
-Set `sound` on the player, a pickup or a hazard to change what it is heard as: `jump`, `coin`, `hurt`, `land`, `win`, `click`, `shot`, `splash`, `thud`, `boom`, `step`, `door`, `powerup`, `pop`, `laser`, `swing`, `none`, or a WAV file. The player's footsteps follow the ground: on a built-in surface they sound like stone, wood, metal, grass, dirt, sand or ice, and in water they splash. On any other object the sound loops and is heard up to `range` units away, quieter with distance and from the side it is on. `volume` scales a sound, and M mutes.
+The engine plays these names by itself when they are listed, and is silent otherwise:
+
+| Name | Heard when |
+|---|---|
+| `jump`, `coin`, `hurt` | the player jumps, takes a pickup, touches a hazard or falls |
+| `land`, `win`, `click` | an enemy is beaten, the level is won, something is clicked |
+| `step`, `wade` | the player walks, or walks in water |
+| `shot`, `swing`, `boom` | a gun fires, a blow swings, something explodes |
+| `thud`, `splash`, `engine` | a loose body hits something, something enters water, a car runs |
+| `rain` | it rains and the map names no `ambient` |
+
+`sound` on an object takes a listed name or a file and changes what it is heard as; `"none"` keeps it quiet. `footstep` on an object is the step heard on it, for floors of wood or metal. On any other object the sound loops and is heard up to `range` units away, quieter with distance and from the side it is on. `volume` scales a sound, and M mutes.
 
 ## Textures
 
@@ -814,8 +832,6 @@ tile = 3
 `texture` names an image file relative to the map. Without `tile` every face shows it once; with `tile` it repeats every so many units. `color` tints it, `pixelated = true` keeps hard pixel edges, and transparent pixels are cut out, which is all a 2D sprite needs. Changed image files are reloaded like the map. See `maps/keep.toml` and `maps/meadow.toml`.
 
 `normal = "textures/brick_n.png"` adds a normal map that lies where the texture does, so that light catches bumps and joints. It works with or without a texture, and expects the usual OpenGL kind, green pointing up.
-
-The engine also paints a few textures itself, so a map looks like something without a single image file: `bricks`, `stone`, `planks`, `tiles`, `metal`, `grass`, `dirt`, `sand` and `ice`, written without a dot, as in `texture = "bricks"`. They repeat every 2 units unless `tile` says otherwise, bring their own bumps in 3D, and take a tint from `color` like any other. `skull.model.surface` paints them.
 
 ## Animation
 

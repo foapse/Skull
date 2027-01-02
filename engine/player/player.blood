@@ -186,7 +186,7 @@ fn load_files(mut session: skull.session.Session, mut library: skull.assets.Libr
     let folder = skull.session.folder(session)
     let .Some(world) = session.world.take() else { return (false, false) }
     let pictures = skull.assets.sync(mut library, mut world, folder)
-    let sounds = skull.assets.sync_sounds(mut library, world.sounds(), folder)
+    let sounds = skull.assets.sync_sounds(mut library, world.sound_files(), folder)
     session.world = .Some(move world)
     (pictures, sounds)
 }

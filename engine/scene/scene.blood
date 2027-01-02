@@ -231,8 +231,11 @@ pub struct Item {
     pub lid: bool = false
     /// Ice underfoot: speed is slow to gain and to lose.
     pub slippery: bool = false
-    /// A built-in effect or a WAV file next to the map. Empty picks the usual one for the role.
+    /// A WAV file next to the map or a name from `[sounds]`. Empty takes the one the map lists
+    /// for what happens to it.
     pub sound: str = ""
+    /// The footstep heard on it.
+    pub footstep: str = ""
     pub volume: f32 = 1.0
     /// How far a sound without a role can be heard.
     pub range: f32 = 12.0
@@ -243,6 +246,12 @@ pub struct Item {
     pub logic: Logic = Logic {}
     /// Set if it is not there until its spawner sends it.
     pub spawned: Option<Spawned> = .None
+}
+
+/// A sound a map lists under a name of its own.
+pub struct NamedSound {
+    pub name: str
+    pub file: str
 }
 
 pub struct Level {
@@ -260,6 +269,7 @@ pub struct Level {
     pub music: str = ""
     /// A second loop under the music: the sound of the place.
     pub ambient: str = ""
+    pub sounds: Vec<NamedSound> = []
     pub items: Vec<Item>
     /// Names for the main map's `[[use]]` blocks, in source order.
     pub prefab_labels: Vec<str> = []

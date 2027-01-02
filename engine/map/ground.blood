@@ -21,7 +21,7 @@ fn terrain(t: toml.Value, label: str) -> skull.scene.Item fails { BadLevel } {
         color: color(t, "color", skull.scene.Rgb { r: 96, g: 142, b: 66 }, label)?
         roughness: 0.95
         texture: word(t, "texture", label)?
-        normal: normal_map(t, word(t, "texture", label)?, true, label)?
+        normal: word(t, "normal", label)?
         tile: within(t, "tile", 4.0, 10000.0, label)?
     }
 }

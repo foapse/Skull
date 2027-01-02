@@ -72,3 +72,6 @@ pub fn Ground.height(g: Ground, x: f32, z: f32) -> f32 {
     let side = g.corner(i, k + 1)
     first + (last - side) * fx + (side - first) * fz
 }
+
+/// Whether the engine makes this model itself, so that no file stands behind the name.
+pub fn made_name(file: str) -> bool { file.starts_with("terrain: ") }

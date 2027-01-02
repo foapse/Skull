@@ -1,6 +1,5 @@
 # Water to swim in: hold jump to swim up and press it again at the edge to get out.
 background = "#a9cbe8"
-ambient = "stream"
 
 [camera]
 position = [9, 7, 13]

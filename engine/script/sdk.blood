@@ -222,7 +222,7 @@ pub fn Me.visible(mut me: Me, on: bool) {
     me.said.push("shown $shown\n")
 }
 
-/// Play a built-in sound such as "pop" or "boom", heard from where the object is.
+/// Play a sound the map lists under `[sounds]`, heard from where the object is.
 pub fn Me.sound(mut me: Me, name: str) { me.said.push("sound $name\n") }
 
 /// Shake the view; 0.1 is a nudge, 0.5 a heavy blow.

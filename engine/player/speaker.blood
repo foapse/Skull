@@ -131,7 +131,7 @@ fn Speaker.walk(mut s: Speaker, session: skull.session.Session) needs { skull.au
     let .Some(world) = session.world else { return }
     let .Some(game) = session.game else { return }
     let pace = math.Vec2.new(game.walker.velocity.x, game.walker.velocity.z).length()
-    if world.step == 0u32 || !game.walker.grounded || pace < 1.5 || !(game.driving() is .None) { return }
+    if !game.walker.grounded || pace < 1.5 || !(game.driving() is .None) { return }
     let beat = (world.time() * 3.2).to_u64()
     if beat == s.stride { return }
     s.stride = beat
@@ -140,6 +140,7 @@ fn Speaker.walk(mut s: Speaker, session: skull.session.Session) needs { skull.au
         if world.treads.find(under) is .Some(i) { sound = world.treads.at(i) }
     }
     if game.walker.wading() && world.wade != 0u32 { sound = world.wade }
+    if sound == 0u32 { return }
     // One foot does not sound quite like the other.
     let pitch = 0.94 + (beat % 3u64).to_f32() * 0.06
     let _ = skull.audio.Audio.play(sound, 0.25, 0.25, pitch, false)

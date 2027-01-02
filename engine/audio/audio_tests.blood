@@ -50,20 +50,6 @@ test "refuses what it cannot play" {
     assert refusal(cut.view_of()) == "the file is cut off"
 }
 
-test "built-in effects are short, audible and within range" {
-    for name in ["jump", "coin", "hurt", "land"] {
-        let .Some(sound) = builtin(name) else {
-            assert false
-            return
-        }
-        let peak = 0.0f32
-        for i in 0..sound.samples.len() { peak = std.num.max(peak, std.f32.abs(sound.samples[i])) }
-        assert peak > 0.2 && peak <= 1.0
-        assert sound.samples.len() < 44100
-    }
-    assert builtin("unknown") is .None
-}
-
 test "far sounds are quiet and sides are heard" {
     let (near_left, near_right) = ears(math.Vec3 {}, math.Vec3.X, math.Vec3 {}, 10.0, 1.0)
     assert near_left == 1.0 && near_right == 1.0
