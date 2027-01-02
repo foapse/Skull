@@ -8,7 +8,9 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
     let toggle = flag(t, "toggle", label)?
     if (hold || toggle) && sends.is_empty() { fail BadLevel { why: "$label: hold and toggle need sends = \"name\"" } }
     if hold && toggle { fail BadLevel { why: "$label: choose one of hold and toggle" } }
-    let trigger = if hold {
+    // A door is to work every time someone comes to it.
+    let door = !(t.get("goto") is .None) && !toggle && t.get("after") is .None && t.get("every") is .None
+    let trigger = if hold || door {
         skull.scene.Trigger.Hold
     } else if toggle {
         skull.scene.Trigger.Toggle

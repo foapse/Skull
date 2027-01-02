@@ -27,6 +27,10 @@ pub fn persist(mut s: Session) needs { std.sys.Fs } {
         if s.world is .Some(world) {
             let level = std.path.relative_in(std.path.host_flavor(), s.home, s.path)
             let text = "$level\n${game.snapshot(world)}"
+            for i in 0..s.rooms.len() {
+                // The level at hand is the one above.
+                if s.rooms[i].0 != level { text = "${text}room\t${s.rooms[i].0}\n${s.rooms[i].1}" }
+            }
             if s.test_save is .Some(_) {
                 s.test_save = .Some(move text)
             } else {
@@ -57,7 +61,15 @@ fn resume(mut s: Session) needs { std.sys.Fs } {
     let end = text.find("\n") ?? text.len()
     if end == text.len() { return }
     let level = text[0..end].trim().clone()
-    s.pending = text[end + 1..text.len()].clone()
+    let body = text[end + 1..text.len()].clone()
+    let parts = body.split("\nroom\t")
+    s.pending = "${parts[0]}\n"
+    s.rooms.clear()
+    for i in 1..parts.len() {
+        let line = parts[i].find("\n") ?? parts[i].len()
+        if line == parts[i].len() { continue }
+        s.rooms.push((parts[i][0..line].clone(), "${parts[i][line + 1..parts[i].len()].clone()}\n"))
+    }
     s.path = std.path.join_in(std.path.host_flavor(), s.home, level)
     s.world = .None
     s.game = .None

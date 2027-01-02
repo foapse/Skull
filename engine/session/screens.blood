@@ -125,13 +125,30 @@ pub fn activate(mut s: Session, action: str) {
         "next" => {
             let next = s.next.clone()
             if s.game is .Some(game) { s.brought = game.luggage() }
+            s.brought.health = .None
             open_level(mut s, next)
         }
         file => {
             s.brought = skull.rules.Luggage {}
+            s.rooms.clear()
             open_level(mut s, file.clone())
         }
     }
+}
+
+// The name a level goes by, however its path was written.
+fn room(s: Session) -> str { std.path.relative_in(std.path.host_flavor(), s.home, s.path) }
+
+// Keeps how the level at hand is being left.
+fn remember(mut s: Session, move left: str) {
+    let here = room(s)
+    for i in 0..s.rooms.len() {
+        if s.rooms[i].0 == here {
+            s.rooms[i].1 = left
+            return
+        }
+    }
+    s.rooms.push((move here, left))
 }
 
 // Through a door to another map. In company everyone stays, as the others could not follow.
@@ -146,7 +163,12 @@ fn travel(mut s: Session) {
     let file = to[0..end].clone()
     s.brought = game.luggage()
     s.travelled = true
+    if s.world is .Some(world) { remember(mut s, game.snapshot(world)) }
     open_level(mut s, file)
+    let here = room(s)
+    for i in 0..s.rooms.len() {
+        if s.rooms[i].0 == here { s.entry = s.rooms[i].1.clone() }
+    }
     if end < to.len() { s.arrival = to[end + 1..to.len()].clone() }
 }
 
@@ -156,6 +178,7 @@ fn open_level(mut s: Session, file: str) {
     let path = std.path.join_in(std.path.host_flavor(), folder(s), file)
     s.path = path
     s.arrival = ""
+    s.entry = ""
     s.world = .None
     s.game = .None
     s.rig = skull.render.Rig {}

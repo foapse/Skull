@@ -39,6 +39,9 @@ pub struct Session {
     brought: skull.rules.Luggage = skull.rules.Luggage {}
     arrival: str = ""
     travelled: bool = false
+    // How this level was left the last time, and how every level was left.
+    entry: str = ""
+    rooms: Vec<(str, str)> = []
     choice: u64 = 0
     /// Time played, without pauses and menus.
     pub seconds: f64 = 0.0
@@ -103,6 +106,7 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock, std.s
             if s.world is .Some(old) { if !restart { game.carry_over(mut built, old_game, old) } }
         }
         if s.game is .None || restart {
+            if !s.entry.is_empty() { let _ = game.restore(mut built, s.entry) }
             game.unpack(s.brought)
             if !s.arrival.is_empty() { game.arrive(mut built, s.arrival) }
         }
