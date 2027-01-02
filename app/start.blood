@@ -1,149 +1,36 @@
 namespace skull.app
 
-// `skull new`: a small game to change, with a script next to it.
+// `skull new`: an empty stage to build a game on.
 
 const START_MAP: str = r##"# Change this while `skull run main.toml` is open, and watch.
-# Move with WASD, jump with space, collect the coins, stay away from the red guard and jump
-# on the slime.
+# Move with WASD, jump with space. Everything else is up to you.
 background = "#9cc3e0"
-music = "happy"
-ambient = "birds"
 
 [sky]
-clouds = 0.45
-haze = 0.25
+clouds = 0.3
+haze = 0.2
 
 [camera]
 view = "third"
-position = [0, 5, 16]
-target = [0, 1, 8]
+position = [0, 4, 10]
+target = [0, 1, 0]
 
 [[box]]
 at = [0, -0.5, 0]
-size = [44, 1, 44]
-texture = "grass"
+size = [40, 1, 40]
+color = "#8a948c"
 
-[[figure]]
+[[box]]
+name = "player"
 player = true
-at = [0, 0, 8]
-rotate = 180
-color = "#f0f0f5"
-health = 5
-
-[[box]]
-at = [0, 1, 0]
-size = [10, 2, 0.6]
-texture = "bricks"
-
-[prefab.coin]
-[[prefab.coin.sphere]]
-at = [0, 0.7, 0]
-radius = 0.3
-color = "#ffd040"
-glow = 0.8
-pickup = true
-
-[[use]]
-prefab = "coin"
-at = [-6, 0, -5]
-repeat = [4, 1, 1]
-step = [3, 0, 0]
-
-# One more on a lookout, reached by the ramp.
-[[box]]
-at = [8, 0.9, 3]
-size = [3.6, 1.8, 2.4]
-texture = "planks"
-rotate = 90
-ramp = true
-
-[[box]]
-at = [8, 0.9, -0.2]
-size = [2.8, 1.8, 2.8]
-texture = "stone"
-
-[[use]]
-prefab = "coin"
-at = [8, 1.8, -0.2]
-
-# A house to walk into.
-[[house]]
-at = [-10, 0, 1]
-rotate = 70
-color = "#e8dcc0"
-
-# Trees around the edge, grass and flowers everywhere.
-[[scatter]]
-of = "tree"
-at = [-18, 0, 0]
-area = [6, 34]
-count = 16
-
-[[scatter]]
-of = "pine"
-at = [18, 0, 0]
-area = [6, 34]
-count = 16
-
-[[scatter]]
-of = "pine"
-at = [0, 0, -18]
-area = [30, 6]
-count = 14
-seed = 3
-
-[[scatter]]
-of = "grass"
-area = [28, 28]
-count = 320
-seed = 2
-
-[[scatter]]
-of = "flower"
-area = [26, 26]
-count = 70
-seed = 5
-
-[[slime]]
-at = [-4.5, 0, 1.5]
-hazard = true
-harm = 1
-stomp = true
-chase = 6
-speed = 2
-
-[[figure]]
-at = [0, 0, -9]
-color = "#e0503a"
-pants = "#5a2018"
-hazard = true
-harm = 2
-speed = 3
-script = "guard"
-
-[[text]]
-text = "Coins {collected}/{total}   Health {health}"
-anchor = "top"
-offset = [0, 20]
-
-[[button]]
-text = "Play"
-action = "start"
-show = "title"
+at = [0, 0.9, 0]
+size = [0.6, 1.8, 0.6]
+color = "#e0e0e8"
 "##
-
-const START_SCRIPT: str = r#"namespace scripts
-
-// Chases what it sees, for a little longer than it sees it, and then goes back.
-pub fn guard(mut me: Me) {
-    if me.sees && me.distance < 10.0 { me.memory[0] = me.time + 3.0 }
-    if me.time < me.memory[0] { me.chase() } else { me.go_home() }
-}
-"#
 
 const START_NOTES: str = r##"# This game
 
-Made with Skull. The level is `main.toml`, behaviour is in `scripts`. `GUIDE.md` describes everything a map can hold.
+Made with Skull. The level is `main.toml`, behaviour goes into `scripts`. `GUIDE.md` describes everything a map can hold.
 
 Check your work without opening a window:
 
@@ -166,7 +53,7 @@ Building blocks, each described in `GUIDE.md`:
 | moving and acting | `jumps = 2`, `dash = 4`, `wall_jump = true`, `strike = true` or `shoot = true` on the player |
 | slopes | `ramp = true` on a box, `rotate` on a 2D rect |
 | things to do | `pickup`, `hazard`, `goal`, `health`, `talk`, `sends` and `on`, `[[rule]]`, `[values]`, `win` and `over` |
-| enemies | `[[slime]]`, `[[wolf]]`, `[[spider]]`, `[[bat]]` or `[[figure]]` with `hazard` and `chase`, `patrol` or `shoot` |
+| enemies | `hazard` with `chase`, `patrol` or `shoot` on anything |
 | belts, wind, updrafts | `flow = [x, y, z]` |
 | depth in 2D | `parallax` |
 | another level or place | `next`, or `goto = "cave.toml"` or `goto = "#name"` on a door |
@@ -189,7 +76,6 @@ fn create(folder: str, flat: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.
     try {
         std.sys.Fs.make_dir_all(scripts)?
         std.sys.Fs.write(map, std.bytes.of_str(if flat { FLAT_MAP } else { START_MAP }))?
-        std.sys.Fs.write(std.path.join_in(flavor, scripts, "main.blood"), std.bytes.of_str(if flat { FLAT_SCRIPT } else { START_SCRIPT }))?
         std.sys.Fs.write(std.path.join_in(flavor, folder, "AGENTS.md"), std.bytes.of_str(START_NOTES))?
         // The reference comes along if it lies next to the program.
         let guide = std.path.join_in(flavor, std.path.parent_in(flavor, program()) ?? ".", "README.md")

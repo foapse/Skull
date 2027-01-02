@@ -1,0 +1,25 @@
+namespace skull.map
+
+// `car = true` turns a box or a model into something to drive.
+
+const CAR_KEYS: [str; 3] = ["speed", "power", "grip"]
+
+fn car_logic(t: toml.Value, mut item: skull.scene.Item, label: str) fails { BadLevel } {
+    if item.role != skull.scene.Role.Scenery || !item.logic.script.is_empty() || item.logic.push || item.ramp {
+        fail BadLevel { why: "$label: a car is only a car" }
+    }
+    for key in ["move", "path", "spin", "parent", "slide", "chase", "jump"] {
+        if !(t.get(key) is .None) { fail BadLevel { why: "$label: a car cannot use $key" } }
+    }
+    if item.shape is .Model { scale: _ } {
+        if item.hitbox is .None { fail BadLevel { why: "$label: a model that is a car needs a hitbox" } }
+    }
+    let usual = skull.scene.Drive {}
+    let drive = skull.scene.Drive {
+        speed: within(t, "speed", usual.speed, 100.0, label)?
+        power: within(t, "power", usual.power, 100.0, label)?
+        grip: within(t, "grip", usual.grip, 5.0, label)?
+    }
+    item.logic.drive = .Some(drive)
+    item.logic.loose = .Some(skull.scene.Loose { mass: within(t, "mass", 60.0, 100000.0, label)?, bounce: 0.1, friction: 0.4 })
+}

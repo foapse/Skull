@@ -79,20 +79,8 @@ struct Out {
     @location(7) window: vec4f,
 }
 
-// Plants give way to the wind, the more the higher above their foot.
 fn place(v: In) -> vec4f {
-    var p = mat4x4f(v.model0, v.model1, v.model2, v.model3) * vec4f(v.pos, 1.0);
-    let give = -v.surface.w;
-    if (give > 0.0) {
-        let foot = v.model3.xyz;
-        let height = max(p.y - foot.y, 0.0);
-        let time = frame.eye.w;
-        let gust = sin(time * 1.7 + foot.x * 0.31 + foot.z * 0.23) + 0.5 * sin(time * 2.9 - foot.x * 0.17 + foot.z * 0.41);
-        let flutter = 0.12 * sin(time * 5.3 + p.x * 3.1 + p.z * 2.7);
-        let bend = give * height * height * (gust + flutter + 0.4);
-        p = vec4f(p.x + bend * 0.4, p.y, p.z + bend * 0.24, 1.0);
-    }
-    return p;
+    return mat4x4f(v.model0, v.model1, v.model2, v.model3) * vec4f(v.pos, 1.0);
 }
 
 // Models are only rotated and scaled, so dividing each axis by its squared length gives the normal matrix.

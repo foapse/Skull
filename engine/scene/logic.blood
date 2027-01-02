@@ -127,3 +127,13 @@ pub struct Logic {
 }
 
 pub fn Logic.walks(l: Logic) -> bool { l.chase > 0.0 || !l.patrol.is_empty() }
+
+/// How a car drives.
+@derive(Copy)
+pub struct Drive {
+    /// Top speed forwards, and how fast it gets there, both per second.
+    pub speed: f32 = 22.0
+    pub power: f32 = 12.0
+    /// How much the tyres hold; low values drift.
+    pub grip: f32 = 1.8
+}

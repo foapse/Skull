@@ -152,7 +152,7 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
     for i in 0..std.num.min(level.items.len(), world.items.len()) {
         if level.items[i].role != skull.scene.Role.Player || world.bodies.find(world.items[i]) is .None { continue }
         players.push(world.items[i])
-        // A figure or model looks where it was turned; a plain box has no face.
+        // A model looks where it was turned; a plain box has no face.
         if players.len() == 1 && level.mode == skull.scene.Mode.Space && level.items[i].shape is .Model { scale: _ } {
             if world.transform(world.items[i]) is .Some(t) {
                 let ahead = t.rotation.mul_vec3(math.Vec3.new(0.0, 0.0, 1.0))

@@ -29,14 +29,10 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         kinds.push("cylinder")
         kinds.push("light")
         kinds.push("model")
-        for kind in MADE_KINDS { kinds.push(kind.clone()) }
         kinds.push("terrain")
-        kinds.push("house")
     } else {
         kinds.push("rect")
         kinds.push("circle")
-        kinds.push("figure")
-        for kind in skull.scene.SPECIES { kinds.push(kind.clone()) }
         kinds.push("light")
     }
     kinds.push("group")
@@ -95,7 +91,6 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
     let (entries, prefab_labels, prefab_names) = unfold(doc, parts, kinds.view_of(), flat)?
     level.prefab_labels = move prefab_labels
     level.prefab_names = move prefab_names
-    let houses = footprints(entries.view_of(), mode)?
     for i in 0..entries.len() {
         let kind = entries[i].kind.clone()
         let label = entries[i].label.clone()
@@ -103,7 +98,6 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         next.table = kind.clone()
         put(mut next, entries[i], flat)
         if entries[i].clear && !footing(level.items.view_of(), grounds.view_of(), next.at) { continue }
-        if entries[i].strewn && skull.scene.Growth.named(kind) is .Some(_) && indoors(houses.view_of(), next.at) { continue }
         if lies_under(next) { grounds.push(level.items.len()) }
         if !(entries[i].spawned is .None) { spawnable(next, kind, label)? }
         if next.role == skull.scene.Role.Player {
@@ -121,15 +115,9 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         parents.push(word(entries[i].table, "parent", label)?)
         labels.push(label.clone())
         rests.push(rest(entries[i], next)?)
-        let driven = next.logic.drive is .Some(_)
         let (placed, spawned) = (next.placed, next.spawned)
         let hung = rods(next, level.items.len(), placed, spawned)
-        if kind == "house" {
-            for piece in move house_parts(entries[i].table, next, level.items.len(), entries[i].scale, label)? { hung.push(move piece) }
-        }
-        if held_light(next, level.items.len()) is .Some(lamp) { hung.push(lamp) }
         if flat == false {
-            for piece in move limbs(next, level.items.len()) { hung.push(move piece) }
             for piece in move shards(next, level.items.len()) { hung.push(move piece) }
         }
         level.items.push(move next)
@@ -138,14 +126,6 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
             labels.push(label.clone())
             rests.push(.None)
             level.items.push(move extra)
-        }
-        if !driven { continue }
-        let car = level.items.len() - 1
-        for which in 0..4u32 {
-            parents.push("")
-            labels.push(label.clone())
-            rests.push(.None)
-            level.items.push(wheel(car, which, placed, spawned))
         }
     }
     settle(mut level, rests.view_of(), labels.view_of())?
@@ -192,25 +172,14 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     let zero = math.Vec3 {}
     let one = math.Vec3.new(1.0, 1.0, 1.0)
     let sized = kind == "box" || kind == "rect"
-    let group = kind == "group" || kind == "house"
+    let group = kind == "group"
     let lamp = kind == "light"
-    let made_here = is_made(kind)
-    // In 2D figures and creatures are boxes that show a painted sheet instead of a model.
-    let alive = kind == "figure" || is_creature(kind)
-    let drawn = alive && !space
-    let mesh = kind == "model" || made_here && !drawn
+    let mesh = kind == "model"
     let spraying = kind == "emitter"
     let solid = !group && !lamp && !mesh && !spraying
     let keys: Vec<str> = ["name", "parent", "at", "rotate", "spin", "move", "period", "path"]
     if space { keys.push("ground") }
-    if kind == "house" {
-        for key in HOUSE_KEYS { keys.push(key.clone()) }
-    }
-    if drawn {
-        made_keys(kind, mut keys)
-        for key in ["color", "opacity", "scale", "glow", "parallax"] { keys.push(key.clone()) }
-    }
-    if solid && !drawn {
+    if solid {
         keys.push("color")
         keys.push("opacity")
         keys.push("texture")
@@ -237,16 +206,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         keys.push("glow")
     }
     if mesh {
-        if made_here {
-            made_keys(kind, mut keys)
-        } else {
-            keys.push("file")
-        }
-        keys.push("scale")
-        keys.push("color")
-        keys.push("glow")
-        keys.push("opacity")
-        keys.push("animation")
+        for key in ["file", "scale", "color", "glow", "opacity", "animation"] { keys.push(key.clone()) }
     }
     if solid || mesh {
         for key in ["player", "pickup", "hazard", "goal", "solid", "hitbox", "sound", "volume"] { keys.push(key.clone()) }
@@ -269,6 +229,11 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
             keys.push("wall_jump")
         }
     }
+    let car = space && (kind == "box" || mesh) && flag(t, "car", label)?
+    if space && (kind == "box" || mesh) { keys.push("car") }
+    if car {
+        for key in CAR_KEYS { keys.push(key.clone()) }
+    }
     keys.push("on")
     keys.push("script")
     for key in ["slide", "time", "appear", "vanish", "hidden"] { keys.push(key.clone()) }
@@ -281,10 +246,10 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     }
     only(t, keys.view_of(), label)?
     let role = role(t, label)?
-    if mesh && !alive && role == skull.scene.Role.Player && t.get("hitbox") is .None {
+    if mesh && role == skull.scene.Role.Player && t.get("hitbox") is .None {
         fail BadLevel { why: "$label: a model that is the player needs a hitbox" }
     }
-    let model = if drawn { "" } else if made_here { made_model(t, kind, label)? } else { word(t, "file", label)? }
+    let model = word(t, "file", label)?
     if mesh && model.is_empty() { fail BadLevel { why: "$label: file is missing" } }
 
     let shape = if mesh {
@@ -313,7 +278,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     // A texture shows its own colors unless a tint is given.
     let plain: u8 = if texture.is_empty() && !mesh { 220 } else { 255 }
     let hitbox: Option<math.Vec3> = if t.get("hitbox") is .None {
-        if made_here { made_box(t, kind, label)? } else { .None }
+        .None
     } else {
         let size = if space { vector(t, "hitbox", one, label)? } else { point(t, "hitbox", one, label)? }
         if !(size.x > 0.0 && size.y > 0.0 && (size.z > 0.0 || !space)) { fail BadLevel { why: "$label: hitbox sizes must be positive" } }
@@ -328,8 +293,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         name: word(t, "name", label)?
         shape
         at: if space { vector(t, "at", zero, label)? } else { point(t, "at", zero, label)? }
-        // The colors of what the engine makes are in its model.
-        color: if spraying || made_here { skull.scene.Rgb { r: plain, g: plain, b: plain } } else { color(t, "color", skull.scene.Rgb { r: plain, g: plain, b: plain }, label)? }
+        color: if spraying { skull.scene.Rgb { r: plain, g: plain, b: plain } } else { color(t, "color", skull.scene.Rgb { r: plain, g: plain, b: plain }, label)? }
         roughness: within(t, "roughness", 0.6, 1.0, label)?
         metallic: within(t, "metallic", 0.0, 1.0, label)?
         glow: if spraying { 0.0 } else { within(t, "glow", 0.0, 50.0, label)? }
@@ -365,10 +329,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         path: move path
         logic: move logic
     }
-    if kind == "car" { car_logic(t, mut made, label)? }
-    if drawn { sprite(t, kind, mut made, label)? }
-    takes_wing(t, kind, mut made)
-    if kind == "house" { house_root(t, mut made, label)? }
+    if car { car_logic(t, mut made, label)? }
     backdrop(mut made, label)?
     walker_rules(t, made, label)?
     made

@@ -179,7 +179,7 @@ pub struct Item {
     pub piece_of: Option<u64> = .None
     pub shape: Shape
     pub at: math.Vec3
-    /// The position as the map says it, where `at` differs: terrain height or a figure on its feet.
+    /// The position as the map says it, where `at` differs: by the terrain height.
     pub before_ground: Option<math.Vec3> = .None
     pub color: Rgb
     pub rotate: f32 = 0.0

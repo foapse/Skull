@@ -15,14 +15,7 @@ fn burst(mut world: skull.world.World, name: str, at: math.Vec3, tint: Option<sk
 // In the color of the thing it happens to.
 fn burst_of(mut world: skull.world.World, name: str, e: skull.world.Entity, count: u32) {
     let tint: Option<skull.scene.Rgb> = .None
-    if world.visuals.find(e) is .Some(i) {
-        let visual = world.visuals.at(i)
-        // What the engine makes is white to the renderer and colored in its model or texture.
-        let made: Option<skull.scene.Rgb> = .None
-        if visual.model != 0u32 { made = skull.scene.made_tint(world.models()[visual.model.to_u64() - 1]) }
-        if visual.texture != 0u32 && made is .None { made = skull.scene.made_tint(world.textures()[visual.texture.to_u64() - 1]) }
-        tint = .Some(made ?? visual.color)
-    }
+    if world.visuals.find(e) is .Some(i) { tint = .Some(world.visuals.at(i).color) }
     let at = world.matrix_of(e, 1.0).transform_point3(math.Vec3 {})
     burst(mut world, name, at, tint, count)
 }

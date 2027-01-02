@@ -3,6 +3,13 @@ namespace skull.model
 // The textures the engine paints itself. Each one repeats without a seam, and its heights give
 // the bumps that catch the light.
 
+/// A picture the engine painted, four bytes a pixel.
+pub struct Painted {
+    pub w: u32
+    pub h: u32
+    pub pixels: Vec<u8>
+}
+
 const SIDE: u64 = 128
 // Stones in a row.
 const ACROSS: u64 = 4

@@ -1,12 +1,13 @@
 namespace skull.rules
 
-// What is destroyed can come apart: a figure into its limbs, a box into rubble. The pieces wait
-// out of sight and take its place.
+// What is destroyed can come apart into rubble. The pieces wait out of sight and take its
+// place.
 
 // The speed a blow gives the upper body and rubble, away and upwards.
 const AWAY: f32 = 3.0
 const UPWARDS: f32 = 1.8
-// And how fast rubble flies apart.
+// How much of the blow a piece takes, and how fast rubble flies apart.
+const SHARE: f32 = 0.8
 const SPREAD: f32 = 1.6
 
 @derive(Copy)
@@ -15,25 +16,11 @@ struct Fallen {
     piece: skull.world.Entity
     // Where it is within the whole.
     home: math.Vec3
-    // How much of the blow it takes.
-    share: f32
-    // Rubble flies apart; what is joined does not.
-    loose: bool
 }
 
-// Notes that item `i` is a piece of item `owner`, and says how far its joints may bend.
-fn Game.remember_piece(mut g: Game, level: skull.scene.Level, world: skull.world.World, i: u64, owner: u64) -> f32 {
-    let (share, loose, bend) = match skull.scene.limb_read(level.items[i].model) {
-        // Hit high, a figure falls over backwards.
-        .Some((_, limb)) => (match limb {
-            0 => 1.0f32
-            1 => 1.4
-            _ => 0.35
-        }, false, skull.scene.limb(limb).bend)
-        .None => (0.8f32, true, 3.2f32)
-    }
-    g.fallen.push(Fallen { owner: world.items[owner], piece: world.items[i], home: level.items[i].at, share, loose })
-    bend
+// Notes that item `i` is a piece of item `owner`.
+fn Game.remember_piece(mut g: Game, level: skull.scene.Level, world: skull.world.World, i: u64, owner: u64) {
+    g.fallen.push(Fallen { owner: world.items[owner], piece: world.items[i], home: level.items[i].at })
 }
 
 // Puts all pieces away again.
@@ -60,8 +47,8 @@ fn Game.collapse(mut g: Game, mut world: skull.world.World, owner: skull.world.E
         world.set_absent(part.piece, false)
         g.pile.lay(mut world, part.piece, t.position.add(within), t.rotation)
         let .Some((at, _, mass)) = g.pile.weigh(part.piece) else { continue }
-        let blow = away.scale(AWAY).add(math.Vec3.new(0.0, UPWARDS, 0.0)).scale(part.share)
-        if part.loose { blow = blow.add(within.normalize_or_zero().scale(SPREAD)) }
+        let blow = away.scale(AWAY).add(math.Vec3.new(0.0, UPWARDS, 0.0)).scale(SHARE)
+        blow = blow.add(within.normalize_or_zero().scale(SPREAD))
         g.pile.strike(part.piece, blow.scale(mass), at)
     }
 }

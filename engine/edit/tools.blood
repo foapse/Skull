@@ -4,26 +4,12 @@ const ADD_START: f32 = 144.0
 const ADD_WIDTH: f32 = 52.0
 const ADD_GAP: f32 = 4.0
 
-// What the engine makes itself, on a second row behind "More". Their tools count from `MADE`.
-const MADE: u64 = 8
-const MADE_TOOLS: [str; 13] = ["tree", "pine", "bush", "rock", "grass", "flower", "figure", "slime", "wolf", "spider", "bat", "car", "house"]
-
-fn made_here(table: str) -> bool {
-    for kind in MADE_TOOLS {
-        if kind == table { return true }
-    }
-    false
-}
-
-// The buttons of the first row, with "More" where there are more.
-fn row_count(mode: skull.scene.Mode) -> u64 { if mode == skull.scene.Mode.Flat { TOOLS } else { TOOLS + 1 } }
-
-const TOOLS: u64 = 5
+// The buttons of the row.
+fn row_count(mode: skull.scene.Mode) -> u64 { if mode == skull.scene.Mode.Flat { 4 } else { 5 } }
 
 fn tool_table(mode: skull.scene.Mode, index: u64) -> str {
-    if index >= MADE { return MADE_TOOLS[index - MADE].clone() }
     let choices: [str; 5] = if mode == skull.scene.Mode.Flat {
-        ["rect", "circle", "figure", "light", "group"]
+        ["rect", "circle", "light", "group", ""]
     } else {
         ["box", "sphere", "cylinder", "light", "group"]
     }
@@ -38,19 +24,6 @@ fn tool_label(table: str) -> str {
         "sphere" => "Sphere"
         "cylinder" => "Cylinder"
         "light" => "Light"
-        "tree" => "Tree"
-        "pine" => "Pine"
-        "bush" => "Bush"
-        "rock" => "Rock"
-        "grass" => "Grass"
-        "flower" => "Flower"
-        "figure" => "Figure"
-        "car" => "Car"
-        "slime" => "Slime"
-        "wolf" => "Wolf"
-        "spider" => "Spider"
-        "bat" => "Bat"
-        "house" => "House"
         _ => "Group"
     }
 }
@@ -72,8 +45,6 @@ fn Editor.show_tools(e: Editor, view: View) -> bool {
 // Where the button of column `i` starts.
 fn tool_left(i: u64, scale: f32) -> f32 { (ADD_START + i.to_f32() * (ADD_WIDTH + ADD_GAP)) * scale }
 
-fn second_row(view: View) -> f32 { play_button_top(view) + (PLAY_HEIGHT + ADD_GAP * 2.0) * editor_scale(view) }
-
 fn tool_under(view: View, point: math.Vec2, top: f32, count: u64) -> Option<u64> {
     let scale = editor_scale(view)
     if point.y < top || point.y >= top + PLAY_HEIGHT * scale { return .None }
@@ -86,17 +57,7 @@ fn tool_under(view: View, point: math.Vec2, top: f32, count: u64) -> Option<u64>
 
 fn Editor.press_tool(mut e: Editor, view: View, point: math.Vec2) -> bool {
     if !e.show_tools(view) { return false }
-    let pressed: Option<u64> = .None
-    if tool_under(view, point, play_button_top(view), row_count(e.level.mode)) is .Some(i) {
-        if i == TOOLS {
-            e.more = !e.more
-            e.placing = .None
-            return true
-        }
-        pressed = .Some(i)
-    } else if e.more && e.level.mode == skull.scene.Mode.Space {
-        if tool_under(view, point, second_row(view), MADE_TOOLS.len()) is .Some(i) { pressed = .Some(MADE + i) }
-    }
+    let pressed = tool_under(view, point, play_button_top(view), row_count(e.level.mode))
     let .Some(tool) = pressed else { return false }
     e.placing = if e.placing == .Some(tool) { .None } else { .Some(tool) }
     e.assets.pending = .None
@@ -113,13 +74,7 @@ fn Editor.draw_tool(e: Editor, view: View, x: f32, y: f32, label: str, active: b
 fn Editor.draw_tools(e: Editor, view: View, mut out: Vec<f32>) {
     if !e.show_tools(view) { return }
     let scale = editor_scale(view)
-    for i in 0..TOOLS {
+    for i in 0..row_count(e.level.mode) {
         e.draw_tool(view, tool_left(i, scale), play_button_top(view), tool_label(tool_table(e.level.mode, i)), e.placing == .Some(i), mut out)
-    }
-    if e.level.mode == skull.scene.Mode.Flat { return }
-    e.draw_tool(view, tool_left(TOOLS, scale), play_button_top(view), "More", e.more, mut out)
-    if !e.more { return }
-    for i in 0..MADE_TOOLS.len() {
-        e.draw_tool(view, tool_left(i, scale), second_row(view), tool_label(MADE_TOOLS[i]), e.placing == .Some(MADE + i), mut out)
     }
 }

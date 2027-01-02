@@ -13,7 +13,7 @@ fn text_field(label: str, key: str, value: str) -> Field {
 
 fn Editor.behaviour_fields(e: Editor, i: u64, mut out: Vec<Field>) {
     let item: view skull.scene.Item = e.level.items[i]
-    if !(item.light is .None) || item.table == "terrain" || item.table == "car" { return }
+    if !(item.light is .None) || item.table == "terrain" { return }
     out.push(text_field("Label", "label", item.logic.label))
     out.push(numeric_field("Health", "health", item.logic.health.to_f32()))
     out.push(text_field("Sends", "sends", item.logic.sends))
@@ -35,7 +35,7 @@ fn Editor.behaviour_fields(e: Editor, i: u64, mut out: Vec<Field>) {
     out.push(numeric_field("Jump pad", "launch", item.logic.launch))
     if item.role == skull.scene.Role.Scenery || item.role == skull.scene.Role.Water { out.push(vector_field("Flow", "flow", item.logic.flow, e.level.mode)) }
     // Only a box or rect can be climbed.
-    if item.shape is .Box { size: _ } && painted_height(item.table) is .None {
+    if item.shape is .Box { size: _ } {
         out.push(switch_field("Climbable", "climb", item.role == skull.scene.Role.Ladder))
         out.push(switch_field("Slippery", "slippery", item.slippery))
     }

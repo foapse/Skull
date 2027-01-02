@@ -75,7 +75,7 @@ One step of one walker in a level with 10,000 still solids takes 2 µs (`blood b
 
 Free bodies are the other kind, in `skull.dynamics`: boxes and balls with mass that turn as they are pushed. Contacts between boxes come from testing the axes of both and cutting one face by the other, and are solved one after another with impulses, twice per step and starting from what was needed last time, which is what lets a stack stand. A body that has barely moved for a while sleeps and costs next to nothing until something moving touches it. They collide with the still things of the level, with land and with each other; walkers collide with them, a tipped box as the upright box around it, and push them. Things that move without being free, such as doors and enemies, do not push them yet.
 
-A car is a free box on four springs (`car.blood`): each wheel looks down for the ground, pushes up by how far it is in and drives, brakes and holds sideways through friction bounded by that push. Land and still boxes carry wheels, other free bodies do not yet. While the player drives, the rules move their unseen body along, so that the camera, chasers and pickups need no notion of a car.
+A car is a free box on four springs (`car.blood`): each wheel looks down for the ground, pushes up by how far it is in and drives, brakes and holds sideways through friction bounded by that push. Land and still boxes carry wheels, other free bodies do not yet. The wheels are not drawn. While the player drives, the rules move their unseen body along, so that the camera, chasers and pickups need no notion of a car.
 
 300 crates and balls falling into one heap take 1 ms a step on average and 4.4 ms at worst, 600 take 3.6 ms and 16 ms (`skull perf`).
 
@@ -111,11 +111,11 @@ An `Emitter` is plain data in `skull.scene`, with the ready-made ones as presets
 
 ## Animation
 
-The world holds what each figure is doing and since when. From that the renderer asks the model's skeleton for one matrix per joint, and the graphics card moves the vertices. A sprite sheet works the same way, with a frame in place of the matrices.
+The world holds what each character is doing and since when. From that the renderer asks the model's skeleton for one matrix per joint, and the graphics card moves the vertices. A sprite sheet works the same way, with a frame in place of the matrices.
 
 Posing 100 figures of 40 joints takes 0.5 ms (`blood bench`). A change of action fades from the old clip into the new one over 0.18 s, and and a figure is posed only while it or its shadow is in view.
 
-A `[[figure]]` is such a model made in code (`skull.model.person`) instead of read from a file: rounded boxes, eleven joints and three clips. Its colors travel as the model's name, so that nothing between the map and the loader knows figures exist. In 2D the same colors travel as a texture name, and `skull.model.paint` draws the sheet of frames. Creatures (`skull.model.creature` and `paint_creature`) travel the same way, each species with joints and clips of its own. Textures named without a dot are painted the same way (`skull.model.surface`). A `[[house]]` needs no model: `skull.map` writes out its walls and roof as ordinary boxes hung on a group. Plants and stones (`skull.model.grow`) work the same way, with four shapes of each kind so that thousands share a few meshes. `[[scatter]]` is unfolded in `skull.map` like `[[use]]`, so the rest of the engine sees ordinary objects.
+The engine ships no characters, plants or buildings: models come from glTF files and sprite sheets from images. Only the textures named without a dot are painted in code (`skull.model.surface`). `[[scatter]]` is unfolded in `skull.map` like `[[use]]`, so the rest of the engine sees ordinary objects.
 
 ## Interface
 

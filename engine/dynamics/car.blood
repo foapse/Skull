@@ -12,7 +12,6 @@ const HALF_BASE: f32 = 1.25
 const MOUNT: f32 = -0.12
 const HANG: f32 = 0.35
 const SAG: f32 = 0.14
-const MIDDLE: f32 = 0.85
 const STEER: f32 = 0.6
 // Seconds a car lies on its side or roof before it is set upright.
 const FALLEN: f32 = 1.5
@@ -24,9 +23,8 @@ struct Car {
     throttle: f32 = 0.0
     steer: f32 = 0.0
     brake: bool = true
-    // Of the front wheels, and how far all have rolled, both in radians.
+    // Of the front wheels, in radians.
     angle: f32 = 0.0
-    rolled: f32 = 0.0
     // How far from its mount down to the ground under each wheel.
     reach: [f32; 4]
     fallen: f32 = 0.0
@@ -60,23 +58,6 @@ pub fn Pile.control(mut p: Pile, e: skull.world.Entity, throttle: f32, steer: f3
     }
 }
 
-/// Where the four wheels of `e` are and how they are turned, as seen from the car: front left,
-/// front right, rear left, rear right.
-pub fn Pile.rolling(p: Pile, e: skull.world.Entity) -> Option<[(math.Vec3, math.Quat); 4]> {
-    let .Some(k) = p.car(e) else { return .None }
-    let c = p.cars[k]
-    let roll = math.Quat.from_axis_angle(math.Vec3.X, c.rolled)
-    let front = math.Quat.from_axis_angle(math.Vec3.Y, c.angle).mul(roll)
-    let y: [f32; 4] = [0.0, 0.0, 0.0, 0.0]
-    for w in 0..4u64 { y[w] = MIDDLE + MOUNT - (c.reach[w] - RADIUS) }
-    .Some([
-        (math.Vec3.new(HALF_TRACK, y[0], HALF_BASE), front),
-        (math.Vec3.new(-HALF_TRACK, y[1], HALF_BASE), front),
-        (math.Vec3.new(HALF_TRACK, y[2], -HALF_BASE), roll),
-        (math.Vec3.new(-HALF_TRACK, y[3], -HALF_BASE), roll),
-    ])
-}
-
 /// The way `e` points, as an angle about the upright axis, and how fast it goes that way.
 pub fn Pile.heading(p: Pile, e: skull.world.Entity) -> Option<(f32, f32)> {
     let .Some(i) = p.index(e) else { return .None }
@@ -97,7 +78,6 @@ fn Pile.suspend(mut p: Pile, around: [Around], dt: f32) {
         let speed = b.velocity.dot(ahead)
         let want = -c.steer * STEER / (1.0 + std.f32.abs(speed) * 0.07)
         c.angle += std.num.clamp(want - c.angle, -2.5 * dt, 2.5 * dt)
-        c.rolled += speed / RADIUS * dt
 
         let quarter = b.mass * 0.25
         let stiff = quarter * skull.physics.GRAVITY / SAG

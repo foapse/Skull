@@ -1,4 +1,4 @@
-# Landscape made from a few blocks: hills, woods, stones and grass, all generated.
+# Landscape from a few blocks: hills, and stones and posts scattered over them.
 background = "#b4cde6"
 ambient = "birds"
 music = "calm"
@@ -23,52 +23,40 @@ spread = 30
 color = "#7ea356"
 rock = "#8d857a"
 
-[[figure]]
+[[box]]
 name = "me"
 player = true
-at = [0, 0, 10]
+at = [0, 0.875, 10]
+size = [0.55, 1.75, 0.45]
 ground = true
 rotate = 180
 color = "#d8574a"
 
+[prefab.post]
+[[prefab.post.cylinder]]
+at = [0, 1.6, 0]
+radius = 0.25
+height = 3.2
+color = "#7a5a3a"
+
+[prefab.stone]
+[[prefab.stone.sphere]]
+at = [0, 0.2, 0]
+radius = 0.5
+color = "#8d857a"
+
 [[scatter]]
-of = "tree"
+prefab = "post"
 area = [140, 140]
-count = 260
+count = 400
 spacing = 5
 
 [[scatter]]
-of = "pine"
-at = [-40, 0, -30]
-area = [60, 70]
-count = 220
-seed = 2
-
-[[scatter]]
-of = "bush"
-area = [120, 120]
-count = 260
-seed = 3
-
-[[scatter]]
-of = "rock"
+prefab = "stone"
 area = [140, 140]
-count = 120
+count = 300
 seed = 4
 scale = [0.6, 2.2]
-
-[[scatter]]
-of = "grass"
-area = [70, 70]
-count = 3500
-seed = 5
-scale = [0.7, 1.4]
-
-[[scatter]]
-of = "flower"
-area = [60, 60]
-count = 260
-seed = 6
 
 [[text]]
 text = "WASD to walk, space to jump, mouse to look"
@@ -76,14 +64,19 @@ anchor = "top"
 offset = [0, 20]
 
 # Press E next to it to drive.
-[[car]]
-at = [4, 0, 6]
+[[box]]
+car = true
+at = [4, 0.85, 6]
+size = [1.8, 0.9, 3.8]
+color = "#d64234"
 ground = true
 rotate = 180
 
 # This one drives itself.
-[[car]]
-at = [-18, 0, 22]
+[[box]]
+car = true
+at = [-18, 0.85, 22]
+size = [1.8, 0.9, 3.8]
 ground = true
 rotate = 90
 color = "#3f6fd0"

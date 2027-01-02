@@ -40,3 +40,8 @@ pub fn bumps_named(name: str) -> Option<u64> {
     if !name.starts_with(BUMPS_PREFIX) { return .None }
     surface_named(name[BUMPS_PREFIX.len()..name.len()])
 }
+
+/// Whether the engine makes this model or texture itself, so that no file stands behind the name.
+pub fn made_name(file: str) -> bool {
+    file.starts_with("terrain: ") || !(surface_named(file) is .None) || !(bumps_named(file) is .None)
+}

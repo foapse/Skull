@@ -40,7 +40,7 @@ In the window, drag with the left button to look around, use the wheel to zoom, 
 
 `skull edit` shows the level as it starts and writes every change straight into the map file. Only the lines that change are touched, so comments and layout stay, and you can keep the file open in a text editor or let an AI work on it at the same time. Nothing else is stored.
 
-The viewport sits between Scene on the left and the Inspector on the right. Hiding Scene with Tab gives the viewport more room. The toolbar places boxes, balls, cylinders, lights and groups; "More" adds trees, plants, stones, figures, creatures, cars and houses. In 2D it places rects, circles, figures and groups. The docks fit to the window and the playtest fills it.
+The viewport sits between Scene on the left and the Inspector on the right. Hiding Scene with Tab gives the viewport more room. The toolbar places boxes, balls, cylinders, lights and groups. In 2D it places rects, circles, lights and groups. The docks fit to the window and the playtest fills it.
 
 | Input | Does |
 |---|---|
@@ -305,63 +305,51 @@ Objects talk through signals with names you choose. A signal is on when everythi
 
 Chasers find their way around walls, doors and crates, up stairs and down from low ledges, and keep away from holes. Give one `jump = 1.5` and it also jumps up after the player and drops from higher places. Anything with `chase` or `patrol` walks like the player, with `speed` and gravity, and needs a `hitbox` if it is a model. With `on` and `appear` it joins only once a signal comes, which makes waves: a `[[rule]]` can send one after a time or a score. Dying puts enemies and crates back where they began. `maps/vault.toml` puts it together.
 
-## Landscape
+## Scatter
 
 ```toml
-[[tree]]
-at = [4, 0, -2]
-ground = true
+[prefab.post]
+[[prefab.post.cylinder]]
+at = [0, 1.5, 0]
+radius = 0.25
+height = 3
 
 [[scatter]]
-of = "pine"
+prefab = "post"
 area = [60, 60]
 count = 200
 ```
 
-`tree`, `pine`, `bush`, `rock`, `grass` and `flower` are made by the engine, each in four shapes. They take `color`, `scale`, `rotate` and `variant` (0 to 3), trees and pines also `trunk`. Trunks and stones are solid. Everything that grows moves in the wind, and with `clouds` in `[sky]` their shadows pass over the land.
-
-`[[scatter]]` spreads many of one kind, or of a prefab, over an area. It skips water and ground too steep to grow on, and the same map looks the same every time. `maps/valley.toml` is built from six of them.
+`[[scatter]]` spreads many copies of a prefab over an area. It skips water and steep ground, and the same map looks the same every time. With `clouds` in `[sky]` their shadows pass over the land. `maps/valley.toml` uses it.
 
 | Key | Meaning |
 |---|---|
-| `of` or `prefab` | what to scatter |
+| `prefab` | what to scatter |
 | `at`, `area` | the middle, and width and depth (40, 40) |
 | `count`, `seed` | how many at most (50), and another number for other places |
-| `spacing` | least distance between two |
+| `spacing` | least distance between two (1.5) |
 | `scale` | a number, or `[smallest, largest]` |
 | `ground` | stand on the land, by default if the map has some |
 | `steep` | `true` to put them on steep ground too |
 
-## Houses
-
-```toml
-[[house]]
-at = [8, 0, -4]
-rotate = -30
-size = [6, 3, 5]
-color = "#e8dcc0"
-roof = "#a04a38"
-```
-
-A `[[house]]` is a floor, four walls with a way in at the front (+z, until turned), windows and a gabled roof, all ordinary solid boxes, so one can walk in and chasers find their way round it. `size` is width, height of the walls and depth (`[6, 3, 5]`). `color` paints the walls, which are brick if neither it nor `texture` is given, and `roof` the roof. It can be placed with `[[use]]`, and `[[scatter]]` with `of = "house"` makes a village. The houses of a village take turns with a few looks unless `color` or `roof` says how they all are. Scattered plants keep out of houses.
-
-The roof is a `lid`: while what the camera follows is under it, it is not drawn, so a third-person or following camera looks into the room. Any box takes `lid = true`, for the ceiling of a cave or the next floor of a tower.
+A box with `lid = true` is not drawn while what the camera follows is under it, so a third-person or following camera looks into a room: a roof, the ceiling of a cave or the next floor of a tower.
 
 ## Cars
 
 ```toml
-[[car]]
-at = [4, 0, 6]
+[[box]]
+car = true
+at = [4, 0.85, 6]
+size = [1.8, 0.9, 3.8]
 color = "#d04838"
 ```
 
-A `[[car]]` stands on four sprung wheels. Walk up to it and press E to get in, E again to get out; W and S give gas and brake or reverse, A and D steer and space pulls the handbrake. It drives over hills, jumps off edges, shoves free bodies, runs over enemies when it is fast and gets back on its wheels if it lands on its roof. In third person the view follows where it goes.
+A box or model with `car = true` stands on four sprung wheels, which are felt but not drawn. Walk up to it and press E to get in, E again to get out; W and S give gas and brake or reverse, A and D steer and space pulls the handbrake. It drives over hills, jumps off edges, shoves free bodies, runs over enemies when it is fast and gets back on its wheels if it lands on its roof. In third person the view follows where it goes. A model that is a car needs a `hitbox`.
 
 A car with a `patrol` drives it by itself while nobody sits in it: it finds its way round the scenery, waits for whoever stands in front of it and backs out when it gets caught.
 
 | Key | Meaning |
 |---|---|
-| `color` | the paint |
 | `patrol` | points to drive round, `[[18, 0, 22], [18, 0, -18]]` |
 | `speed` | top speed, units per second (22) |
 | `power` | how fast it gets there (12) |
@@ -379,36 +367,6 @@ fire = "control"
 
 A map can put `left`, `right`, `forward`, `back`, `jump`, `fire`, `use` and `dash` on up to two keys each: letters other than M and R, `space`, `shift`, `control`, `alt`, `tab`, `enter`, `left`, `up`, `right` and `down`. Actions not named keep their usual keys, and the gamepad stays as it is.
 
-## Figures
-
-```toml
-[[figure]]
-at = [0, 0, 4]
-player = true
-color = "#d05050"
-```
-
-A `[[figure]]` is a person the engine makes itself. `at` is where its feet are. In 3D it has a skeleton that stands, runs and jumps, and looks along +z until it walks or is turned with `rotate`. In 2D it is pixel art the engine paints, which also walks, jumps and strikes, and faces the way it goes; `scale = 2` makes it twice as big. `holds = "sword"`, `"gun"` or `"torch"` puts that in its right hand; a torch also gives light, so a 2D map with one is dim elsewhere. It works wherever a model does: as the player, an enemy with `chase` or `script`, or someone who just stands there.
-
-| Key | Meaning |
-|---|---|
-| `color` | the shirt |
-| `pants`, `skin`, `hair` | the other colors |
-| `scale` | 1 is 1.75 tall |
-| `hitbox` | what it bumps into, by default [0.55, 1.75, 0.45] times the scale |
-
-## Creatures
-
-```toml
-[[wolf]]
-at = [6, 0, 2]
-hazard = true
-chase = 10
-speed = 4
-```
-
-`[[slime]]`, `[[wolf]]`, `[[spider]]` and `[[bat]]` are animals and monsters the engine makes itself, in 3D with a skeleton and in 2D as pixel art, both of which stand, move and strike. `at` is where the feet are, `color` changes the coat and `scale` the size. They take the same keys as anything else, so `hazard`, `chase`, `patrol`, `health`, `strike`, `script` or `talk` make them what the game needs. A bat that chases or patrols flies unless `fly = false` or `jump` says otherwise.
-
 ## Cutscenes
 
 ```toml
@@ -424,9 +382,10 @@ The camera flies through `path`, looking at `look`, which is one point or a list
 ## Talking
 
 ```toml
-[[figure]]
+[[box]]
 name = "Mara"
-at = [3, 0, 2]
+at = [3, 0.9, 2]
+size = [0.6, 1.8, 0.6]
 talk = ["You found it!", "The gate is open now."]
 wants = "key"
 waiting = ["I lost my key somewhere by the pond."]
@@ -529,8 +488,6 @@ sends = "guards"
 | `blast` | how far it blows up around itself when destroyed: free bodies fly, things and players lose health, and other such things go off in turn; needs `health` |
 
 Whatever has been hurt shows a bar of the health it has left above itself. `label = "Mara"` writes a name above anything, and is the name that talking shows.
-
-A `[[figure]]` with `health` in 3D does not just vanish when it is destroyed: it falls as a ragdoll, away from the player, and lies there until the level starts over.
 
 The player shoots with the left mouse button in first and third person, with F or Ctrl, or the right trigger: where the view points, or with the map's own camera the way they last walked. A player with `strike = true` instead hits what is right in front: things with `health` lose some, enemies that can be stomped are defeated, walking ones are thrown back and free bodies fly. The same keys do it. A table sets `damage` (1), `reach` (1.2), `wait` between blows (0.4) and the `color` of the swing.
 

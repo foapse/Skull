@@ -43,9 +43,10 @@ size = [10, 1.7, 7]
 water = true
 color = "#2a7890"
 
-[[figure]]
+[[box]]
 player = true
-at = [-7, 0, 6]
+at = [-7, 0.875, 6]
+size = [0.55, 1.75, 0.45]
 color = "#e05050"
 shoot = { wait = 0.25 }
 

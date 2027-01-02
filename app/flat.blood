@@ -1,157 +1,26 @@
 namespace skull.app
 
-// `skull new <folder> --2d`: a small platformer to change.
+// `skull new <folder> --2d`: the same in 2D.
 
 const FLAT_MAP: str = r##"# Change this while `skull run main.toml` is open, and watch.
-# Move with the arrows or WASD, jump with space, strike with F: collect the coins and reach the flag.
+# Move with the arrows or WASD, jump with space. Everything else is up to you.
 mode = "2d"
 background = "#232a44"
-music = "happy"
-
-[look]
-bloom = 1.4
-vignette = 0.3
 
 [camera]
-at = [0, 3]
-height = 11
+at = [0, 2]
+height = 10
 follow = true
 
-# Far things come first. `parallax` makes them stay behind as the camera moves.
-[[circle]]
-at = [6, 3.5]
-radius = 0.7
-color = "#ffe6a0"
-glow = 0.6
-parallax = 0.9
-
-[prefab.far]
-[[prefab.far.circle]]
-at = [0, 0]
-radius = 3.5
-color = "#2b3354"
-parallax = 0.6
-
-[prefab.near]
-[[prefab.near.circle]]
-at = [0, 0]
-radius = 2
-color = "#323d60"
-parallax = 0.35
-
-[[use]]
-prefab = "far"
-at = [-8, -3]
-repeat = [5, 1]
-step = [6.5, 0]
-
-[[use]]
-prefab = "near"
-at = [-6, -2.6]
-repeat = [7, 1]
-step = [4.5, 0]
+[[rect]]
+at = [0, -0.5]
+size = [30, 1]
+color = "#6a7290"
 
 [[rect]]
-at = [2, -0.5]
-size = [22, 1]
-texture = "stone"
-tile = 4
-pixelated = true
-
-[[rect]]
-at = [21, -0.5]
-size = [10, 1]
-texture = "stone"
-tile = 4
-pixelated = true
-
-# The way over the gap.
-[[rect]]
-at = [13.8, 0]
-size = [1.8, 0.3]
-texture = "planks"
-tile = 4
-pixelated = true
-move = [2, 0]
-
-[[figure]]
+name = "player"
 player = true
-at = [-6, 0]
+at = [0, 1]
+size = [0.8, 1.4]
 color = "#e8804a"
-health = 3
-jumps = 2
-strike = true
-
-[[rect]]
-at = [-1, 1.8]
-size = [3, 0.4]
-texture = "bricks"
-tile = 1.6
-pixelated = true
-
-[[rect]]
-at = [6.5, 0.1]
-size = [1.2, 0.2]
-color = "#30c8a0"
-launch = 4.6
-
-[[rect]]
-at = [9, 3.8]
-size = [3, 0.4]
-texture = "bricks"
-tile = 1.6
-pixelated = true
-
-[prefab.coin]
-[[prefab.coin.circle]]
-at = [0, 0]
-radius = 0.25
-color = "#ffd040"
-glow = 0.2
-pickup = true
-
-[[use]]
-prefab = "coin"
-at = [-2, 2.6]
-repeat = [3, 1]
-step = [1, 0]
-
-[[use]]
-prefab = "coin"
-at = [8, 4.6]
-repeat = [3, 1]
-step = [1, 0]
-
-[[slime]]
-at = [3, 0]
-color = "#e0503a"
-hazard = true
-harm = 1
-stomp = true
-script = "guard"
-
-[[rect]]
-at = [24, 1]
-size = [0.4, 2]
-color = "#ffd040"
-goal = true
-
-[[text]]
-text = "Coins {collected}/{total}   Health {health}"
-anchor = "top"
-offset = [0, 20]
-
-[[button]]
-text = "Play"
-action = "start"
-show = "title"
 "##
-
-const FLAT_SCRIPT: str = r#"namespace scripts
-
-// Walks to and fro, and faster at whoever comes close.
-pub fn guard(mut me: Me) {
-    let way: f32 = if me.time % 4.0 < 2.0 { 1.0 } else { -1.0 }
-    if me.sees && me.distance < 3.0 { me.chase() } else { me.walk(way * 0.5, 0.0) }
-}
-"#

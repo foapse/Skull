@@ -112,7 +112,7 @@ fn take(path: str, mut maps: Vec<str>, mut files: Vec<str>) needs { std.sys.Fs }
     }
     let models = world.models()
     for i in 0..models.len() {
-        // Land, figures and plants are made from numbers in the map.
+        // What the engine makes from numbers has no file.
         if !skull.scene.made_name(models[i]) { add(mut files, join(beside, models[i])) }
     }
     // Sounds without a dot are built in.

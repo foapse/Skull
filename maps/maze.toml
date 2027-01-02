@@ -25,13 +25,16 @@ glow = 1
 pickup = true
 
 [prefab.hero]
-[[prefab.hero.figure]]
-at = [0, 0, 0]
+[[prefab.hero.box]]
+at = [0, 0.875, 0]
+size = [0.55, 1.75, 0.45]
+color = "#d85048"
 player = true
 
 [prefab.hunter]
-[[prefab.hunter.figure]]
-at = [0, 0, 0]
+[[prefab.hunter.box]]
+at = [0, 0.875, 0]
+size = [0.55, 1.75, 0.45]
 color = "#503a78"
 hazard = true
 chase = 5

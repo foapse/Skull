@@ -10,20 +10,18 @@ const RUNS_OVER: f32 = 5.0
 @derive(Copy)
 struct Ride {
     entity: skull.world.Entity
-    wheels: [skull.world.Entity; 4]
     // Its top speed.
     speed: f32
 }
 
-// The cars of the level, whose wheels follow them in the list of items.
+// The cars of the level.
 fn Game.park(mut g: Game, level: skull.scene.Level, world: skull.world.World) {
     for i in 0..std.num.min(level.items.len(), world.items.len()) {
         let .Some(drive) = level.items[i].logic.drive else { continue }
-        if i + 4 >= world.items.len() { continue }
         let e = world.items[i]
         g.pile.wheels(e, drive)
         g.route(level, i)
-        g.rides.push(Ride { entity: e, wheels: [world.items[i + 1], world.items[i + 2], world.items[i + 3], world.items[i + 4]], speed: drive.speed })
+        g.rides.push(Ride { entity: e, speed: drive.speed })
     }
 }
 
@@ -149,16 +147,5 @@ fn Game.runs_over(g: Game) -> bool {
     match g.driving() {
         .Some((_, speed)) => std.f32.abs(speed) > RUNS_OVER
         .None => false
-    }
-}
-
-// Wheels turn and spring with their car.
-fn Game.roll_wheels(g: Game, mut world: skull.world.World) {
-    for n in 0..g.rides.len() {
-        let .Some(wheels) = g.pile.rolling(g.rides[n].entity) else { continue }
-        for w in 0..4u64 {
-            let (position, rotation) = wheels[w]
-            world.place(g.rides[n].wheels[w], skull.world.Transform { position, rotation })
-        }
     }
 }

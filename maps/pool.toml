@@ -57,9 +57,10 @@ at = [3, 1.2, -9]
 radius = 1.2
 color = "#f0d050"
 
-[[figure]]
+[[box]]
 player = true
-at = [-8, 0, 2]
+at = [-8, 0.875, 2]
+size = [0.55, 1.75, 0.45]
 color = "#e05050"
 
 [prefab.coin]

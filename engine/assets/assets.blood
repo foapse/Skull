@@ -206,12 +206,6 @@ fn decode(bytes: [u8], what: str) -> image.Image fails { Broken } {
 }
 
 fn read_image(path: str, name: str) -> image.Image needs { std.sys.Fs } fails { Broken } {
-    if skull.scene.Looks.read_sprite(name) is .Some(looks) {
-        return picture_of(skull.model.paint(looks))
-    }
-    if skull.scene.Creature.read_sprite(name) is .Some(of) {
-        return picture_of(skull.model.paint_creature(of))
-    }
     if skull.scene.surface_named(name) is .Some(which) { return picture_of(skull.model.surface(which)) }
     if skull.scene.bumps_named(name) is .Some(which) { return picture_of(skull.model.surface_bumps(which)) }
     let what = "texture \"$name\""
@@ -224,12 +218,6 @@ fn picture_of(painted: skull.model.Painted) -> image.Image {
 }
 
 fn read_model(path: str, name: str) -> skull.model.Model needs { std.sys.Fs } fails { Broken } {
-    if skull.scene.Looks.read(name) is .Some(looks) { return skull.model.person(looks) }
-    if skull.scene.Creature.read(name) is .Some(of) { return skull.model.creature(of) }
-    if skull.scene.limb_read(name) is .Some((looks, i)) { return skull.model.limb(looks, i) }
-    if skull.scene.Plant.read(name) is .Some(plant) { return skull.model.grow(plant) }
-    if skull.scene.car_paint(name) is .Some(paint) { return skull.model.car(paint) }
-    if name == skull.scene.WHEEL_MODEL { return skull.model.wheel() }
     let what = "model \"$name\""
     let bytes = read_file(path, what)?
     try { skull.model.parse(bytes.view_of())? } catch {

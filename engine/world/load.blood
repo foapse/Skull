@@ -185,7 +185,7 @@ fn body(item: skull.scene.Item) -> Option<Body> {
         if item.shape is .Model { scale: _ } { lift = half.y }
     }
     // A car hangs above its wheels.
-    if item.logic.drive is .Some(_) { lift = CAR_RIDES }
+    if item.logic.drive is .Some(_) && item.shape is .Model { scale: _ } { lift = CAR_RIDES }
     // Crates give way slower than anyone walks, and never jump.
     let speed: f32 = if item.logic.push && item.speed == 6.0 { 2.5 } else { item.speed }
     let jump: f32 = if item.logic.push { 0.0 } else { item.jump }

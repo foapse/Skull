@@ -85,9 +85,10 @@ area = [18, 1.6, 12]
 rate = 7
 
 # Press E next to her to talk.
-[[figure]]
+[[box]]
 name = "Mara"
 label = "Mara"
-at = [2.4, 0, 3.4]
+at = [2.4, 0.875, 3.4]
+size = [0.55, 1.75, 0.45]
 color = "#8a4fb0"
 talk = ["Evening. The red plates by the shrines still work, you know.", "Step on both and see what they raise."]
