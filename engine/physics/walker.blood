@@ -207,7 +207,7 @@ pub fn Walker.walk(mut w: Walker, mut world: skull.world.World, space: Space, e:
             if !other.solid { continue }
             if overlap(probe, half, other) is .Some(push) {
                 if push.normal.y > 0.7 && push.depth <= SNAP {
-                    center = probe.add(push.offset())
+                    center = probe.add(math.Vec3.new(0.0, push.depth / push.normal.y, 0.0))
                     w.grounded = true
                     w.ground = .Some(other.entity)
                     w.velocity.y = 0.0
@@ -280,6 +280,9 @@ fn resolve(mut w: Walker, mut center: math.Vec3, half: math.Vec3, nearby: [Colli
         if was_grounded && !round && std.f32.abs(worst.y) < 0.5 && rise > 0.0 && rise <= STEP_UP {
             center.y = center.y + rise
             worst = math.Vec3.Y
+        } else if worst.y > 0.7 {
+            // Ground only holds up: pushing along its slant would let the walker slide off.
+            center.y = center.y + depth / worst.y
         } else {
             center = center.add(worst.scale(depth))
         }
