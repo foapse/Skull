@@ -73,14 +73,15 @@ int gpu_upload(Target *target, uint32_t w, uint32_t h, const uint8_t *pixels) {
 /* What an image does not bring is flat, or leaves the material as it is. */
 static int regroup(Image *image) {
     RELEASE(BindGroup, image->group);
-    WGPUBindGroupEntry entries[5] = {0};
-    for (int i = 0; i < 5; i++) entries[i].binding = (uint32_t)i;
+    WGPUBindGroupEntry entries[6] = {0};
+    for (int i = 0; i < 6; i++) entries[i].binding = (uint32_t)i;
     entries[0].textureView = image->target.view;
     entries[1].sampler = gpu.wrap_sampler;
     entries[2].sampler = gpu.block_sampler;
     entries[3].textureView = image->bumps.view ? image->bumps.view : gpu.flat.view;
     entries[4].textureView = image->shine.view ? image->shine.view : gpu.images[0].target.view;
-    image->group = gpu_new_group(gpu.layouts[3], entries, 5);
+    entries[5].textureView = image->glow.view ? image->glow.view : gpu.flat.view;
+    image->group = gpu_new_group(gpu.layouts[3], entries, 6);
     return image->group != NULL;
 }
 
@@ -89,11 +90,13 @@ int gpu_store_image(uint32_t id, uint32_t w, uint32_t h, const uint8_t *pixels) 
     RELEASE(BindGroup, image->group);
     gpu_drop_target(&image->bumps);
     gpu_drop_target(&image->shine);
+    gpu_drop_target(&image->glow);
     return gpu_upload(&image->target, w, h, pixels) && regroup(image);
 }
 
 int gpu_store_detail(uint32_t id, uint32_t kind, uint32_t w, uint32_t h, const uint8_t *pixels) {
     Image *image = &gpu.images[id];
     if (!image->target.view) return 0;
-    return gpu_upload(kind == 1 ? &image->bumps : &image->shine, w, h, pixels) && regroup(image);
+    Target *map = kind == 1 ? &image->bumps : kind == 2 ? &image->shine : &image->glow;
+    return gpu_upload(map, w, h, pixels) && regroup(image);
 }

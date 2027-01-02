@@ -235,6 +235,40 @@ fn send_detail(id: u32, kind: u32, encoded: [u8], what: str) needs { skull.rende
     sent(skull.render.Renderer.detail(id, kind, picture.w, picture.h, picture.pixels.view_of()), what)?
 }
 
+// Occlusion travels in the red of the roughness and metal map, which glTF leaves free.
+fn send_shine(id: u32, shine: [u8], occlusion: [u8], strength: f32, what: str) needs { skull.render.Renderer } fails { Broken } {
+    if shine.is_empty() && occlusion.is_empty() { return }
+    let creases = image.Image { w: 1u32, h: 1u32, pixels: [255u8, 255u8, 255u8, 255u8] }
+    if !occlusion.is_empty() { creases = decode(occlusion, what)? }
+    let map = image.Image { w: creases.w, h: creases.h, pixels: Vec.filled(creases.pixels.len(), 255u8) }
+    if !shine.is_empty() { map = decode(shine, what)? }
+    for y in 0..map.h.to_u64() {
+        let row = y * creases.h.to_u64() / map.h.to_u64() * creases.w.to_u64()
+        for x in 0..map.w.to_u64() {
+            let from = (row + x * creases.w.to_u64() / map.w.to_u64()) * 4
+            let dark = 255.0 - creases.pixels[from].to_f32()
+            map.pixels[(y * map.w.to_u64() + x) * 4] = (255.0 - strength * dark + 0.5).to_u8()
+        }
+    }
+    sent(skull.render.Renderer.detail(id, skull.render.SHINE, map.w, map.h, map.pixels.view_of()), what)?
+}
+
+fn send_emission(id: u32, encoded: [u8], color: skull.scene.Rgb, what: str) needs { skull.render.Renderer } fails { Broken } {
+    let map = image.Image { w: 1u32, h: 1u32, pixels: [255u8, 255u8, 255u8, 255u8] }
+    if !encoded.is_empty() { map = decode(encoded, what)? }
+    // A single texel stands for no map, so a plain color is sent as four.
+    if map.w == 1u32 && map.h == 1u32 {
+        let one: Vec<u8> = []
+        for i in 0..16u64 { one.push(map.pixels[i % 4]) }
+        map = image.Image { w: 2u32, h: 2u32, pixels: move one }
+    }
+    let tint = [color.r.to_u32(), color.g.to_u32(), color.b.to_u32()]
+    for i in 0..map.pixels.len() {
+        if i % 4 < 3 { map.pixels[i] = (map.pixels[i].to_u32() * tint[i % 4] / 255u32).to_u8() }
+    }
+    sent(skull.render.Renderer.detail(id, skull.render.GLOW, map.w, map.h, map.pixels.view_of()), what)?
+}
+
 fn sent(code: i32, what: str) fails { Broken } {
     if code != 0i32 { fail Broken { why: "$what: graphics error $code" } }
 }
@@ -279,7 +313,8 @@ fn upload_model(path: str, name: str, mut next: Ids, mut info: skull.world.Model
         for i in 0..model.parts.len() {
             let texture = 0u32
             let plain = model.parts[i].image.is_empty()
-            if !plain || !model.parts[i].bumps.is_empty() || !model.parts[i].shine.is_empty() {
+            let detailed = !model.parts[i].bumps.is_empty() || !model.parts[i].shine.is_empty() || !model.parts[i].occlusion.is_empty() || model.parts[i].glow > 0.0
+            if !plain || detailed {
                 if plain {
                     send_white(next.texture, what)?
                 } else {
@@ -290,7 +325,10 @@ fn upload_model(path: str, name: str, mut next: Ids, mut info: skull.world.Model
                     send(next.texture, picture, what)?
                 }
                 send_detail(next.texture, skull.render.BUMPS, model.parts[i].bumps.view_of(), what)?
-                send_detail(next.texture, skull.render.SHINE, model.parts[i].shine.view_of(), what)?
+                send_shine(next.texture, model.parts[i].shine.view_of(), model.parts[i].occlusion.view_of(), model.parts[i].occlusion_strength, what)?
+                if model.parts[i].glow > 0.0 {
+                    send_emission(next.texture, model.parts[i].emission.view_of(), model.parts[i].emission_color, what)?
+                }
                 texture = next.texture
                 next.texture += 1u32
             }

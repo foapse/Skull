@@ -46,6 +46,7 @@ struct Frame {
 @group(1) @binding(0) var image: texture_2d<f32>;
 @group(1) @binding(3) var bumps: texture_2d<f32>;
 @group(1) @binding(4) var shine_map: texture_2d<f32>;
+@group(1) @binding(5) var glow_map: texture_2d<f32>;
 @group(1) @binding(1) var blurry: sampler;
 @group(1) @binding(2) var blocky: sampler;
 
@@ -205,10 +206,11 @@ fn tilt(uv: vec2f, du: vec2f, dv: vec2f) -> vec3f {
     }
 }
 
-// What glows is a light itself, so that a lamp inside it still shines out.
+// What glows is a light itself, so that a lamp inside it still shines out. A model with a map of
+// where it glows is mostly not glowing and casts its shadow whole.
 @fragment fn fs_lamp(i: Out) {
     let paint = painted(i);
-    if (paint.a < 0.5 || i.surface.y > 0.3) {
+    if (paint.a < 0.5 || (i.surface.y > 0.3 && textureDimensions(glow_map).x == 1u)) {
         discard;
     }
 }
@@ -361,6 +363,11 @@ fn shaded(i: Out) -> vec4f {
         discard;
     }
     let base = i.color.rgb * paint.rgb;
+    // What gives off light: the whole surface, or what its map says.
+    var given = base;
+    if (textureDimensions(glow_map).x > 1u) {
+        given = textureSampleGrad(glow_map, blurry, uv, du, dv).rgb;
+    }
     if (frame.options.x < 0.5) {
         // Flat levels show colors as they are; what glows is brighter than white and blooms.
         var lit = vec3f(1.0);
@@ -376,12 +383,15 @@ fn shaded(i: Out) -> vec4f {
             }
             lit = pow(max(light, vec3f(saturate(i.surface.y * 2.0))), vec3f(1.0 / 2.2));
         }
-        return vec4f(base * (lit + i.surface.y), 1.0);
+        return vec4f(base * lit + given * i.surface.y, 1.0);
     }
     var n = normalize(i.normal);
     var material = vec2f(i.color.a, i.surface.x);
+    var open = 1.0;
     if (i.surface.z <= 0.0) {
-        material *= textureSampleGrad(shine_map, blurry, uv, du, dv).gb;
+        let shining = textureSampleGrad(shine_map, blurry, uv, du, dv);
+        material *= shining.gb;
+        open = shining.r;
     }
     // A single texel stands for no normal map.
     if (textureDimensions(bumps).x > 1u) {
@@ -443,8 +453,8 @@ fn shaded(i: Out) -> vec4f {
     let mirrored = reflect(-view, n);
     let blurred = normalize(mix(mirrored, n, roughness * roughness));
     let grazing = f0 + (max(vec3f(1.0 - roughness), f0) - f0) * pow(1.0 - saturate(dot(n, view)), 5.0);
-    c += (diffuse * surroundings(n) + surroundings(blurred) * grazing * (1.0 - roughness * 0.7)) * (1.0 - frame.projection.y);
-    c += albedo * i.surface.y;
+    c += (diffuse * surroundings(n) + surroundings(blurred) * grazing * (1.0 - roughness * 0.7)) * (1.0 - frame.projection.y) * open;
+    c += pow(given, vec3f(2.2)) * i.surface.y;
 
     c = mix(c, pow(frame.sky.rgb, vec3f(2.2)), fogged(distance(frame.eye.xyz, i.world)));
     return vec4f(c, 1.0);

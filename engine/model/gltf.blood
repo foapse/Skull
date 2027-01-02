@@ -10,6 +10,11 @@ pub struct Part {
     /// Its normal map, and its map of roughness and metal, empty for none.
     pub bumps: Vec<u8> = []
     pub shine: Vec<u8> = []
+    /// Where it shines by itself, and where creases keep the light of the surroundings out.
+    pub emission: Vec<u8> = []
+    pub occlusion: Vec<u8> = []
+    pub emission_color: skull.scene.Rgb = skull.scene.Rgb { r: 255, g: 255, b: 255 }
+    pub occlusion_strength: f32 = 1.0
     pub color: skull.scene.Rgb
     pub roughness: f32
     pub metallic: f32
@@ -385,9 +390,16 @@ fn material(doc: std.json.Value, binary: [u8], index: Option<f32>) -> Part fails
     if m.get_view("emissiveFactor") is .Some(e) {
         let strength = std.num.max(std.num.max(item(e, 0) ?? 0.0, item(e, 1) ?? 0.0), item(e, 2) ?? 0.0)
         if strength > 0.0 {
-            part.color = shade(e)
-            part.glow = strength * extra_glow(m)
+            part.emission_color = shade(e)
+            part.glow = extra_glow(m)
+            if m.get_view("emissiveTexture") is .Some(t) {
+                part.emission = image_bytes(doc, binary, number(t, "index") ?? 0.0)?
+            }
         }
+    }
+    if m.get_view("occlusionTexture") is .Some(t) {
+        part.occlusion = image_bytes(doc, binary, number(t, "index") ?? 0.0)?
+        part.occlusion_strength = std.num.clamp(number(t, "strength") ?? 1.0, 0.0, 1.0)
     }
     part
 }

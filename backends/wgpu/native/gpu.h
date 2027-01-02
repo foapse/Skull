@@ -67,7 +67,7 @@ typedef struct {
 } Mesh;
 
 typedef struct {
-    Target target, bumps, shine;
+    Target target, bumps, shine, glow;
     WGPUBindGroup group;
 } Image;
 

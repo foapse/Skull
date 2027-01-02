@@ -225,8 +225,8 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     gpu.layouts[5] = new_layout(&face_entry, 1);
     gpu.layouts[2] = new_layout(post_entries, 4);
     gpu.layouts[4] = new_layout(&depth_entry, 1);
-    WGPUBindGroupLayoutEntry image_entries[5] = {0};
-    for (int i = 0; i < 5; i++) {
+    WGPUBindGroupLayoutEntry image_entries[6] = {0};
+    for (int i = 0; i < 6; i++) {
         image_entries[i].binding = (uint32_t)i;
         image_entries[i].visibility = WGPUShaderStage_Fragment;
     }
@@ -234,8 +234,8 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     image_entries[0].texture.viewDimension = WGPUTextureViewDimension_2D;
     image_entries[1].sampler.type = WGPUSamplerBindingType_Filtering;
     image_entries[2].sampler.type = WGPUSamplerBindingType_Filtering;
-    image_entries[3].texture = image_entries[4].texture = image_entries[0].texture;
-    gpu.layouts[3] = new_layout(image_entries, 5);
+    image_entries[3].texture = image_entries[4].texture = image_entries[5].texture = image_entries[0].texture;
+    gpu.layouts[3] = new_layout(image_entries, 6);
 
     WGPUBindGroupLayoutEntry behind_entries[3] = {0};
     for (int i = 0; i < 3; i++) {
