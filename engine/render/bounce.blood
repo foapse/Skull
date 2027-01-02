@@ -1,0 +1,42 @@
+namespace skull.render
+
+// The box around the camera in which light bounces, and what is in it to bounce off.
+
+/// Points that measure the light, across, up and deep, and how far apart they are.
+pub const BOUNCE_X: u32 = 24
+pub const BOUNCE_Y: u32 = 12
+pub const BOUNCE_Z: u32 = 24
+pub const BOUNCE_SPACING: f32 = 1.5
+
+/// Where light that bounces is worked out for one picture.
+pub struct Bounce {
+    /// The corner of the box with the lowest coordinates.
+    pub low: [f32; 3]
+    /// Like `Frame.batches`, of what stands in the box, whether the camera sees it or not.
+    pub batches: Vec<u32>
+    pub strength: f32
+}
+
+// Adds what stands in the box to `instances` and says where it is.
+fn bounce_box(scene: skull.world.World, alpha: f32, eye: math.Vec3, target: math.Vec3, strength: f32, mut placed: Vec<f32>) -> Bounce {
+    let ahead = target.sub(eye)
+    let middle = eye.add(ahead.scale(std.num.min(1.0, 14.0 / std.num.max(ahead.length(), 0.1))))
+    let size = math.Vec3.new(BOUNCE_X.to_f32(), BOUNCE_Y.to_f32(), BOUNCE_Z.to_f32()).scale(BOUNCE_SPACING)
+    // In whole steps, so that the light does not swim as the camera moves.
+    let low = math.Vec3.new(
+        stepped(middle.x - size.x * 0.5),
+        stepped(middle.y - size.y * 0.4),
+        stepped(middle.z - size.z * 0.5),
+    )
+    let (more, batches, _, _) = instances(scene, alpha, Seen.within(low, low.add(size)))
+    let first = (placed.len() / INSTANCE_FLOATS).to_u32()
+    let at: u64 = 2
+    while at < batches.len() {
+        batches[at] += first
+        at += 4
+    }
+    placed.append_copy(more)
+    Bounce { low: [low.x, low.y, low.z], batches: move batches, strength }
+}
+
+fn stepped(x: f32) -> f32 { std.f32.floor(x / BOUNCE_SPACING) * BOUNCE_SPACING }

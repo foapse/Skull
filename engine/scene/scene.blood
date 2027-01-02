@@ -93,6 +93,8 @@ pub struct Look {
     pub rays: f32 = 0.0
     /// How dark a 2D level is where no lamp shines, from 0 to 1.
     pub dark: f32 = 0.0
+    /// How much of the light that bounces off things reaches others; 0 for none. 3D only.
+    pub indirect: f32 = 1.0
 }
 
 /// What touching something means.

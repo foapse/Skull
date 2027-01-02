@@ -37,7 +37,7 @@
 #define SPECK_FLAG 0x20000u
 #define RIGGED_FLOATS 20
 #define FIRST_JOINTS 256
-#define UNIFORM_FLOATS 868
+#define UNIFORM_FLOATS 876
 #define SCENE_WIDTH 48
 #define SCENE_HEIGHT 49
 #define SCENE_LEFT 592
@@ -45,6 +45,19 @@
 /* Where the wider sun view and whether there is one sit in the uniforms. */
 #define FAR_MATRIX 572
 #define FAR_FLAG 588
+/* How much bounced light counts, and the box it bounces in. */
+#define BOUNCE_LOW 868
+#define BOUNCE_STRENGTH 872
+/* As in engine/render: points across, up and deep. Each way a point spans six voxels. */
+#define BOUNCE_X 24
+#define BOUNCE_Y 12
+#define BOUNCE_Z 24
+#define BOUNCE_CELLS 6
+#define BOUNCE_TEXELS 180
+#define BOUNCE_RAYS 192
+/* The three views that fill the voxels, after the sun's in the buffer of view matrices. */
+#define VOXEL_SLOT (FAR_SLOT + 1)
+#define VIEW_SLOTS (VOXEL_SLOT + 3)
 #define SAMPLES 4
 #define SCENE_FORMAT WGPUTextureFormat_RGBA16Float
 #define PICTURE_FORMAT WGPUTextureFormat_RGBA8Unorm
@@ -85,8 +98,16 @@ typedef struct {
     WGPUDevice device;
     WGPUQueue queue;
     WGPUShaderModule module;
-    WGPUBindGroupLayout layouts[7];
-    WGPUPipelineLayout frame_only, casting, lamp_casting, lit, textured, occluding, watery;
+    WGPUBindGroupLayout layouts[9];
+    WGPUPipelineLayout frame_only, casting, lamp_casting, lit, textured, occluding, watery, filling, tracing;
+    WGPURenderPipeline voxelize;
+    WGPUComputePipeline trace, blend;
+    /* The voxels of what stands around, and the light measured at the points among them. */
+    WGPUBuffer voxels, bricks, rays, probes, measured;
+    WGPUBindGroup write_group, trace_group;
+    Target voxel_dummy;
+    float bounce_low[3];
+    int bounced;
     WGPURenderPipeline solid, shadow, solid_skinned, shadow_skinned, lamp, lamp_skinned, far_sun, far_sun_skinned, sky, bright, down, up, occlude, speck, water, mirror, glass, glass_skinned;
     WGPUSampler smooth_sampler, wrap_sampler, block_sampler;
     Image images[MAX_TEXTURES];
@@ -140,6 +161,8 @@ typedef struct {
     size_t speck_floats;
     const float *faces;
     size_t face_floats;
+    const uint32_t *bounce_batches;
+    size_t bounce_words;
     uint32_t width, height;
 } Job;
 
@@ -157,6 +180,10 @@ int gpu_set_morphs(const float *data, size_t floats);
 int gpu_setup(const uint8_t *shader, size_t shader_len);
 Output *gpu_output_for(WGPUTextureFormat format);
 int gpu_resize(uint32_t w, uint32_t h);
+void gpu_draw_batch(WGPURenderPassEncoder pass, const uint32_t *batch, WGPURenderPipeline plain,
+                    WGPURenderPipeline skinned);
+int gpu_bounce_setup(void);
+void gpu_encode_bounce(WGPUCommandEncoder encoder, const Job *job);
 int gpu_upload(Target *target, uint32_t w, uint32_t h, const uint8_t *pixels);
 int gpu_store_image(uint32_t id, uint32_t w, uint32_t h, const uint8_t *pixels);
 int gpu_set_panorama(uint32_t w, uint32_t h, const uint8_t *pixels);

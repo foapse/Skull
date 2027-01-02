@@ -37,8 +37,8 @@ static void finish_pass(WGPURenderPassEncoder pass) {
     wgpuRenderPassEncoderRelease(pass);
 }
 
-static void draw_batch(WGPURenderPassEncoder pass, const uint32_t *batch, WGPURenderPipeline plain,
-                       WGPURenderPipeline skinned) {
+void gpu_draw_batch(WGPURenderPassEncoder pass, const uint32_t *batch, WGPURenderPipeline plain,
+                    WGPURenderPipeline skinned) {
     const Mesh *mesh = &gpu.meshes[MESH_OF(batch[0])];
     wgpuRenderPassEncoderSetPipeline(pass, mesh->skinned ? skinned : plain);
     uint32_t id = batch[1];
@@ -53,7 +53,7 @@ static void draw_batches(WGPURenderPassEncoder pass, const Job *job, WGPURenderP
     wgpuRenderPassEncoderSetVertexBuffer(pass, 1, gpu.instances.buffer, 0, WGPU_WHOLE_SIZE);
     for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS)
         if (job->batches[i] != WATER_MESH && !(job->batches[i] & (GLASS_FLAG | SPECK_FLAG)))
-            draw_batch(pass, job->batches + i, plain, skinned);
+            gpu_draw_batch(pass, job->batches + i, plain, skinned);
 }
 
 /* Depth as seen through the matrix in `slot`, of everything or of what `lamp` reaches if that is
@@ -74,7 +74,7 @@ static void encode_view(WGPUCommandEncoder encoder, const Job *job, WGPUTextureV
             wgpuRenderPassEncoderSetVertexBuffer(pass, 1, gpu.instances.buffer, 0, WGPU_WHOLE_SIZE);
             for (size_t i = 0; i + LAMP_WORDS <= job->lamp_words; i += LAMP_WORDS)
                 if (job->lamp_batches[i] == (uint32_t)lamp)
-                    draw_batch(pass, job->lamp_batches + i + 1, plain, skinned);
+                    gpu_draw_batch(pass, job->lamp_batches + i + 1, plain, skinned);
         }
     }
     finish_pass(pass);
@@ -100,6 +100,8 @@ static void bind_behind(WGPURenderPassEncoder pass) {
 static void encode_scene(WGPUCommandEncoder encoder, const Job *job) {
     const float *u = job->uniforms;
     int space = u[44] > 0.5f;
+
+    gpu_encode_bounce(encoder, job);
 
     WGPURenderPassDepthStencilAttachment depth = depth_attachment(gpu.shadow_map.view);
     WGPURenderPassDescriptor shadow_pass = {0};
@@ -166,10 +168,10 @@ static void encode_scene(WGPUCommandEncoder encoder, const Job *job) {
     if (wet) {
         bind_behind(pass);
         for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS)
-            if (job->batches[i] == WATER_MESH) draw_batch(pass, job->batches + i, gpu.water, gpu.water);
+            if (job->batches[i] == WATER_MESH) gpu_draw_batch(pass, job->batches + i, gpu.water, gpu.water);
     }
     for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS)
-        if (job->batches[i] & GLASS_FLAG) draw_batch(pass, job->batches + i, gpu.glass, gpu.glass_skinned);
+        if (job->batches[i] & GLASS_FLAG) gpu_draw_batch(pass, job->batches + i, gpu.glass, gpu.glass_skinned);
     uint32_t specks = (uint32_t)(job->speck_floats / SPECK_FLOATS);
     for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS) {
         const uint32_t *batch = job->batches + i;
@@ -260,6 +262,11 @@ static int prepare(const Job *job) {
     }
     for (size_t i = 0; i + LAMP_WORDS <= job->lamp_words; i += LAMP_WORDS) {
         const uint32_t *batch = job->lamp_batches + i + 1;
+        if (batch[0] >= MAX_MESHES || !gpu.meshes[batch[0]].buffer) return 9;
+        if ((uint64_t)batch[2] + batch[3] > count) return 1;
+    }
+    for (size_t i = 0; i + BATCH_WORDS <= job->bounce_words; i += BATCH_WORDS) {
+        const uint32_t *batch = job->bounce_batches + i;
         if (batch[0] >= MAX_MESHES || !gpu.meshes[batch[0]].buffer) return 9;
         if ((uint64_t)batch[2] + batch[3] > count) return 1;
     }
@@ -373,9 +380,11 @@ static int read_back(uint8_t *out) {
 int32_t skull_wgpu_draw(const uint8_t *shader, size_t shader_len, const float *instances, size_t instance_floats,
                         const uint32_t *batches, size_t batch_words, const uint32_t *lamp_batches, size_t lamp_words, const float *uniforms, size_t uniform_len,
                         const float *overlay, size_t overlay_floats, const float *joints, size_t joint_floats,
-                        const float *specks, size_t speck_floats, const float *faces, size_t face_floats, uint32_t w, uint32_t h, uint8_t *pixels, size_t pixels_len) {
+                        const float *specks, size_t speck_floats, const float *faces, size_t face_floats, const uint32_t *bounce, size_t bounce_words,
+                        uint32_t w, uint32_t h, uint8_t *pixels, size_t pixels_len) {
     Job job = {shader, shader_len, instances, instance_floats, batches, batch_words, lamp_batches, lamp_words,
-               uniforms, uniform_len, overlay, overlay_floats, joints, joint_floats, specks, speck_floats, faces, face_floats, w, h};
+               uniforms, uniform_len, overlay, overlay_floats, joints, joint_floats, specks, speck_floats, faces, face_floats,
+               bounce, bounce_words, w, h};
     if (pixels_len < (size_t)w * h * 4) return 1;
     int code = prepare(&job);
     if (code) return code;
@@ -460,9 +469,11 @@ int32_t skull_wgpu_present(uint64_t window, const uint8_t *shader, size_t shader
                            size_t instance_floats, const uint32_t *batches, size_t batch_words,
                            const uint32_t *lamp_batches, size_t lamp_words, const float *uniforms, size_t uniform_len, const float *overlay,
                            size_t overlay_floats, const float *joints, size_t joint_floats,
-                           const float *specks, size_t speck_floats, const float *faces, size_t face_floats, uint32_t w, uint32_t h) {
+                           const float *specks, size_t speck_floats, const float *faces, size_t face_floats,
+                           const uint32_t *bounce, size_t bounce_words, uint32_t w, uint32_t h) {
     Job job = {shader, shader_len, instances, instance_floats, batches, batch_words, lamp_batches, lamp_words,
-               uniforms, uniform_len, overlay, overlay_floats, joints, joint_floats, specks, speck_floats, faces, face_floats, w, h};
+               uniforms, uniform_len, overlay, overlay_floats, joints, joint_floats, specks, speck_floats, faces, face_floats,
+               bounce, bounce_words, w, h};
     int code = prepare(&job);
     if (code) return code;
     if (!attach_window(window)) return 8;

@@ -12,6 +12,14 @@ A `[[group]]` is not drawn. It is a pivot that carries whatever is attached to i
 
 In a 2D map `[[light]]` works too, for torches and caves. A map with a lamp is dim wherever none shines; `dark` under `[look]` says how dim, from 0 to 1 (0.7), and what glows stays bright. 2D lamps throw no shadows. Spots work there too, with `direction = [x, y]`.
 
+## Indirect light
+
+In 3D, light bounces. A sunlit red wall tints the floor beside it, a room gets its light through the window, and what glows lights what stands around it. Nothing is prepared beforehand: it is worked out while the game runs, so moving a wall or a lamp changes it at once. `maps/bounce.toml` shows both.
+
+`indirect` under `[look]` says how much of it counts: 1 as it is, more to brighten dim rooms, up to 4, and 0 to switch it off, which lights every surface from the open sky as if nothing stood around it.
+
+It reaches about 18 units to each side of what the camera looks at, and beyond that surfaces are lit from the sky. Animated figures receive it but do not block or reflect it, and walls thinner than a quarter of a unit can let some of it through.
+
 ## Effects
 
 ```toml

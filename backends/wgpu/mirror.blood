@@ -87,7 +87,13 @@ fn nearer(before: vec3f, here: vec3f, after: vec3f) -> vec3f {
     let jitter = fract(52.9829189 * fract(dot(i.pos.xy, vec2f(0.06711056, 0.00583715))));
     // Lifted off, so that the surface does not find itself.
     let found = reflected(here + normal * (0.02 + away * 0.002), way, jitter);
-    let change = (found.rgb - mirrored_surroundings(way, 0.1)) * found.a * shine * (1.0 - fogged(away));
+    // What the surface was lit with in this direction, which the picture now replaces.
+    var before = mirrored_surroundings(way, 0.1);
+    if (frame.gi.x > 0.0) {
+        let light = bounced_at(here, normal, view);
+        before = mix(before, mix(light.color * frame.gi.x, before, saturate(light.sky * 2.0)), light.inside);
+    }
+    let change = (found.rgb - before) * found.a * shine * (1.0 - fogged(away));
     return vec4f(change, 0.0);
 }
 "#

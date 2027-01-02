@@ -55,6 +55,8 @@ pub struct Frame {
     pub specks: Vec<f32> = []
     /// Six matrices for each of the first lamps, which throw shadows; see `lamp_faces`.
     pub faces: Vec<f32> = []
+    /// None where light does not bounce.
+    pub bounce: Option<Bounce> = .None
 }
 
 pub fn Frame.scene_area(f: Frame) -> Viewport { f.viewport ?? Viewport { width: f.width, height: f.height } }

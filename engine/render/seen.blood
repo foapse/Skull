@@ -21,11 +21,25 @@ pub struct Seen {
     smallest: f32 = 0.0
     /// What a 2D camera looks at, which backdrops lag behind.
     pub middle: math.Vec3 = math.Vec3 {}
+    // Only what can bounce light counts: solid things that hold their shape.
+    steady: bool = false
+}
+
+/// Everything solid in a box, for what light bounces off.
+pub fn Seen.within(low: math.Vec3, high: math.Vec3) -> Seen {
+    Seen {
+        planes: [
+            math.Vec4.new(1.0, 0.0, 0.0, -low.x), math.Vec4.new(-1.0, 0.0, 0.0, high.x),
+            math.Vec4.new(0.0, 1.0, 0.0, -low.y), math.Vec4.new(0.0, -1.0, 0.0, high.y),
+            math.Vec4.new(0.0, 0.0, 1.0, -low.z), math.Vec4.new(0.0, 0.0, -1.0, high.z),
+        ]
+        steady: true
+    }
 }
 
 /// The same view with one thing left out.
 pub fn Seen.without(s: Seen, hidden: Option<skull.world.Entity>) -> Seen {
-    Seen { planes: s.planes, sun: s.sun, floor: s.floor, hidden, casting: s.casting.clone(), eye: s.eye, smallest: s.smallest, middle: s.middle }
+    Seen { planes: s.planes, sun: s.sun, floor: s.floor, hidden, casting: s.casting.clone(), eye: s.eye, smallest: s.smallest, middle: s.middle, steady: s.steady }
 }
 
 /// Also leaves out what is smaller than a pixel from `eye`; `pixel` is the height of one at a

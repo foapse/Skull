@@ -72,10 +72,12 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
         let radius = reach(scene, visual, size)
         if !(visual.glow > 0.0) && seen.tiny(at, radius) { continue }
         if !seen.shows(at, radius) { continue }
+        if seen.steady && (visual.water || visual.opacity < 1.0 || scene.joint_count(visual.model) > 0) { continue }
         // Water and glass cast no shadow.
         let clear = visual.opacity < 1.0 && !visual.water
         let lit = if visual.water || clear { 0u32 } else { seen.lamps_at(at, radius) }
-        let pixels = seen.pixels(at, radius)
+        // Light that bounces is soft, so the coarsest shapes do for it.
+        let pixels = if seen.steady { 20.0 } else { seen.pixels(at, radius) }
         let drawn = detail(mesh, pixels)
         if still is .Some(t) { basis = t.matrix() }
         let model = basis.mul(math.Mat4.from_scale(size))

@@ -7,8 +7,8 @@ pub extern service Native {
     fn detail(shader: [u8], id: u32, kind: u32, width: u32, height: u32, pixels: [u8]) -> i32 = "skull_wgpu_detail"
     fn panorama(shader: [u8], width: u32, height: u32, pixels: [u8]) -> i32 = "skull_wgpu_panorama"
     fn morphs(shader: [u8], data: [f32]) -> i32 = "skull_wgpu_morphs"
-    fn draw(shader: [u8], instances: [f32], batches: [u32], lamp_batches: [u32], uniforms: [f32], overlay: [f32], joints: [f32], specks: [f32], faces: [f32], width: u32, height: u32, mut out: [u8]) -> i32 = "skull_wgpu_draw"
-    fn present(window: u64, shader: [u8], instances: [f32], batches: [u32], lamp_batches: [u32], uniforms: [f32], overlay: [f32], joints: [f32], specks: [f32], faces: [f32], width: u32, height: u32) -> i32 = "skull_wgpu_present"
+    fn draw(shader: [u8], instances: [f32], batches: [u32], lamp_batches: [u32], uniforms: [f32], overlay: [f32], joints: [f32], specks: [f32], faces: [f32], bounce: [u32], width: u32, height: u32, mut out: [u8]) -> i32 = "skull_wgpu_draw"
+    fn present(window: u64, shader: [u8], instances: [f32], batches: [u32], lamp_batches: [u32], uniforms: [f32], overlay: [f32], joints: [f32], specks: [f32], faces: [f32], bounce: [u32], width: u32, height: u32) -> i32 = "skull_wgpu_present"
 }
 
 pub layer Wgpu: skull.render.Renderer needs { Native } {
@@ -44,26 +44,33 @@ pub layer Wgpu: skull.render.Renderer needs { Native } {
     fn draw(frame: skull.render.Frame, mut pixels: [u8]) -> i32 {
         let shader = source()
         let uniforms = pack(frame)
-        Native.draw(shader.view_of(), frame.instances.view_of(), frame.batches.view_of(), frame.lamp_batches.view_of(), uniforms, frame.overlay.view_of(), frame.joints.view_of(), frame.specks.view_of(), frame.faces.view_of(), frame.width, frame.height, mut pixels)
+        let bounce = bounced(frame)
+        Native.draw(shader.view_of(), frame.instances.view_of(), frame.batches.view_of(), frame.lamp_batches.view_of(), uniforms, frame.overlay.view_of(), frame.joints.view_of(), frame.specks.view_of(), frame.faces.view_of(), bounce.view_of(), frame.width, frame.height, mut pixels)
     }
 
     fn present(frame: skull.render.Frame, window: u64) -> i32 {
         let shader = source()
         let uniforms = pack(frame)
-        Native.present(window, shader.view_of(), frame.instances.view_of(), frame.batches.view_of(), frame.lamp_batches.view_of(), uniforms, frame.overlay.view_of(), frame.joints.view_of(), frame.specks.view_of(), frame.faces.view_of(), frame.width, frame.height)
+        let bounce = bounced(frame)
+        Native.present(window, shader.view_of(), frame.instances.view_of(), frame.batches.view_of(), frame.lamp_batches.view_of(), uniforms, frame.overlay.view_of(), frame.joints.view_of(), frame.specks.view_of(), frame.faces.view_of(), bounce.view_of(), frame.width, frame.height)
     }
 }
 
 pub layer Backend = { Native, Wgpu }
 
-// One module for the GPU, kept in three files.
+// One module for the GPU, kept in several files.
 fn source() -> Vec<u8> {
-    std.bytes.of_str("$SHADER$SCREEN$WATER$MIRROR")
+    std.bytes.of_str("$SHADER$SCREEN$WATER$MIRROR$BOUNCE")
+}
+
+fn bounced(frame: skull.render.Frame) -> Vec<u32> {
+    if frame.bounce is .Some(bounce) { return bounce.batches.clone() }
+    []
 }
 
 // Same order as the uniform block in the shader.
-fn pack(frame: skull.render.Frame) -> [f32; 868] {
-    let out: [f32; 868] = [0.0; 868]
+fn pack(frame: skull.render.Frame) -> [f32; 876] {
+    let out: [f32; 876] = [0.0; 876]
     for i in 0..16u64 {
         out[i] = frame.camera[i]
         out[16 + i] = frame.light[i]
@@ -124,5 +131,13 @@ fn pack(frame: skull.render.Frame) -> [f32; 868] {
     out[608] = look.outline
     out[609] = look.rays
     out[610] = look.dark
+    if frame.bounce is .Some(bounce) {
+        for i in 0..3u64 { out[868 + i] = bounce.low[i] }
+        out[871] = skull.render.BOUNCE_SPACING
+        out[872] = bounce.strength
+        out[873] = skull.render.BOUNCE_X.to_f32()
+        out[874] = skull.render.BOUNCE_Y.to_f32()
+        out[875] = skull.render.BOUNCE_Z.to_f32()
+    }
     out
 }

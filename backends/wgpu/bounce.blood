@@ -1,0 +1,420 @@
+namespace skull.wgpu
+
+// Light that bounces: the surroundings as voxels, points among them that measure what arrives
+// from each side, and surfaces that ask the points nearest to them.
+const BOUNCE: str = r#"
+// What each point holds: 6 by 6 directions of light with how much sky is seen, then 12 by 12
+// directions of how far away the next surface is.
+const TEXELS: u32 = 180u;
+const LIGHT_TEXELS: u32 = 36u;
+const RAYS: u32 = 192u;
+const MISSED: f32 = 1e4;
+
+fn point_counts() -> vec3u {
+    return vec3u(frame.gi.yzw);
+}
+
+fn voxel_counts() -> vec3u {
+    return point_counts() * 6u;
+}
+
+fn voxel_size() -> f32 {
+    return frame.grid.w / 6.0;
+}
+
+// A direction unfolded into a square, and back.
+fn unfolded(d: vec3f) -> vec2f {
+    let p = d.xz / (abs(d.x) + abs(d.y) + abs(d.z));
+    var q = p;
+    if (d.y < 0.0) {
+        q = (1.0 - abs(p.yx)) * select(vec2f(-1.0), vec2f(1.0), p >= vec2f(0.0));
+    }
+    return q * 0.5 + 0.5;
+}
+
+fn folded(uv: vec2f) -> vec3f {
+    let p = uv * 2.0 - 1.0;
+    var d = vec3f(p.x, 1.0 - abs(p.x) - abs(p.y), p.y);
+    if (d.y < 0.0) {
+        let q = (1.0 - abs(p.yx)) * select(vec2f(-1.0), vec2f(1.0), p >= vec2f(0.0));
+        d = vec3f(q.x, d.y, q.y);
+    }
+    return normalize(d);
+}
+
+// Where a texel of the square lies, where those past an edge continue on its other half.
+fn texel_at(x: i32, y: i32, side: i32) -> u32 {
+    var c = vec2i(x, y);
+    if (c.x < 0 || c.x >= side) {
+        c = vec2i(clamp(c.x, 0, side - 1), side - 1 - c.y);
+    }
+    if (c.y < 0 || c.y >= side) {
+        c = vec2i(side - 1 - c.x, clamp(c.y, 0, side - 1));
+    }
+    c = clamp(c, vec2i(0), vec2i(side - 1));
+    return u32(c.y * side + c.x);
+}
+
+fn measured(base: u32, side: i32, d: vec3f) -> vec4f {
+    let at = unfolded(d) * f32(side) - 0.5;
+    let low = vec2i(floor(at));
+    let f = at - floor(at);
+    let a = probes[base + texel_at(low.x, low.y, side)];
+    let b = probes[base + texel_at(low.x + 1, low.y, side)];
+    let c = probes[base + texel_at(low.x, low.y + 1, side)];
+    let e = probes[base + texel_at(low.x + 1, low.y + 1, side)];
+    return mix(mix(a, b, f.x), mix(c, e, f.x), f.y);
+}
+
+struct Bounced {
+    // Light arriving at a surface, how much of it is open sky, and how far inside the box it is.
+    color: vec3f,
+    sky: f32,
+    inside: f32,
+}
+
+// What the points around `world` say arrives on a surface facing `n`. A point behind a wall
+// from the surface is passed over: it measured the next surface as nearer than that.
+fn bounced_at(world: vec3f, n: vec3f, view: vec3f) -> Bounced {
+    let counts = vec3i(point_counts());
+    let apart = frame.grid.w;
+    let at = world + (n * 0.6 + view * 0.4) * apart * 0.3;
+    let f = (at - frame.grid.xyz) / apart - 0.5;
+    let edge = min(f, vec3f(counts - 1) - f);
+    let inside = saturate(min(edge.x, min(edge.y, edge.z)) + 0.5);
+    if (inside <= 0.0) {
+        return Bounced(vec3f(0.0), 1.0, 0.0);
+    }
+    let base = vec3i(floor(f));
+    let frac = f - floor(f);
+    var sum = vec4f(0.0);
+    var total = 0.0;
+    for (var k = 0; k < 8; k++) {
+        let step = vec3i(k & 1, (k >> 1u) & 1, k >> 2u);
+        let c = clamp(base + step, vec3i(0), counts - 1);
+        let start = u32(c.x + counts.x * (c.y + counts.y * c.z)) * TEXELS;
+        let aside = vec3f(probes[start + LIGHT_TEXELS].w, probes[start + LIGHT_TEXELS + 1u].w, probes[start + LIGHT_TEXELS + 2u].w);
+        let place = frame.grid.xyz + (vec3f(c) + 0.5) * apart + aside;
+        let off = at - place;
+        let away = max(length(off), 1e-4);
+        let depth = measured(start + LIGHT_TEXELS, 12, off / away);
+        if (depth.z < 0.5) {
+            continue;
+        }
+        let facing = dot((place - world) / max(length(place - world), 1e-4), n) * 0.5 + 0.5;
+        var weight = facing * facing + 0.2;
+        if (away > depth.x) {
+            let spread = abs(depth.y - depth.x * depth.x) + apart * apart * 0.008;
+            let past = away - depth.x;
+            let chance = spread / (spread + past * past);
+            weight *= max(chance * chance * chance, 0.002);
+        }
+        if (weight < 0.2) {
+            weight *= weight * weight / 0.04;
+        }
+        let near = mix(1.0 - frac, frac, vec3f(step));
+        let close = near.x * near.y * near.z + 0.001;
+        // A trace of every point outside the walls, for corners that none of them sees well.
+        let share = weight * close + close * 0.0005;
+        sum += measured(start, 6, n) * share;
+        total += share;
+    }
+    if (total < 1e-7) {
+        return Bounced(vec3f(0.0), 0.0, inside);
+    }
+    return Bounced(sum.rgb / total, sum.a / total, inside);
+}
+
+@vertex fn vs_voxel(v: In) -> Out {
+    let world = place(v);
+    let q = (world.xyz - frame.grid.xyz) / (vec3f(voxel_counts()) * voxel_size());
+    let axis = u32(face[0].x);
+    var xy = q.xy;
+    if (axis == 0u) {
+        xy = q.zy;
+    }
+    if (axis == 1u) {
+        xy = q.xz;
+    }
+    return output(v, vec4f(xy * 2.0 - 1.0, 0.5, 1.0), world.xyz);
+}
+
+// A voxel is two words: color and glow with a mark that it is taken, and which ways its
+// surfaces face.
+@group(3) @binding(0) var<storage, read_write> written: array<atomic<u32>>;
+@group(3) @binding(1) var<storage, read_write> marked: array<atomic<u32>>;
+
+fn packed_voxel(color: vec3f, glow: f32) -> u32 {
+    let c = vec3u(saturate(color) * 255.0 + 0.5);
+    let shine = u32(saturate(glow / 8.0) * 127.0 + 0.5);
+    return 0x80000000u | (shine << 24u) | (c.r << 16u) | (c.g << 8u) | c.b;
+}
+
+@fragment fn fs_voxel(i: Out) -> @location(0) vec4f {
+    let paint = painted(i);
+    var uv = i.uv;
+    if (i.surface.z == 0.0) {
+        uv = i.window.xy + i.uv * i.window.zw;
+    }
+    let du = dpdx(uv);
+    let dv = dpdy(uv);
+    var color = i.color.rgb * paint.rgb * i.tint.rgb;
+    if (i.surface.y > 0.0 && textureDimensions(glow_map).x > 1u) {
+        color = textureSampleGrad(glow_map, blurry, uv, du, dv).rgb;
+    }
+    if (paint.a * i.tint.a < 0.5) {
+        discard;
+    }
+    let n = normalize(i.normal);
+    let counts = vec3i(voxel_counts());
+    // A hair under the surface, so that a floor on a boundary lands in the floor. Both sides of a
+    // thin slab then share a voxel, which is seen as a front from either of them.
+    let c = vec3i(floor((i.world - n * 0.004 - frame.grid.xyz) / voxel_size()));
+    if (any(c < vec3i(0)) || any(c >= counts)) {
+        return vec4f(0.0);
+    }
+    var faces = 0u;
+    if (n.x > 0.35) { faces |= 1u; }
+    if (n.x < -0.35) { faces |= 2u; }
+    if (n.y > 0.35) { faces |= 4u; }
+    if (n.y < -0.35) { faces |= 8u; }
+    if (n.z > 0.35) { faces |= 16u; }
+    if (n.z < -0.35) { faces |= 32u; }
+    let index = u32(c.x + counts.x * (c.y + counts.y * c.z));
+    atomicMax(&written[index * 2u], packed_voxel(color, i.surface.y));
+    atomicOr(&written[index * 2u + 1u], faces);
+    let brick = c / 4;
+    atomicStore(&marked[u32(brick.x + counts.x / 4 * (brick.y + counts.y / 4 * brick.z))], 1u);
+    return vec4f(0.0);
+}
+
+@group(1) @binding(0) var<storage, read> voxels: array<u32>;
+@group(1) @binding(1) var<storage, read> bricks: array<u32>;
+@group(1) @binding(2) var<storage, read_write> rays: array<vec4f>;
+@group(1) @binding(3) var<storage, read_write> next: array<vec4f>;
+
+struct Hit {
+    found: bool,
+    away: f32,
+    voxel: u32,
+}
+
+// Walks a ray through the voxels, over empty bricks in one step. Toward a lamp, what glows
+// does not stand in the way.
+fn march(origin: vec3f, way: vec3f, limit: f32, past_glow: bool) -> Hit {
+    let counts = vec3i(voxel_counts());
+    let unit = voxel_size();
+    let start = (origin - frame.grid.xyz) / unit;
+    let dir = select(way, vec3f(1e-6), abs(way) < vec3f(1e-6));
+    let per = 1.0 / dir;
+    let first = (vec3f(0.0) - start) * per;
+    let last = (vec3f(counts) - start) * per;
+    let enters = min(first, last);
+    let leaves = max(first, last);
+    var t = max(max(enters.x, max(enters.y, enters.z)), 0.0);
+    let end = min(min(leaves.x, min(leaves.y, leaves.z)), limit / unit);
+    for (var k = 0; k < 256; k++) {
+        if (t >= end) {
+            break;
+        }
+        let c = vec3i(floor(start + dir * (t + 0.002)));
+        if (any(c < vec3i(0)) || any(c >= counts)) {
+            break;
+        }
+        let brick = c / 4;
+        var low = vec3f(brick * 4);
+        var side = 4.0;
+        if (bricks[u32(brick.x + counts.x / 4 * (brick.y + counts.y / 4 * brick.z))] != 0u) {
+            let index = u32(c.x + counts.x * (c.y + counts.y * c.z));
+            let word = voxels[index * 2u];
+            if (word != 0u && !(past_glow && ((word >> 24u) & 127u) > 4u)) {
+                return Hit(true, t * unit, index);
+            }
+            low = vec3f(c);
+            side = 1.0;
+        }
+        let beyond = (low + select(vec3f(0.0), vec3f(side), dir > vec3f(0.0)) - start) * per;
+        t = max(min(beyond.x, min(beyond.y, beyond.z)), t + 0.002);
+    }
+    return Hit(false, 0.0, 0u);
+}
+
+// Which way the surfaces of a voxel that a ray can see face, nothing if it sees mostly backs.
+// Where a voxel is curved or a corner, some of it always faces any ray, so the two are weighed.
+fn facing_ray(faces: u32, way: vec3f) -> vec3f {
+    let plus = vec3f(f32(faces & 1u), f32((faces >> 2u) & 1u), f32((faces >> 4u) & 1u));
+    let minus = vec3f(f32((faces >> 1u) & 1u), f32((faces >> 3u) & 1u), f32((faces >> 5u) & 1u));
+    let against = max(-way, vec3f(0.0));
+    let along = max(way, vec3f(0.0));
+    let front = plus * against - minus * along;
+    let seen = dot(plus, against) + dot(minus, along);
+    let unseen = dot(plus, along) + dot(minus, against);
+    if (seen < 0.01 || seen < unseen * 0.99) {
+        return vec3f(0.0);
+    }
+    return normalize(front);
+}
+
+// The light a surface found by a ray sends back along it: sun and lamps that reach it, what
+// arrived at it after earlier bounces, and what it gives off itself.
+fn sent_back(word: u32, n: vec3f, at: vec3f) -> vec3f {
+    let color = vec3f(f32((word >> 16u) & 255u), f32((word >> 8u) & 255u), f32(word & 255u)) / 255.0;
+    let albedo = pow(color, vec3f(2.2));
+    var arriving = vec3f(0.0);
+    let sunward = dot(n, frame.sun.xyz);
+    if (sunward > 0.0 && any(frame.sun_color.rgb > vec3f(0.0))) {
+        if (!march(at, frame.sun.xyz, 1000.0, false).found) {
+            arriving += frame.sun_color.rgb * sunward * overcast(at);
+        }
+    }
+    for (var k = 0u; k < u32(frame.counts.x); k++) {
+        let lamp = frame.lamps[k];
+        let toward = lamp.place.xyz - at;
+        let away = length(toward);
+        let reach = lamp.place.w;
+        if (away >= reach) {
+            continue;
+        }
+        let l = toward / max(away, 1e-4);
+        let window = saturate(1.0 - pow(away / reach, 4.0));
+        let fade = window * window / (1.0 + away * away) * spot(k, -l) * saturate(dot(n, l));
+        if (fade > 0.0 && !march(at, l, away - voxel_size(), true).found) {
+            arriving += lamp.color.rgb * fade;
+        }
+    }
+    let earlier = bounced_at(at, n, n);
+    arriving += earlier.color * earlier.inside;
+    let glow = f32((word >> 24u) & 127u) / 127.0 * 8.0;
+    return albedo * (arriving + glow);
+}
+
+// Directions spread evenly over a ball, the same every frame so that nothing flickers.
+fn spread_way(i: u32) -> vec3f {
+    let y = 1.0 - 2.0 * (f32(i) + 0.5) / f32(RAYS);
+    let r = sqrt(1.0 - y * y);
+    let turn = f32(i) * 2.3999632;
+    return vec3f(r * cos(turn), y, r * sin(turn));
+}
+
+fn voxel_of(c: vec3i) -> u32 {
+    let counts = vec3i(voxel_counts());
+    return u32(c.x + counts.x * (c.y + counts.y * c.z)) * 2u;
+}
+
+// Where a point measures from, and how far that is from its place in the grid. One that would
+// sit in a surface steps off it to the side the surface faces, so that a wall just beside a
+// point does not take the point out of the room in front of it.
+fn point_shift(index: u32) -> vec3f {
+    let n = point_counts();
+    let place = frame.grid.xyz + (vec3f(vec3u(index % n.x, (index / n.x) % n.y, index / (n.x * n.y))) + 0.5) * frame.grid.w;
+    let c = vec3i(floor((place - frame.grid.xyz) / voxel_size()));
+    if (voxels[voxel_of(c)] == 0u) {
+        return vec3f(0.0);
+    }
+    let faces = voxels[voxel_of(c) + 1u];
+    var ways = array<vec3i, 6>(vec3i(1, 0, 0), vec3i(-1, 0, 0), vec3i(0, 1, 0), vec3i(0, -1, 0), vec3i(0, 0, 1), vec3i(0, 0, -1));
+    for (var k = 0u; k < 6u; k++) {
+        if ((faces & (1u << k)) == 0u) {
+            continue;
+        }
+        for (var far = 1; far <= 2; far++) {
+            let there = c + ways[k] * far;
+            if (all(there >= vec3i(0)) && all(there < vec3i(voxel_counts())) && voxels[voxel_of(there)] == 0u) {
+                return (vec3f(there) + 0.5) * voxel_size() + frame.grid.xyz - place;
+            }
+        }
+    }
+    return vec3f(0.0);
+}
+
+fn point_place(index: u32) -> vec3f {
+    let n = point_counts();
+    let c = vec3u(index % n.x, (index / n.x) % n.y, index / (n.x * n.y));
+    return frame.grid.xyz + (vec3f(c) + 0.5) * frame.grid.w + point_shift(index);
+}
+
+// One ray of one point: the light it brings and how far it went, less than zero for the back
+// of a surface.
+@compute @workgroup_size(64) fn cs_trace(@builtin(global_invocation_id) id: vec3u) {
+    if (id.x >= RAYS) {
+        return;
+    }
+    let origin = point_place(id.y);
+    let way = spread_way(id.x);
+    let hit = march(origin, way, 1000.0, false);
+    var found = vec4f(0.0, 0.0, 0.0, MISSED);
+    if (hit.found) {
+        let n = facing_ray(voxels[hit.voxel * 2u + 1u], way);
+        if (dot(n, n) < 0.5) {
+            found = vec4f(0.0, 0.0, 0.0, -hit.away - 0.001);
+        } else {
+            let at = origin + way * hit.away + n * voxel_size() * 1.2;
+            found = vec4f(sent_back(voxels[hit.voxel * 2u], n, at), hit.away);
+        }
+    } else {
+        found = vec4f(surroundings(way) * (1.0 - frame.projection.y), MISSED);
+    }
+    rays[id.y * RAYS + id.x] = found;
+}
+
+// Whether a point is stuck in something.
+fn buried(origin: vec3f) -> bool {
+    return voxels[voxel_of(vec3i(floor((origin - frame.grid.xyz) / voxel_size())))] != 0u;
+}
+
+@compute @workgroup_size(64) fn cs_blend(@builtin(global_invocation_id) id: vec3u) {
+    if (id.x >= TEXELS) {
+        return;
+    }
+    let first = id.y * RAYS;
+    if (id.x < LIGHT_TEXELS) {
+        let d = folded((vec2f(f32(id.x % 6u), f32(id.x / 6u)) + 0.5) / 6.0);
+        var light = vec3f(0.0);
+        var sky = 0.0;
+        var total = 0.0;
+        for (var r = 0u; r < RAYS; r++) {
+            let weight = dot(d, spread_way(r));
+            if (weight <= 0.0) {
+                continue;
+            }
+            let ray = rays[first + r];
+            light += ray.rgb * weight;
+            if (ray.w >= MISSED) {
+                sky += weight;
+            }
+            total += weight;
+        }
+        next[id.y * TEXELS + id.x] = vec4f(light, sky) / max(total, 1e-6);
+        return;
+    }
+    let texel = id.x - LIGHT_TEXELS;
+    let d = folded((vec2f(f32(texel % 12u), f32(texel / 12u)) + 0.5) / 12.0);
+    let longest = frame.grid.w * 1.8;
+    var sum = vec2f(0.0);
+    var total = 0.0;
+    var backs = 0u;
+    for (var r = 0u; r < RAYS; r++) {
+        let ray = rays[first + r];
+        if (ray.w < 0.0) {
+            backs++;
+        }
+        let weight = pow(max(dot(d, spread_way(r)), 0.0), 40.0);
+        if (weight < 1e-5) {
+            continue;
+        }
+        var away = min(abs(ray.w), longest);
+        if (ray.w < 0.0) {
+            away *= 0.2;
+        }
+        sum += vec2f(away, away * away) * weight;
+        total += weight;
+    }
+    let open = backs * 4u < RAYS && !buried(point_place(id.y));
+    // The first three of these also say how far the point stepped aside, one way each.
+    var aside = 0.0;
+    if (texel < 3u) {
+        aside = point_shift(id.y)[texel];
+    }
+    next[id.y * TEXELS + id.x] = vec4f(sum / max(total, 1e-6), select(0.0, 1.0, open), aside);
+}
+"#

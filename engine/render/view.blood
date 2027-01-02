@@ -87,9 +87,13 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
     }
     let batches = move batches
     for i in 0..sprites.len() { batches.push(sprites[i]) }
+    let placed = move placed
+    let bounce: Option<Bounce> = .None
+    if space && scene.look.indirect > 0.0 { bounce = .Some(bounce_box(scene, alpha, eye, target, scene.look.indirect, mut placed)) }
     Frame {
-        instances: placed
+        instances: move placed
         batches
+        bounce
         lamp_batches
         joints
         specks: move particles

@@ -99,6 +99,7 @@ tint = "#ffffff"  # colors are multiplied by this
 vignette = 0.0    # darker corners, 0 to 1
 outline = 0.0     # lines along the edges of things as in a comic, 0 to 1; 3D
 dark = 0.0        # how dark a 2D map is away from its lamps, 0 to 1
+indirect = 1.0    # light that bounces off things, 0 for none; 3D
 rays = 0.0        # shafts of light from the sun of a [sky], 0 to 1; 3D
 ```
 

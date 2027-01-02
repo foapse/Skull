@@ -1,0 +1,85 @@
+# Light that bounces. On the left a red wall in the sun tints the white floor beside it; on the
+# right a closed room with one window is lit by what comes through it. Compare with
+# `indirect = 0` under [look].
+background = "#9cc3e0"
+
+[sky]
+haze = 0.1
+
+[sun]
+from = [0.7, 0.6, 0.25]
+
+[camera]
+position = [1, 9, 15]
+target = [1, 1, 0]
+
+[[box]]
+at = [0, -0.5, 0]
+size = [40, 1, 24]
+color = "#e8e8e8"
+
+[[box]]
+at = [-9, 2, 0]
+size = [0.5, 4, 8]
+color = "#d02818"
+
+[[box]]
+at = [-6, 0.75, -2]
+size = [1.5, 1.5, 1.5]
+color = "#e8e8e8"
+
+# The room: floor, three whole walls, a ceiling and a wall with a window to the sun.
+[[box]]
+at = [10, 0.01, 0]
+size = [9.6, 0.02, 7.6]
+color = "#c8b496"
+
+[[box]]
+at = [10, 2, -4]
+size = [10.4, 4, 0.4]
+color = "#e0ddd5"
+
+[[box]]
+at = [10, 2, 4]
+size = [10.4, 4, 0.4]
+color = "#e0ddd5"
+
+[[box]]
+at = [5, 2, 0]
+size = [0.4, 4, 7.6]
+color = "#3a8f4a"
+
+[[box]]
+at = [15, 0.6, 0]
+size = [0.4, 1.2, 7.6]
+color = "#e0ddd5"
+
+[[box]]
+at = [15, 3.5, 0]
+size = [0.4, 1, 7.6]
+color = "#e0ddd5"
+
+[[box]]
+at = [15, 2.1, -2.65]
+size = [0.4, 1.8, 2.3]
+color = "#e0ddd5"
+
+[[box]]
+at = [15, 2.1, 2.65]
+size = [0.4, 1.8, 2.3]
+color = "#e0ddd5"
+
+[[box]]
+at = [10, 4.2, 0]
+size = [10.4, 0.4, 8.4]
+color = "#e0ddd5"
+
+[[box]]
+at = [8, 0.8, -1.5]
+size = [1.2, 1.6, 1.2]
+color = "#e8e8e8"
+
+[[sphere]]
+at = [11, 0.8, 1]
+radius = 0.8
+color = "#e8e8e8"

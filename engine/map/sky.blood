@@ -2,7 +2,7 @@ namespace skull.map
 
 fn look(doc: toml.Value) -> skull.scene.Look fails { BadLevel } {
     let .Some(t) = doc.get_table("look") else { return skull.scene.Look {} }
-    only(t, ["exposure", "bloom", "saturation", "contrast", "tint", "vignette", "outline", "rays", "dark"], "look")?
+    only(t, ["exposure", "bloom", "saturation", "contrast", "tint", "vignette", "outline", "rays", "dark", "indirect"], "look")?
     skull.scene.Look {
         exposure: within(t, "exposure", 1.0, 4.0, "look")?
         bloom: within(t, "bloom", 1.0, 4.0, "look")?
@@ -13,6 +13,7 @@ fn look(doc: toml.Value) -> skull.scene.Look fails { BadLevel } {
         outline: within(t, "outline", 0.0, 1.0, "look")?
         rays: within(t, "rays", 0.0, 1.0, "look")?
         dark: within(t, "dark", 0.0, 1.0, "look")?
+        indirect: within(t, "indirect", 1.0, 4.0, "look")?
     }
 }
 
