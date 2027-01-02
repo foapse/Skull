@@ -391,6 +391,12 @@ pub fn frame(s: Session, width: u32, height: u32) -> Option<skull.render.Frame> 
     match s.world {
         .Some(world) => {
             let view = unblocked(s, camera_view(s, camera, world.mode))
+            if s.game is .Some(game) {
+                if s.screen == skull.scene.Screen.Play {
+                    let ear = if view.follow { s.focus } else { view.target }
+                    view = shaken(game, view, world.mode, ear, s.ticker.alpha() * skull.world.STEP.to_f32())
+                }
+            }
             // Seen through their own eyes, the player is not drawn.
             let hidden: Option<skull.world.Entity> = .None
             if view.view == skull.scene.View.First {

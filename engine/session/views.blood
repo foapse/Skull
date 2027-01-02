@@ -97,6 +97,24 @@ pub fn reset_editor_view(mut s: Session) {
     s.dirty = true
 }
 
+/// The camera thrown about for a moment after a blow, as felt at `ear`, `ahead` seconds after
+/// the last step.
+pub fn shaken(game: skull.rules.Game, view: skull.scene.Camera, mode: skull.scene.Mode, ear: math.Vec3, ahead: f32) -> skull.scene.Camera {
+    let (far, time) = game.shaking(ear, ahead)
+    if far <= 0.0 { return view }
+    let (x, y) = (std.f32.sin(time * 71.0) * far, std.f32.sin(time * 93.0 + 1.3) * far)
+    let off = math.Vec3.new(x, y, 0.0)
+    if mode == skull.scene.Mode.Space {
+        let ahead = view.target.sub(view.at).normalize_or_zero()
+        let right = ahead.cross(math.Vec3.Y).normalize_or_zero()
+        off = right.scale(x).add(right.cross(ahead).scale(y))
+    }
+    let out = view
+    out.at = view.at.add(off)
+    out.target = view.target.add(off)
+    out
+}
+
 /// The camera while a cutscene runs.
 pub fn filmed(camera: skull.scene.Camera, eye: math.Vec3, target: math.Vec3) -> skull.scene.Camera {
     let view = camera

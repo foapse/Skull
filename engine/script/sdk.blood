@@ -204,6 +204,9 @@ pub fn Me.visible(mut me: Me, on: bool) {
 /// Play a built-in sound such as "pop" or "boom", heard from where the object is.
 pub fn Me.sound(mut me: Me, name: str) { me.said.push("sound $name\n") }
 
+/// Shake the view; 0.1 is a nudge, 0.5 a heavy blow.
+pub fn Me.shake(mut me: Me, strength: f32) { me.said.push("shake $strength\n") }
+
 /// Let `count` particles of an effect such as "puff", "sparkle" or "blast" fly from the object.
 pub fn Me.burst(mut me: Me, effect: str, count: i64) { me.said.push("burst $effect $count\n") }
 

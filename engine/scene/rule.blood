@@ -31,10 +31,12 @@ pub struct Does {
     pub lose: bool = false
     /// A checkpoint: the player starts over here from now on, and the progress is kept.
     pub save: bool = false
+    /// How far the view is thrown.
+    pub shake: f32 = 0.0
 }
 
 pub fn Does.nothing(d: Does) -> bool {
-    d.changes.is_empty() && d.say.is_empty() && !d.win && !d.lose && !d.save
+    d.changes.is_empty() && d.say.is_empty() && !d.win && !d.lose && !d.save && d.shake == 0.0
 }
 
 @derive(Copy, Eq)

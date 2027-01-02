@@ -65,6 +65,7 @@ fn does(t: toml.Value, label: str) -> skull.scene.Does fails { BadLevel } {
         win: flag(t, "win", label)?
         lose: flag(t, "lose", label)?
         save: flag(t, "save", label)?
+        shake: within(t, "shake", 0.0, 2.0, label)?
     }
 }
 
@@ -74,7 +75,7 @@ fn rules(doc: toml.Value) -> Vec<skull.scene.Rule> fails { BadLevel } {
     for i in 0..list.len() {
         let t = list[i].clone()
         let label = "rule #${i + 1}"
-        only(t, ["when", "sends", "add", "set", "say", "win", "lose", "save"], label)?
+        only(t, ["when", "sends", "add", "set", "say", "win", "lose", "save", "shake"], label)?
         let rule = skull.scene.Rule { sends: word(t, "sends", label)?, does: does(t, label)? }
         condition(mut rule, word(t, "when", label)?, label)?
         if rule.does.nothing() && rule.sends.is_empty() { fail BadLevel { why: "$label does nothing" } }

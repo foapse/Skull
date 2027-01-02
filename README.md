@@ -455,6 +455,7 @@ say = "The bridge is down"
 | `add`, `set` | change values; `health` can be changed too, up to what the player started with |
 | `say` | shows a line of text for a few seconds |
 | `win`, `lose` | wins the level, or starts the player over |
+| `shake` | shakes the view, 0.1 for a nudge to 0.5 for a heavy blow; blasts do so by themselves |
 | `sends` | switches a signal on |
 | `when` | of a `[[rule]]`: `"start"`, the name of a signal, or a comparison such as `"ammo <= 0"` |
 
@@ -506,6 +507,7 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 | `me.color("#ff4030")`, `me.glow(2)`, `me.visible(false)` | paint the object, let it shine, hide it; for a lamp, its color, brightness and switch |
 | `me.write("title", "..")`, `me.text("title")` | a text of `[values]`, such as `title = "Wave 1"`, which widgets show as `{title}` |
 | `me.sound("boom")`, `me.burst("sparkle", 20)`, `me.burst_at("puff", 12, x, y, z)` | a built-in sound or a file the map names; particles of a ready-made effect |
+| `me.shake(0.3)` | shakes the view |
 | `me.say("..")`, `me.send("alarm")`, `me.set("score", 0)`, `me.add("score", 1)` | |
 | `me.spawn("crate")`, `me.spawn_at("crate", x, y, z)` | a copy of the `[[spawn]]` with that `id`, here or elsewhere |
 | `me.die()` | counts as defeated |

@@ -40,6 +40,7 @@ fn Game.speak(mut g: Game, mut world: skull.world.World, i: u64) {
             "add" => if words.len() == 3 { g.change(words[1], std.num.parse_i64(words[2]) ?? 0, false) }
             "spawn" => g.place_copy(mut world, i, words)
             "color" | "glow" => g.paint(mut world, i, words[0], words[1])
+            "shake" => g.rumble(std.num.clamp((std.num.parse_f64(words[1]) ?? 0.0).to_f32(), 0.0, 2.0), .None, 0.0)
             "push" => if words.len() == 4 { g.shove(i, words) }
             "harm" => if words.len() == 5 { g.smite(mut world, i, words) }
             "sound" => g.play(world, i, words[1])

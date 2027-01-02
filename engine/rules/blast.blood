@@ -10,6 +10,7 @@ const BREAKS: u32 = 3
 const HURTS: u32 = 2
 // The speed given to what is at the middle of it.
 const THROWS: f32 = 11.0
+const SHAKES: f32 = 0.35
 
 @derive(Copy)
 struct Charge {
@@ -51,6 +52,7 @@ fn Game.burn(mut g: Game, mut world: skull.world.World) {
 
 fn Game.blow(mut g: Game, mut world: skull.world.World, fuse: Fuse) {
     g.add(Event { sound: world.boom, volume: 1.0, at: .Some(fuse.at) })
+    g.rumble(SHAKES, .Some(fuse.at), fuse.radius * 5.0)
     burst(mut world, "blast", fuse.at, .None, 70u32)
     burst(mut world, "smoke", fuse.at, .None, 24u32)
     let nearby = g.space.near(world, fuse.entity, fuse.at, fuse.radius)

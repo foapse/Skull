@@ -260,6 +260,8 @@ fn picture(mut world: skull.world.World, level: skull.scene.Level, game: skull.r
             // Nothing in the way of seeing it all.
             world.sky.haze = 0.0
             world.sky.clouds = 0.0
+        } else if screen == skull.scene.Screen.Play {
+            view = skull.session.shaken(game, view, world.mode, view.target, 0.0)
         }
         let frame = skull.render.frame_without(world, view, 1.0, 1280u32, 720u32, hidden)
         let widgets = skull.session.widgets_of(level, game)

@@ -1,0 +1,25 @@
+namespace skull.rules
+
+// The view shaking from blows. Only what is seen moves, nothing in the game depends on it.
+
+// Seconds from full strength to still.
+const LASTS: f32 = 0.6
+
+// `reach` limits how far it is felt from `at`; without a place it is felt everywhere.
+fn Game.rumble(mut g: Game, strength: f32, at: Option<math.Vec3>, reach: f32) {
+    if strength < g.tremor * g.tremor_left / LASTS { return }
+    g.tremor = strength
+    g.tremor_left = LASTS
+    g.tremor_at = at
+    g.tremor_reach = reach
+}
+
+/// How far the view is to be thrown for someone watching from `ear`, and the time that
+/// moves it, `ahead` seconds after the last step.
+pub fn Game.shaking(g: Game, ear: math.Vec3, ahead: f32) -> (f32, f32) {
+    let amount = g.tremor * g.tremor_left / LASTS
+    if g.tremor_at is .Some(at) {
+        amount = amount * std.num.max(1.0 - at.distance(ear) / std.num.max(g.tremor_reach, 0.001), 0.0)
+    }
+    (amount, g.age + ahead)
+}

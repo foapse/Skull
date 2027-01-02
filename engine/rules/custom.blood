@@ -52,7 +52,7 @@ fn copy(d: skull.scene.Does) -> skull.scene.Does {
     for i in 0..d.changes.len() {
         changes.push(skull.scene.Change { name: d.changes[i].name.clone(), amount: d.changes[i].amount, set: d.changes[i].set })
     }
-    skull.scene.Does { changes: move changes, say: d.say.clone(), win: d.win, lose: d.lose, save: d.save }
+    skull.scene.Does { changes: move changes, say: d.say.clone(), win: d.win, lose: d.lose, save: d.save, shake: d.shake }
 }
 
 /// A number of the map, or one of health, collected, defeated, falls and seconds.
@@ -122,6 +122,7 @@ fn Game.perform(mut g: Game, mut world: skull.world.World, deed: u64) {
         g.doomed = true
     }
     if g.deeds[deed].save { g.save_asked = true }
+    if g.deeds[deed].shake > 0.0 { g.rumble(g.deeds[deed].shake, .None, 0.0) }
     if g.deeds[deed].win { g.win(mut world, .None) }
 }
 
@@ -144,6 +145,7 @@ fn Game.judge(mut g: Game, mut world: skull.world.World) {
     let dt = skull.world.STEP.to_f32()
     g.age += dt
     g.message_left = std.num.max(g.message_left - dt, 0.0)
+    g.tremor_left = std.num.max(g.tremor_left - dt, 0.0)
     for i in 0..g.watches.len() {
         let now = g.holds(i)
         if now && !g.watches[i].was {

@@ -118,6 +118,11 @@ pub struct Game {
     /// What the map last said, shown while `message_left` is above zero.
     pub message: str = ""
     pub message_left: f32 = 0.0
+    // The last blow that shook the view.
+    tremor: f32 = 0.0
+    tremor_left: f32 = 0.0
+    tremor_at: Option<math.Vec3> = .None
+    tremor_reach: f32 = 0.0
 }
 
 /// A game on `world`, which must just have been built from `level`.
