@@ -1,0 +1,69 @@
+namespace skull.rules
+
+// A blow at arm's length, for those who do not shoot.
+
+// How hard a blow sends a walking enemy back and up.
+const BACK: f32 = 9.0
+const UP: f32 = 4.5
+const ARC: u32 = 11
+// Seconds the arc takes to sweep across.
+const SWEEP: f32 = 0.12
+
+fn Game.swing(mut g: Game, mut world: skull.world.World, player: skull.world.Entity, moved: skull.physics.Moved, controls: skull.physics.Controls, blow: skull.scene.Blow) {
+    let fresh = controls.fire && !(g.cooling > 0.0)
+    if fresh { g.cooling = blow.wait }
+    let shown = (blow.wait - g.cooling) / SWEEP
+    if !(g.cooling > 0.0) || shown > 1.0 { return }
+    let way = if controls.aim.length() > 0.5 { controls.aim } else { g.facing }
+    let flat = world.mode == skull.scene.Mode.Flat
+    if !flat { way.y = 0.0 }
+    way = way.normalize_or_zero()
+    flash(mut world, moved, way, blow, 0.35 + shown * 0.65)
+    if !fresh { return }
+    g.add(Event { sound: world.swing, volume: 0.7, at: .Some(moved.center) })
+
+    let half = blow.reach * 0.5
+    let middle = moved.center.add(way.scale(moved.half.x + half))
+    let area = math.Vec3.new(half, std.num.max(moved.half.y, half), if flat { 1.0 } else { half })
+    let nearby = g.space.near(world, player, middle, area.length() + 1.0)
+    let struck: Vec<skull.world.Entity> = []
+    for i in 0..nearby.len() {
+        if skull.physics.overlap(middle, area, nearby[i]) is .Some(_) { struck.push(nearby[i].entity) }
+    }
+    for i in 0..struck.len() { g.struck(mut world, struck[i], way, blow) }
+}
+
+fn Game.struck(mut g: Game, mut world: skull.world.World, e: skull.world.Entity, way: math.Vec3, blow: skull.scene.Blow) {
+    if !world.alive(e) || world.absent(e) { return }
+    let soft = g.sturdy(e)
+    for i in 0..g.stompable.len() {
+        if g.stompable[i] == e { soft = true }
+    }
+    let at = place_of(world, e)
+    g.pile.strike(e, way.scale(BACK), at)
+    if !soft { return }
+    burst(mut world, "sparks", at, .Some(blow.color), 14u32)
+    for i in 0..g.minds.len() {
+        if g.minds[i].entity != e { continue }
+        if g.minds[i].walker is .Some(walker) {
+            let thrown = walker
+            thrown.velocity = math.Vec3.new(way.x * BACK, UP, way.z * BACK)
+            thrown.grounded = false
+            g.minds[i].walker = .Some(thrown)
+        }
+    }
+    if g.sturdy(e) { g.hit(mut world, e, blow.damage) } else { g.destroy(mut world, e) }
+}
+
+// The arc the blow is seen as, in front of whoever struck.
+fn flash(mut world: skull.world.World, moved: skull.physics.Moved, way: math.Vec3, blow: skull.scene.Blow, part: f32) {
+    let flat = world.mode == skull.scene.Mode.Flat
+    let side = if flat { math.Vec3.new(-way.y, way.x, 0.0) } else { math.Vec3.new(-way.z, 0.0, way.x) }
+    let radius = moved.half.x + blow.reach * 0.8
+    for k in 0..ARC {
+        let angle = (0.5 - k.to_f32() / (ARC - 1).to_f32() * part) * 2.0
+        let out = way.scale(std.f32.cos(angle)).add(side.scale(std.f32.sin(angle)))
+        let along = side.scale(std.f32.cos(angle)).sub(way.scale(std.f32.sin(angle)))
+        world.trace(moved.center.add(out.scale(radius)), along.scale(14.0), blow.color, 0.07)
+    }
+}

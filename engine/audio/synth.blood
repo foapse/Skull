@@ -22,6 +22,7 @@ pub fn builtin(name: str) -> Option<Sound> {
         "door" => .Some(sweep(0.5, 180.0, 110.0, 0.35, 0.25))
         "powerup" => .Some(sweep(0.5, 320.0, 1400.0, 0.4, 0.0))
         "pop" => .Some(sweep(0.06, 380.0, 950.0, 0.45, 0.0))
+        "swing" => .Some(sweep(0.11, 700.0, 160.0, 0.3, 0.85))
         "laser" => .Some(sweep(0.22, 1900.0, 260.0, 0.35, 0.05))
         "wind" => .Some(wind())
         "birds" => .Some(birds())

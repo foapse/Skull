@@ -95,6 +95,7 @@ pub struct Game {
     /// Seconds for which the player cannot be hurt again.
     pub grace: f32 = 0.0
     gun: Option<skull.scene.Gun> = .None
+    blow: Option<skull.scene.Blow> = .None
     cooling: f32 = 0.0
     facing: math.Vec3 = math.Vec3 {}
     targets: Vec<Target> = []

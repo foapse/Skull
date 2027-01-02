@@ -87,6 +87,7 @@ pub fn build(level: skull.scene.Level) -> World {
             w.noises.set(e, Noise { sound: w.sound("engine"), volume: 0.35, range: 25.0, looping: true })
         }
         if item.logic.gun is .Some(_) || !item.logic.script.is_empty() { w.shot = w.sound("shot") }
+        if item.logic.strike is .Some(_) { w.swing = w.sound("swing") }
         if item.role == skull.scene.Role.Player {
             w.fall = w.sound("hurt")
             w.win = w.sound("win")

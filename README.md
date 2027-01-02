@@ -470,7 +470,16 @@ Whatever has been hurt shows a bar of the health it has left above itself. `labe
 
 A `[[figure]]` with `health` does not just vanish when it is destroyed: it falls as a ragdoll, away from the player, and lies there until the level starts over.
 
-The player shoots with the left mouse button in first and third person, with F or Ctrl, or the right trigger: where the view points, or with the map's own camera the way they last walked. Everything else that can shoot fires at the player when in range and in sight. After being hurt the player cannot be hurt for a second. `maps/arena.toml` puts it together.
+The player shoots with the left mouse button in first and third person, with F or Ctrl, or the right trigger: where the view points, or with the map's own camera the way they last walked. A player with `strike = true` instead hits what is right in front: things with `health` lose some, enemies that can be stomped are defeated, walking ones are thrown back and free bodies fly. The same keys do it. A table sets `damage` (1), `reach` (1.2), `wait` between blows (0.4) and the `color` of the swing.
+
+```toml
+[[rect]]
+player = true
+at = [0, 0.5]
+strike = { damage = 2, reach = 1.5 }
+```
+
+Everything else that can shoot fires at the player when in range and in sight. After being hurt the player cannot be hurt for a second. `maps/arena.toml` puts it together.
 
 ## Values and rules
 
@@ -737,7 +746,7 @@ music = "happy"     # or calm, tense, or a WAV file next to the map
 ambient = "birds"   # or wind, night, stream, rain
 ```
 
-Set `sound` on the player, a pickup or a hazard to change what it is heard as: `jump`, `coin`, `hurt`, `land`, `win`, `click`, `shot`, `splash`, `thud`, `boom`, `step`, `door`, `powerup`, `pop`, `laser`, `none`, or a WAV file. On any other object the sound loops and is heard up to `range` units away, quieter with distance and from the side it is on. `volume` scales a sound, and M mutes.
+Set `sound` on the player, a pickup or a hazard to change what it is heard as: `jump`, `coin`, `hurt`, `land`, `win`, `click`, `shot`, `splash`, `thud`, `boom`, `step`, `door`, `powerup`, `pop`, `laser`, `swing`, `none`, or a WAV file. On any other object the sound loops and is heard up to `range` units away, quieter with distance and from the side it is on. `volume` scales a sound, and M mutes.
 
 ## Textures
 

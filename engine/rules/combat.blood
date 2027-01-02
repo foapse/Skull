@@ -77,6 +77,7 @@ fn Game.arm(mut g: Game, level: skull.scene.Level, i: u64, e: skull.world.Entity
         g.full_health = std.num.max(health, 1u32)
         g.health = g.full_health
         g.gun = gun
+        g.blow = level.items[i].logic.strike
         g.ammo = level.items[i].logic.ammo.clone()
         return
     }
@@ -200,6 +201,7 @@ fn Game.fire(mut g: Game, mut world: skull.world.World, player: skull.world.Enti
     let way = controls.walk
     if flat { way.z = 0.0 }
     if way.length() > 0.1 { g.facing = way.normalize_or_zero() }
+    if g.blow is .Some(blow) { g.swing(mut world, player, moved, controls, blow) }
     let .Some(gun) = g.gun else { return }
     if !controls.fire || g.cooling > 0.0 { return }
     if !g.ammo.is_empty() {

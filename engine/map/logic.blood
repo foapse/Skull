@@ -87,6 +87,7 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         launch: within(t, "launch", 0.0, 100.0, label)?
         drops: identifier(t, "drops", label)?
         gun: gun(t, label)?
+        strike: blow(t, label, role)?
         after
         every
         does: does(t, label)?
@@ -144,6 +145,28 @@ fn gun(t: toml.Value, label: str) -> Option<skull.scene.Gun> fails { BadLevel } 
         blast: within(g, "blast", 0.0, 100.0, inside)?
     }
     if !(out.speed > 0.0) { fail BadLevel { why: "$inside: speed must be positive" } }
+    .Some(out)
+}
+
+// `strike = true` or a table that changes the usual blow.
+fn blow(t: toml.Value, label: str, role: skull.scene.Role) -> Option<skull.scene.Blow> fails { BadLevel } {
+    if t.get("strike") is .None { return .None }
+    let usual = skull.scene.Blow {}
+    let out = usual
+    if t.get_table("strike") is .Some(b) {
+        let inside = "$label: strike"
+        only(b, ["damage", "reach", "wait", "color"], inside)?
+        out = skull.scene.Blow {
+            damage: whole(b, "damage", 1.0, inside)?
+            reach: within(b, "reach", usual.reach, 100.0, inside)?
+            wait: within(b, "wait", usual.wait, 60.0, inside)?
+            color: color(b, "color", usual.color, inside)?
+        }
+    } else if !flag(t, "strike", label)? {
+        return .None
+    }
+    if role != skull.scene.Role.Player { fail BadLevel { why: "$label: strike is for the player; others hurt by touch or shoot" } }
+    if !(t.get("shoot") is .None) { fail BadLevel { why: "$label: choose one of shoot and strike, as both use the fire key" } }
     .Some(out)
 }
 

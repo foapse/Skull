@@ -15,6 +15,16 @@ pub enum Trigger {
 @derive(Copy, Eq)
 pub enum Effect { Nothing, Slide, Appear, Vanish }
 
+/// A blow at arm's length.
+@derive(Copy)
+pub struct Blow {
+    pub damage: u32 = 1
+    pub reach: f32 = 1.2
+    /// Seconds between two blows.
+    pub wait: f32 = 0.4
+    pub color: Rgb = Rgb { r: 235, g: 245, b: 255 }
+}
+
 /// Something that fires: the player when asked to, everything else at a player it can see.
 @derive(Copy)
 pub struct Gun {
@@ -98,6 +108,8 @@ pub struct Logic {
     /// The id of a spawn that brings something out where this is destroyed.
     pub drops: str = ""
     pub gun: Option<Gun> = .None
+    /// Only the player's.
+    pub strike: Option<Blow> = .None
     /// Switches its signal on after this many seconds of play.
     pub after: f32 = 0.0
     /// Switches its signal on and off again, this many seconds each.

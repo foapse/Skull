@@ -3,7 +3,7 @@ namespace skull.app
 // `skull new <folder> --2d`: a small platformer to change.
 
 const FLAT_MAP: str = r##"# Change this while `skull run main.toml` is open, and watch.
-# Move with the arrows or WASD, jump with space: collect the coins and reach the flag.
+# Move with the arrows or WASD, jump with space, strike with F: collect the coins and reach the flag.
 mode = "2d"
 background = "#232a44"
 music = "happy"
@@ -74,6 +74,8 @@ at = [-6, 0.5]
 size = [0.7, 1]
 color = "#f0f0f5"
 health = 3
+jumps = 2
+strike = true
 
 [[rect]]
 at = [-1, 1.8]
