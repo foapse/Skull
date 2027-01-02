@@ -43,6 +43,7 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
         let owner = scene.visuals.owner(i)
         if !scene.shown(owner) { continue }
         if seen.hidden is .Some(own) { if own == owner { continue } }
+        if !seen.lifted.is_empty() && seen.lifted.contains(owner) { continue }
         let (shape, size) = match visual.shape {
             .Empty => continue
             .Box { size } => (if flat { QUAD } else { BOX }, size)

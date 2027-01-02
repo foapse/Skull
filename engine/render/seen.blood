@@ -12,6 +12,8 @@ pub struct Seen {
     floor: f32 = 0.0
     /// Left out although it is in view.
     pub hidden: Option<skull.world.Entity> = .None
+    /// Roofs left out to look under them.
+    pub lifted: Vec<skull.world.Entity> = []
     // Position and range of the lamps that throw shadows.
     casting: Vec<math.Vec4> = []
     // Where the camera is, and the radius per unit of distance that is too small for a pixel.

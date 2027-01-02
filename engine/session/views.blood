@@ -131,16 +131,19 @@ pub fn viewed(camera: skull.scene.Camera, mode: skull.scene.Mode, rig: skull.ren
     skull.render.aim(follow(camera, mode, focus), mode, rig)
 }
 
-// Moves a third person camera closer when a wall is between it and the player.
 fn unblocked(s: Session, view: skull.scene.Camera) -> skull.scene.Camera {
+    if s.world is .Some(world) {
+        if s.game is .Some(game) { return cleared(game, world, view) }
+    }
+    view
+}
+
+/// Moves a third person camera closer when a wall is between it and the player.
+pub fn cleared(game: skull.rules.Game, world: skull.world.World, view: skull.scene.Camera) -> skull.scene.Camera {
     if view.view != skull.scene.View.Third { return view }
     let out = view
-    if s.world is .Some(world) {
-        if s.game is .Some(game) {
-            let share = game.sight(world, view.target, view.at)
-            out.at = view.target.add(view.at.sub(view.target).scale(share))
-        }
-    }
+    let share = game.sight(world, view.target, view.at)
+    out.at = view.target.add(view.at.sub(view.target).scale(share))
     out
 }
 

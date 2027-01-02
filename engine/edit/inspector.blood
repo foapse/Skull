@@ -131,7 +131,10 @@ fn Editor.fields(e: Editor, i: u64) -> Vec<Field> {
                 out.push(numeric_field("Glow", "glow", item.glow))
                 out.push(numeric_field("Parallax", "parallax", item.parallax))
             }
-            if item.table == "box" { out.push(switch_field("Ramp", "ramp", item.ramp)) }
+            if item.table == "box" {
+                out.push(switch_field("Ramp", "ramp", item.ramp))
+                out.push(switch_field("Roof", "lid", item.lid))
+            }
         }
     }
     out.push(Field { label: "Name", key: "name", value: item.name.clone(), kind: .Text })

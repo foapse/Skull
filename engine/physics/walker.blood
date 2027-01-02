@@ -400,7 +400,7 @@ fn shape_of(world: skull.world.World, e: skull.world.Entity) -> Option<Collider>
         half = room
         turn = math.Vec2.new(1.0, 0.0)
     }
-    .Some(Collider { entity: e, role: body.role, solid: body.solid && body.role == skull.scene.Role.Scenery, hull: body.hull, center, half, turn: turn.normalize_or_zero(), flat, flow: body.flow })
+    .Some(Collider { entity: e, role: body.role, solid: body.solid && body.role == skull.scene.Role.Scenery, hull: body.hull, center, half, turn: turn.normalize_or_zero(), flat, flow: body.flow, lid: body.lid })
 }
 
 // `point` in the space of a matrix that only rotates and moves.

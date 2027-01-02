@@ -222,6 +222,8 @@ pub struct Item {
     pub dash: f32 = 0.0
     /// Of the player: slides down walls and can jump off them.
     pub wall_jump: bool = false
+    /// A ceiling or roof, left out of the picture while what the camera follows is under it.
+    pub lid: bool = false
     /// A built-in effect or a WAV file next to the map. Empty picks the usual one for the role.
     pub sound: str = ""
     pub volume: f32 = 1.0

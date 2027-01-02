@@ -24,6 +24,9 @@ pub fn build(level: skull.scene.Level) -> World {
         made.push(e)
         w.items.push(e)
         if !(item.piece_of is .None) { w.gone.set(e, true) }
+        if item.lid {
+            if item.shape is .Box { size } { w.lids.set(e, size.scale(0.5)) }
+        }
         // How far from home a way leads is what culling needs to know of it.
         let (path, travel) = (0u64, item.travel)
         if !item.path.is_empty() {
@@ -178,5 +181,5 @@ fn body(item: skull.scene.Item) -> Option<Body> {
     // Crates give way slower than anyone walks, and never jump.
     let speed: f32 = if item.logic.push && item.speed == 6.0 { 2.5 } else { item.speed }
     let jump: f32 = if item.logic.push { 0.0 } else { item.jump }
-    .Some(Body { role: item.role, hull, half, lift, speed, jump, jumps: item.jumps, dash: item.dash, wall_jump: item.wall_jump, flies: item.logic.fly, solid: item.solid, flow: item.logic.flow })
+    .Some(Body { role: item.role, hull, half, lift, speed, jump, jumps: item.jumps, dash: item.dash, wall_jump: item.wall_jump, flies: item.logic.fly, solid: item.solid, flow: item.logic.flow, lid: item.lid })
 }

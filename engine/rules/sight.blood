@@ -10,11 +10,12 @@ pub fn Game.sight(g: Game, world: skull.world.World, from: math.Vec3, to: math.V
     let .Some(viewer) = g.player else { return 1.0 }
     // From a car the view looks out past it.
     if g.seat is .Some(n) { viewer = g.rides[n].entity }
-    g.open_way(world, viewer, from, to)
+    // From under a roof the view goes through it, as it is not drawn either.
+    g.open_way(world, viewer, from, to, !world.lifted(from).is_empty())
 }
 
 // The same, looked at by `viewer`, which is not in its own way.
-fn Game.open_way(g: Game, world: skull.world.World, viewer: skull.world.Entity, from: math.Vec3, to: math.Vec3) -> f32 {
+fn Game.open_way(g: Game, world: skull.world.World, viewer: skull.world.Entity, from: math.Vec3, to: math.Vec3, roofless: bool) -> f32 {
     let way = to.sub(from)
     let nearby = g.space.near(world, viewer, from.add(way.scale(0.5)), way.length() * 0.5 + 1.0)
     let half = math.Vec3.splat(THICK)
@@ -23,7 +24,7 @@ fn Game.open_way(g: Game, world: skull.world.World, viewer: skull.world.Entity, 
         let share = i.to_f32() / steps.to_f32()
         let point = from.add(way.scale(share))
         for k in 0..nearby.len() {
-            if !nearby[k].solid { continue }
+            if !nearby[k].solid || roofless && nearby[k].lid { continue }
             if skull.physics.overlap(point, half, nearby[k]) is .Some(_) {
                 return std.num.max((i - 1).to_f32() / steps.to_f32(), 0.08)
             }

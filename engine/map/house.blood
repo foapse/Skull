@@ -1,0 +1,108 @@
+namespace skull.map
+
+// A `[[house]]` is a group of ordinary boxes: a floor, four walls with a way in at the front,
+// windows and a gabled roof. Its front looks along +z.
+
+const HOUSE_KEYS: [str; 4] = ["size", "color", "roof", "texture"]
+
+const WALL: f32 = 0.2
+const DOOR: f32 = 1.3
+
+fn slab(of: skull.scene.Item, at: u64, size: math.Vec3, center: math.Vec3) -> skull.scene.Item {
+    skull.scene.Item {
+        table: of.table.clone()
+        placed: of.placed
+        spawned: of.spawned
+        parent: .Some(at)
+        shape: skull.scene.Shape.Box { size }
+        at: center
+        color: skull.scene.Rgb { r: 255, g: 255, b: 255 }
+        model: ""
+    }
+}
+
+// One piece in a surface of the engine's own, or in a plain color if no texture is named.
+fn covered(of: skull.scene.Item, at: u64, size: math.Vec3, center: math.Vec3, color: skull.scene.Rgb, texture: str) -> skull.scene.Item {
+    let piece = slab(of, at, size, center)
+    piece.color = color
+    piece.texture = texture.clone()
+    if skull.scene.surface_named(texture) is .Some(_) {
+        piece.tile = 2.0
+        piece.normal = skull.scene.bumps_of(texture)
+    }
+    piece.roughness = 0.9
+    piece
+}
+
+// A box along a wall, turned for the walls at the sides.
+fn along(wide: f32, tall: f32, deep: f32, turned: bool) -> math.Vec3 {
+    if turned { math.Vec3.new(deep, tall, wide) } else { math.Vec3.new(wide, tall, deep) }
+}
+
+// A frame and its glass, through the wall so that they are seen from both sides.
+fn window_at(mut out: Vec<skull.scene.Item>, of: skull.scene.Item, at: u64, center: math.Vec3, turned: bool, scale: f32) {
+    let frame = slab(of, at, along(1.16, 1.06, WALL + 0.04, turned).scale(scale), center)
+    frame.color = skull.scene.Rgb { r: 238, g: 232, b: 220 }
+    frame.solid = false
+    out.push(move frame)
+    let glass = slab(of, at, along(0.96, 0.86, WALL + 0.07, turned).scale(scale), center)
+    glass.color = skull.scene.Rgb { r: 92, g: 132, b: 170 }
+    glass.roughness = 0.1
+    glass.metallic = 0.6
+    glass.solid = false
+    out.push(move glass)
+}
+
+// The pieces of the house at `at` in the level, `scale` times the size written.
+fn house_parts(t: toml.Value, house: skull.scene.Item, at: u64, scale: f32, label: str) -> Vec<skull.scene.Item> fails { BadLevel } {
+    let size = vector(t, "size", math.Vec3.new(6.0, 3.0, 5.0), label)?
+    if !(size.x >= 3.0 && size.y >= 2.4 && size.z >= 3.0 && size.x <= 100.0 && size.y <= 30.0 && size.z <= 100.0) {
+        fail BadLevel { why: "$label: a house is from [3, 2.4, 3] to [100, 30, 100]" }
+    }
+    let paint = color(t, "color", skull.scene.Rgb { r: 255, g: 255, b: 255 }, label)?
+    let texture = if !(t.get("texture") is .None) { word(t, "texture", label)? } else if t.get("color") is .None { "bricks" } else { "" }
+    let roofing = color(t, "roof", skull.scene.Rgb { r: 176, g: 84, b: 66 }, label)?
+    let (w, h, d) = (size.x, size.y, size.z)
+    let (front, back) = (d * 0.5 - WALL * 0.5, -d * 0.5 + WALL * 0.5)
+    let side = (w - DOOR) * 0.5
+    let door = std.num.min(h - 0.2, 2.3)
+    let white = skull.scene.Rgb { r: 255, g: 255, b: 255 }
+    let out: Vec<skull.scene.Item> = []
+    out.push(covered(house, at, math.Vec3.new(w - 2.0 * WALL, 0.04, d - 2.0 * WALL).scale(scale), math.Vec3.new(0.0, 0.02 * scale, 0.0), white, "planks"))
+    // On hills the floor is level and the slope is not.
+    if !(t.get("ground") is .None) {
+        out.push(covered(house, at, math.Vec3.new(w - 0.02, 2.0, d - 0.02).scale(scale), math.Vec3.new(0.0, -1.005 * scale, 0.0), white, "stone"))
+    }
+    // How large each stretch of wall is, and where.
+    let walls: [(math.Vec3, math.Vec3); 6] = [
+        (math.Vec3.new(w, h, WALL), math.Vec3.new(0.0, h * 0.5, back)),
+        (math.Vec3.new(WALL, h, d - 2.0 * WALL), math.Vec3.new(-w * 0.5 + WALL * 0.5, h * 0.5, 0.0)),
+        (math.Vec3.new(WALL, h, d - 2.0 * WALL), math.Vec3.new(w * 0.5 - WALL * 0.5, h * 0.5, 0.0)),
+        (math.Vec3.new(side, h, WALL), math.Vec3.new(-(DOOR + side) * 0.5, h * 0.5, front)),
+        (math.Vec3.new(side, h, WALL), math.Vec3.new((DOOR + side) * 0.5, h * 0.5, front)),
+        (math.Vec3.new(DOOR, h - door, WALL), math.Vec3.new(0.0, (h + door) * 0.5, front)),
+    ]
+    for i in 0..6u64 {
+        out.push(covered(house, at, walls[i].0.scale(scale), walls[i].1.scale(scale), paint, texture))
+    }
+    let sill = std.num.min(h * 0.5, 1.5)
+    if side >= 1.4 {
+        for x in [-(DOOR + side) * 0.5, (DOOR + side) * 0.5] { window_at(mut out, house, at, math.Vec3.new(x, sill, front).scale(scale), false, scale) }
+    }
+    if w >= 3.6 {
+        for x in [-w * 0.25, w * 0.25] { window_at(mut out, house, at, math.Vec3.new(x, sill, back).scale(scale), false, scale) }
+    }
+    for x in [-w * 0.5 + WALL * 0.5, w * 0.5 - WALL * 0.5] { window_at(mut out, house, at, math.Vec3.new(x, sill, 0.0).scale(scale), true, scale) }
+    // Two wedges meeting at the ridge, which runs from side to side.
+    let (run, rise) = (d * 0.5 + 0.35, std.num.min(d * 0.32, 4.0))
+    for side in [1.0f32, -1.0] {
+        let z = side * run * 0.5
+        let turn = side * 90.0
+        let half = covered(house, at, math.Vec3.new(run, rise, w + 0.5).scale(scale), math.Vec3.new(0.0, h + rise * 0.5, z).scale(scale), roofing, "tiles")
+        half.ramp = true
+        half.lid = true
+        half.rotate = turn
+        out.push(move half)
+    }
+    out
+}

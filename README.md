@@ -40,7 +40,7 @@ In the window, drag with the left button to look around, use the wheel to zoom, 
 
 `skull edit` shows the level as it starts and writes every change straight into the map file. Only the lines that change are touched, so comments and layout stay, and you can keep the file open in a text editor or let an AI work on it at the same time. Nothing else is stored.
 
-The viewport sits between Scene on the left and the Inspector on the right. Hiding Scene with Tab gives the viewport more room. The toolbar places boxes, balls, cylinders, lights and groups; "More" adds trees, plants, stones, figures and cars. In 2D it places rects, circles, figures and groups. The docks fit to the window and the playtest fills it.
+The viewport sits between Scene on the left and the Inspector on the right. Hiding Scene with Tab gives the viewport more room. The toolbar places boxes, balls, cylinders, lights and groups; "More" adds trees, plants, stones, figures, cars and houses. In 2D it places rects, circles, figures and groups. The docks fit to the window and the playtest fills it.
 
 | Input | Does |
 |---|---|
@@ -329,6 +329,21 @@ count = 200
 | `scale` | a number, or `[smallest, largest]` |
 | `ground` | stand on the land, by default if the map has some |
 | `steep` | `true` to put them on steep ground too |
+
+## Houses
+
+```toml
+[[house]]
+at = [8, 0, -4]
+rotate = -30
+size = [6, 3, 5]
+color = "#e8dcc0"
+roof = "#a04a38"
+```
+
+A `[[house]]` is a floor, four walls with a way in at the front (+z, until turned), windows and a gabled roof, all ordinary solid boxes, so one can walk in and chasers find their way round it. `size` is width, height of the walls and depth (`[6, 3, 5]`). `color` paints the walls, which are brick if neither it nor `texture` is given, and `roof` the roof. It can be placed with `[[use]]`, and `[[scatter]]` with `of = "house"` makes a village.
+
+The roof is a `lid`: while what the camera follows is under it, it is not drawn, so a third-person or following camera looks into the room. Any box takes `lid = true`, for the ceiling of a cave or the next floor of a tower.
 
 ## Cars
 

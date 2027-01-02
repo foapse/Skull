@@ -24,6 +24,34 @@ pub fn World.moves(w: World, e: Entity) -> bool {
     false
 }
 
+/// The ceilings and roofs that `point` is under, each with all that hang on the same thing.
+pub fn World.lifted(w: World, point: math.Vec3) -> Vec<Entity> {
+    let out: Vec<Entity> = []
+    let open: Vec<Entity> = []
+    for i in 0..w.lids.len() {
+        let e = w.lids.owner(i)
+        let half = w.lids.at(i)
+        let place = w.matrix_of(e, 1.0)
+        let from = point.sub(place.transform_point3(math.Vec3 {}))
+        let across = std.f32.abs(from.dot(place.transform_vector3(math.Vec3.X)))
+        let deep = std.f32.abs(from.dot(place.transform_vector3(math.Vec3.Z)))
+        let up = from.dot(place.transform_vector3(math.Vec3.Y))
+        if across < half.x && deep < half.z && up < -half.y { open.push(w.whole(e)) }
+    }
+    if open.is_empty() { return out }
+    for i in 0..w.lids.len() {
+        let e = w.lids.owner(i)
+        if open.contains(w.whole(e)) { out.push(e) }
+    }
+    out
+}
+
+// What `e` hangs on, or itself.
+fn World.whole(w: World, e: Entity) -> Entity {
+    let .Some(n) = w.nodes.find(e) else { return e }
+    w.nodes.items[n].parent ?? e
+}
+
 // Whether `e` or anything it hangs on is in `pool`.
 fn World.marked(w: World, pool: Pool<bool>, e: Entity) -> bool {
     let current = e

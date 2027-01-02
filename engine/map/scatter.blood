@@ -19,14 +19,18 @@ fn scatter(list: [toml.Value], mut prefabs: Map<str, toml.Value>, kinds: [str], 
     for j in 0..list.len() {
         let t = list[j].clone()
         let label = "${file}scatter #${j + 1}"
-        only(t, ["of", "prefab", "at", "area", "count", "seed", "spacing", "scale", "color", "trunk", "ground", "steep"], label)?
+        only(t, ["of", "prefab", "at", "area", "count", "seed", "spacing", "scale", "color", "trunk", "roof", "ground", "steep"], label)?
         let of = word(t, "of", label)?
         let prefab = word(t, "prefab", label)?
         if of.is_empty() == prefab.is_empty() { fail BadLevel { why: "$label: choose one of of = \"tree\" and prefab = \"name\"" } }
         let spacing = 1.5f32
         let (small, large) = (1.0f32, 1.0f32)
-        if !of.is_empty() {
-            if skull.scene.Growth.named(of) is .None { fail BadLevel { why: "$label: of must be tree, pine, bush, rock, grass or flower" } }
+        if of == "house" {
+            spacing = 10.0
+            prefab = "${file}${of}#${j + 1}"
+            prefabs.insert(prefab.clone(), house_prefab(t))
+        } else if !of.is_empty() {
+            if skull.scene.Growth.named(of) is .None { fail BadLevel { why: "$label: of must be tree, pine, bush, rock, grass, flower or house" } }
             spacing = if of == "tree" || of == "pine" { 2.5 } else if of == "bush" || of == "rock" { 1.2 } else { 0.0 }
             small = 0.8
             large = 1.25
@@ -68,7 +72,7 @@ fn scatter(list: [toml.Value], mut prefabs: Map<str, toml.Value>, kinds: [str], 
             entries.push(toml.Entry { key: "rotate", value: real(dice.next() * 360.0) })
             entries.push(toml.Entry { key: "scale", value: real(small + (large - small) * dice.next()) })
             entries.push(toml.Entry { key: "ground", value: toml.Value.Bool { v: lifted } })
-            if !of.is_empty() {
+            if !of.is_empty() && of != "house" {
                 let shape: Vec<toml.Entry> = [toml.Entry { key: "variant", value: real((i % skull.scene.VARIANTS.to_u64()).to_f32()) }]
                 entries.push(toml.Entry { key: "with", value: toml.Value.Table { entries: move shape } })
             }
@@ -94,6 +98,16 @@ fn plant_prefab(t: toml.Value, of: str) -> toml.Value {
     let entries: Vec<toml.Entry> = []
     entries.push(toml.Entry { key: "with", value: toml.Value.Table { entries: move usual } })
     entries.push(toml.Entry { key: of.clone(), value: toml.Value.Array { items: move list } })
+    toml.Value.Table { entries: move entries }
+}
+
+fn house_prefab(t: toml.Value) -> toml.Value {
+    let house: Vec<toml.Entry> = []
+    for key in ["color", "roof"] {
+        if t.get(key) is .Some(value) { house.push(toml.Entry { key: key.clone(), value }) }
+    }
+    let list: Vec<toml.Value> = [toml.Value.Table { entries: move house }]
+    let entries: Vec<toml.Entry> = [toml.Entry { key: "house", value: toml.Value.Array { items: move list } }]
     toml.Value.Table { entries: move entries }
 }
 

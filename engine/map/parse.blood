@@ -31,6 +31,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         kinds.push("model")
         for kind in MADE_KINDS { kinds.push(kind.clone()) }
         kinds.push("terrain")
+        kinds.push("house")
     } else {
         kinds.push("rect")
         kinds.push("circle")
@@ -118,6 +119,9 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         let driven = next.logic.drive is .Some(_)
         let (placed, spawned) = (next.placed, next.spawned)
         let hung = rods(next, level.items.len(), placed, spawned)
+        if kind == "house" {
+            for piece in move house_parts(entries[i].table, next, level.items.len(), entries[i].scale, label)? { hung.push(move piece) }
+        }
         if flat == false {
             for piece in move limbs(next, level.items.len()) { hung.push(move piece) }
             for piece in move shards(next, level.items.len()) { hung.push(move piece) }
@@ -232,7 +236,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     let zero = math.Vec3 {}
     let one = math.Vec3.new(1.0, 1.0, 1.0)
     let sized = kind == "box" || kind == "rect"
-    let group = kind == "group"
+    let group = kind == "group" || kind == "house"
     let lamp = kind == "light"
     let made_here = is_made(kind)
     // In 2D a figure is a box that shows a painted sheet instead of a model.
@@ -242,6 +246,9 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     let solid = !group && !lamp && !mesh && !spraying
     let keys: Vec<str> = ["name", "parent", "at", "rotate", "spin", "move", "period", "path"]
     if space { keys.push("ground") }
+    if kind == "house" {
+        for key in HOUSE_KEYS { keys.push(key.clone()) }
+    }
     if drawn {
         made_keys(kind, mut keys)
         for key in ["color", "opacity", "scale", "glow", "parallax"] { keys.push(key.clone()) }
@@ -290,6 +297,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         if space && sized {
             keys.push("water")
             keys.push("ramp")
+            keys.push("lid")
         }
         if sized { keys.push("climb") }
         keys.push("launch")
@@ -388,6 +396,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         jumps: within(t, "jumps", 1.0, 100.0, label)?.to_u32()
         dash: within(t, "dash", 0.0, 100.0, label)?
         wall_jump: flag(t, "wall_jump", label)?
+        lid: flag(t, "lid", label)?
         rotate: scalar(t, "rotate", 0.0, label)?
         spin: scalar(t, "spin", 0.0, label)?
         travel

@@ -122,7 +122,7 @@ pub fn Game.ask(mut g: Game, world: skull.world.World, i: u64) -> Option<Ask> {
         // The first wait differs, so that not all look in the same step.
         let first = g.minds[i].age <= dt
         g.minds[i].look_in = if first { (i % 12).to_f32() * dt + dt } else { LOOK_EVERY }
-        g.minds[i].saw = distance < SIGHT && g.open_way(world, e, center, prey) >= 1.0
+        g.minds[i].saw = distance < SIGHT && g.open_way(world, e, center, prey, false) >= 1.0
     }
     let senses = skull.script.Senses {
         touching: g.touched(world, e)

@@ -148,5 +148,9 @@ pub fn pick(level: skull.scene.Level, world: skull.world.World, view: View, poin
             }
         }
     }
+    // The walls of a house stand for the house.
+    if found is .Some(i) {
+        if level.items[i].table == "house" && !(level.items[i].parent is .None) { return level.items[i].parent }
+    }
     found
 }

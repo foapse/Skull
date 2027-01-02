@@ -233,7 +233,7 @@ fn Game.take_aim(mut g: Game, mut world: skull.world.World, i: u64) {
     let way = prey.sub(body.center)
     let far = way.length()
     if far > gunner.gun.range || far < 0.01 { return }
-    if g.open_way(world, gunner.entity, body.center, prey) < 1.0 { return }
+    if g.open_way(world, gunner.entity, body.center, prey, false) < 1.0 { return }
     let aim = lob(way, gunner.gun.speed, gunner.gun.sink)
     g.shoot(mut world, Shot { at: body.center, velocity: aim.scale(gunner.gun.speed), far: gunner.gun.range, by: gunner.entity, gun: gunner.gun, friendly: false })
     g.gunners[i].cooling = gunner.gun.wait

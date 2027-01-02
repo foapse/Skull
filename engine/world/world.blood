@@ -27,6 +27,8 @@ pub struct World {
     /// Not drawn, and not there at all: no light, no sound, nothing to touch.
     pub invisible: Pool<bool> = Pool<bool> {}
     pub gone: Pool<bool> = Pool<bool> {}
+    /// Half the size of each ceiling or roof.
+    pub lids: Pool<math.Vec3> = Pool<math.Vec3> {}
     /// The entity of each item of the level, in the level's order.
     pub items: Vec<Entity> = []
     /// Sound ids of the music, of falling out of the level and of winning, 0 for none.
@@ -125,6 +127,7 @@ pub fn World.despawn(mut w: World, e: Entity) {
         let _ = w.clips_wanted.remove(other)
         let _ = w.invisible.remove(other)
         let _ = w.gone.remove(other)
+        let _ = w.lids.remove(other)
         let _ = w.entities.despawn(other)
     }
 }

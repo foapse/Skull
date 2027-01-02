@@ -227,6 +227,7 @@ fn above_all(level: skull.scene.Level, world: skull.world.World) -> skull.scene.
     let (center, radius) = world.bounds()
     let view = level.camera
     view.view = skull.scene.View.Fixed
+    view.follow = false
     view.fov = 40.0
     view.height = radius * 1.3
     view.target = center
@@ -248,7 +249,7 @@ fn eyes(level: skull.scene.Level, game: skull.rules.Game, world: skull.world.Wor
         if game.driving() is .Some((yaw, _)) {
             if view.view != skull.scene.View.Fixed { rig.yaw = skull.session.behind(level.camera, yaw) }
         }
-        view = skull.session.viewed(level.camera, world.mode, rig, focus)
+        view = skull.session.cleared(game, world, skull.session.viewed(level.camera, world.mode, rig, focus))
     }
     if game.cutscene() is .Some((eye, target, _)) {
         view = skull.session.filmed(level.camera, eye, target)

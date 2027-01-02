@@ -16,6 +16,8 @@ pub struct Collider {
     pub flat: bool = false
     /// The speed at which it carries along what is on or in it.
     pub flow: math.Vec3 = math.Vec3 {}
+    /// A ceiling or roof, which the camera looks through from beneath.
+    pub lid: bool = false
 }
 
 /// The shortest way out of an overlap.

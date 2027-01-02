@@ -6,7 +6,7 @@ const ADD_GAP: f32 = 4.0
 
 // What the engine makes itself, on a second row behind "More". Their tools count from `MADE`.
 const MADE: u64 = 8
-const MADE_TOOLS: [str; 8] = ["tree", "pine", "bush", "rock", "grass", "flower", "figure", "car"]
+const MADE_TOOLS: [str; 9] = ["tree", "pine", "bush", "rock", "grass", "flower", "figure", "car", "house"]
 
 fn made_here(table: str) -> bool {
     for kind in MADE_TOOLS {
@@ -46,6 +46,7 @@ fn tool_label(table: str) -> str {
         "flower" => "Flower"
         "figure" => "Figure"
         "car" => "Car"
+        "house" => "House"
         _ => "Group"
     }
 }
