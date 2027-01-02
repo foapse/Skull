@@ -187,6 +187,9 @@ pub struct Item {
     pub glow: f32 = 0.0
     /// Below 1 it lets what is behind show through.
     pub opacity: f32 = 1.0
+    /// In 2D, how much it stays behind as the camera moves: 1 for the far sky, below 0 for
+    /// what passes in front.
+    pub parallax: f32 = 0.0
     pub light: Option<Light> = .None
     pub emitter: Option<Emitter> = .None
     /// Image file next to the map, empty for a plain surface.

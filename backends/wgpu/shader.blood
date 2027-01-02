@@ -364,7 +364,8 @@ fn shaded(i: Out) -> vec4f {
     }
     let base = i.color.rgb * paint.rgb;
     if (frame.options.x < 0.5) {
-        return vec4f(base, 1.0);
+        // Flat levels show colors as they are; what glows is brighter than white and blooms.
+        return vec4f(base * (1.0 + i.surface.y), 1.0);
     }
     var n = normalize(i.normal);
     var material = vec2f(i.color.a, i.surface.x);

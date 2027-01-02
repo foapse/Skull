@@ -220,6 +220,16 @@ pub fn World.animate(mut w: World, e: Entity, motion: Motion) {
     }
 }
 
+/// Puts every backdrop where the map has it, for looking over a level as it is laid out.
+pub fn World.flatten(mut w: World) {
+    for i in 0..w.visuals.len() {
+        if w.visuals.at(i).parallax == 0.0 { continue }
+        let still: Visual = w.visuals.at(i)
+        still.parallax = 0.0
+        w.visuals.set(w.visuals.owner(i), still)
+    }
+}
+
 pub fn World.animated(w: World) -> bool {
     if w.sky.on && w.sky.clouds > 0.0 && w.sky.wind > 0.0 { return true }
     if w.sky.on && (w.sky.day > 0.0 || w.sky.rain > 0.0 || w.sky.snow > 0.0) { return true }

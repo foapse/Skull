@@ -102,6 +102,8 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock, std.s
         let next = skull.map.load_for(s.path, s.players)?
         let objects = next.items.len()
         let built = skull.world.build(next)
+        // The editor points at things where the map has them.
+        if s.editing { built.flatten() }
         // Keep the clock, so that saving a map does not restart every movement.
         let restart = s.restart
         s.restart = false

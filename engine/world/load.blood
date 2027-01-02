@@ -46,6 +46,9 @@ pub fn build(level: skull.scene.Level) -> World {
         })
         if item.shape is .Empty {} else {
             let layer = (i + 1).to_f32() / level.items.len().to_f32()
+            // Backdrops lie behind everything else, the farthest first, and what passes in front before it.
+            if item.parallax > 0.0 { layer = layer * 0.001 - item.parallax }
+            if item.parallax < 0.0 { layer = layer - item.parallax + 1.0 }
             let land = item.shape is .Terrain { ground: _, rock: _ }
             let drawn = if land { skull.scene.Shape.Model { scale: 1.0 } } else { shape }
             // The colors of land are in its parts.
@@ -57,6 +60,7 @@ pub fn build(level: skull.scene.Level) -> World {
                 metallic: item.metallic
                 glow: item.glow
                 opacity: item.opacity
+                parallax: item.parallax
                 layer
                 texture: if land { 0u32 } else { texture }
                 tile: item.tile

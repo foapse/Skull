@@ -63,7 +63,11 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
             basis = scene.matrix_of(owner, alpha)
             at = point(basis.w_axis)
         }
-        if flat { at.z = visual.layer }
+        let lag = math.Vec3.new(seen.middle.x * visual.parallax, seen.middle.y * visual.parallax, 0.0)
+        if flat {
+            at = at.add(lag)
+            at.z = visual.layer
+        }
         let radius = reach(scene, visual, size)
         if !(visual.glow > 0.0) && seen.tiny(at, radius) { continue }
         if !seen.shows(at, radius) { continue }
@@ -74,7 +78,11 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
         if still is .Some(t) { basis = t.matrix() }
         let model = basis.mul(math.Mat4.from_scale(size))
         let place = model.w_axis
-        if flat { place.z = visual.layer }
+        if flat {
+            place.x = place.x + lag.x
+            place.y = place.y + lag.y
+            place.z = visual.layer
+        }
         let columns: [math.Vec4; 4] = [model.x_axis, model.y_axis, model.z_axis, place]
         let red = visual.color.r.to_f32() / 255.0
         let green = visual.color.g.to_f32() / 255.0

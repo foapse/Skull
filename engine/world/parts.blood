@@ -66,6 +66,7 @@ pub struct Visual {
     /// Drawn as water: its top surface only, waving.
     pub water: bool = false
     pub opacity: f32 = 1.0
+    pub parallax: f32 = 0.0
 }
 
 @derive(Copy, Eq)

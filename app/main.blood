@@ -271,6 +271,7 @@ fn picture(mut world: skull.world.World, level: skull.scene.Level, game: skull.r
         if !library.problem().is_empty() { skull.player.say("error: ${library.problem()}") }
         let (view, hidden) = eyes(level, game, world)
         if above {
+            world.flatten()
             view = above_all(level, world)
             hidden = .None
             // Nothing in the way of seeing it all.

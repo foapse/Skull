@@ -248,7 +248,10 @@ fn graded(color: vec3f, uv: vec2f) -> vec3f {
     let grain = (fract(52.9829189 * fract(dot(i.pos.xy, vec2f(0.00583715, 0.06711056)))) - 0.5) / 255.0;
     if (frame.options.x < 0.5) {
         // Flat pictures keep their exact colors unless a vignette makes a gradient of them.
-        return vec4f(graded(c * frame.grade.x, i.uv) + grain * step(0.001, frame.tint.w), 1.0);
+        // Only what is brighter than white has anything in the bloom.
+        let halo = textureSampleLevel(bloom, smooth_sampler, i.uv, 0.0).rgb * 0.35 * frame.grade.y;
+        let soft = grain * step(0.001, frame.tint.w + max(halo.r, max(halo.g, halo.b)));
+        return vec4f(graded((c + halo) * frame.grade.x, i.uv) + soft, 1.0);
     }
     // What shines by itself is not darkened.
     let shining = saturate(max(c.r, max(c.g, c.b)) - 1.0);

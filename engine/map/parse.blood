@@ -246,8 +246,9 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         if space {
             keys.push("roughness")
             keys.push("metallic")
-            keys.push("glow")
         }
+        keys.push("glow")
+        if !space { keys.push("parallax") }
     }
     if kind == "cylinder" { keys.push("height") }
     if lamp {
@@ -347,6 +348,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         metallic: within(t, "metallic", 0.0, 1.0, label)?
         glow: if spraying { 0.0 } else { within(t, "glow", 0.0, 50.0, label)? }
         opacity: within(t, "opacity", 1.0, 1.0, label)?
+        parallax: scalar(t, "parallax", 0.0, label)?
         light
         emitter: if spraying { .Some(emitter(t, label, space)?) } else { .None }
         tile: within(t, "tile", 0.0, 10000.0, label)?
@@ -372,8 +374,18 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         logic: move logic
     }
     if kind == "car" { car_logic(t, mut made, label)? }
+    backdrop(mut made, label)?
     walker_rules(t, made, label)?
     made
+}
+
+// What lies before or behind the level is there to be seen, and nothing bumps into it.
+fn backdrop(mut item: skull.scene.Item, label: str) fails { BadLevel } {
+    if item.parallax == 0.0 { return }
+    if !(item.parallax >= -1.0 && item.parallax <= 1.0) { fail BadLevel { why: "$label: parallax must be from -1 to 1" } }
+    let played = item.role != skull.scene.Role.Scenery || item.logic.health > 0u32 || !item.logic.sends.is_empty() || item.logic.loose is .Some(_)
+    if played { fail BadLevel { why: "$label: parallax is for scenery that nothing can touch" } }
+    item.solid = false
 }
 
 fn word(t: toml.Value, key: str, label: str) -> str fails { BadLevel } {

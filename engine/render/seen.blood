@@ -17,11 +17,13 @@ pub struct Seen {
     // Where the camera is, and the radius per unit of distance that is too small for a pixel.
     eye: math.Vec3 = math.Vec3 {}
     smallest: f32 = 0.0
+    /// What a 2D camera looks at, which backdrops lag behind.
+    pub middle: math.Vec3 = math.Vec3 {}
 }
 
 /// The same view with one thing left out.
 pub fn Seen.without(s: Seen, hidden: Option<skull.world.Entity>) -> Seen {
-    Seen { planes: s.planes, sun: s.sun, floor: s.floor, hidden, casting: s.casting.clone(), eye: s.eye, smallest: s.smallest }
+    Seen { planes: s.planes, sun: s.sun, floor: s.floor, hidden, casting: s.casting.clone(), eye: s.eye, smallest: s.smallest, middle: s.middle }
 }
 
 /// Also leaves out what is smaller than a pixel from `eye`; `pixel` is the height of one at a

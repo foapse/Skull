@@ -178,8 +178,7 @@ static void encode_occlusion(WGPUCommandEncoder encoder, const Job *job) {
 }
 
 /* Shrinks the bright parts level by level, then adds them back up into the largest one. */
-static void encode_bloom(WGPUCommandEncoder encoder, const Job *job) {
-    if (job->uniforms[44] <= 0.5f) return;
+static void encode_bloom(WGPUCommandEncoder encoder) {
     for (int i = 0; i < BLOOM_LEVELS; i++)
         post_pass(encoder, i ? gpu.down : gpu.bright, gpu.down_groups[i], gpu.bloom[i].view, WGPULoadOp_Clear);
     for (int i = BLOOM_LEVELS - 2; i >= 0; i--)
@@ -349,7 +348,7 @@ int32_t skull_wgpu_draw(const uint8_t *shader, size_t shader_len, const float *i
     WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(gpu.device, NULL);
     encode_scene(encoder, &job);
     encode_occlusion(encoder, &job);
-    encode_bloom(encoder, &job);
+    encode_bloom(encoder);
     encode_output(encoder, &job, out, gpu.picture.view);
     WGPUTexelCopyTextureInfo from = {0};
     from.texture = gpu.picture.texture;
@@ -436,7 +435,7 @@ int32_t skull_wgpu_present(uint64_t window, const uint8_t *shader, size_t shader
     WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(gpu.device, NULL);
     encode_scene(encoder, &job);
     encode_occlusion(encoder, &job);
-    encode_bloom(encoder, &job);
+    encode_bloom(encoder);
     encode_output(encoder, &job, out, view);
     submit(encoder);
     wgpuSurfacePresent(gpu.surface);

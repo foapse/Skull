@@ -52,6 +52,7 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
     let view = multiply(look_at(eye, target), projection)
     let casting = if space && day.strength > 0.0 { sun } else { math.Vec3 {} }
     let seen = Seen.new(view, casting, lowest)
+    if !space { seen.middle = target }
     if space && !camera.parallel { seen.from(eye, 2.0 * std.f32.tan(camera.fov * 0.00872665) / height.to_f32()) }
     let lights = lamps(scene, alpha, eye, seen)
     let faces = if space { lamp_faces(lights.view_of()) } else { Vec.new() }
