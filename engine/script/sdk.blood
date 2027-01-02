@@ -131,6 +131,19 @@ pub fn Me.nearest(me: Me, tag: str) -> Option<(f32, f32, f32)> {
     best
 }
 
+/// Where the thing with this `name` is, counted from home; none once it is gone.
+pub fn Me.find(me: Me, name: str) -> Option<(f32, f32, f32)> {
+    let wanted = code("@$name")
+    let i = 0u64
+    while i + 3 < me.things.len() {
+        if me.things[i] == wanted {
+            return .Some((me.things[i + 1] - me.home_x, me.things[i + 2] - me.home_y, me.things[i + 3] - me.home_z))
+        }
+        i += 4
+    }
+    .None
+}
+
 /// How many things have this `tag`.
 pub fn Me.count(me: Me, tag: str) -> i64 {
     let wanted = code(tag)
@@ -152,6 +165,9 @@ fn code(tag: str) -> f32 {
 
 /// Say a word to every object with this `tag`; their scripts get it from `heard` in the next step.
 pub fn Me.tell(mut me: Me, tag: str, word: str) { me.said.push("tell $tag $word\n") }
+
+/// The same to the object with this `name`.
+pub fn Me.tell_named(mut me: Me, name: str, word: str) { me.said.push("called $word $name\n") }
 
 /// The same to the tagged object at a place counted from home, such as one `nearest` found.
 pub fn Me.tell_at(mut me: Me, x: f32, y: f32, z: f32, word: str) { me.said.push("tellat $x $y $z $word\n") }

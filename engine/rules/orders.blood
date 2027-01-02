@@ -47,6 +47,11 @@ fn Game.speak(mut g: Game, mut world: skull.world.World, i: u64) {
             "burst" => g.scatter_from(mut world, i, words)
             "shown" => g.conceal(mut world, i, words[1] == "0")
             "tell" => if words.len() == 3 { g.pass(world, words[1], .None, words[2]) }
+            "called" => if words.len() >= 3 {
+                // A name may have spaces in it, so it comes last.
+                let name = lines[n][8 + words[1].len()..lines[n].len()].clone()
+                g.pass(world, "@$name", .None, words[1])
+            }
             "tellat" => if words.len() == 5 {
                 let offset: [f32; 3] = [0.0; 3]
                 for k in 0..3u64 { offset[k] = (std.num.parse_f64(words[1 + k]) ?? 0.0).to_f32() }

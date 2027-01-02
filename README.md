@@ -585,6 +585,8 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 | `me.harm(x, y, z, 2)` | takes health at a place at once, from anything or the player |
 | `me.nearest("enemy")` | where the nearest thing with `tag = "enemy"` is, if there is one |
 | `me.count("enemy")` | how many things have that tag |
+| `me.find("gate")` | where the thing with that `name` is, none once it is gone |
+| `me.tell_named("gate", "open")` | a word to the script of that one thing |
 | `me.tell("door", "open")`, `me.tell_at(x, y, z, "open")` | a word to every script with that tag, or to the one at a place; it gets it with `me.heard("open")` in the next step |
 | `me.move_to(x, y, z)`, `me.turn(degrees)` | for platforms, doors and turrets |
 | `me.push(x, y, z)` | adds speed to an object with `dynamic = true`, which only this and physics move |
