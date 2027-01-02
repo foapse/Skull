@@ -20,6 +20,10 @@ In 3D, light bounces. A sunlit red wall tints the floor beside it, a room gets i
 
 It reaches about 18 units to each side of what the camera looks at, and beyond that surfaces are lit from the sky. Animated figures receive it but do not block or reflect it, and walls thinner than a quarter of a unit can let some of it through.
 
+## Edges
+
+In 3D, edges are smoothed over several frames, so thin posts and distant outlines hold still. There is nothing to set. What has just come out from behind something is a little rougher for a few frames.
+
 ## Effects
 
 ```toml

@@ -1,0 +1,115 @@
+namespace skull.wgpu
+
+// Temporal anti-aliasing: every frame looks through each pixel at a slightly other spot, and
+// the finished pictures are gathered over time.
+const TEMPORAL: str = r#"
+@group(1) @binding(2) var history: texture_2d<f32>;
+@group(1) @binding(3) var depths: texture_depth_multisampled_2d;
+
+// Brightness apart from color, where the spread of a neighbourhood is a tighter fit.
+fn to_tones(c: vec3f) -> vec3f {
+    return vec3f(dot(c, vec3f(0.25, 0.5, 0.25)), dot(c, vec3f(0.5, 0.0, -0.5)), dot(c, vec3f(-0.25, 0.5, -0.25)));
+}
+
+fn from_tones(c: vec3f) -> vec3f {
+    return vec3f(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z);
+}
+
+fn older(uv: vec2f) -> vec3f {
+    return textureSampleLevel(history, smooth_sampler, uv, 0.0).rgb;
+}
+
+// The gathered picture between its pixels, sharper than a plain blend, which would soften it
+// more with every frame the camera moves.
+fn gathered(uv: vec2f) -> vec3f {
+    let size = vec2f(textureDimensions(history));
+    let at = uv * size;
+    let center = floor(at - 0.5) + 0.5;
+    let f = at - center;
+    let before = f * (-0.5 + f * (1.0 - 0.5 * f));
+    let here = 1.0 + f * f * (-2.5 + 1.5 * f);
+    let next = f * (0.5 + f * (2.0 - 1.5 * f));
+    let after = f * f * (-0.5 + 0.5 * f);
+    let both = here + next;
+    let low = (center - 1.0) / size;
+    let high = (center + 2.0) / size;
+    let middle = (center + next / both) / size;
+    let up = both.x * before.y;
+    let left = before.x * both.y;
+    let core = both.x * both.y;
+    let right = after.x * both.y;
+    let down = both.x * after.y;
+    let sum = older(vec2f(middle.x, low.y)) * up + older(vec2f(low.x, middle.y)) * left
+        + older(middle) * core + older(vec2f(high.x, middle.y)) * right + older(vec2f(middle.x, high.y)) * down;
+    return max(sum / (up + left + core + right + down), vec3f(0.0));
+}
+
+// `jitter.z` is the share of the new picture, and `jitter.w` says that the camera stands and
+// nothing moves, so that everything gathered is averaged as it is. The alpha of the gathered
+// picture keeps how far away the nearest thing around each pixel was.
+@fragment fn fs_temporal(i: Back) -> @location(0) vec4f {
+    let size = vec2i(textureDimensions(source));
+    let pixel = clamp(vec2i(i.pos.xy), vec2i(0), size - 1);
+    let now = textureLoad(source, pixel, 0).rgb;
+
+    // The nearest of the neighbours says how this spot moved, so that edges move with what is
+    // in front.
+    var depth = 1.0;
+    var nearest = pixel;
+    var mean = vec3f(0.0);
+    var square = vec3f(0.0);
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            let p = clamp(pixel + vec2i(x, y), vec2i(0), size - 1);
+            let d = textureLoad(depths, p, 0);
+            if (d < depth) {
+                depth = d;
+                nearest = p;
+            }
+            let c = to_tones(textureLoad(source, p, 0).rgb);
+            mean += c;
+            square += c * c;
+        }
+    }
+    let away = reach(depth);
+    let share = frame.jitter.z;
+    if (share >= 1.0) {
+        return vec4f(now, away);
+    }
+    if (frame.jitter.w > 0.5) {
+        return vec4f(mix(textureLoad(history, pixel, 0).rgb, now, share), away);
+    }
+
+    let uv = (vec2f(nearest) + 0.5) / vec2f(size);
+    let seen = uv * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0) - frame.jitter.xy;
+    let then = frame.before * vec4f(seen, depth, 1.0);
+    let moved = then.xy / then.w * vec2f(0.5, -0.5) + 0.5 - (seen * vec2f(0.5, -0.5) + 0.5);
+    let earlier = (vec2f(pixel) + 0.5) / vec2f(size) + moved;
+    if (then.w <= 0.0 || any(earlier < vec2f(0.0)) || any(earlier > vec2f(1.0))) {
+        return vec4f(now, away);
+    }
+
+    // Something nearer stood here before and has since left, so what was gathered shows it.
+    let stored = textureLoad(history, clamp(vec2i(earlier * vec2f(size)), vec2i(0), size - 1), 0).a;
+    if (stored < then.w * away * 0.9 - 0.1) {
+        return vec4f(now, away);
+    }
+
+    // What was gathered must still look like something around this pixel, which catches what
+    // changed its light or moved past without coming nearer.
+    mean /= 9.0;
+    let spread = sqrt(max(square / 9.0 - mean * mean, vec3f(0.0))) * 1.25;
+    let old = to_tones(gathered(earlier));
+    let off = (old - mean) / max(spread, vec3f(1e-4));
+    let most = max(abs(off.x), max(abs(off.y), abs(off.z)));
+    var kept = old;
+    if (most > 1.0) {
+        kept = mean + (old - mean) / most;
+    }
+    return vec4f(mix(from_tones(kept), now, share), away);
+}
+
+@fragment fn fs_copy(i: Back) -> @location(0) vec4f {
+    return vec4f(textureLoad(source, vec2i(i.uv * vec2f(textureDimensions(source))), 0).rgb, 1.0);
+}
+"#

@@ -37,7 +37,7 @@ struct SpeckOut {
     }
     let world = s.place.xyz + across * corner.x + along * corner.y;
     let uv = s.window.xy + (corner * vec2f(0.5, -0.5) + 0.5) * s.window.zw;
-    return SpeckOut(m * vec4f(world, 1.0), s.color, corner, uv);
+    return SpeckOut(projected(world), s.color, corner, uv);
 }
 
 @fragment fn fs_speck(i: SpeckOut) -> @location(0) vec4f {
@@ -91,7 +91,7 @@ fn ray(uv: vec2f) -> vec3f {
     let right = vec3f(m[0].x, m[1].x, m[2].x);
     let up = vec3f(m[0].y, m[1].y, m[2].y);
     let ahead = vec3f(m[0].w, m[1].w, m[2].w);
-    let at = uv * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0);
+    let at = uv * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0) - frame.jitter.xy;
     return normalize(ahead + right * at.x / dot(right, right) + up * at.y / dot(up, up));
 }
 
@@ -299,7 +299,7 @@ fn graded(color: vec3f, uv: vec2f) -> vec3f {
 }
 
 @fragment fn fs_present(i: Back) -> @location(0) vec4f {
-    var c = textureLoad(source, vec2i(i.pos.xy - frame.output_area.xy), 0).rgb;
+    var c = textureLoad(source, vec2i(i.uv * vec2f(textureDimensions(source))), 0).rgb;
     // Half a step of noise keeps slow gradients such as the sky from showing bands.
     let grain = (fract(52.9829189 * fract(dot(i.pos.xy, vec2f(0.00583715, 0.06711056)))) - 0.5) / 255.0;
     if (frame.options.x < 0.5) {

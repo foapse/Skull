@@ -37,7 +37,11 @@
 #define SPECK_FLAG 0x20000u
 #define RIGGED_FLOATS 20
 #define FIRST_JOINTS 256
-#define UNIFORM_FLOATS 876
+#define UNIFORM_FLOATS 896
+#define EYE 32
+#define LIT 44
+/* Filled here: where to look within a pixel, then the way back to the frame before. */
+#define JITTER 876
 #define SCENE_WIDTH 48
 #define SCENE_HEIGHT 49
 #define SCENE_LEFT 592
@@ -98,7 +102,7 @@ typedef struct {
     WGPUDevice device;
     WGPUQueue queue;
     WGPUShaderModule module;
-    WGPUBindGroupLayout layouts[9];
+    WGPUBindGroupLayout layouts[10];
     WGPUPipelineLayout frame_only, casting, lamp_casting, lit, textured, occluding, watery, filling, tracing;
     WGPURenderPipeline voxelize;
     WGPUComputePipeline trace, blend;
@@ -108,6 +112,15 @@ typedef struct {
     Target voxel_dummy;
     float bounce_low[3];
     int bounced;
+    /* The finished picture of this frame, what has been gathered from frames, and the camera it
+       was gathered with. */
+    WGPURenderPipeline compose, temporal;
+    WGPUPipelineLayout gathering;
+    Target composed, history[2];
+    WGPUBindGroup temporal_groups[2], copy_groups[2];
+    float camera[16], eye[3];
+    uint32_t spot;
+    int latest, gathered;
     WGPURenderPipeline solid, shadow, solid_skinned, shadow_skinned, lamp, lamp_skinned, far_sun, far_sun_skinned, sky, bright, down, up, occlude, speck, water, mirror, glass, glass_skinned;
     WGPUSampler smooth_sampler, wrap_sampler, block_sampler;
     Image images[MAX_TEXTURES];
@@ -184,6 +197,11 @@ void gpu_draw_batch(WGPURenderPassEncoder pass, const uint32_t *batch, WGPURende
                     WGPURenderPipeline skinned);
 int gpu_bounce_setup(void);
 void gpu_encode_bounce(WGPUCommandEncoder encoder, const Job *job);
+void gpu_post_pass(WGPUCommandEncoder encoder, WGPURenderPipeline pipeline, WGPUBindGroup group,
+                   WGPUTextureView target, WGPULoadOp load);
+int gpu_temporal_samples(const Job *job, int offline);
+void gpu_temporal_step(const Job *job, int n, int count);
+void gpu_encode_temporal(WGPUCommandEncoder encoder);
 int gpu_upload(Target *target, uint32_t w, uint32_t h, const uint8_t *pixels);
 int gpu_store_image(uint32_t id, uint32_t w, uint32_t h, const uint8_t *pixels);
 int gpu_set_panorama(uint32_t w, uint32_t h, const uint8_t *pixels);

@@ -101,8 +101,6 @@ static void encode_scene(WGPUCommandEncoder encoder, const Job *job) {
     const float *u = job->uniforms;
     int space = u[44] > 0.5f;
 
-    gpu_encode_bounce(encoder, job);
-
     WGPURenderPassDepthStencilAttachment depth = depth_attachment(gpu.shadow_map.view);
     WGPURenderPassDescriptor shadow_pass = {0};
     shadow_pass.depthStencilAttachment = &depth;
@@ -185,8 +183,8 @@ static void encode_scene(WGPUCommandEncoder encoder, const Job *job) {
     finish_pass(pass);
 }
 
-static void post_pass(WGPUCommandEncoder encoder, WGPURenderPipeline pipeline, WGPUBindGroup group,
-                      WGPUTextureView target, WGPULoadOp load) {
+void gpu_post_pass(WGPUCommandEncoder encoder, WGPURenderPipeline pipeline, WGPUBindGroup group,
+                   WGPUTextureView target, WGPULoadOp load) {
     WGPURenderPassColorAttachment color = color_attachment(target);
     color.loadOp = load;
     WGPURenderPassDescriptor descriptor = {0};
@@ -203,15 +201,15 @@ static void post_pass(WGPUCommandEncoder encoder, WGPURenderPipeline pipeline, W
 /* Darkens corners and contacts, worked out from the depth of the scene. */
 static void encode_occlusion(WGPUCommandEncoder encoder, const Job *job) {
     if (job->uniforms[44] <= 0.5f) return;
-    post_pass(encoder, gpu.occlude, gpu.occlude_group, gpu.occlusion.view, WGPULoadOp_Clear);
+    gpu_post_pass(encoder, gpu.occlude, gpu.occlude_group, gpu.occlusion.view, WGPULoadOp_Clear);
 }
 
 /* Shrinks the bright parts level by level, then adds them back up into the largest one. */
 static void encode_bloom(WGPUCommandEncoder encoder) {
     for (int i = 0; i < BLOOM_LEVELS; i++)
-        post_pass(encoder, i ? gpu.down : gpu.bright, gpu.down_groups[i], gpu.bloom[i].view, WGPULoadOp_Clear);
+        gpu_post_pass(encoder, i ? gpu.down : gpu.bright, gpu.down_groups[i], gpu.bloom[i].view, WGPULoadOp_Clear);
     for (int i = BLOOM_LEVELS - 2; i >= 0; i--)
-        post_pass(encoder, gpu.up, gpu.up_groups[i], gpu.bloom[i].view, WGPULoadOp_Load);
+        gpu_post_pass(encoder, gpu.up, gpu.up_groups[i], gpu.bloom[i].view, WGPULoadOp_Load);
 }
 
 static void encode_output(WGPUCommandEncoder encoder, const Job *job, const Output *out, WGPUTextureView view) {
@@ -222,7 +220,7 @@ static void encode_output(WGPUCommandEncoder encoder, const Job *job, const Outp
     WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &descriptor);
     wgpuRenderPassEncoderSetBindGroup(pass, 0, gpu.frame_group, 0, NULL);
     wgpuRenderPassEncoderSetPipeline(pass, out->present);
-    wgpuRenderPassEncoderSetBindGroup(pass, 1, gpu.present_group, 0, NULL);
+    wgpuRenderPassEncoderSetBindGroup(pass, 1, gpu.copy_groups[gpu.latest], 0, NULL);
     const float *u = job->uniforms;
     wgpuRenderPassEncoderSetViewport(pass, u[SCENE_LEFT], u[SCENE_TOP], u[SCENE_WIDTH], u[SCENE_HEIGHT], 0, 1);
     wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
@@ -234,6 +232,30 @@ static void encode_output(WGPUCommandEncoder encoder, const Job *job, const Outp
         wgpuRenderPassEncoderDraw(pass, count, 1, 0, 0);
     }
     finish_pass(pass);
+}
+
+static void submit(WGPUCommandEncoder encoder) {
+    WGPUCommandBuffer commands = wgpuCommandEncoderFinish(encoder, NULL);
+    wgpuQueueSubmit(gpu.queue, 1, &commands);
+    wgpuCommandBufferRelease(commands);
+    wgpuCommandEncoderRelease(encoder);
+}
+
+/* Everything up to the gathered picture, which the caller still has to show and submit. */
+static WGPUCommandEncoder encode_picture(const Job *job, int offline) {
+    int count = gpu_temporal_samples(job, offline);
+    WGPUCommandEncoder encoder = NULL;
+    for (int n = 0; n < count; n++) {
+        if (encoder) submit(encoder);
+        gpu_temporal_step(job, n, count);
+        encoder = wgpuDeviceCreateCommandEncoder(gpu.device, NULL);
+        if (!n) gpu_encode_bounce(encoder, job);
+        encode_scene(encoder, job);
+        encode_occlusion(encoder, job);
+        encode_bloom(encoder);
+        gpu_encode_temporal(encoder);
+    }
+    return encoder;
 }
 
 static int ensure_ready(const uint8_t *shader, size_t shader_len) {
@@ -350,13 +372,6 @@ int32_t skull_wgpu_detail(const uint8_t *shader, size_t shader_len, uint32_t id,
     return gpu.failed ? 7 : 0;
 }
 
-static void submit(WGPUCommandEncoder encoder) {
-    WGPUCommandBuffer commands = wgpuCommandEncoderFinish(encoder, NULL);
-    wgpuQueueSubmit(gpu.queue, 1, &commands);
-    wgpuCommandBufferRelease(commands);
-    wgpuCommandEncoderRelease(encoder);
-}
-
 static int read_back(uint8_t *out) {
     int state = 0;
     size_t bytes = (size_t)gpu.row_bytes * gpu.picture_height;
@@ -402,10 +417,7 @@ int32_t skull_wgpu_draw(const uint8_t *shader, size_t shader_len, const float *i
         gpu.picture_height = h;
     }
 
-    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(gpu.device, NULL);
-    encode_scene(encoder, &job);
-    encode_occlusion(encoder, &job);
-    encode_bloom(encoder);
+    WGPUCommandEncoder encoder = encode_picture(&job, 1);
     encode_output(encoder, &job, out, gpu.picture.view);
     WGPUTexelCopyTextureInfo from = {0};
     from.texture = gpu.picture.texture;
@@ -491,10 +503,7 @@ int32_t skull_wgpu_present(uint64_t window, const uint8_t *shader, size_t shader
         return 0;
     }
     WGPUTextureView view = wgpuTextureCreateView(next.texture, NULL);
-    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(gpu.device, NULL);
-    encode_scene(encoder, &job);
-    encode_occlusion(encoder, &job);
-    encode_bloom(encoder);
+    WGPUCommandEncoder encoder = encode_picture(&job, 0);
     encode_output(encoder, &job, out, view);
     submit(encoder);
     wgpuSurfacePresent(gpu.surface);

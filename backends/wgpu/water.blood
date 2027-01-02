@@ -39,7 +39,7 @@ fn swell(p: vec2f, t: f32) -> vec3f {
 @vertex fn vs_water(v: In) -> Out {
     var world = place(v);
     world.y += swell(world.xz, frame.eye.w).x;
-    return output(v, frame.view_proj * world, world.xyz);
+    return output(v, projected(world.xyz), world.xyz);
 }
 
 fn ripples(p: vec2f, t: f32) -> vec2f {

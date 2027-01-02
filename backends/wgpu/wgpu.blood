@@ -60,7 +60,7 @@ pub layer Backend = { Native, Wgpu }
 
 // One module for the GPU, kept in several files.
 fn source() -> Vec<u8> {
-    std.bytes.of_str("$SHADER$SCREEN$WATER$MIRROR$BOUNCE")
+    std.bytes.of_str("$SHADER$SCREEN$WATER$MIRROR$BOUNCE$TEMPORAL")
 }
 
 fn bounced(frame: skull.render.Frame) -> Vec<u32> {
@@ -69,8 +69,9 @@ fn bounced(frame: skull.render.Frame) -> Vec<u32> {
 }
 
 // Same order as the uniform block in the shader.
-fn pack(frame: skull.render.Frame) -> [f32; 876] {
-    let out: [f32; 876] = [0.0; 876]
+// The end is filled in by the backend, which knows what it drew before.
+fn pack(frame: skull.render.Frame) -> [f32; 896] {
+    let out: [f32; 896] = [0.0; 896]
     for i in 0..16u64 {
         out[i] = frame.camera[i]
         out[16 + i] = frame.light[i]

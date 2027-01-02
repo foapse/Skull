@@ -34,6 +34,10 @@ struct Frame {
     // that light counts and how many points there are each way.
     grid: vec4f,
     gi: vec4f,
+    // Where within a pixel this frame looks, see temporal.blood, and the way from a spot on the
+    // screen to where it was a frame ago.
+    jitter: vec4f,
+    before: mat4x4f,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -97,6 +101,12 @@ fn place(v: In) -> vec4f {
     return mat4x4f(v.model0, v.model1, v.model2, v.model3) * vec4f(v.pos, 1.0);
 }
 
+// Where the camera sees a point, moved by the part of a pixel this frame looks aside.
+fn projected(world: vec3f) -> vec4f {
+    let clip = frame.view_proj * vec4f(world, 1.0);
+    return vec4f(clip.xy + frame.jitter.xy * clip.w, clip.zw);
+}
+
 // Models are only rotated and scaled, so dividing each axis by its squared length gives the normal matrix.
 fn turn(v: In) -> vec3f {
     let x = v.model0.xyz / max(dot(v.model0.xyz, v.model0.xyz), 1e-12);
@@ -114,7 +124,7 @@ fn output(v: In, clip: vec4f, world: vec3f) -> Out {
 
 @vertex fn vs_main(v: In) -> Out {
     let world = place(v);
-    return output(v, frame.view_proj * world, world.xyz);
+    return output(v, projected(world.xyz), world.xyz);
 }
 
 @vertex fn vs_shadow(v: In) -> Out {
@@ -167,7 +177,7 @@ fn bend(still: In, s: Skin, vertex: u32) -> In {
 @vertex fn vs_skinned(v: In, s: Skin, @builtin(vertex_index) vertex: u32) -> Out {
     let bent = bend(v, s, vertex);
     let world = place(bent);
-    return output(bent, frame.view_proj * world, world.xyz);
+    return output(bent, projected(world.xyz), world.xyz);
 }
 
 @vertex fn vs_skinned_shadow(v: In, s: Skin, @builtin(vertex_index) vertex: u32) -> Out {

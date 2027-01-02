@@ -200,6 +200,7 @@ static int new_lamp_maps(void) {
 }
 
 static int bounce_pipelines(Recipe mesh);
+static int temporal_pipelines(void);
 
 int gpu_setup(const uint8_t *shader, size_t shader_len) {
     WGPUShaderSourceWGSL source = {0};
@@ -455,7 +456,7 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     shadow_bindings[3].textureView = gpu.far_map.view;
     gpu.shadow_group = gpu_new_group(gpu.layouts[1], shadow_bindings, 4);
     wgpuSamplerRelease(sampler);
-    if (!bounce_pipelines(mesh)) return 0;
+    if (!bounce_pipelines(mesh) || !temporal_pipelines()) return 0;
 
     return gpu.solid && gpu.shadow && gpu.solid_skinned && gpu.shadow_skinned && gpu.lamp && gpu.lamp_skinned && gpu.far_sun && gpu.far_sun_skinned && gpu.sky && gpu.speck && gpu.water && gpu.mirror && gpu.glass && gpu.glass_skinned && gpu.bright && gpu.down && gpu.up && gpu.occlude && gpu.frame_group && gpu.shadow_group && !gpu.failed;
 }
@@ -522,12 +523,37 @@ static int bounce_pipelines(Recipe mesh) {
     return gpu.voxelize && gpu.trace && gpu.blend && gpu.write_group && gpu.trace_group && !gpu.failed;
 }
 
+/* What turns the scene into a picture and gathers pictures over time. */
+static int temporal_pipelines(void) {
+    WGPUBindGroupLayoutEntry entries[4] = {0};
+    for (int i = 0; i < 4; i++) {
+        entries[i].binding = (uint32_t)i;
+        entries[i].visibility = WGPUShaderStage_Fragment;
+    }
+    entries[0].texture.sampleType = WGPUTextureSampleType_Float;
+    entries[0].texture.viewDimension = WGPUTextureViewDimension_2D;
+    entries[1].sampler.type = WGPUSamplerBindingType_Filtering;
+    entries[2].texture = entries[0].texture;
+    entries[3].texture.sampleType = WGPUTextureSampleType_Depth;
+    entries[3].texture.viewDimension = WGPUTextureViewDimension_2D;
+    entries[3].texture.multisampled = 1;
+    gpu.layouts[9] = new_layout(entries, 4);
+    gpu.gathering = new_pipeline_layout(gpu.layouts[0], gpu.layouts[9], NULL);
+
+    Recipe post = {"vs_full", "fs_present", gpu.textured, SCENE_FORMAT, 1, 0, 0, 0, {0}, WGPUCullMode_None, 0, 0, 0, 0};
+    gpu.compose = new_pipeline(post);
+    post.fragment = "fs_temporal";
+    post.layout = gpu.gathering;
+    gpu.temporal = new_pipeline(post);
+    return gpu.compose && gpu.temporal && !gpu.failed;
+}
+
 Output *gpu_output_for(WGPUTextureFormat format) {
     for (int i = 0; i < 2; i++) {
         Output *out = &gpu.outputs[i];
         if (out->present && out->format == format) return out;
         if (out->present) continue;
-        Recipe present = {"vs_full", "fs_present", gpu.textured, format, 1, 0, 0, 0, {0}, WGPUCullMode_None, 0, 0, 0, 0};
+        Recipe present = {"vs_full", "fs_copy", gpu.textured, format, 1, 0, 0, 0, {0}, WGPUCullMode_None, 0, 0, 0, 0};
         Recipe overlay = {"vs_overlay", "fs_overlay", gpu.frame_only, format, 1, OVERLAY_FLOATS * 4, 2, 0,
                           {WGPUVertexFormat_Float32x2, WGPUVertexFormat_Float32x4},
                           WGPUCullMode_None, 0, 0, 1, 0};
@@ -558,6 +584,13 @@ int gpu_resize(uint32_t w, uint32_t h) {
     gpu_drop_target(&gpu.resolved);
     gpu_drop_target(&gpu.occlusion);
     gpu_drop_target(&gpu.behind);
+    gpu_drop_target(&gpu.composed);
+    for (int i = 0; i < 2; i++) {
+        gpu_drop_target(&gpu.history[i]);
+        RELEASE(BindGroup, gpu.temporal_groups[i]);
+        RELEASE(BindGroup, gpu.copy_groups[i]);
+    }
+    gpu.gathered = 0;
     RELEASE(BindGroup, gpu.behind_group);
     RELEASE(BindGroup, gpu.occlude_group);
     RELEASE(BindGroup, gpu.present_group);
@@ -576,6 +609,9 @@ int gpu_resize(uint32_t w, uint32_t h) {
     if (!gpu_new_target(&gpu.resolved, w, h, SCENE_FORMAT, 1, sampled | WGPUTextureUsage_CopySrc)) return 0;
     if (!gpu_new_target(&gpu.behind, w, h, SCENE_FORMAT, 1,
                         WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst)) return 0;
+    if (!gpu_new_target(&gpu.composed, w, h, SCENE_FORMAT, 1, sampled)) return 0;
+    for (int i = 0; i < 2; i++)
+        if (!gpu_new_target(&gpu.history[i], w, h, SCENE_FORMAT, 1, sampled)) return 0;
     for (int i = 0; i < BLOOM_LEVELS; i++) {
         uint32_t bw = w >> (i + 1), bh = h >> (i + 1);
         if (!gpu_new_target(&gpu.bloom[i], bw ? bw : 1, bh ? bh : 1, SCENE_FORMAT, 1, sampled)) return 0;
@@ -596,6 +632,19 @@ int gpu_resize(uint32_t w, uint32_t h) {
     behind_bindings[2].binding = 2;
     behind_bindings[2].textureView = gpu.depth.view;
     gpu.behind_group = gpu_new_group(gpu.layouts[6], behind_bindings, 3);
+    for (int i = 0; i < 2; i++) {
+        WGPUBindGroupEntry gather[4] = {0};
+        gather[0].textureView = gpu.composed.view;
+        gather[1].binding = 1;
+        gather[1].sampler = gpu.smooth_sampler;
+        gather[2].binding = 2;
+        gather[2].textureView = gpu.history[!i].view;
+        gather[3].binding = 3;
+        gather[3].textureView = gpu.depth.view;
+        gpu.temporal_groups[i] = gpu_new_group(gpu.layouts[9], gather, 4);
+        gpu.copy_groups[i] = post_group(gpu.history[i].view, gpu.composed.view, gpu.composed.view);
+        if (!gpu.temporal_groups[i] || !gpu.copy_groups[i]) return 0;
+    }
     if (!gpu.present_group || !gpu.occlude_group || !gpu.behind_group || gpu.failed) return 0;
     gpu.width = w;
     gpu.height = h;
