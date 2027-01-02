@@ -44,6 +44,7 @@ fn shade_field(label: str, key: str, value: skull.scene.Rgb) -> Field {
 fn Editor.level_fields(e: Editor) -> Vec<Field> {
     let out: Vec<Field> = [shade_field("Background", "background", e.level.background)]
     let look = e.level.look
+    out.push(numeric_field("Gravity", "gravity", e.level.gravity))
     if e.level.mode == skull.scene.Mode.Space {
         let (sun, sky) = (e.level.sun, e.level.sky)
         out.push(numeric_field("Sun", "sun.intensity", sun.intensity))

@@ -70,7 +70,7 @@ fn Game.stand(mut g: Game, world: skull.world.World, player: skull.world.Entity,
         if !other.solid || skull.physics.overlap(under, sole, other) is .None { continue }
         let .Some((_, _, mass)) = g.pile.weigh(other.entity) else { continue }
         // Something light gives way only so much, or it would be shot into the ground.
-        let weight = std.num.min(WEIGHT, mass * 3.0) * skull.physics.GRAVITY * skull.world.STEP.to_f32()
+        let weight = std.num.min(WEIGHT, mass * 3.0) * skull.physics.GRAVITY * world.gravity * skull.world.STEP.to_f32()
         g.pile.strike(other.entity, math.Vec3.new(0.0, -weight, 0.0), math.Vec3.new(under.x, feet, under.z))
         return
     }

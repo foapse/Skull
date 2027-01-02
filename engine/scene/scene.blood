@@ -222,6 +222,8 @@ pub struct Level {
     pub sun: Sun
     pub sky: Sky = Sky {}
     pub look: Look = Look {}
+    /// How hard things fall, 1 as on earth.
+    pub gravity: f32 = 1.0
     /// A WAV file that loops while the level runs.
     pub music: str = ""
     /// A second loop under the music: the sound of the place.

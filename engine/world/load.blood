@@ -5,7 +5,7 @@ const CAR_RIDES: f32 = 0.85
 
 /// Builds the starting state described by a level. Item order is draw order in 2D.
 pub fn build(level: skull.scene.Level) -> World {
-    let w = World { mode: level.mode, background: level.background, sun: level.sun, sky: level.sky, look: level.look }
+    let w = World { mode: level.mode, background: level.background, sun: level.sun, sky: level.sky, look: level.look, gravity: level.gravity }
     let axis = if level.mode == skull.scene.Mode.Space { math.Vec3.Y } else { math.Vec3.Z }
     let made: Vec<Entity> = []
     for i in 0..level.items.len() {

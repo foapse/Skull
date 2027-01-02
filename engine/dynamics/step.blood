@@ -125,13 +125,13 @@ fn Pile.pull(mut p: Pile, world: skull.world.World, around: Around, i: u64, dt: 
     let b = p.bodies[i]
     if b.asleep || world.absent(b.entity) { return }
     let velocity = b.velocity
-    velocity.y = velocity.y - skull.physics.GRAVITY * dt
+    velocity.y = velocity.y - skull.physics.GRAVITY * world.gravity * dt
     let radius = if b.shape.ball { b.shape.half.x } else { std.num.max(b.shape.half.y, 0.05) }
     for k in 0..around.water.len() {
         let water = around.water[k]
         if std.f32.abs(b.shape.at.x - water.center.x) > water.half.x || std.f32.abs(b.shape.at.z - water.center.z) > water.half.z { continue }
         let under = std.num.clamp((water.center.y + water.half.y - (b.shape.at.y - radius)) / (radius * 2.0), 0.0, 1.0)
-        velocity.y = velocity.y + skull.physics.GRAVITY * under * 1.7 * dt
+        velocity.y = velocity.y + skull.physics.GRAVITY * world.gravity * under * 1.7 * dt
         velocity = velocity.scale(1.0 - under * 2.5 * dt)
         p.bodies[i].spin = b.spin.scale(1.0 - under * 3.0 * dt)
         break

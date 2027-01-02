@@ -12,6 +12,7 @@ pub struct World {
     pub background: skull.scene.Rgb = skull.scene.Rgb { r: 27, g: 29, b: 35 }
     pub sun: skull.scene.Sun = skull.scene.Sun.usual()
     pub sky: skull.scene.Sky = skull.scene.Sky {}
+    pub gravity: f32 = 1.0
     pub look: skull.scene.Look = skull.scene.Look {}
     pub visuals: Pool<Visual> = Pool<Visual> {}
     pub lights: Pool<skull.scene.Light> = Pool<skull.scene.Light> {}

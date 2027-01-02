@@ -20,9 +20,9 @@ fn submerged(nearby: [Collider], center: math.Vec3, half: math.Vec3) -> f32 {
 
 // Gravity, lift and drag for one step in water. Holding jump swims up, and near the surface a
 // fresh press jumps out.
-fn Walker.float(mut w: Walker, wet: f32, jump: f32, controls: Controls, dt: f32) {
+fn Walker.float(mut w: Walker, wet: f32, jump: f32, controls: Controls, gravity: f32, dt: f32) {
     let lift = std.num.clamp(wet / DRAUGHT, 0.0, 2.0)
-    w.velocity.y = w.velocity.y - GRAVITY * 0.5 * (1.0 - lift) * dt
+    w.velocity.y = w.velocity.y - GRAVITY * gravity * 0.5 * (1.0 - lift) * dt
     w.velocity.y = w.velocity.y * (1.0 - std.num.min(wet * 3.5, 1.0) * dt * 2.0)
     // Faster near the surface, enough to get over a low bank.
     if controls.jump_held { w.velocity.y = std.num.max(w.velocity.y, if wet < 0.8 { 5.0 } else { 3.0 }) }

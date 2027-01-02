@@ -129,10 +129,10 @@ pub fn Walker.walk(mut w: Walker, mut world: skull.world.World, space: Space, e:
         jumped = true
     }
     if wet > 0.0 {
-        w.float(wet, body.jump, controls, dt)
+        w.float(wet, body.jump, controls, world.gravity, dt)
     } else {
         let pull = if w.velocity.y > 0.0 && !controls.jump_held { GRAVITY * CUT } else { GRAVITY }
-        w.velocity.y = std.num.max(w.velocity.y - pull * dt, -FASTEST_FALL)
+        w.velocity.y = std.num.max(w.velocity.y - pull * world.gravity * dt, -FASTEST_FALL)
     }
 
     let travel = w.velocity.scale(dt)
