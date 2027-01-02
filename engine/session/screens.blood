@@ -126,6 +126,7 @@ pub fn activate(mut s: Session, action: str) {
             let next = s.next.clone()
             if s.game is .Some(game) { s.brought = game.luggage() }
             s.brought.health = .None
+            s.fade = FADE
             open_level(mut s, next)
         }
         file => {
@@ -151,6 +152,9 @@ fn remember(mut s: Session, move left: str) {
     s.rooms.push((move here, left))
 }
 
+// Seconds a newly opened level takes to come out of black.
+const FADE: f32 = 0.45
+
 // Through a door to another map. In company everyone stays, as the others could not follow.
 fn travel(mut s: Session) {
     let .Some(game) = s.game.take() else { return }
@@ -163,6 +167,7 @@ fn travel(mut s: Session) {
     let file = to[0..end].clone()
     s.brought = game.luggage()
     s.travelled = true
+    s.fade = FADE
     if s.world is .Some(world) { remember(mut s, game.snapshot(world)) }
     open_level(mut s, file)
     let here = room(s)

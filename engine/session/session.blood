@@ -39,6 +39,8 @@ pub struct Session {
     brought: skull.rules.Luggage = skull.rules.Luggage {}
     arrival: str = ""
     travelled: bool = false
+    // What is left of coming out of black after another level was opened.
+    fade: f32 = 0.0
     // How this level was left the last time, and how every level was left.
     entry: str = ""
     rooms: Vec<(str, str)> = []
@@ -364,6 +366,8 @@ pub fn simulate(mut s: Session, controls: [skull.physics.Controls]) needs { skul
 
 /// Moves the camera along after the steps of `seconds`, and shows that the game was won.
 pub fn settle(mut s: Session, seconds: f64) {
+    // A long first frame must not use it up at once.
+    s.fade = std.num.max(s.fade - std.num.min(seconds.to_f32(), 0.05), 0.0)
     pan(mut s, seconds)
     if s.screen == skull.scene.Screen.Play && (s.stick.x != 0.0 || s.stick.y != 0.0) {
         let by = STICK * seconds.to_f32()
@@ -447,6 +451,7 @@ pub fn frame(s: Session, width: u32, height: u32) -> Option<skull.render.Frame> 
                     }
                 }
             }
+            if s.fade > 0.0 { skull.text.rect(mut out.overlay, 0.0, 0.0, width.to_f32(), height.to_f32(), [0.0, 0.0, 0.0, s.fade / FADE]) }
             .Some(move out)
         }
         .None => .None
