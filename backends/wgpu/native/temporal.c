@@ -103,6 +103,15 @@ void gpu_temporal_step(const Job *job, int n, int count) {
             way_back(gpu.camera, u, next + 4);
         }
     }
+    /* Moving things say how far they came in one step; a picture may be more or less than that
+       after the one before. One drawn from nothing shows a single step. */
+    float steps = 1.0f;
+    if (count == 1 && gpu.gathered) {
+        steps = (u[SECONDS] - gpu.picture_time) * 60.0f;
+        steps = steps < 0.0f ? 0.0f : steps > 3.0f ? 3.0f : steps;
+    }
+    wgpuQueueWriteBuffer(gpu.queue, gpu.uniforms, STEPS * sizeof(float), &steps, sizeof(steps));
+    gpu.picture_time = u[SECONDS];
     wgpuQueueWriteBuffer(gpu.queue, gpu.uniforms, JITTER * sizeof(float), next, sizeof(next));
     memcpy(gpu.camera, u, sizeof(gpu.camera));
     memcpy(gpu.eye, u + EYE, sizeof(gpu.eye));

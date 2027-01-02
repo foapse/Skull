@@ -1,0 +1,45 @@
+namespace skull.render
+
+/// What is drawn a second time to tell how it moves, for motion blur. `instances` are laid out
+/// like the others, with the matrix of a step ago where color, surface and window are; of rigged
+/// models only how far they came, in place of the color. `batches` are (shape, texture, first,
+/// count) and the texture is not used.
+pub struct Moved {
+    pub instances: Vec<f32> = []
+    pub batches: Vec<u32> = []
+}
+
+fn Moved.rigid(mut m: Moved, mesh: u32, columns: [math.Vec4; 4], came: [math.Vec4; 4]) {
+    m.open(mesh, columns)
+    for k in 0..4u64 {
+        m.instances.push(columns[k].x - came[k].x)
+        m.instances.push(columns[k].y - came[k].y)
+        m.instances.push(columns[k].z - came[k].z)
+    }
+}
+
+fn Moved.bent(mut m: Moved, mesh: u32, columns: [math.Vec4; 4], came: math.Vec4, window: [f32; 4]) {
+    m.open(mesh, columns)
+    for x in [came.x, came.y, came.z, 0.0, 0.0, 0.0, 0.0, 0.0] { m.instances.push(x) }
+    for x in window { m.instances.push(x) }
+}
+
+// Starts one instance and counts it, in the batch before if that has the same shape.
+fn Moved.open(mut m: Moved, mesh: u32, columns: [math.Vec4; 4]) {
+    let first = (m.instances.len() / INSTANCE_FLOATS).to_u32()
+    let n = m.batches.len()
+    if n > 0 && m.batches[n - 4] == mesh {
+        m.batches[n - 1] = m.batches[n - 1] + 1u32
+    } else {
+        m.batches.push(mesh)
+        m.batches.push(0u32)
+        m.batches.push(first)
+        m.batches.push(1u32)
+    }
+    for column in columns {
+        m.instances.push(column.x)
+        m.instances.push(column.y)
+        m.instances.push(column.z)
+        m.instances.push(column.w)
+    }
+}

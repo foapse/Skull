@@ -29,6 +29,8 @@ pub struct Frame {
     pub lights: Vec<f32>
     /// `FOG_FLOATS` per box of mist; see `fogs`.
     pub fogs: Vec<f32> = []
+    /// What moves, if `look.motion_blur` asks for it.
+    pub moved: Moved = Moved {}
     pub background: [f32; 3]
     /// Seconds the level has run, for what moves in the shaders.
     pub time: f32 = 0.0

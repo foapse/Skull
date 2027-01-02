@@ -49,7 +49,8 @@ struct Frame {
     // How many boxes of mist there are, then the boxes, see fog.blood.
     mist: vec4f,
     boxes: array<Mist, 8>,
-    // The distance that is sharp, 0 for all of it, and how strongly the rest blurs.
+    // The distance that is sharp, 0 for all of it, how strongly the rest blurs, how much of its
+    // movement a thing is smeared over, and how many steps lie between this picture and the last.
     optics: vec4f,
 }
 

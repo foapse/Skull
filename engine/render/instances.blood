@@ -13,7 +13,7 @@ fn thinned(opacity: f32, roughness: f32) -> f32 {
 /// Every thing of `scene` that `seen` shows, grouped by shape and texture: `instances` and batches of
 /// (shape, texture, first, count), then the joint matrices of rigged models, then batches of
 /// (lamp, shape, texture, first, count) for what throws shadows in the light of a lamp.
-pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>, Vec<u32>, Vec<f32>, Vec<u32>) {
+pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen, mut moved: Moved) -> (Vec<f32>, Vec<u32>, Vec<f32>, Vec<u32>) {
     let joints: Vec<f32> = []
     let flat = scene.mode == skull.scene.Mode.Flat
     let shapes = SHAPES.to_u64()
@@ -79,6 +79,11 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
         // Light that bounces is soft, so the coarsest shapes do for it.
         let pixels = if seen.steady { 20.0 } else { seen.pixels(at, radius) }
         let drawn = detail(mesh, pixels)
+        // How far each column of the matrix has come since the step before.
+        let came: Option<[math.Vec4; 4]> = .None
+        if seen.trace && still is .None && !visual.water && !clear {
+            came = movement(scene.matrix_of(owner, 0.0), scene.matrix_of(owner, 1.0), size)
+        }
         if still is .Some(t) { basis = t.matrix() }
         let model = basis.mul(math.Mat4.from_scale(size))
         let place = model.w_axis
@@ -105,6 +110,7 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
                 glass.push(move one)
                 continue
             }
+            if came is .Some(step) { moved.rigid(drawn, columns, step) }
             add(mut buckets[visual.texture.to_u64() * shapes + drawn.to_u64()], columns, material, window, lit)
             continue
         }
@@ -143,6 +149,9 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
                 glass.push(move one)
                 continue
             }
+            if came is .Some(step) {
+                if rigged { moved.bent(level_of(part, level), columns, step[3], window) } else { moved.rigid(level_of(part, level), columns, step) }
+            }
             add(mut buckets[start + k * LEVELS + level], columns, material, window, lit)
         }
     }
@@ -168,6 +177,24 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
     }
     let lamps = lamp_batches(mut out, buckets)
     (out, batches, joints, lamps)
+}
+
+// What moved since the step before, or none if the object rests.
+fn movement(before: math.Mat4, now: math.Mat4, size: math.Vec3) -> Option<[math.Vec4; 4]> {
+    let out: [math.Vec4; 4] = [
+        apart(before.x_axis, now.x_axis, size.x), apart(before.y_axis, now.y_axis, size.y),
+        apart(before.z_axis, now.z_axis, size.z), apart(before.w_axis, now.w_axis, 1.0),
+    ]
+    let most = 0.0f32
+    for column in out {
+        most = std.num.max(most, std.num.max(column.x * column.x, std.num.max(column.y * column.y, column.z * column.z)))
+    }
+    if most > 0.000001 { return .Some(out) }
+    .None
+}
+
+fn apart(before: math.Vec4, now: math.Vec4, by: f32) -> math.Vec4 {
+    math.Vec4.new((now.x - before.x) * by, (now.y - before.y) * by, (now.z - before.z) * by, 0.0)
 }
 
 const LEVELS: u64 = 3

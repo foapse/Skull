@@ -42,6 +42,10 @@
 #define MISTS 896
 /* The distance that is sharp, 0 for no blur. */
 #define FOCUS 996
+/* How much motion is smeared, and how many steps lie between this picture and the last. */
+#define MOTION 998
+#define STEPS 999
+#define SECONDS 35
 #define EYE 32
 #define LIT 44
 /* Filled here: where to look within a pixel, then the way back to the frame before. */
@@ -109,7 +113,7 @@ typedef struct {
     WGPUDevice device;
     WGPUQueue queue;
     WGPUShaderModule module;
-    WGPUBindGroupLayout layouts[12];
+    WGPUBindGroupLayout layouts[13];
     WGPUPipelineLayout frame_only, casting, lamp_casting, lit, textured, occluding, watery, filling, tracing;
     WGPURenderPipeline voxelize;
     WGPUComputePipeline trace, blend;
@@ -137,6 +141,12 @@ typedef struct {
     Target focus_small, focus_soft, focus_close;
     /* The depth with each of these, in that order, and with the scene. */
     WGPUBindGroup focus_groups[4];
+    /* How far each moving thing came, the most of each tile, and what smears the scene. */
+    WGPURenderPipeline moved, moved_skinned, motion_tile, motion;
+    Target velocity, widest;
+    WGPUBindGroup tile_group, motion_group;
+    /* The time of the level in the picture before. */
+    float picture_time;
     WGPUComputePipeline metering;
     WGPUBuffer meter;
     WGPUBindGroup meter_group;
@@ -154,7 +164,7 @@ typedef struct {
     WGPUBuffer morphs;
     uint64_t morph_bytes;
     Mesh meshes[MAX_MESHES];
-    Stream instances, overlay, specks;
+    Stream instances, overlay, specks, movers;
     WGPUBindGroup frame_group, shadow_group, occlude_group, present_group, down_groups[BLOOM_LEVELS], up_groups[BLOOM_LEVELS];
     Target shadow_map, color, depth, resolved, picture, occlusion, bloom[BLOOM_LEVELS];
     /* The scene as it was before the water, which the water looks through to. */
@@ -199,6 +209,10 @@ typedef struct {
     size_t face_floats;
     const uint32_t *bounce_batches;
     size_t bounce_words;
+    const float *moved;
+    size_t moved_floats;
+    const uint32_t *moved_batches;
+    size_t moved_words;
     uint32_t width, height;
 } Job;
 

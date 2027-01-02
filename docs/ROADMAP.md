@@ -18,7 +18,7 @@ Items are done from top to bottom, one at a time. Only the owner of the reposito
   Done when a box takes the same roughness, metallic, occlusion and emission textures as a glTF model.
 - [x] **Volumetric fog.**
   Done when fog can be placed in a level and lamps and the sun draw visible shafts through it.
-- [ ] **Depth of field and motion blur**, off unless `[look]` asks.
+- [x] **Depth of field and motion blur**, off unless `[look]` asks.
 
 ## 2. Scripts that can run a game
 

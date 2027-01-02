@@ -60,6 +60,12 @@ aperture = 1.5
 
 Glass, water and particles blur as much as what lies behind them.
 
+## Motion blur
+
+`motion_blur` under `[look]` smears what moves along its way, and everything when the camera moves: 0.5 looks like film, 1 smears over the whole way since the picture before, and 0, the default, keeps everything crisp. It is for 3D maps. `maps/blur.toml` shows it.
+
+A walking figure is smeared as a whole, not limb by limb. Water, glass and particles are not smeared on their own.
+
 ## Effects
 
 ```toml

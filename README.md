@@ -21,7 +21,7 @@ Levels are text files and behaviour is code. Save either one and the running gam
 ## Features
 
 - **Live reload.** Maps, scripts, textures and models are picked up while the game runs.
-- **Rendering.** Soft shadows from the sun and from lamps, bounced light, volumetric fog, ambient occlusion, screen-space reflections, bloom, sky with clouds and a day cycle, rain, snow, water and particles, on [wgpu](https://github.com/gfx-rs/wgpu-native).
+- **Rendering.** Soft shadows from the sun and from lamps, bounced light, volumetric fog, depth of field, motion blur, ambient occlusion, screen-space reflections, bloom, sky with clouds and a day cycle, rain, snow, water and particles, on [wgpu](https://github.com/gfx-rs/wgpu-native).
 - **Models and animation.** glTF 2.0 with skins, clips and morph targets. Detailed models get coarser copies for the distance.
 - **Physics.** Rigid bodies that stack, hinge and float, walking on triangle meshes, and path finding.
 - **Scripts.** Written in Blood and compiled to native code, not interpreted.

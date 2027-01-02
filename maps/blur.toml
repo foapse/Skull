@@ -1,0 +1,46 @@
+# Motion blur: a box and a spinning beam move, the posts behind rest.
+background = "#1a2030"
+
+[sun]
+from = [0.4, 0.8, 0.5]
+intensity = 2.5
+
+[camera]
+position = [0, 3, 11]
+target = [0, 1.5, 0]
+
+[look]
+motion_blur = 1.0
+
+[[box]]
+at = [0, -0.5, -8]
+size = [40, 1, 40]
+color = "#6a6660"
+
+[[box]]
+at = [-5, 1, 2]
+size = [1.2, 1.2, 1.2]
+color = "#e06030"
+move = [10, 0, 0]
+period = 1.5
+
+[[box]]
+at = [0, 3.4, 0]
+size = [5, 0.3, 0.3]
+color = "#e0d0b0"
+spin = 420
+
+[[box]]
+at = [-3, 1.5, -2]
+size = [0.25, 3, 0.25]
+color = "#4080c0"
+
+[[box]]
+at = [0, 1.5, -2]
+size = [0.25, 3, 0.25]
+color = "#4080c0"
+
+[[box]]
+at = [3, 1.5, -2]
+size = [0.25, 3, 0.25]
+color = "#4080c0"

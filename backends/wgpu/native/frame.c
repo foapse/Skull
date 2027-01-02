@@ -231,6 +231,34 @@ static void encode_focus(WGPUCommandEncoder encoder, const Job *job) {
     gpu_post_pass(encoder, gpu.focus_front, gpu.focus_groups[2], gpu.resolved.view, WGPULoadOp_Load);
 }
 
+/* Smears what moved, if the level asks for it: first where the moving things went, then the
+   most of each tile, then the scene from a copy of itself. */
+static void encode_motion(WGPUCommandEncoder encoder, const Job *job) {
+    if (job->uniforms[LIT] <= 0.5f || job->uniforms[MOTION] <= 0.0f) return;
+    WGPURenderPassColorAttachment color = color_attachment(gpu.velocity.view);
+    color.clearValue.a = 0.0;
+    WGPURenderPassDescriptor descriptor = {0};
+    descriptor.colorAttachmentCount = 1;
+    descriptor.colorAttachments = &color;
+    WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &descriptor);
+    if (job->moved_words) {
+        wgpuRenderPassEncoderSetBindGroup(pass, 0, gpu.frame_group, 0, NULL);
+        wgpuRenderPassEncoderSetBindGroup(pass, 1, gpu.occlude_group, 0, NULL);
+        wgpuRenderPassEncoderSetVertexBuffer(pass, 1, gpu.movers.buffer, 0, WGPU_WHOLE_SIZE);
+        for (size_t i = 0; i + BATCH_WORDS <= job->moved_words; i += BATCH_WORDS) {
+            const uint32_t *batch = job->moved_batches + i;
+            const Mesh *mesh = &gpu.meshes[batch[0]];
+            wgpuRenderPassEncoderSetPipeline(pass, mesh->skinned ? gpu.moved_skinned : gpu.moved);
+            wgpuRenderPassEncoderSetVertexBuffer(pass, 0, mesh->buffer, 0, WGPU_WHOLE_SIZE);
+            wgpuRenderPassEncoderDraw(pass, mesh->count, batch[3], 0, batch[2]);
+        }
+    }
+    finish_pass(pass);
+    keep_picture(encoder);
+    gpu_post_pass(encoder, gpu.motion_tile, gpu.tile_group, gpu.widest.view, WGPULoadOp_Clear);
+    gpu_post_pass(encoder, gpu.motion, gpu.motion_group, gpu.resolved.view, WGPULoadOp_Load);
+}
+
 /* Measures the scene and hands the exposure to the pass that puts the picture together. */
 static void encode_exposure(WGPUCommandEncoder encoder, const Job *job) {
     if (job->uniforms[LIT] <= 0.5f || job->uniforms[EXPOSURE] > 0.0f) return;
@@ -293,6 +321,7 @@ static WGPUCommandEncoder encode_picture(const Job *job, int offline) {
         encode_scene(encoder, job);
         encode_mist(encoder, job);
         encode_focus(encoder, job);
+        encode_motion(encoder, job);
         encode_exposure(encoder, job);
         encode_occlusion(encoder, job);
         encode_bloom(encoder);
@@ -340,6 +369,12 @@ static int prepare(const Job *job) {
     if (!upload(&gpu.instances, job->instances, job->instance_floats)) return 5;
     if (!upload(&gpu.overlay, job->overlay, job->overlay_floats)) return 5;
     if (!upload(&gpu.specks, job->specks, job->speck_floats)) return 5;
+    for (size_t i = 0; i + BATCH_WORDS <= job->moved_words; i += BATCH_WORDS) {
+        const uint32_t *batch = job->moved_batches + i;
+        if (batch[0] >= MAX_MESHES || !gpu.meshes[batch[0]].buffer) return 9;
+        if ((uint64_t)batch[2] + batch[3] > job->moved_floats / INSTANCE_FLOATS) return 1;
+    }
+    if (!upload(&gpu.movers, job->moved, job->moved_floats)) return 5;
     for (size_t face = 0; face < job->face_floats / 16; face++)
         wgpuQueueWriteBuffer(gpu.queue, gpu.face_buffer, face * FACE_STRIDE, job->faces + face * 16, 16 * sizeof(float));
     if (!gpu_fit_joints(job->joint_floats)) return 5;
@@ -439,11 +474,12 @@ static int read_back(uint8_t *out) {
 int32_t skull_wgpu_draw(const uint8_t *shader, size_t shader_len, const float *instances, size_t instance_floats,
                         const uint32_t *batches, size_t batch_words, const uint32_t *lamp_batches, size_t lamp_words, const float *uniforms, size_t uniform_len,
                         const float *overlay, size_t overlay_floats, const float *joints, size_t joint_floats,
-                        const float *specks, size_t speck_floats, const float *faces, size_t face_floats, const uint32_t *bounce, size_t bounce_words,
+                        const float *specks, size_t speck_floats, const float *faces, size_t face_floats, const uint32_t *bounce, size_t bounce_words, const float *moved, size_t moved_floats,
+                        const uint32_t *moved_batches, size_t moved_words,
                         uint32_t w, uint32_t h, uint8_t *pixels, size_t pixels_len) {
     Job job = {shader, shader_len, instances, instance_floats, batches, batch_words, lamp_batches, lamp_words,
                uniforms, uniform_len, overlay, overlay_floats, joints, joint_floats, specks, speck_floats, faces, face_floats,
-               bounce, bounce_words, w, h};
+               bounce, bounce_words, moved, moved_floats, moved_batches, moved_words, w, h};
     if (pixels_len < (size_t)w * h * 4) return 1;
     int code = prepare(&job);
     if (code) return code;
@@ -526,10 +562,11 @@ int32_t skull_wgpu_present(uint64_t window, const uint8_t *shader, size_t shader
                            const uint32_t *lamp_batches, size_t lamp_words, const float *uniforms, size_t uniform_len, const float *overlay,
                            size_t overlay_floats, const float *joints, size_t joint_floats,
                            const float *specks, size_t speck_floats, const float *faces, size_t face_floats,
-                           const uint32_t *bounce, size_t bounce_words, uint32_t w, uint32_t h) {
+                           const uint32_t *bounce, size_t bounce_words, const float *moved, size_t moved_floats,
+                        const uint32_t *moved_batches, size_t moved_words, uint32_t w, uint32_t h) {
     Job job = {shader, shader_len, instances, instance_floats, batches, batch_words, lamp_batches, lamp_words,
                uniforms, uniform_len, overlay, overlay_floats, joints, joint_floats, specks, speck_floats, faces, face_floats,
-               bounce, bounce_words, w, h};
+               bounce, bounce_words, moved, moved_floats, moved_batches, moved_words, w, h};
     int code = prepare(&job);
     if (code) return code;
     if (!attach_window(window)) return 8;

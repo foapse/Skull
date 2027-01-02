@@ -23,6 +23,8 @@ pub struct Seen {
     pub middle: math.Vec3 = math.Vec3 {}
     // Only what can bounce light counts: solid things that hold their shape.
     steady: bool = false
+    /// Also says where what moves was a step ago.
+    pub trace: bool = false
 }
 
 /// Everything solid in a box, for what light bounces off.

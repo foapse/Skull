@@ -236,6 +236,7 @@ static int temporal_pipelines(void);
 static int exposure_pipeline(void);
 static int mist_pipelines(void);
 static int focus_pipelines(void);
+static int motion_pipelines(Recipe mesh);
 
 int gpu_setup(const uint8_t *shader, size_t shader_len) {
     WGPUShaderSourceWGSL source = {0};
@@ -482,7 +483,7 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
                     WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding)) return 0;
     if (!gpu_fit_lamps(1)) return 0;
 
-    if (!bounce_pipelines(mesh) || !temporal_pipelines() || !exposure_pipeline() || !mist_pipelines() || !focus_pipelines()) return 0;
+    if (!bounce_pipelines(mesh) || !temporal_pipelines() || !exposure_pipeline() || !mist_pipelines() || !focus_pipelines() || !motion_pipelines(mesh)) return 0;
 
     return gpu.solid && gpu.shadow && gpu.solid_skinned && gpu.shadow_skinned && gpu.lamp && gpu.lamp_skinned && gpu.far_sun && gpu.far_sun_skinned && gpu.sky && gpu.speck && gpu.water && gpu.mirror && gpu.glass && gpu.glass_skinned && gpu.bright && gpu.down && gpu.up && gpu.occlude && gpu.frame_group && gpu.shadow_group && !gpu.failed;
 }
@@ -618,6 +619,43 @@ static int focus_pipelines(void) {
     return gpu.focus_shrink && gpu.focus_far && gpu.focus_near && gpu.focus_over && gpu.focus_front && !gpu.failed;
 }
 
+/* What smears what moves along its way. */
+static int motion_pipelines(Recipe mesh) {
+    WGPUBindGroupLayoutEntry entries[4] = {0};
+    for (int i = 0; i < 4; i++) {
+        entries[i].binding = (uint32_t)i;
+        entries[i].visibility = WGPUShaderStage_Fragment;
+        entries[i].texture.sampleType = WGPUTextureSampleType_UnfilterableFloat;
+        entries[i].texture.viewDimension = WGPUTextureViewDimension_2D;
+    }
+    entries[0].texture.sampleType = WGPUTextureSampleType_Depth;
+    entries[0].texture.multisampled = 1;
+    gpu.layouts[12] = new_layout(entries, 4);
+    Recipe moved = mesh;
+    moved.vertex = "vs_moved";
+    moved.fragment = "fs_moved";
+    moved.layout = gpu.occluding;
+    moved.samples = 1;
+    moved.depth = moved.depth_test = 0;
+    gpu.moved = new_pipeline(moved);
+    moved.vertex = "vs_moved_skinned";
+    moved.stride = RIGGED_FLOATS * 4;
+    moved.attributes = 6;
+    moved.formats[4] = WGPUVertexFormat_Float32x4;
+    moved.formats[5] = WGPUVertexFormat_Float32x4;
+    gpu.moved_skinned = new_pipeline(moved);
+    WGPUPipelineLayout tiled = new_pipeline_layout(gpu.layouts[0], gpu.layouts[11], NULL);
+    WGPUPipelineLayout smeared = new_pipeline_layout(gpu.layouts[0], gpu.layouts[12], NULL);
+    Recipe post = {"vs_full", "fs_motion_tile", tiled, SCENE_FORMAT, 1, 0, 0, 0, {0}, WGPUCullMode_None, 0, 0, 0, 0};
+    gpu.motion_tile = new_pipeline(post);
+    post.fragment = "fs_motion";
+    post.layout = smeared;
+    gpu.motion = new_pipeline(post);
+    wgpuPipelineLayoutRelease(tiled);
+    wgpuPipelineLayoutRelease(smeared);
+    return gpu.moved && gpu.moved_skinned && gpu.motion_tile && gpu.motion && !gpu.failed;
+}
+
 /* What measures how bright the scene is. */
 static int exposure_pipeline(void) {
     WGPUBindGroupLayoutEntry entries[2] = {0};
@@ -682,6 +720,10 @@ int gpu_resize(uint32_t w, uint32_t h) {
     gpu_drop_target(&gpu.focus_soft);
     gpu_drop_target(&gpu.focus_close);
     for (int i = 0; i < 4; i++) RELEASE(BindGroup, gpu.focus_groups[i]);
+    gpu_drop_target(&gpu.velocity);
+    gpu_drop_target(&gpu.widest);
+    RELEASE(BindGroup, gpu.tile_group);
+    RELEASE(BindGroup, gpu.motion_group);
     for (int i = 0; i < 2; i++) {
         gpu_drop_target(&gpu.history[i]);
         RELEASE(BindGroup, gpu.temporal_groups[i]);
@@ -735,6 +777,19 @@ int gpu_resize(uint32_t w, uint32_t h) {
         gpu.focus_groups[i] = gpu_new_group(gpu.layouts[11], misty, 2);
         if (!gpu.focus_groups[i]) return 0;
     }
+    uint32_t side = h / 36 > 16 ? h / 36 : 16;
+    if (!gpu_new_target(&gpu.velocity, w, h, SCENE_FORMAT, 1, sampled)) return 0;
+    if (!gpu_new_target(&gpu.widest, (w + side - 1) / side, (h + side - 1) / side, SCENE_FORMAT, 1, sampled)) return 0;
+    misty[1].textureView = gpu.velocity.view;
+    gpu.tile_group = gpu_new_group(gpu.layouts[11], misty, 2);
+    WGPUBindGroupEntry smearing[4] = {0};
+    WGPUTextureView smeared[4] = {gpu.depth.view, gpu.velocity.view, gpu.behind.view, gpu.widest.view};
+    for (int i = 0; i < 4; i++) {
+        smearing[i].binding = (uint32_t)i;
+        smearing[i].textureView = smeared[i];
+    }
+    gpu.motion_group = gpu_new_group(gpu.layouts[12], smearing, 4);
+    if (!gpu.tile_group || !gpu.motion_group) return 0;
     WGPUBindGroupEntry metered[2] = {0};
     metered[0].textureView = gpu.resolved.view;
     metered[1].binding = 1;

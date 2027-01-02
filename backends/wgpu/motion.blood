@@ -1,0 +1,128 @@
+namespace skull.wgpu
+
+// Motion blur: what moved since the picture before is smeared along its way. How far the camera
+// carried a pixel follows from its depth; what moves by itself is drawn a second time with where
+// it was. The largest movement of each tile says how far around a pixel to look, so that a fast
+// thing reaches past its own edges.
+const MOTION: str = r#"
+@group(1) @binding(1) var velocities: texture_2d<f32>;
+@group(1) @binding(2) var unsmeared: texture_2d<f32>;
+@group(1) @binding(3) var widest: texture_2d<f32>;
+
+struct Moved {
+    @builtin(position) pos: vec4f,
+    @location(0) now: vec4f,
+    @location(1) then: vec4f,
+}
+
+// The side of a tile and the longest smear, in pixels.
+fn tile_side() -> i32 {
+    return max(16, i32(frame.screen.y) / 36);
+}
+
+fn moved(world: vec3f, before: vec3f) -> Moved {
+    let was = world - (world - before) * frame.optics.w;
+    return Moved(projected(world), frame.view_proj * vec4f(world, 1.0), frame.before * (frame.view_proj * vec4f(was, 1.0)));
+}
+
+@vertex fn vs_moved(v: In) -> Moved {
+    let old = mat4x4f(vec4f(v.color.xyz, 0.0), vec4f(v.color.w, v.surface.xy, 0.0),
+        vec4f(v.surface.zw, v.window.x, 0.0), vec4f(v.window.yzw, 1.0));
+    return moved(place(v).xyz, (old * vec4f(v.pos, 1.0)).xyz);
+}
+
+@vertex fn vs_moved_skinned(v: In, s: Skin, @builtin(vertex_index) vertex: u32) -> Moved {
+    let world = place(bend(v, s, vertex)).xyz;
+    return moved(world, world - v.color.xyz);
+}
+
+// Pixels moved, kept only where nothing stands in front.
+@fragment fn fs_moved(i: Moved) -> @location(0) vec4f {
+    let pixel = vec2i(i.pos.xy);
+    var depth = textureLoad(scene_depth, pixel, 0);
+    for (var s = 1; s < 4; s++) {
+        depth = min(depth, textureLoad(scene_depth, pixel, s));
+    }
+    if (i.then.w <= 0.0 || reach(i.pos.z) > reach(depth) * 1.002 + 0.02) {
+        discard;
+    }
+    let size = vec2f(textureDimensions(scene_depth));
+    let way = (i.now.xy / i.now.w - i.then.xy / i.then.w) * vec2f(0.5, -0.5) * size;
+    return vec4f(way, 0.0, 1.0);
+}
+
+// How far this pixel is smeared: its own movement, or what the camera's makes of it.
+fn velocity_at(pixel: vec2i) -> vec2f {
+    let told = textureLoad(velocities, pixel, 0);
+    var way = told.xy;
+    if (told.a < 0.5) {
+        let size = vec2f(textureDimensions(scene_depth));
+        let uv = (vec2f(pixel) + 0.5) / size;
+        let seen = uv * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0) - frame.jitter.xy;
+        let then = frame.before * vec4f(seen, textureLoad(scene_depth, pixel, 0), 1.0);
+        if (then.w <= 0.0) {
+            return vec2f(0.0);
+        }
+        way = (seen - then.xy / then.w) * vec2f(0.5, -0.5) * size;
+    }
+    way *= frame.optics.z;
+    return way * min(1.0, f32(tile_side()) / max(length(way), 1e-4));
+}
+
+@fragment fn fs_motion_tile(i: Back) -> @location(0) vec4f {
+    let side = tile_side();
+    let size = vec2i(textureDimensions(scene_depth));
+    let corner = vec2i(i.pos.xy) * side;
+    var most = vec2f(0.0);
+    for (var y = 0; y < side; y++) {
+        for (var x = 0; x < side; x++) {
+            let way = velocity_at(min(corner + vec2i(x, y), size - 1));
+            if (dot(way, way) > dot(most, most)) {
+                most = way;
+            }
+        }
+    }
+    return vec4f(most, 0.0, 1.0);
+}
+
+// Gathers along the largest movement around. A spot counts if it moved far enough to pass over
+// this pixel and stands in front of it, or if this pixel moved far enough to show it behind.
+@fragment fn fs_motion(i: Back) -> @location(0) vec4f {
+    let pixel = vec2i(i.pos.xy);
+    let size = vec2i(textureDimensions(scene_depth));
+    let tiles = vec2i(textureDimensions(widest));
+    let tile = pixel / tile_side();
+    var along = vec2f(0.0);
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            let way = textureLoad(widest, clamp(tile + vec2i(x, y), vec2i(0), tiles - 1), 0).xy;
+            if (dot(way, way) > dot(along, along)) {
+                along = way;
+            }
+        }
+    }
+    if (dot(along, along) < 1.0) {
+        discard;
+    }
+    let far = reach(textureLoad(scene_depth, pixel, 0));
+    let own = max(length(velocity_at(pixel)), 0.5);
+    let shift = turned(i.pos.xy) / 6.2831853 - 0.5;
+    var weights = 1.0 / own;
+    var sum = textureLoad(unsmeared, pixel, 0).rgb * weights;
+    for (var k = 0; k < 16; k++) {
+        let t = (f32(k) + 0.5 + shift) / 16.0 - 0.5;
+        let at = clamp(vec2i(i.pos.xy + along * t), vec2i(0), size - 1);
+        let there = reach(textureLoad(scene_depth, at, 0));
+        let theirs = max(length(velocity_at(at)), 0.5);
+        let away = abs(t) * length(along);
+        let soft = 0.05 + far * 0.02;
+        let front = saturate(1.0 - (there - far) / soft);
+        let back = saturate(1.0 - (far - there) / soft);
+        let weight = front * saturate(1.0 - away / theirs) + back * saturate(1.0 - away / own)
+            + 2.0 * (1.0 - smoothstep(0.95, 1.05, away / theirs)) * (1.0 - smoothstep(0.95, 1.05, away / own));
+        sum += textureLoad(unsmeared, at, 0).rgb * weight;
+        weights += weight;
+    }
+    return vec4f(sum / weights, 1.0);
+}
+"#

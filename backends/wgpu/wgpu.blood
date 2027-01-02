@@ -7,8 +7,8 @@ pub extern service Native {
     fn detail(shader: [u8], id: u32, kind: u32, width: u32, height: u32, pixels: [u8]) -> i32 = "skull_wgpu_detail"
     fn panorama(shader: [u8], width: u32, height: u32, pixels: [u8]) -> i32 = "skull_wgpu_panorama"
     fn morphs(shader: [u8], data: [f32]) -> i32 = "skull_wgpu_morphs"
-    fn draw(shader: [u8], instances: [f32], batches: [u32], lamp_batches: [u32], uniforms: [f32], overlay: [f32], joints: [f32], specks: [f32], faces: [f32], bounce: [u32], width: u32, height: u32, mut out: [u8]) -> i32 = "skull_wgpu_draw"
-    fn present(window: u64, shader: [u8], instances: [f32], batches: [u32], lamp_batches: [u32], uniforms: [f32], overlay: [f32], joints: [f32], specks: [f32], faces: [f32], bounce: [u32], width: u32, height: u32) -> i32 = "skull_wgpu_present"
+    fn draw(shader: [u8], instances: [f32], batches: [u32], lamp_batches: [u32], uniforms: [f32], overlay: [f32], joints: [f32], specks: [f32], faces: [f32], bounce: [u32], moved: [f32], moved_batches: [u32], width: u32, height: u32, mut out: [u8]) -> i32 = "skull_wgpu_draw"
+    fn present(window: u64, shader: [u8], instances: [f32], batches: [u32], lamp_batches: [u32], uniforms: [f32], overlay: [f32], joints: [f32], specks: [f32], faces: [f32], bounce: [u32], moved: [f32], moved_batches: [u32], width: u32, height: u32) -> i32 = "skull_wgpu_present"
 }
 
 pub layer Wgpu: skull.render.Renderer needs { Native } {
@@ -45,14 +45,14 @@ pub layer Wgpu: skull.render.Renderer needs { Native } {
         let shader = source()
         let uniforms = pack(frame)
         let bounce = bounced(frame)
-        Native.draw(shader.view_of(), frame.instances.view_of(), frame.batches.view_of(), frame.lamp_batches.view_of(), uniforms, frame.overlay.view_of(), frame.joints.view_of(), frame.specks.view_of(), frame.faces.view_of(), bounce.view_of(), frame.width, frame.height, mut pixels)
+        Native.draw(shader.view_of(), frame.instances.view_of(), frame.batches.view_of(), frame.lamp_batches.view_of(), uniforms, frame.overlay.view_of(), frame.joints.view_of(), frame.specks.view_of(), frame.faces.view_of(), bounce.view_of(), frame.moved.instances.view_of(), frame.moved.batches.view_of(), frame.width, frame.height, mut pixels)
     }
 
     fn present(frame: skull.render.Frame, window: u64) -> i32 {
         let shader = source()
         let uniforms = pack(frame)
         let bounce = bounced(frame)
-        Native.present(window, shader.view_of(), frame.instances.view_of(), frame.batches.view_of(), frame.lamp_batches.view_of(), uniforms, frame.overlay.view_of(), frame.joints.view_of(), frame.specks.view_of(), frame.faces.view_of(), bounce.view_of(), frame.width, frame.height)
+        Native.present(window, shader.view_of(), frame.instances.view_of(), frame.batches.view_of(), frame.lamp_batches.view_of(), uniforms, frame.overlay.view_of(), frame.joints.view_of(), frame.specks.view_of(), frame.faces.view_of(), bounce.view_of(), frame.moved.instances.view_of(), frame.moved.batches.view_of(), frame.width, frame.height)
     }
 }
 
@@ -60,7 +60,7 @@ pub layer Backend = { Native, Wgpu }
 
 // One module for the GPU, kept in several files.
 fn source() -> Vec<u8> {
-    std.bytes.of_str("$SHADER$SCREEN$WATER$MIRROR$BOUNCE$TEMPORAL$EXPOSURE$FOG$FOCUS")
+    std.bytes.of_str("$SHADER$SCREEN$WATER$MIRROR$BOUNCE$TEMPORAL$EXPOSURE$FOG$FOCUS$MOTION")
 }
 
 fn bounced(frame: skull.render.Frame) -> Vec<u32> {
@@ -134,6 +134,7 @@ fn pack(frame: skull.render.Frame) -> [f32; 1000] {
     out[610] = look.dark
     out[996] = look.focus
     out[997] = look.aperture
+    out[998] = look.motion_blur
     let stride_of = skull.render.FOG_FLOATS
     let boxes = std.num.min(frame.fogs.len() / stride_of, skull.render.MOST_FOGS)
     out[896] = boxes.to_f32()

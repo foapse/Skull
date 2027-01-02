@@ -66,6 +66,7 @@ fn Editor.level_fields(e: Editor) -> Vec<Field> {
         out.push(numeric_field("Indirect light", "look.indirect", look.indirect))
         out.push(numeric_field("Focus (0 off)", "look.focus", look.focus))
         out.push(numeric_field("Aperture", "look.aperture", look.aperture))
+        out.push(numeric_field("Motion blur", "look.motion_blur", look.motion_blur))
     } else {
         out.push(numeric_field("Darkness", "look.dark", look.dark))
     }

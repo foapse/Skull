@@ -28,7 +28,7 @@ fn bounce_box(scene: skull.world.World, alpha: f32, eye: math.Vec3, target: math
         stepped(middle.y - size.y * 0.4),
         stepped(middle.z - size.z * 0.5),
     )
-    let (more, batches, _, _) = instances(scene, alpha, Seen.within(low, low.add(size)))
+    let (more, batches, _, _) = instances(scene, alpha, Seen.within(low, low.add(size)), mut Moved {})
     let first = (placed.len() / INSTANCE_FLOATS).to_u32()
     let at: u64 = 2
     while at < batches.len() {

@@ -62,7 +62,9 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
         let o = k * LAMP_FLOATS
         shown.lit_by(math.Vec3.new(lights[o], lights[o + 1], lights[o + 2]), lights[o + 3])
     }
-    let (placed, batches, joints, lamp_batches) = instances(scene, alpha, shown)
+    shown.trace = space && scene.look.motion_blur > 0.0
+    let moved = Moved {}
+    let (placed, batches, joints, lamp_batches) = instances(scene, alpha, shown, mut moved)
     let far: Option<[f32; 16]> = .None
     let mist: Vec<f32> = []
     if space { mist = fogs(scene, alpha, eye, seen) }
@@ -108,6 +110,7 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
         sun_color: [sunlight.x, sunlight.y, sunlight.z]
         lights
         fogs: mist
+        moved: moved
         faces
         background: day.background
         weather
