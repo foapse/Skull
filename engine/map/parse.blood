@@ -177,57 +177,6 @@ fn link(mut level: skull.scene.Level, parents: [str], labels: [str], named: Map<
     }
 }
 
-fn camera(doc: toml.Value, mode: skull.scene.Mode) -> skull.scene.Camera fails { BadLevel } {
-    let cam = skull.scene.Camera {
-        at: if mode == skull.scene.Mode.Space { math.Vec3.new(6.0, 5.0, 8.0) } else { math.Vec3.new(0.0, 0.0, 0.0) }
-        target: math.Vec3.new(0.0, 0.0, 0.0)
-        fov: 55.0
-        height: 10.0
-    }
-    let .Some(t) = doc.get_table("camera") else { return cam }
-    if mode == skull.scene.Mode.Space {
-        only(t, ["position", "target", "fov", "follow", "view", "cursor", "pan", "watch"], "camera")?
-        cam.view = match word(t, "view", "camera")? {
-            "" => skull.scene.View.Fixed
-            "fixed" => skull.scene.View.Fixed
-            "third" => skull.scene.View.Third
-            "first" => skull.scene.View.First
-            other => fail BadLevel { why: "camera: view must be \"fixed\", \"third\" or \"first\", not \"$other\"" }
-        }
-        // Behind the player and a little above, unless the map says otherwise.
-        if cam.view == skull.scene.View.Third { cam.at = math.Vec3.new(0.0, 2.2, 6.0) }
-        if cam.view == skull.scene.View.First {
-            cam.at = math.Vec3.new(0.0, 0.0, 1.0)
-            cam.fov = 72.0
-        }
-        cam.at = vector(t, "position", cam.at, "camera")?
-        cam.target = vector(t, "target", cam.target, "camera")?
-        cam.fov = scalar(t, "fov", cam.fov, "camera")?
-        if !(cam.fov > 1.0 && cam.fov < 179.0) { fail BadLevel { why: "camera: fov must be between 1 and 179" } }
-    } else {
-        only(t, ["at", "height", "follow", "cursor", "pan", "watch"], "camera")?
-        cam.at = point(t, "at", cam.at, "camera")?
-        cam.height = scalar(t, "height", cam.height, "camera")?
-        if !(cam.height > 0.0) { fail BadLevel { why: "camera: height must be positive" } }
-    }
-    cam.follow = flag(t, "follow", "camera")? || cam.view != skull.scene.View.Fixed || !(t.get("watch") is .None)
-    cam.cursor = flag(t, "cursor", "camera")?
-    cam.pan = t.get("pan") is .None || flag(t, "pan", "camera")?
-    if cam.cursor && cam.view != skull.scene.View.Fixed { fail BadLevel { why: "camera: a cursor needs the fixed view, as the others turn with the mouse" } }
-    cam
-}
-
-fn sun(doc: toml.Value) -> skull.scene.Sun fails { BadLevel } {
-    let sun = skull.scene.Sun.usual()
-    let .Some(t) = doc.get_table("sun") else { return sun }
-    only(t, ["from", "color", "intensity"], "sun")?
-    sun.from = vector(t, "from", sun.from, "sun")?
-    if !(sun.from.length() > 0.0) { fail BadLevel { why: "sun: from must point somewhere" } }
-    sun.color = color(t, "color", sun.color, "sun")?
-    sun.intensity = within(t, "intensity", sun.intensity, 100.0, "sun")?
-    sun
-}
-
 fn within(t: toml.Value, key: str, fallback: f32, most: f32, label: str) -> f32 fails { BadLevel } {
     let value = scalar(t, key, fallback, label)?
     if !(value >= 0.0 && value <= most) { fail BadLevel { why: "$label: $key must be between 0 and $most" } }
@@ -303,7 +252,10 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
             keys.push("ramp")
             keys.push("lid")
         }
-        if sized { keys.push("climb") }
+        if sized {
+            keys.push("climb")
+            keys.push("slippery")
+        }
         keys.push("launch")
         if flag(t, "player", label)? {
             keys.push("speed")
@@ -401,6 +353,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         dash: within(t, "dash", 0.0, 100.0, label)?
         wall_jump: flag(t, "wall_jump", label)?
         lid: flag(t, "lid", label)?
+        slippery: flag(t, "slippery", label)?
         rotate: scalar(t, "rotate", 0.0, label)?
         spin: scalar(t, "spin", 0.0, label)?
         travel

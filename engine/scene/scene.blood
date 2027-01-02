@@ -226,6 +226,8 @@ pub struct Item {
     pub wall_jump: bool = false
     /// A ceiling or roof, left out of the picture while what the camera follows is under it.
     pub lid: bool = false
+    /// Ice underfoot: speed is slow to gain and to lose.
+    pub slippery: bool = false
     /// A built-in effect or a WAV file next to the map. Empty picks the usual one for the role.
     pub sound: str = ""
     pub volume: f32 = 1.0

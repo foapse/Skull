@@ -18,6 +18,7 @@ pub struct Collider {
     pub flow: math.Vec3 = math.Vec3 {}
     /// A ceiling or roof, which the camera looks through from beneath.
     pub lid: bool = false
+    pub slippery: bool = false
 }
 
 /// The shortest way out of an overlap.

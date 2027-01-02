@@ -3,7 +3,7 @@ namespace skull.scene
 // The textures the engine paints itself go by a name without a dot, and `skull.model.surface`
 // knows them by their place in this list.
 
-pub const SURFACES: [str; 8] = ["bricks", "stone", "planks", "tiles", "metal", "grass", "dirt", "sand"]
+pub const SURFACES: [str; 9] = ["bricks", "stone", "planks", "tiles", "metal", "grass", "dirt", "sand", "ice"]
 
 const BUMPS_PREFIX: str = "bumps:"
 

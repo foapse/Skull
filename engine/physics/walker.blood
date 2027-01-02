@@ -68,6 +68,8 @@ pub struct Walker {
     pub velocity: math.Vec3 = math.Vec3 {}
     pub grounded: bool = false
     ground: Option<skull.world.Entity> = .None
+    // Whether what was last stood on is slippery.
+    slick: bool = false
     // Starts full: a walker that has just appeared stands, although no step has said so yet.
     coyote: f32 = 0.1
     buffer: f32 = 0.0
@@ -154,7 +156,7 @@ pub fn Walker.walk(mut w: Walker, mut world: skull.world.World, space: Space, e:
     let walk = controls.walk
     walk.y = 0.0
     if flat { walk.z = 0.0 }
-    let grip = if w.grounded { 70.0 } else { 30.0 }
+    let grip = if !w.grounded { 30.0 } else if w.slick { 6.0 } else { 70.0 }
     // Wading and swimming are slower than walking.
     let speed = body.speed * (1.0 - 0.45 * std.num.min(wet * 2.0, 1.0))
     w.kicked = w.kicked - dt
@@ -243,6 +245,7 @@ pub fn Walker.walk(mut w: Walker, mut world: skull.world.World, space: Space, e:
                     center = probe.add(math.Vec3.new(0.0, push.depth / push.normal.y, 0.0))
                     w.grounded = true
                     w.ground = .Some(other.entity)
+                    w.slick = other.slippery
                     w.velocity.y = 0.0
                     break
                 }
@@ -366,6 +369,7 @@ fn resolve(mut w: Walker, mut center: math.Vec3, half: math.Vec3, nearby: [Colli
         if worst.y > 0.7 {
             w.grounded = true
             w.ground = .Some(other.entity)
+            w.slick = other.slippery
             if w.velocity.y < 0.0 { w.velocity.y = 0.0 }
         } else if worst.y < -0.7 {
             if w.velocity.y > 0.0 { w.velocity.y = 0.0 }
@@ -402,7 +406,7 @@ fn shape_of(world: skull.world.World, e: skull.world.Entity) -> Option<Collider>
         half = room
         turn = math.Vec2.new(1.0, 0.0)
     }
-    .Some(Collider { entity: e, role: body.role, solid: body.solid && body.role == skull.scene.Role.Scenery, hull: body.hull, center, half, turn: turn.normalize_or_zero(), flat, flow: body.flow, lid: body.lid })
+    .Some(Collider { entity: e, role: body.role, solid: body.solid && body.role == skull.scene.Role.Scenery, hull: body.hull, center, half, turn: turn.normalize_or_zero(), flat, flow: body.flow, lid: body.lid, slippery: body.slippery })
 }
 
 // `point` in the space of a matrix that only rotates and moves.

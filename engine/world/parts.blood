@@ -131,6 +131,7 @@ pub struct Body {
     /// The speed at which it carries along what is on or in it.
     pub flow: math.Vec3 = math.Vec3 {}
     pub lid: bool = false
+    pub slippery: bool = false
     /// Half the room a tipped free body takes, which walkers collide with instead.
     pub spread: Option<math.Vec3> = .None
 }

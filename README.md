@@ -219,6 +219,7 @@ Give one object `player = true` and the level can be played: WASD or the arrows 
 | `hazard` | sends the player back to the start, as does falling out of the level |
 | `goal` | wins the level when touched; without a goal, collecting every pickup wins |
 | `solid` | `false` lets the player pass through |
+| `slippery` | `true` makes a box or rect icy: whoever walks on it is slow to get going and to stop |
 | `hitbox` | size used for collisions instead of the shape's own; a model is solid only if it has one |
 
 In 2D, a `rect` with `rotate` is a ramp; up to about 45 degrees it can be walked up and stood on.
@@ -822,7 +823,7 @@ tile = 3
 
 `normal = "textures/brick_n.png"` adds a normal map that lies where the texture does, so that light catches bumps and joints. It works with or without a texture, and expects the usual OpenGL kind, green pointing up.
 
-The engine also paints a few textures itself, so a map looks like something without a single image file: `bricks`, `stone`, `planks`, `tiles`, `metal`, `grass`, `dirt` and `sand`, written without a dot, as in `texture = "bricks"`. They repeat every 2 units unless `tile` says otherwise, bring their own bumps in 3D, and take a tint from `color` like any other. `skull.model.surface` paints them.
+The engine also paints a few textures itself, so a map looks like something without a single image file: `bricks`, `stone`, `planks`, `tiles`, `metal`, `grass`, `dirt`, `sand` and `ice`, written without a dot, as in `texture = "bricks"`. They repeat every 2 units unless `tile` says otherwise, bring their own bumps in 3D, and take a tint from `color` like any other. `skull.model.surface` paints them.
 
 ## Animation
 

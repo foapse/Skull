@@ -151,6 +151,16 @@ fn dune(x: u64, y: u64) -> Texel {
     Texel { height: ripple * 0.18 + speck * 0.12, color }
 }
 
+// Pale and smooth, with a few long cracks.
+fn frost(x: u64, y: u64) -> Texel {
+    let (fx, fy) = (x.to_f32(), y.to_f32())
+    let cloud = grain(fx, fy, 4u64, 103u64)
+    let vein = std.f32.abs(grain(fx, fy, 8u64, 107u64) - 0.5)
+    let crack = std.num.clamp(1.0 - vein * 45.0, 0.0, 1.0)
+    let ice = blend(math.Vec3.new(150.0, 192.0, 224.0), math.Vec3.new(212.0, 234.0, 246.0), cloud * 0.7 + 0.15)
+    Texel { height: 0.5 - 0.15 * crack, color: blend(ice, math.Vec3.new(240.0, 250.0, 255.0), crack * 0.8) }
+}
+
 // In the order of `skull.scene.SURFACES`.
 fn texel(which: u64, x: u64, y: u64) -> Texel {
     match which {
@@ -161,7 +171,8 @@ fn texel(which: u64, x: u64, y: u64) -> Texel {
         4 => plate(x, y)
         5 => turf(x, y)
         6 => soil(x, y)
-        _ => dune(x, y)
+        7 => dune(x, y)
+        _ => frost(x, y)
     }
 }
 
