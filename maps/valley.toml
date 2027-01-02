@@ -1,7 +1,6 @@
 # Landscape from a few blocks: hills, and stones and posts scattered over them.
 background = "#b4cde6"
 ambient = "birds"
-music = "calm"
 
 [camera]
 view = "third"

@@ -533,7 +533,7 @@ say = "The bridge is down"
 |---|---|
 | `add`, `set` | change values; `health` can be changed too, up to what the player started with |
 | `say` | shows a line of text for a few seconds |
-| `music` | changes the music, one tune fading into the other: `"tense"` when the boss appears, a WAV file or `"none"` |
+| `music` | changes the music, one tune fading into the other: `"boss.wav"` when the boss appears, or `"none"` |
 | `win`, `lose` | wins the level, or starts the player over |
 | `over` | ends the run with the screen for a lost game, as after `when = "falls >= 3"` or when time is up |
 | `shake` | shakes the view, 0.1 for a nudge to 0.5 for a heavy blow; blasts do so by themselves |
@@ -792,10 +792,10 @@ A level with a button on the title screen starts there. A game gets a pause menu
 
 ## Sound
 
-Jumping, collecting and dying make a sound out of the box, and so do falling bodies, water and cars, whose motor rises with their speed. All of it is made by the engine, music included, so a game sounds like something before it has a single file:
+Jumping, collecting and dying make a sound out of the box, and so do falling bodies, water and cars, whose motor rises with their speed. All of it is made by the engine, so a game sounds like something before it has a single file. Music is the game's own:
 
 ```toml
-music = "happy"     # or calm, tense, or a WAV file next to the map
+music = "theme.wav" # a WAV file next to the map
 ambient = "birds"   # or wind, night, stream, rain
 ```
 

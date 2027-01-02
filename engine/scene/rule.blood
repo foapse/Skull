@@ -78,7 +78,7 @@ pub struct Does {
     pub win: bool = false
     /// The run ends here: the screen for a lost game.
     pub over: bool = false
-    /// The music that takes over: a built-in tune, a WAV file or "none".
+    /// The music that takes over: a WAV file or "none".
     pub music: str = ""
     /// The player starts over.
     pub lose: bool = false

@@ -1,7 +1,6 @@
 # Scripts: a hunter that rests now and then, a turning turret, a lift and a plate that drops
 # crates, see scripts/hunt.blood.
 background = "#1c2236"
-music = "tense"
 ambient = "night"
 
 [camera]

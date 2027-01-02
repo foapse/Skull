@@ -148,7 +148,7 @@ The editor has no format of its own. Each action rewrites the few lines of the m
 
 ## Sound
 
-Built-in sounds, from clicks to music, are computed by `skull.audio` when a level loads, which takes about a tenth of a second for a loop and happens once. The mixer has 64 voices at 48 kHz with a 20 ms buffer, and runs in its own thread in C because it must never wait for the game. When all voices are busy, the oldest one-off sound makes room. Mixing 10 ms with all 64 voices busy takes 0.15 ms.
+Built-in sounds, from clicks to rain, are computed by `skull.audio` when a level loads, which takes about a tenth of a second for a loop and happens once. The mixer has 64 voices at 48 kHz with a 20 ms buffer, and runs in its own thread in C because it must never wait for the game. When all voices are busy, the oldest one-off sound makes room. Mixing 10 ms with all 64 voices busy takes 0.15 ms.
 
 ## Size
 

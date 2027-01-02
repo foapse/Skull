@@ -1,6 +1,6 @@
 namespace skull.audio
 
-// Longer sounds that loop: the air of a place, an engine and music. All are made from numbers
+// Longer sounds that loop: the air of a place and an engine. All are made from numbers
 // and come out the same every time.
 
 // Noise that is the same on every run.
@@ -169,44 +169,6 @@ fn engine() -> Sound {
         low += (hiss.next() - low) * 0.08
         let throb = 0.75 + 0.25 * std.f32.sin(t * 29.0 * TAU)
         out[i] = (saw * 0.3 + deep * 0.3 + high * 0.1 + low * 0.5) * throb * 0.7
-    }
-    looped(move out)
-}
-
-// The pitch of a note so many half steps above the A below middle C.
-fn tone(half_steps: i32) -> f32 { 220.0 * std.f32.pow(2.0, half_steps.to_f32() / 12.0) }
-
-// Eight bars of four beats over four chords. Each chord is its root and third, counted in half
-// steps from A, and its fifth follows.
-fn song(beats_a_minute: f32, chords: [(i32, i32); 4], busy: f32, edge: f32, beat_loud: f32, seed: u32) -> Sound {
-    let beat = 60.0 / beats_a_minute
-    let out = silence(beat * 32.0)
-    let hiss = Hiss { state: seed }
-    let last = 2i32
-    for bar in 0..8u32 {
-        let (root, third) = chords[(bar % 4u32).to_u64()]
-        let start = bar.to_f32() * beat * 4.0
-        let parts: [i32; 3] = [root, third, root + 7i32]
-        for part in parts { note(mut out, start, beat * 3.6, tone(part), 0.055, beat * 0.8, beat, 0.0) }
-        for b in 0..4u32 {
-            let at = start + b.to_f32() * beat
-            note(mut out, at, beat * 0.7, tone(root - 12i32), 0.11, 0.01, beat * 0.25, edge * 0.5)
-            if beat_loud > 0.0 {
-                drum(mut out, mut hiss, at, 0.16, if b % 2u32 == 0u32 { 120.0 } else { 220.0 }, beat_loud, if b % 2u32 == 0u32 { 0.05 } else { 0.5 })
-                drum(mut out, mut hiss, at + beat * 0.5, 0.05, 900.0, beat_loud * 0.35, 1.0)
-            }
-        }
-        // A melody that walks up and down the notes of the chord, resting now and then.
-        let scale: [i32; 6] = [parts[0], parts[1], parts[2], parts[0] + 12i32, parts[1] + 12i32, parts[2] + 12i32]
-        for eighth in 0..8u32 {
-            if hiss.between(0.0, 1.0) > busy { continue }
-            let step = if hiss.next() > 0.0 { 1i32 } else { -1i32 }
-            last += step
-            if last < 0i32 { last = 1i32 }
-            if last > 5i32 { last = 4i32 }
-            let at = start + eighth.to_f32() * beat * 0.5
-            note(mut out, at, beat * 0.4, tone(scale[last.to_i64().to_u64()] + 12i32), 0.07, 0.008, beat * 0.9, edge * 0.35)
-        }
     }
     looped(move out)
 }
