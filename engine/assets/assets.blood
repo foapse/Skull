@@ -324,6 +324,12 @@ fn upload_model(path: str, name: str, mut next: Ids, mut info: skull.world.Model
                     let picture = decode(model.parts[i].image.view_of(), what)?
                     if model.parts[i].opaque {
                         for k in 0..picture.pixels.len() / 4 { picture.pixels[k * 4 + 3] = 255u8 }
+                    } else if model.parts[i].cutoff != 0.5 {
+                        // The shader cuts at a half, so the model's own limit is applied here.
+                        let limit = model.parts[i].cutoff * 255.0
+                        for k in 0..picture.pixels.len() / 4 {
+                            picture.pixels[k * 4 + 3] = if picture.pixels[k * 4 + 3].to_f32() < limit { 0u8 } else { 255u8 }
+                        }
                     }
                     send(next.texture, picture, what)?
                 }

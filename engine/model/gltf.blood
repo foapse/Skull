@@ -21,6 +21,14 @@ pub struct Part {
     pub glow: f32
     /// The image's transparency is to be ignored.
     pub opaque: bool
+    /// What is more see-through than this is cut out.
+    pub cutoff: f32 = 0.5
+    /// Seen from behind too.
+    pub two_sided: bool = false
+    /// Where the texture lies: texture coordinates are scaled, turned and then moved.
+    pub uv_move: [f32; 2] = [0.0, 0.0]
+    pub uv_scale: [f32; 2] = [1.0, 1.0]
+    pub uv_turn: f32 = 0.0
 }
 
 pub struct Model {
@@ -327,8 +335,10 @@ fn part(doc: std.json.Value, binary: [u8], primitive: std.json.Value, bind: Bind
             }
             if uvs is .Some(a) {
                 if i < a.count {
-                    u[c] = read(binary, a, i, 0)
-                    v[c] = read(binary, a, i, 1)
+                    let (x, y) = (read(binary, a, i, 0) * part.uv_scale[0], read(binary, a, i, 1) * part.uv_scale[1])
+                    let (sine, cosine) = (std.f32.sin(part.uv_turn), std.f32.cos(part.uv_turn))
+                    u[c] = x * cosine + y * sine + part.uv_move[0]
+                    v[c] = y * cosine - x * sine + part.uv_move[1]
                 }
             }
         }
@@ -365,7 +375,22 @@ fn part(doc: std.json.Value, binary: [u8], primitive: std.json.Value, bind: Bind
             }
         }
     }
+    if part.two_sided { back(mut part, if bind is .Baked { place: _ } { PLAIN } else { RIGGED }) }
     part
+}
+
+// The other side of every triangle, wound and lit the other way round.
+fn back(mut part: Part, stride: u64) {
+    let front = part.vertices.len()
+    for t in 0..front / (stride * 3) {
+        for corner in [0u64, 2, 1] {
+            let from = (t * 3 + corner) * stride
+            for k in 0..stride {
+                let x = part.vertices[from + k]
+                part.vertices.push(if k >= 3 && k < 6 { -x } else { x })
+            }
+        }
+    }
 }
 
 fn weigh(binary: [u8], joints: Option<Access>, weights: Option<Access>, i: u64, first: u32, mut out: Vec<f32>) fails { BadModel } {
@@ -388,6 +413,8 @@ fn material(doc: std.json.Value, binary: [u8], index: Option<f32>) -> Part fails
     }
     let .Some(m) = element(doc, "materials", i.to_u64()) else { fail BadModel { why: "a material is missing" } }
     part.metallic = 1.0
+    if m.get_view("doubleSided") is .Some(flag) { part.two_sided = flag.as_bool() ?? false }
+    part.cutoff = std.num.clamp(number(m, "alphaCutoff") ?? 0.5, 0.0, 1.0)
     if m.get_view("alphaMode") is .Some(mode) {
         part.opaque = (mode.as_str() ?? "OPAQUE") == "OPAQUE"
     }
@@ -397,6 +424,7 @@ fn material(doc: std.json.Value, binary: [u8], index: Option<f32>) -> Part fails
         if pbr.get_view("baseColorFactor") is .Some(f) { part.color = shade(f) }
         if pbr.get_view("baseColorTexture") is .Some(t) {
             part.image = image_bytes(doc, binary, number(t, "index") ?? 0.0)?
+            lay(t, mut part)
         }
         if pbr.get_view("metallicRoughnessTexture") is .Some(t) {
             part.shine = image_bytes(doc, binary, number(t, "index") ?? 0.0)?
@@ -420,6 +448,15 @@ fn material(doc: std.json.Value, binary: [u8], index: Option<f32>) -> Part fails
         part.occlusion_strength = std.num.clamp(number(t, "strength") ?? 1.0, 0.0, 1.0)
     }
     part
+}
+
+// One placement serves every map of a material, that of its color image.
+fn lay(texture: std.json.Value, mut part: Part) {
+    let .Some(extensions) = texture.get_view("extensions") else { return }
+    let .Some(move_) = extensions.get_view("KHR_texture_transform") else { return }
+    if move_.get_view("offset") is .Some(o) { part.uv_move = [item(o, 0) ?? 0.0, item(o, 1) ?? 0.0] }
+    if move_.get_view("scale") is .Some(s) { part.uv_scale = [item(s, 0) ?? 1.0, item(s, 1) ?? 1.0] }
+    part.uv_turn = number(move_, "rotation") ?? 0.0
 }
 
 fn extra_glow(material: std.json.Value) -> f32 {
