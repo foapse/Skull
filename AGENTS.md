@@ -58,7 +58,7 @@ Some finished behaviour is still built in: the player walks, jumps and throws th
 
 ## Done means checked
 
-Build with `blood build skull.app.main --opt 2 -o skull.exe` from PowerShell or cmd. A change is done only when every line that applies is true.
+Build with `blood build skull.app.main --opt 2 -o skull.exe` from PowerShell or cmd. Progress comes first: check what the change can break and leave the slow checks to the end of the roadmap stage. A change is done only when every line that applies is true.
 
 | When | Check |
 |---|---|
@@ -66,10 +66,10 @@ Build with `blood build skull.app.main --opt 2 -o skull.exe` from PowerShell or 
 | always, before a commit | `blood test` passes, `blood lint` reports nothing new, the program builds |
 | something can be seen | `skull shot <map> out.png`, and you looked at the picture. Add a time and `title` or `pause` for menus, `map` for the level from above |
 | something moves or collides | `skull sim <map> "right 1, right+jump 0.5"` |
-| something costs time per step or frame | `skull perf <map>`, before and after |
 | the rules changed | `skull host` and `skull join` with `--script` print the same mark on every machine |
 | keys, commands or behaviour changed | the page in `docs/` says so |
 | a roadmap item is complete | its "done when" holds, then tick it |
+| a roadmap stage is complete | every map passes `skull check` and `skull shot`, and `skull perf` on the larger maps is no slower than the new features explain |
 
 Check without windows. Never capture the screen, take over mouse or keyboard, or stop programs you did not start.
 
