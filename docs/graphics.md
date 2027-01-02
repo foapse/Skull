@@ -24,6 +24,20 @@ In 3D, light bounces. A sunlit red wall tints the floor beside it, a room gets i
 
 It reaches about 18 units to each side of what the camera looks at, and beyond that surfaces are lit from the sky. Animated figures receive it but do not block or reflect it, and walls thinner than a quarter of a unit can let some of it through.
 
+## Fog
+
+```toml
+[[fog]]
+at = [0, 2, 0]
+size = [12, 4, 8]
+density = 0.2
+color = "#c8d4ff"
+```
+
+A `[[fog]]` is a box of mist in a 3D map. Sun, lamps and the light from all around show in it, so there are shafts where light falls through a window or between posts, halos around lamps and the cones of spots. It thins out toward its sides and does not turn, but moves and attaches like any object.
+
+`size` is how large the box is (8 by 3 by 8 if left out), `density` how much of what lies behind it is lost with each unit (0.15, up to 4), and `color` what it throws back, white unless said otherwise. Boxes may overlap. Of those in view the 8 nearest are drawn. `maps/fog.toml` shows it.
+
 ## Brightness
 
 In 3D the picture adapts like an eye. In a dark room it slowly opens up, and stepping out into the sun it closes down again, both within about a second. A picture of ordinary brightness is left exactly as it is, and the correction only goes part of the way, so a night still looks like one.

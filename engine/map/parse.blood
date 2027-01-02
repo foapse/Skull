@@ -30,6 +30,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         kinds.push("light")
         kinds.push("model")
         kinds.push("terrain")
+        kinds.push("fog")
     } else {
         kinds.push("rect")
         kinds.push("circle")
@@ -176,8 +177,14 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     let lamp = kind == "light"
     let mesh = kind == "model"
     let spraying = kind == "emitter"
-    let solid = !group && !lamp && !mesh && !spraying
-    let keys: Vec<str> = ["name", "parent", "at", "rotate", "spin", "move", "period", "path"]
+    let mist = kind == "fog"
+    let solid = !group && !lamp && !mesh && !spraying && !mist
+    let keys: Vec<str> = ["name", "parent", "at", "move", "period", "path"]
+    // Fog stays along the axes of the world.
+    if !mist {
+        keys.push("rotate")
+        keys.push("spin")
+    }
     if space { keys.push("ground") }
     if solid {
         keys.push("color")
@@ -199,6 +206,11 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         if !space { keys.push("parallax") }
     }
     if kind == "cylinder" { keys.push("height") }
+    if mist {
+        keys.push("size")
+        keys.push("density")
+        keys.push("color")
+    }
     if lamp {
         keys.push("color")
         keys.push("intensity")
@@ -289,6 +301,17 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     } else {
         .None
     }
+    let fog: Option<skull.scene.Fog> = if mist {
+        let size = vector(t, "size", math.Vec3.new(8.0, 3.0, 8.0), label)?
+        if !(size.x > 0.0 && size.y > 0.0 && size.z > 0.0) { fail BadLevel { why: "$label: size must be positive" } }
+        .Some(skull.scene.Fog {
+            size
+            density: within(t, "density", 0.15, 4.0, label)?
+            color: color(t, "color", skull.scene.Rgb { r: 255, g: 255, b: 255 }, label)?
+        })
+    } else {
+        .None
+    }
     let texture = word(t, "texture", label)?
     let maps = skull.scene.Maps {
         normal: word(t, "normal", label)?
@@ -331,6 +354,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         parallax: scalar(t, "parallax", 0.0, label)?
         ramp: flag(t, "ramp", label)?
         light
+        fog
         emitter: if spraying { .Some(emitter(t, label, space)?) } else { .None }
         tile: within(t, "tile", 0.0, 10000.0, label)?
         maps: maps

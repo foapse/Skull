@@ -204,6 +204,23 @@ static void encode_occlusion(WGPUCommandEncoder encoder, const Job *job) {
     gpu_post_pass(encoder, gpu.occlude, gpu.occlude_group, gpu.occlusion.view, WGPULoadOp_Clear);
 }
 
+/* Lays the mist, if there is any, over the finished scene. */
+static void encode_mist(WGPUCommandEncoder encoder, const Job *job) {
+    if (job->uniforms[LIT] <= 0.5f || job->uniforms[MISTS] < 0.5f) return;
+    WGPURenderPassColorAttachment color = color_attachment(gpu.mist_target.view);
+    WGPURenderPassDescriptor descriptor = {0};
+    descriptor.colorAttachmentCount = 1;
+    descriptor.colorAttachments = &color;
+    WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &descriptor);
+    wgpuRenderPassEncoderSetPipeline(pass, gpu.mist);
+    wgpuRenderPassEncoderSetBindGroup(pass, 0, gpu.frame_group, 0, NULL);
+    wgpuRenderPassEncoderSetBindGroup(pass, 1, gpu.occlude_group, 0, NULL);
+    wgpuRenderPassEncoderSetBindGroup(pass, 2, gpu.shadow_group, 0, NULL);
+    wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
+    finish_pass(pass);
+    gpu_post_pass(encoder, gpu.mist_over, gpu.mist_group, gpu.resolved.view, WGPULoadOp_Load);
+}
+
 /* Measures the scene and hands the exposure to the pass that puts the picture together. */
 static void encode_exposure(WGPUCommandEncoder encoder, const Job *job) {
     if (job->uniforms[LIT] <= 0.5f || job->uniforms[EXPOSURE] > 0.0f) return;
@@ -264,6 +281,7 @@ static WGPUCommandEncoder encode_picture(const Job *job, int offline) {
         encoder = wgpuDeviceCreateCommandEncoder(gpu.device, NULL);
         if (!n) gpu_encode_bounce(encoder, job);
         encode_scene(encoder, job);
+        encode_mist(encoder, job);
         encode_exposure(encoder, job);
         encode_occlusion(encoder, job);
         encode_bloom(encoder);

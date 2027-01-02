@@ -1,0 +1,32 @@
+namespace skull.render
+
+// The boxes of mist a frame carries.
+
+/// Most boxes of mist in one frame; of those in view, the nearest win.
+pub const MOST_FOGS: u64 = 8
+/// Middle and thickness, half size and one unused, linear color and one unused.
+pub const FOG_FLOATS: u64 = 12
+
+pub fn fogs(scene: skull.world.World, alpha: f32, eye: math.Vec3, seen: Seen) -> Vec<f32> {
+    let found: Vec<(f32, u64, math.Vec3)> = []
+    for i in 0..scene.fogs.len() {
+        if scene.absent(scene.fogs.owner(i)) || !(scene.invisible.find(scene.fogs.owner(i)) is .None) { continue }
+        let fog = scene.fogs.at(i)
+        let w = scene.matrix_of(scene.fogs.owner(i), alpha).w_axis
+        let at = math.Vec3.new(w.x, w.y, w.z)
+        let radius = fog.size.length() * 0.5
+        if !(fog.density > 0.0) || !seen.holds(at, radius) { continue }
+        found.push((at.distance(eye) - radius, i, at))
+    }
+    std.Vec.sort_by_key(mut found, { f => f.0.to_i64() })
+    let out: Vec<f32> = []
+    for k in 0..std.num.min(found.len(), MOST_FOGS) {
+        let fog = scene.fogs.at(found[k].1)
+        let at = found[k].2
+        let color = linear(fog.color)
+        for value in [at.x, at.y, at.z, fog.density, fog.size.x * 0.5, fog.size.y * 0.5, fog.size.z * 0.5, 0.0, color.x, color.y, color.z, 0.0] {
+            out.push(value)
+        }
+    }
+    out
+}

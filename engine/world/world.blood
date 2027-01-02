@@ -17,6 +17,7 @@ pub struct World {
     pub panorama: str = ""
     pub visuals: Pool<Visual> = Pool<Visual> {}
     pub lights: Pool<skull.scene.Light> = Pool<skull.scene.Light> {}
+    pub fogs: Pool<skull.scene.Fog> = Pool<skull.scene.Fog> {}
     pub emitters: Pool<Spray> = Pool<Spray> {}
     /// The particles in the air.
     pub specks: Vec<Speck> = []
@@ -124,6 +125,7 @@ pub fn World.despawn(mut w: World, e: Entity) {
         let _ = w.nodes.remove(other)
         let _ = w.visuals.remove(other)
         let _ = w.lights.remove(other)
+        let _ = w.fogs.remove(other)
         let _ = w.emitters.remove(other)
         let _ = w.motions.remove(other)
         let _ = w.bodies.remove(other)

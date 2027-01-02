@@ -47,6 +47,12 @@ static WGPURenderPipeline new_pipeline(Recipe r) {
     if (r.blend == 2) {
         WGPUBlendComponent add = {WGPUBlendOperation_Add, WGPUBlendFactor_One, WGPUBlendFactor_One};
         over.color = over.alpha = add;
+    } else if (r.blend == 4) {
+        /* Light added on top of what is there, which is dimmed by the alpha; its own alpha stays. */
+        WGPUBlendComponent over_it = {WGPUBlendOperation_Add, WGPUBlendFactor_One, WGPUBlendFactor_SrcAlpha};
+        WGPUBlendComponent kept = {WGPUBlendOperation_Add, WGPUBlendFactor_Zero, WGPUBlendFactor_One};
+        over.color = over_it;
+        over.alpha = kept;
     } else if (r.blend == 3) {
         /* Colors that already carry their coverage: none of it adds light, all of it covers. */
         WGPUBlendComponent carried = {WGPUBlendOperation_Add, WGPUBlendFactor_One, WGPUBlendFactor_OneMinusSrcAlpha};
@@ -228,6 +234,7 @@ static int new_views(void) {
 static int bounce_pipelines(Recipe mesh);
 static int temporal_pipelines(void);
 static int exposure_pipeline(void);
+static int mist_pipelines(void);
 
 int gpu_setup(const uint8_t *shader, size_t shader_len) {
     WGPUShaderSourceWGSL source = {0};
@@ -474,7 +481,7 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
                     WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding)) return 0;
     if (!gpu_fit_lamps(1)) return 0;
 
-    if (!bounce_pipelines(mesh) || !temporal_pipelines() || !exposure_pipeline()) return 0;
+    if (!bounce_pipelines(mesh) || !temporal_pipelines() || !exposure_pipeline() || !mist_pipelines()) return 0;
 
     return gpu.solid && gpu.shadow && gpu.solid_skinned && gpu.shadow_skinned && gpu.lamp && gpu.lamp_skinned && gpu.far_sun && gpu.far_sun_skinned && gpu.sky && gpu.speck && gpu.water && gpu.mirror && gpu.glass && gpu.glass_skinned && gpu.bright && gpu.down && gpu.up && gpu.occlude && gpu.frame_group && gpu.shadow_group && !gpu.failed;
 }
@@ -566,6 +573,32 @@ static int temporal_pipelines(void) {
     return gpu.compose && gpu.temporal && !gpu.failed;
 }
 
+/* What gathers the light in mist and lays it over the scene. */
+static int mist_pipelines(void) {
+    WGPUBindGroupLayoutEntry entries[2] = {0};
+    for (int i = 0; i < 2; i++) {
+        entries[i].binding = (uint32_t)i;
+        entries[i].visibility = WGPUShaderStage_Fragment;
+    }
+    entries[0].texture.sampleType = WGPUTextureSampleType_Depth;
+    entries[0].texture.viewDimension = WGPUTextureViewDimension_2D;
+    entries[0].texture.multisampled = 1;
+    entries[1].texture.sampleType = WGPUTextureSampleType_Float;
+    entries[1].texture.viewDimension = WGPUTextureViewDimension_2D;
+    gpu.layouts[11] = new_layout(entries, 2);
+    WGPUPipelineLayout gather = new_pipeline_layout(gpu.layouts[0], gpu.layouts[4], gpu.layouts[1]);
+    WGPUPipelineLayout over = new_pipeline_layout(gpu.layouts[0], gpu.layouts[11], NULL);
+    Recipe post = {"vs_full", "fs_mist", gather, SCENE_FORMAT, 1, 0, 0, 0, {0}, WGPUCullMode_None, 0, 0, 0, 0};
+    gpu.mist = new_pipeline(post);
+    post.fragment = "fs_mist_over";
+    post.layout = over;
+    post.blend = 4;
+    gpu.mist_over = new_pipeline(post);
+    wgpuPipelineLayoutRelease(gather);
+    wgpuPipelineLayoutRelease(over);
+    return gpu.mist && gpu.mist_over && !gpu.failed;
+}
+
 /* What measures how bright the scene is. */
 static int exposure_pipeline(void) {
     WGPUBindGroupLayoutEntry entries[2] = {0};
@@ -624,6 +657,8 @@ int gpu_resize(uint32_t w, uint32_t h) {
     gpu_drop_target(&gpu.occlusion);
     gpu_drop_target(&gpu.behind);
     gpu_drop_target(&gpu.composed);
+    gpu_drop_target(&gpu.mist_target);
+    RELEASE(BindGroup, gpu.mist_group);
     for (int i = 0; i < 2; i++) {
         gpu_drop_target(&gpu.history[i]);
         RELEASE(BindGroup, gpu.temporal_groups[i]);
@@ -662,6 +697,12 @@ int gpu_resize(uint32_t w, uint32_t h) {
         if (i + 1 < BLOOM_LEVELS) gpu.up_groups[i] = post_group(gpu.bloom[i + 1].view, gpu.resolved.view, gpu.resolved.view);
     }
     gpu.present_group = post_group(gpu.resolved.view, gpu.bloom[0].view, gpu.occlusion.view);
+    if (!gpu_new_target(&gpu.mist_target, w / 2 ? w / 2 : 1, h / 2 ? h / 2 : 1, SCENE_FORMAT, 1, sampled)) return 0;
+    WGPUBindGroupEntry misty[2] = {0};
+    misty[0].textureView = gpu.depth.view;
+    misty[1].binding = 1;
+    misty[1].textureView = gpu.mist_target.view;
+    gpu.mist_group = gpu_new_group(gpu.layouts[11], misty, 2);
     WGPUBindGroupEntry metered[2] = {0};
     metered[0].textureView = gpu.resolved.view;
     metered[1].binding = 1;
@@ -691,7 +732,7 @@ int gpu_resize(uint32_t w, uint32_t h) {
         gpu.copy_groups[i] = post_group(gpu.history[i].view, gpu.composed.view, gpu.composed.view);
         if (!gpu.temporal_groups[i] || !gpu.copy_groups[i]) return 0;
     }
-    if (!gpu.present_group || !gpu.meter_group || !gpu.occlude_group || !gpu.behind_group || gpu.failed) return 0;
+    if (!gpu.present_group || !gpu.mist_group || !gpu.meter_group || !gpu.occlude_group || !gpu.behind_group || gpu.failed) return 0;
     gpu.width = w;
     gpu.height = h;
     return 1;

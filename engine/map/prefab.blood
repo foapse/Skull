@@ -324,6 +324,11 @@ fn put(mut item: skull.scene.Item, entry: Entry, flat: bool) {
             wider.range = light.range * s
             item.light = .Some(wider)
         }
+        if item.fog is .Some(mist) {
+            let bigger = mist
+            bigger.size = mist.size.scale(s)
+            item.fog = .Some(bigger)
+        }
         if item.emitter is .Some(spec) {
             let bigger = spec
             bigger.speed = spec.speed * s

@@ -109,6 +109,8 @@ Light that bounces is worked out in the backend, in a box of 36 by 18 by 36 unit
 
 Unless a map fixes the exposure, a small compute pass measures every frame how bright the finished scene is (`backends/wgpu/exposure.blood`): the mean of the logarithms at 2,304 spots. A picture between dim and glaring is left at 1. Beyond that the exposure makes up part of the difference, between 0.6 and 2, and moves there over about a second of level time. The number stays on the graphics card, and a picture drawn from nothing takes it at once.
 
+Mist (`backends/wgpu/fog.blood`) is drawn after the scene, at half size: each ray takes 40 steps through the boxes it crosses and asks at every step what of sun and lamps arrives there, against their shadow maps. The result is laid over the scene taking each pixel from where the scene is about as far off, and the smoothing over time evens out the steps. A map without mist pays nothing for it.
+
 Edges are smoothed over time (`backends/wgpu/temporal.blood`). In 3D each frame looks through its pixels at one of eight slightly different spots, and the finished picture is gathered with what the frames before showed, before text and widgets are drawn over it. Where the camera moved, the depth says where each pixel was. What was gathered is dropped where something nearer has since left, and held close to the colors around the pixel, so that moving things leave no trail. A new map or a jump of the camera starts over, and a picture drawn from nothing takes all eight spots at once. 2D maps are drawn as they are.
 
 ## Effects

@@ -1,0 +1,170 @@
+namespace skull.wgpu
+
+// Boxes of mist: each ray through them gathers what sun and lamps throw into it on the way,
+// which is where shafts of light come from. Worked out at half size and laid over the scene.
+const FOG: str = r#"
+@group(1) @binding(1) var gathered_mist: texture_2d<f32>;
+
+const MIST_STEPS: i32 = 40;
+
+// How thick box `b` is at a point: full inside, thinning out toward its faces.
+fn thickness(b: Mist, p: vec3f) -> f32 {
+    let inside = b.half.xyz - abs(p - b.middle.xyz);
+    let soft = min(1.2, min(b.half.x, min(b.half.y, b.half.z)));
+    return smoothstep(0.0, soft, min(inside.x, min(inside.y, inside.z))) * b.middle.w;
+}
+
+// How much of the sun gets to a point in the air.
+fn sunlit(p: vec3f) -> f32 {
+    let close = frame.light_view_proj * vec4f(p, 1.0);
+    if (max(abs(close.x), abs(close.y)) < 0.98 && close.z <= 1.0) {
+        let uv = vec2f(close.x * 0.5 + 0.5, 0.5 - close.y * 0.5);
+        return textureSampleCompareLevel(shadow_map, shadow_sampler, uv, close.z - 0.001);
+    }
+    return far_fraction(p, vec3f(0.0, 1.0, 0.0));
+}
+
+// How much of a light mist sends on toward the eye, ahead more than back. A white wall facing the
+// light would send all of it, a speck in the air a quarter as much to all sides.
+fn onward(turn: f32) -> f32 {
+    let g = 0.45;
+    return 0.25 * (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * turn, 1.5);
+}
+
+fn lamp_in_air(p: vec3f, way: vec3f) -> vec3f {
+    var light = vec3f(0.0);
+    for (var k = 0u; k < u32(frame.counts.x); k++) {
+        let lamp = frame.lamps[k];
+        let toward = lamp.place.xyz - p;
+        let distance = length(toward);
+        let reach = lamp.place.w;
+        if (distance >= reach) {
+            continue;
+        }
+        let window = saturate(1.0 - pow(distance / reach, 4.0));
+        let l = toward / max(distance, 1e-4);
+        var fade = window * window / (1.0 + distance * distance) * spot(k, -l);
+        if (fade > 0.0 && k < u32(frame.counts.w)) {
+            let at = -toward;
+            let deep = max(abs(at.x), max(abs(at.y), abs(at.z)));
+            let near = 0.05;
+            let far = max(reach, near * 2.0);
+            let reference = far / (far - near) * (1.0 - near / max(deep, near)) - 0.0001;
+            fade *= textureSampleCompareLevel(lamp_maps, shadow_sampler, at, k, reference);
+        }
+        light += lamp.color.rgb * fade * onward(dot(way, l));
+    }
+    return light;
+}
+
+// Red, green and blue are the light that arrives from the mist, alpha what gets through it.
+@fragment fn fs_mist(i: Back) -> @location(0) vec4f {
+    let size = vec2f(textureDimensions(scene_depth));
+    let pixel = vec2i(i.uv * size);
+    let depth = textureLoad(scene_depth, pixel, 0);
+    let uv = (vec2f(pixel) + 0.5) / size;
+
+    let m = frame.view_proj;
+    let ahead = normalize(vec3f(m[0].z, m[1].z, m[2].z));
+    var origin = frame.eye.xyz;
+    var way = ahead;
+    if (frame.projection.x > 0.5) {
+        let right = vec3f(m[0].x, m[1].x, m[2].x);
+        let up = vec3f(m[0].y, m[1].y, m[2].y);
+        let at = uv * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0) - frame.jitter.xy;
+        origin += right * at.x / dot(right, right) + up * at.y / dot(up, up);
+    } else {
+        way = ray(uv);
+    }
+    var end = 1e5;
+    if (depth < 1.0) {
+        end = reach(depth) / max(dot(way, ahead), 1e-4);
+    }
+
+    // The part of the ray that crosses any box.
+    let count = u32(frame.mist.x);
+    let across = 1.0 / select(way, vec3f(1e-6), abs(way) < vec3f(1e-6));
+    var first = end;
+    var last = 0.0;
+    for (var b = 0u; b < count; b++) {
+        let box = frame.boxes[b];
+        let one = (box.middle.xyz - box.half.xyz - origin) * across;
+        let two = (box.middle.xyz + box.half.xyz - origin) * across;
+        let low = min(one, two);
+        let high = max(one, two);
+        let enter = max(max(low.x, low.y), max(low.z, 0.0));
+        let leave = min(min(high.x, high.y), min(high.z, end));
+        if (leave > enter) {
+            first = min(first, enter);
+            last = max(last, leave);
+        }
+    }
+    if (last <= first) {
+        return vec4f(0.0, 0.0, 0.0, 1.0);
+    }
+
+    // What the mist gets from all around, taken once where the ray is halfway through it.
+    let half_way = origin + way * ((first + last) * 0.5);
+    let up = vec3f(0.0, 1.0, 0.0);
+    var around = surroundings(up) * (1.0 - frame.projection.y);
+    if (frame.gi.x > 0.0) {
+        let light = bounced_at(half_way, up, -way);
+        around = mix(around, light.color * frame.gi.x, light.inside);
+    }
+    let sunward = frame.sun_color.rgb * onward(dot(way, frame.sun.xyz));
+
+    let stride = (last - first) / f32(MIST_STEPS);
+    var at = first + stride * (turned(i.pos.xy) / 6.2831853);
+    var light = vec3f(0.0);
+    var through = 1.0;
+    for (var k = 0; k < MIST_STEPS; k++) {
+        let p = origin + way * at;
+        at += stride;
+        var thick = 0.0;
+        var color = vec3f(0.0);
+        for (var b = 0u; b < count; b++) {
+            let here = thickness(frame.boxes[b], p);
+            thick += here;
+            color += frame.boxes[b].color.rgb * here;
+        }
+        if (thick <= 0.0) {
+            continue;
+        }
+        var arriving = around + lamp_in_air(p, way);
+        if (dot(sunward, sunward) > 0.0) {
+            arriving += sunward * sunlit(p) * overcast(p);
+        }
+        let kept = exp(-thick * stride);
+        light += through * (1.0 - kept) * color / thick * arriving;
+        through *= kept;
+        if (through < 0.01) {
+            break;
+        }
+    }
+    return vec4f(light, through);
+}
+
+// Brings the half size mist up to the scene, taking each spot from where the scene is about as
+// far off, so that it does not bleed over edges.
+@fragment fn fs_mist_over(i: Back) -> @location(0) vec4f {
+    let full = vec2f(textureDimensions(scene_depth));
+    let half = vec2i(textureDimensions(gathered_mist));
+    let here = reach(textureLoad(scene_depth, vec2i(i.pos.xy), 0));
+    let at = i.pos.xy / full * vec2f(half) - 0.5;
+    let base = vec2i(floor(at));
+    let f = at - floor(at);
+    var sum = vec4f(0.0);
+    var weights = 0.0;
+    for (var y = 0; y < 2; y++) {
+        for (var x = 0; x < 2; x++) {
+            let q = clamp(base + vec2i(x, y), vec2i(0), half - 1);
+            let there = reach(textureLoad(scene_depth, vec2i((vec2f(q) + 0.5) / vec2f(half) * full), 0));
+            let share = select(1.0 - f.x, f.x, x == 1) * select(1.0 - f.y, f.y, y == 1);
+            let weight = (share + 0.001) / (0.05 + abs(there - here));
+            sum += textureLoad(gathered_mist, q, 0) * weight;
+            weights += weight;
+        }
+    }
+    return sum / weights;
+}
+"#

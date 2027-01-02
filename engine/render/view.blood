@@ -64,6 +64,8 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
     }
     let (placed, batches, joints, lamp_batches) = instances(scene, alpha, shown)
     let far: Option<[f32; 16]> = .None
+    let mist: Vec<f32> = []
+    if space { mist = fogs(scene, alpha, eye, seen) }
     let span = std.num.min(around, std.num.max(reach * 7.0, FAR_SHADOWS))
     if clamped && day.strength > 0.0 {
         let ahead = target.sub(eye)
@@ -105,6 +107,7 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
         sun: [sun.x, sun.y, sun.z]
         sun_color: [sunlight.x, sunlight.y, sunlight.z]
         lights
+        fogs: mist
         faces
         background: day.background
         weather

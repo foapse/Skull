@@ -37,7 +37,9 @@
 #define SPECK_FLAG 0x20000u
 #define RIGGED_FLOATS 20
 #define FIRST_JOINTS 256
-#define UNIFORM_FLOATS 896
+#define UNIFORM_FLOATS 996
+/* How many boxes of mist a frame has. */
+#define MISTS 896
 #define EYE 32
 #define LIT 44
 /* Filled here: where to look within a pixel, then the way back to the frame before. */
@@ -105,7 +107,7 @@ typedef struct {
     WGPUDevice device;
     WGPUQueue queue;
     WGPUShaderModule module;
-    WGPUBindGroupLayout layouts[11];
+    WGPUBindGroupLayout layouts[12];
     WGPUPipelineLayout frame_only, casting, lamp_casting, lit, textured, occluding, watery, filling, tracing;
     WGPURenderPipeline voxelize;
     WGPUComputePipeline trace, blend;
@@ -123,6 +125,10 @@ typedef struct {
     WGPUBindGroup temporal_groups[2], copy_groups[2];
     float camera[16], eye[3];
     /* The exposure the picture has adapted to, kept from frame to frame. */
+    /* Mist is gathered at half size and then laid over the scene. */
+    WGPURenderPipeline mist, mist_over;
+    Target mist_target;
+    WGPUBindGroup mist_group;
     WGPUComputePipeline metering;
     WGPUBuffer meter;
     WGPUBindGroup meter_group;

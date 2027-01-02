@@ -1,6 +1,13 @@
 namespace skull.wgpu
 
 const SHADER: str = r#"
+struct Mist {
+    // Middle and thickness, then half the size and the color.
+    middle: vec4f,
+    half: vec4f,
+    color: vec4f,
+}
+
 struct Lamp {
     place: vec4f,
     color: vec4f,
@@ -39,6 +46,9 @@ struct Frame {
     // screen to where it was a frame ago.
     jitter: vec4f,
     before: mat4x4f,
+    // How many boxes of mist there are, then the boxes, see fog.blood.
+    mist: vec4f,
+    boxes: array<Mist, 8>,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;

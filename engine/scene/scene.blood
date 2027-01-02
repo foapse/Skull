@@ -43,6 +43,15 @@ pub struct Light {
     pub direction: math.Vec3 = math.Vec3 {}
 }
 
+/// A box of mist in the air, along the axes of the world, which sun and lamps light up.
+@derive(Copy)
+pub struct Fog {
+    pub size: math.Vec3
+    /// How much of the light passing one unit of it is caught.
+    pub density: f32
+    pub color: Rgb
+}
+
 @derive(Copy)
 pub struct Sun {
     /// Direction towards the sun.
@@ -221,6 +230,7 @@ pub struct Item {
     /// A box cut to a slope that rises towards its +x side.
     pub ramp: bool = false
     pub light: Option<Light> = .None
+    pub fog: Option<Fog> = .None
     pub emitter: Option<Emitter> = .None
     /// Image file next to the map, empty for a plain surface.
     pub texture: str = ""

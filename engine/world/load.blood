@@ -96,6 +96,7 @@ pub fn build(level: skull.scene.Level) -> World {
             })
         }
         if item.light is .Some(light) { w.lights.set(e, light) }
+        if item.fog is .Some(fog) { w.fogs.set(e, fog) }
         if item.emitter is .Some(spec) {
             let spray = Spray.new(spec)
             spray.texture = texture

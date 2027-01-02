@@ -13,7 +13,7 @@ fn text_field(label: str, key: str, value: str) -> Field {
 
 fn Editor.behaviour_fields(e: Editor, i: u64, mut out: Vec<Field>) {
     let item: view skull.scene.Item = e.level.items[i]
-    if !(item.light is .None) || item.table == "terrain" { return }
+    if !(item.light is .None) || !(item.fog is .None) || item.table == "terrain" { return }
     out.push(text_field("Label", "label", item.logic.label))
     out.push(text_field("Sends", "sends", item.logic.sends))
     out.push(text_field("Waits for", "on", item.logic.on))

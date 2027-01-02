@@ -27,6 +27,8 @@ pub struct Frame {
     pub sun_color: [f32; 3]
     /// Eight floats per lamp: position, range, linear color, one unused.
     pub lights: Vec<f32>
+    /// `FOG_FLOATS` per box of mist; see `fogs`.
+    pub fogs: Vec<f32> = []
     pub background: [f32; 3]
     /// Seconds the level has run, for what moves in the shaders.
     pub time: f32 = 0.0

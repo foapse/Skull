@@ -100,8 +100,12 @@ fn Editor.fields(e: Editor, i: u64) -> Vec<Field> {
         return out
     }
     let item: view skull.scene.Item = e.level.items[i]
-    if item.table != "terrain" { out.push(numeric_field("Rotation", "rotate", item.rotate)) }
-    if item.light is .Some(light) {
+    if item.table != "terrain" && item.fog is .None { out.push(numeric_field("Rotation", "rotate", item.rotate)) }
+    if item.fog is .Some(fog) {
+        out.push(color_field(fog.color))
+        out.push(numeric_field("Density", "density", fog.density))
+        out.push(vector_field("Size", "size", fog.size, e.level.mode))
+    } else if item.light is .Some(light) {
         out.push(color_field(light.color))
         out.push(numeric_field("Intensity", "intensity", light.intensity))
         out.push(numeric_field("Range", "range", light.range))
