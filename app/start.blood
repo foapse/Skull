@@ -90,7 +90,19 @@ Check your work without opening a window:
 | `skull sim main.toml "right 1, forward+jump 0.5" out.png` | where the player ends up; `click:2:-4` clicks there, with `cursor = true` |
 | `skull perf main.toml` | what a step and a frame cost |
 
-While `skull run main.toml` is open, saving a file reloads it.
+While `skull run main.toml` is open, saving a file reloads it. `sim` takes `left`, `right`, `forward`, `back`, `jump`, `dash`, `fire`, `use` and `wait`.
+
+Building blocks, each described in `GUIDE.md`:
+
+| For | Write |
+|---|---|
+| a level in rows of letters | `[[grid]]` with `legend` and `rows` |
+| many copies of one thing | `[prefab.name]`, `[[use]]`, `[[scatter]]` |
+| moving and acting | `jumps = 2`, `dash = 4`, `strike = true` or `shoot = true` on the player |
+| slopes | `ramp = true` on a box, `rotate` on a 2D rect |
+| things to do | `pickup`, `hazard`, `goal`, `health`, `talk`, `sends` and `on`, `[[rule]]`, `[values]` |
+| depth in 2D | `parallax` |
+| another level | `next`, or `goto = "cave.toml"` on a door |
 "##
 
 fn create(folder: str, flat: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
