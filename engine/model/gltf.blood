@@ -32,6 +32,7 @@ pub struct Part {
     pub uv_move: [f32; 2] = [0.0, 0.0]
     pub uv_scale: [f32; 2] = [1.0, 1.0]
     pub uv_turn: f32 = 0.0
+    pub morph: MorphTargets = MorphTargets {}
 }
 
 pub struct Model {
@@ -72,7 +73,7 @@ pub fn parse_with(bytes: [u8], files: [Vec<u8>]) -> Model fails { BadModel } {
     let total = 0u64
     let roots = roots(doc)
     let rig: Option<Rig> = .None
-    if count(doc, "animations") > 0 || count(doc, "skins") > 0 {
+    if count(doc, "animations") > 0 || count(doc, "skins") > 0 || shaped(doc) {
         rig = .Some(Rig { nodes: skeleton(doc)?, clips: animations(doc, data)? })
     }
     for i in 0..roots.len() {
@@ -107,10 +108,18 @@ fn visit(doc: std.json.Value, data: Data, index: u64, above: math.Mat4, depth: u
     if number(node, "mesh") is .Some(m) {
         let .Some(mesh) = element(doc, "meshes", m.to_u64()) else { fail BadModel { why: "a mesh is missing" } }
         let bind = bind(doc, data, node, index, here, mut rig)?
+        let weights = 0u32
+        if targets_of(mesh) > 0 {
+            if rig.take() is .Some(shapes) {
+                weights = weights_for(mesh, node, index, mut shapes)
+                rig = .Some(move shapes)
+            }
+        }
         let .Some(list) = mesh.get_view("primitives") else { return }
         for i in 0..list.len() {
             let .Some(primitive) = list.at_view(i) else { continue }
             let part = part(doc, data, primitive, bind)?
+            part.morph.first = weights
             total += part.vertices.len() / (if bind is .Baked { place: _ } { PLAIN } else { RIGGED })
             if total > MOST_VERTICES { fail BadModel { why: "more than a million triangles" } }
             model.parts.push(move part)
@@ -298,6 +307,9 @@ fn part(doc: std.json.Value, data: Data, primitive: std.json.Value, bind: Bind) 
         .Some(a) => a.count
         .None => positions.count
     }
+    let (targets, moved) = moves(doc, data, primitive, positions.count)?
+    // The vertex of the file behind each corner.
+    let sources: Vec<u64> = []
     for t in 0..corners / 3 {
         let at: [math.Vec3; 3] = [math.Vec3 {}; 3]
         let normal: [math.Vec3; 3] = [math.Vec3 {}; 3]
@@ -333,6 +345,9 @@ fn part(doc: std.json.Value, data: Data, primitive: std.json.Value, bind: Bind) 
             let flat = at[1].sub(at[0]).cross(at[2].sub(at[0])).normalize_or_zero()
             for c in 0..3u64 { normal[c] = flat }
         }
+        if targets > 0 {
+            for c in 0..3u64 { sources.push(index[c]) }
+        }
         for c in 0..3u64 {
             part.vertices.push(at[c].x)
             part.vertices.push(at[c].y)
@@ -362,7 +377,11 @@ fn part(doc: std.json.Value, data: Data, primitive: std.json.Value, bind: Bind) 
             }
         }
     }
-    if part.two_sided { back(mut part, if bind is .Baked { place: _ } { PLAIN } else { RIGGED }) }
+    if targets > 0 { part.morph = gathered(targets, positions.count, moved, sources) }
+    if part.two_sided {
+        back(mut part, if bind is .Baked { place: _ } { PLAIN } else { RIGGED })
+        turned_back(mut part.morph)
+    }
     part
 }
 

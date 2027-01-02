@@ -81,7 +81,7 @@ fn animations(doc: std.json.Value, data: Data) -> Vec<Clip> fails { BadModel } {
                     "translation" => Part3.Position
                     "rotation" => Part3.Turn
                     "scale" => Part3.Size
-                    // Morph target weights are not supported.
+                    "weights" => Part3.Weights
                     _ => continue
                 }
                 .None => fail bad
@@ -92,18 +92,27 @@ fn animations(doc: std.json.Value, data: Data) -> Vec<Clip> fails { BadModel } {
             if sampler.get_view("interpolation") is .Some(m) { mode = m.as_str() ?? "LINEAR" }
             let .Some(input) = number(sampler, "input") else { fail bad }
             let .Some(output) = number(sampler, "output") else { fail bad }
-            let width: u64 = if property == Part3.Turn { 4 } else { 3 }
             let times = access(doc, data, input.to_u64(), 1)?
+            // Weights come one number at a time, as many per key as there are targets.
+            let width: u64 = match property {
+                .Turn => 4
+                .Weights => 1
+                _ => 3
+            }
             let values = access(doc, data, output.to_u64(), width)?
             // Cubic splines store two tangents around every value; only the values are used.
             let (each, skip) = if mode == "CUBICSPLINE" { (3u64, 1u64) } else { (1u64, 0u64) }
             if values.count < times.count * each { fail bad }
+            // How many numbers, or groups of them, each key has.
+            let many = if property == Part3.Weights && times.count > 0 { values.count / (times.count * each) } else { 1u64 }
             let made = Channel { node: node.to_u64(), property, held: mode == "STEP" }
             for t in 0..times.count {
                 let time = read(binary, times, t, 0)
                 made.times.push(time)
                 clip.length = std.num.max(clip.length, time)
-                for c in 0..width { made.values.push(read(binary, values, t * each + skip, c)) }
+                for m in 0..many {
+                    for c in 0..width { made.values.push(read(binary, values, (t * each + skip) * many + m, c)) }
+                }
             }
             clip.channels.push(move made)
         }

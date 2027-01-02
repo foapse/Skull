@@ -96,6 +96,8 @@ typedef struct {
     Output outputs[2];
     WGPUBuffer uniforms, joints;
     size_t joint_capacity;
+    WGPUBuffer morphs;
+    uint64_t morph_bytes;
     Mesh meshes[MAX_MESHES];
     Stream instances, overlay, specks;
     WGPUBindGroup frame_group, shadow_group, occlude_group, present_group, down_groups[BLOOM_LEVELS], up_groups[BLOOM_LEVELS];
@@ -151,6 +153,7 @@ void gpu_drop_target(Target *target);
 WGPUBindGroup gpu_new_group(WGPUBindGroupLayout layout, const WGPUBindGroupEntry *entries, size_t count);
 /* Makes room for `floats` joint floats, and rebinds the frame group to the new buffer. */
 int gpu_fit_joints(size_t floats);
+int gpu_set_morphs(const float *data, size_t floats);
 int gpu_setup(const uint8_t *shader, size_t shader_len);
 Output *gpu_output_for(WGPUTextureFormat format);
 int gpu_resize(uint32_t w, uint32_t h);

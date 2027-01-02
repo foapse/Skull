@@ -162,6 +162,11 @@ pub struct ModelPart {
     /// Drawn over what is behind it, by how much `opacity` and its image cover.
     pub blend: bool = false
     pub opacity: f32 = 1.0
+    /// Where its morph targets lie in the renderer's buffer, how many they are, and where their
+    /// weights begin among the model's.
+    pub morph_at: u32 = 0
+    pub morph_targets: u32 = 0
+    pub morph_first: u32 = 0
 }
 
 /// What the world knows about a model once its file is loaded.

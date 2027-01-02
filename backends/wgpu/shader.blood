@@ -36,6 +36,7 @@ struct Frame {
 @group(0) @binding(1) var<storage, read> joints: array<mat4x4f>;
 @group(0) @binding(2) var panorama: texture_2d<f32>;
 @group(0) @binding(3) var panorama_sampler: sampler;
+@group(0) @binding(4) var<storage, read> morphs: array<vec4f>;
 
 @group(2) @binding(0) var shadow_map: texture_depth_2d;
 @group(2) @binding(1) var shadow_sampler: sampler_comparison;
@@ -121,8 +122,33 @@ struct Skin {
     @location(12) weights: vec4f,
 }
 
-// Moves a vertex with its joints. The instance's window slot holds where its matrices start.
-fn bend(v: In, s: Skin) -> In {
+// Moves a vertex towards its morph targets. Each weight is one float among the joint matrices.
+fn morphed(v: In, vertex: u32) -> In {
+    var out = v;
+    let targets = u32(v.window.w);
+    if (targets == 0u) {
+        return out;
+    }
+    let row = u32(morphs[u32(v.window.z) + vertex / 4u][vertex % 4u]);
+    if (row == 0u) {
+        return out;
+    }
+    let weights = u32(v.window.y);
+    for (var t = 0u; t < targets; t++) {
+        let at = weights + t;
+        let weight = joints[at / 16u][(at % 16u) / 4u][at % 4u];
+        if (weight != 0.0) {
+            out.pos += morphs[row + t * 2u].xyz * weight;
+            out.normal += morphs[row + t * 2u + 1u].xyz * weight;
+        }
+    }
+    return out;
+}
+
+// Morphs a vertex and moves it with its joints. The instance's window slot holds where its
+// matrices start, and for morph targets where their weights and rows are and how many they are.
+fn bend(still: In, s: Skin, vertex: u32) -> In {
+    let v = morphed(still, vertex);
     let first = u32(v.window.x);
     let m = joints[first + u32(s.joints.x)] * s.weights.x + joints[first + u32(s.joints.y)] * s.weights.y
         + joints[first + u32(s.joints.z)] * s.weights.z + joints[first + u32(s.joints.w)] * s.weights.w;
@@ -133,14 +159,14 @@ fn bend(v: In, s: Skin) -> In {
     return out;
 }
 
-@vertex fn vs_skinned(v: In, s: Skin) -> Out {
-    let bent = bend(v, s);
+@vertex fn vs_skinned(v: In, s: Skin, @builtin(vertex_index) vertex: u32) -> Out {
+    let bent = bend(v, s, vertex);
     let world = place(bent);
     return output(bent, frame.view_proj * world, world.xyz);
 }
 
-@vertex fn vs_skinned_shadow(v: In, s: Skin) -> Out {
-    let bent = bend(v, s);
+@vertex fn vs_skinned_shadow(v: In, s: Skin, @builtin(vertex_index) vertex: u32) -> Out {
+    let bent = bend(v, s, vertex);
     let world = place(bent);
     return output(bent, frame.light_view_proj * world, world.xyz);
 }
@@ -150,8 +176,8 @@ fn bend(v: In, s: Skin) -> In {
     return output(v, face * world, world.xyz);
 }
 
-@vertex fn vs_skinned_lamp(v: In, s: Skin) -> Out {
-    let bent = bend(v, s);
+@vertex fn vs_skinned_lamp(v: In, s: Skin, @builtin(vertex_index) vertex: u32) -> Out {
+    let bent = bend(v, s, vertex);
     let world = place(bent);
     return output(bent, face * world, world.xyz);
 }

@@ -1,0 +1,171 @@
+namespace skull.model
+
+// Morph targets: other positions a mesh can be bent towards, as a face smiles or talks. Each
+// has a weight, which an animation can move.
+
+/// The targets of one part. Only vertices that some target moves are written down.
+pub struct MorphTargets {
+    pub count: u32 = 0
+    /// Where their weights begin in the model's list.
+    pub first: u32 = 0
+    /// For every vertex of the part, one more than its row, or 0 for one that never moves.
+    pub of_vertex: Vec<u32> = []
+    /// `count` times six numbers a row: how position and normal move.
+    pub rows: Vec<f32> = []
+}
+
+/// The weights of the targets one node draws its mesh with.
+@derive(Copy)
+pub struct MorphSet {
+    pub node: u64
+    pub first: u64
+    pub count: u64
+}
+
+const MOST_TARGETS: u64 = 256
+// Numbers the targets of one part may hold while it is read.
+const MOST_MOVES: u64 = 30000000
+
+fn targets_of(mesh: std.json.Value) -> u64 {
+    let .Some(list) = mesh.get_view("primitives") else { return 0 }
+    let most = 0u64
+    for i in 0..list.len() {
+        let .Some(primitive) = list.at_view(i) else { continue }
+        let .Some(targets) = primitive.get_view("targets") else { continue }
+        most = std.num.max(most, targets.len())
+    }
+    most
+}
+
+fn shaped(doc: std.json.Value) -> bool {
+    for i in 0..count(doc, "meshes") {
+        if element(doc, "meshes", i) is .Some(mesh) { if targets_of(mesh) > 0 { return true } }
+    }
+    false
+}
+
+// Notes that the node `index` draws `mesh` with weights of its own and returns where they start.
+fn weights_for(mesh: std.json.Value, node: std.json.Value, index: u64, mut rig: Rig) -> u32 {
+    let count = std.num.min(targets_of(mesh), MOST_TARGETS)
+    let first = rig.weights.len()
+    for k in 0..count {
+        let weight = 0.0f32
+        if mesh.get_view("weights") is .Some(list) { weight = item(list, k) ?? 0.0 }
+        if node.get_view("weights") is .Some(list) { weight = item(list, k) ?? weight }
+        rig.weights.push(weight)
+    }
+    rig.morphs.push(MorphSet { node: index, first, count })
+    first.to_u32()
+}
+
+// What every target of `primitive` adds to each vertex, six numbers a vertex, target by target.
+fn moves(doc: std.json.Value, data: Data, primitive: std.json.Value, vertices: u64) -> (u64, Vec<f32>) fails { BadModel } {
+    let out: Vec<f32> = []
+    let .Some(targets) = primitive.get_view("targets") else { return (0, out) }
+    let count = targets.len()
+    if count == 0 { return (0, out) }
+    if count > MOST_TARGETS { fail BadModel { why: "a mesh has more than 256 morph targets" } }
+    if count * vertices * 6 > MOST_MOVES { fail BadModel { why: "its morph targets are too large" } }
+    for _ in 0..count * vertices * 6 { out.push(0.0) }
+    for t in 0..count {
+        let .Some(target) = targets.at_view(t) else { continue }
+        if number(target, "POSITION") is .Some(a) { add_moves(doc, data, a.to_u64(), vertices, t * vertices * 6, mut out)? }
+        if number(target, "NORMAL") is .Some(a) { add_moves(doc, data, a.to_u64(), vertices, t * vertices * 6 + 3, mut out)? }
+    }
+    (count, out)
+}
+
+// Writes the three numbers an accessor holds for every vertex to `out`, six apart. Exporters
+// often store only the vertices that move, as a sparse accessor.
+fn add_moves(doc: std.json.Value, data: Data, index: u64, vertices: u64, at: u64, mut out: Vec<f32>) fails { BadModel } {
+    let bad = BadModel { why: "a morph target is broken" }
+    let .Some(accessor) = element(doc, "accessors", index) else { fail bad }
+    if (number(accessor, "componentType") ?? 0.0) != 5126.0 { fail BadModel { why: "morph targets must be floats" } }
+    let binary = data.bytes.view_of()
+    if number(accessor, "bufferView") is .Some(_) {
+        let dense = access(doc, data, index, 3)?
+        for i in 0..std.num.min(dense.count, vertices) {
+            for c in 0..3u64 { out[at + i * 6 + c] = read(binary, dense, i, c) }
+        }
+    }
+    let .Some(sparse) = accessor.get_view("sparse") else { return }
+    let changed = (number(sparse, "count") ?? 0.0).to_u64()
+    let .Some(places) = sparse.get_view("indices") else { fail bad }
+    let .Some(values) = sparse.get_view("values") else { fail bad }
+    let kind = (number(places, "componentType") ?? 0.0).to_u64()
+    let width: u64 = match kind {
+        5121 => 1
+        5123 => 2
+        5125 => 4
+        _ => fail bad
+    }
+    if changed > vertices { fail bad }
+    let first_place = stretch_of(doc, data, places, changed * width)?
+    let first_value = stretch_of(doc, data, values, changed * 12)?
+    for k in 0..changed {
+        let from = first_place + k * width
+        let i = match kind {
+            5125 => std.bytes.load_u32_le(binary, from).to_u64()
+            5123 => std.bytes.load_u16_le(binary, from).to_u64()
+            _ => binary[from].to_u64()
+        }
+        if i >= vertices { fail bad }
+        for c in 0..3u64 { out[at + i * 6 + c] = std.f32.from_bits(std.bytes.load_u32_le(binary, first_value + k * 12 + c * 4)) }
+    }
+}
+
+// Where the `len` bytes that `view` names by buffer view and offset begin.
+fn stretch_of(doc: std.json.Value, data: Data, view_: std.json.Value, len: u64) -> u64 fails { BadModel } {
+    let bad = BadModel { why: "a morph target points outside the data" }
+    let .Some(which) = number(view_, "bufferView") else { fail bad }
+    let .Some(v) = element(doc, "bufferViews", which.to_u64()) else { fail bad }
+    let buffer = (number(v, "buffer") ?? 0.0).to_u64()
+    if buffer >= data.buffers.len() { fail bad }
+    let held = data.buffers[buffer]
+    let at = (number(v, "byteOffset") ?? 0.0).to_u64() + (number(view_, "byteOffset") ?? 0.0).to_u64()
+    if at > held.len || len > held.len - at { fail bad }
+    held.at + at
+}
+
+// Keeps a row for every vertex some target moves, and notes the row of each corner.
+fn gathered(count: u64, vertices: u64, moved: Vec<f32>, corners: Vec<u64>) -> MorphTargets {
+    let out = MorphTargets { count: count.to_u32() }
+    let row: Vec<u32> = Vec.filled(vertices, 0u32)
+    let rows = 0u32
+    for i in 0..vertices {
+        let still = true
+        for t in 0..count {
+            for c in 0..6u64 {
+                if moved[(t * vertices + i) * 6 + c] != 0.0 { still = false }
+            }
+        }
+        if still { continue }
+        for t in 0..count {
+            for c in 0..6u64 { out.rows.push(moved[(t * vertices + i) * 6 + c]) }
+        }
+        rows += 1u32
+        row[i] = rows
+    }
+    for k in 0..corners.len() { out.of_vertex.push(row[corners[k]]) }
+    out
+}
+
+// The other side of two-sided triangles moves the same, with its normals the other way round.
+fn turned_back(mut morph: MorphTargets) {
+    if morph.count == 0u32 { return }
+    let width = morph.count.to_u64() * 6
+    let rows = (morph.rows.len() / width).to_u32()
+    for r in 0..rows.to_u64() {
+        for k in 0..width {
+            let x = morph.rows[r * width + k]
+            morph.rows.push(if k % 6 >= 3 { -x } else { x })
+        }
+    }
+    let front = morph.of_vertex.len()
+    for t in 0..front / 3 {
+        for corner in [0u64, 2, 1] {
+            let row = morph.of_vertex[t * 3 + corner]
+            morph.of_vertex.push(if row == 0u32 { 0u32 } else { row + rows })
+        }
+    }
+}

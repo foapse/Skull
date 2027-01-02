@@ -19,7 +19,7 @@ pub struct Joint {
 }
 
 @derive(Copy, Eq)
-pub enum Part3 { Position, Turn, Size }
+pub enum Part3 { Position, Turn, Size, Weights }
 
 /// Keyframes of one property of one node.
 pub struct Channel {
@@ -41,6 +41,9 @@ pub struct Rig {
     pub nodes: Vec<Node> = []
     pub joints: Vec<Joint> = []
     pub clips: Vec<Clip> = []
+    /// The morph targets of the meshes, and what their weights are at rest.
+    pub morphs: Vec<MorphSet> = []
+    pub weights: Vec<f32> = []
 }
 
 /// The clip whose name contains one of `wanted`, trying them in order, without regard to case.
@@ -63,8 +66,9 @@ pub struct Fade {
     pub share: f32
 }
 
-/// Appends one matrix per joint, sixteen floats each in columns, `seconds` into a looping clip.
-/// Without a clip the rest pose comes out. While `fade` is given, the two are mixed.
+/// Appends one matrix per joint, sixteen floats each in columns, `seconds` into a looping clip,
+/// and after them the weights of the morph targets, filled up to whole matrices. Without a clip
+/// the rest pose comes out. While `fade` is given, the two are mixed.
 pub fn Rig.pose(rig: Rig, clip: Option<u64>, seconds: f64, fade: Option<Fade>, mut out: Vec<f32>) {
     let nodes = rig.placed(clip, seconds)
     if fade is .Some(from) {
@@ -96,11 +100,36 @@ pub fn Rig.pose(rig: Rig, clip: Option<u64>, seconds: f64, fade: Option<Fade>, m
             out.push(column.w)
         }
     }
+    if rig.weights.is_empty() { return }
+    let weights = rig.weighted(clip, seconds)
+    if fade is .Some(from) {
+        let old = rig.weighted(from.clip, from.seconds)
+        for i in 0..weights.len() { weights[i] = old[i] + (weights[i] - old[i]) * from.share }
+    }
+    for i in 0..weights.len() { out.push(weights[i]) }
+    while out.len() % 16 != 0 { out.push(0.0) }
 }
 
-fn apply(channel: Channel, at: f32, mut nodes: Vec<Node>) {
+// The weights of the morph targets `seconds` into a looping clip.
+fn Rig.weighted(rig: Rig, clip: Option<u64>, seconds: f64) -> Vec<f32> {
+    let out: Vec<f32> = Vec.with_capacity(rig.weights.len())
+    for i in 0..rig.weights.len() { out.push(rig.weights[i]) }
+    let .Some(c) = clip else { return out }
+    if c >= rig.clips.len() { return out }
+    let at = looped_at(rig.clips[c].length, seconds)
+    for k in 0..rig.clips[c].channels.len() {
+        if rig.clips[c].channels[k].property != Part3.Weights { continue }
+        for s in 0..rig.morphs.len() {
+            if rig.morphs[s].node != rig.clips[c].channels[k].node { continue }
+            mix_weights(rig.clips[c].channels[k], at, rig.morphs[s], mut out)
+        }
+    }
+    out
+}
+
+// The keys around `at` and how far it is from the first to the second.
+fn keys_around(channel: Channel, at: f32) -> (u64, u64, f32) {
     let keys = channel.times.len()
-    if keys == 0 || channel.node >= nodes.len() { return }
     // The first key later than `at`.
     let low = 0u64
     let high = keys
@@ -112,6 +141,30 @@ fn apply(channel: Channel, at: f32, mut nodes: Vec<Node>) {
     let before = if low == 0 { 0 } else { low - 1 }
     let span = channel.times[after] - channel.times[before]
     let blend = if channel.held || !(span > 0.0) { 0.0 } else { std.num.clamp((at - channel.times[before]) / span, 0.0, 1.0) }
+    (before, after, blend)
+}
+
+// A channel holds one weight for every target at every key.
+fn mix_weights(channel: Channel, at: f32, set: MorphSet, mut weights: Vec<f32>) {
+    let keys = channel.times.len()
+    if keys == 0 { return }
+    let width = channel.values.len() / keys
+    let (before, after, blend) = keys_around(channel, at)
+    for t in 0..std.num.min(width, set.count) {
+        let from = channel.values[before * width + t]
+        weights[set.first + t] = from + (channel.values[after * width + t] - from) * blend
+    }
+}
+
+fn looped_at(length: f32, seconds: f64) -> f32 {
+    let whole = length.to_f64()
+    if whole > 0.0 { (seconds - std.f64.floor(seconds / whole) * whole).to_f32() } else { 0.0 }
+}
+
+fn apply(channel: Channel, at: f32, mut nodes: Vec<Node>) {
+    let keys = channel.times.len()
+    if keys == 0 || channel.node >= nodes.len() || channel.property == Part3.Weights { return }
+    let (before, after, blend) = keys_around(channel, at)
     let width: u64 = if channel.property == Part3.Turn { 4 } else { 3 }
     if channel.values.len() < keys * width { return }
     let a = before * width
@@ -141,8 +194,7 @@ fn Rig.placed(rig: Rig, clip: Option<u64>, seconds: f64) -> Vec<Node> {
     for i in 0..rig.nodes.len() { nodes.push(rig.nodes[i]) }
     if clip is .Some(c) {
         if c < rig.clips.len() {
-            let length = rig.clips[c].length.to_f64()
-            let at = if length > 0.0 { (seconds - std.f64.floor(seconds / length) * length).to_f32() } else { 0.0 }
+            let at = looped_at(rig.clips[c].length, seconds)
             for k in 0..rig.clips[c].channels.len() { apply(rig.clips[c].channels[k], at, mut nodes) }
         }
     }

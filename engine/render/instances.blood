@@ -106,14 +106,26 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
             add(mut buckets[visual.texture.to_u64() * shapes + drawn.to_u64()], columns, material, window, lit)
             continue
         }
-        // For skinned meshes the window slot carries the first joint matrix instead.
+        // For skinned meshes the window slot carries the first joint matrix instead, and for each
+        // part where its morph targets and their weights are.
         let window: [f32; 4] = [0.0, 0.0, 1.0, 1.0]
-        if scene.joints(scene.visuals.owner(i), visual.model, mut joints) is .Some(first) { window[0] = first.to_f32() }
+        let rigged = false
+        let weights = 0u64
+        if scene.joints(scene.visuals.owner(i), visual.model, mut joints) is .Some(first) {
+            window = [first.to_f32(), 0.0, 0.0, 0.0]
+            rigged = true
+            weights = (first + scene.joint_count(visual.model)) * 16
+        }
         // The radius counts half as much again for what an animation may reach.
         let level: u64 = if pixels >= 220.0 { 0 } else if pixels >= 70.0 { 1 } else { 2 }
         for k in 0..scene.part_count(visual.model) {
             let part = scene.part(visual.model, k)
             let start = starts[visual.model.to_u64() - 1]
+            if rigged {
+                window[1] = (weights + part.morph_first.to_u64()).to_f32()
+                window[2] = part.morph_at.to_f32()
+                window[3] = part.morph_targets.to_f32()
+            }
             // A negative tile size tells the shader to use the model's own coordinates, repeating.
             let material: [f32; 8] = [
                 red * part.color.r.to_f32() / 255.0, green * part.color.g.to_f32() / 255.0, blue * part.color.b.to_f32() / 255.0,

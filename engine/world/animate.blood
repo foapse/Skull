@@ -35,6 +35,12 @@ pub fn World.joints(w: World, e: Entity, model: u32, mut out: Vec<f32>) -> Optio
     .Some(first)
 }
 
+/// How many matrices `joints` appends for a model before the weights of its morph targets.
+pub fn World.joint_count(w: World, model: u32) -> u64 {
+    if model == 0u32 || model.to_u64() > w.infos.len() { return 0 }
+    w.infos[model.to_u64() - 1].rig.joints.len()
+}
+
 // Exporters name clips differently, so each action accepts a few.
 fn World.clip_for(w: World, model: u64, action: Action, usual: Option<u64>) -> Option<u64> {
     let found = match action {

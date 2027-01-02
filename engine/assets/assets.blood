@@ -8,6 +8,8 @@ const MODEL_TEXTURES: u32 = 2048
 const MOST_PARTS: u64 = 4000
 // Parts with fewer triangles than this are not worth a coarser copy.
 const DETAILED: u64 = 1500
+// Entries of four floats the morph targets of a level may take.
+const MOST_MORPHS: u64 = 8000000
 
 struct Slot {
     file: str
@@ -128,6 +130,7 @@ fn sync_models(mut lib: Library, files: [str], lands: [skull.world.Land], folder
     lib.infos.clear()
     lib.model_problems.clear()
     let next = Ids { mesh: skull.render.SHAPES, texture: MODEL_TEXTURES }
+    let morphs: Vec<f32> = []
     for i in 0..files.len() {
         let info = skull.world.ModelInfo {}
         let made = false
@@ -139,11 +142,15 @@ fn sync_models(mut lib: Library, files: [str], lands: [skull.world.Land], folder
         }
         if !made {
             let also: Vec<str> = []
-            lib.model_problems.push(upload_model(stamps[i].file, files[i], mut also, mut next, mut info))
+            lib.model_problems.push(upload_model(stamps[i].file, files[i], mut also, mut next, mut info, mut morphs))
             stamps[i].stamp = skull.map.stamp_all(stamps[i].file, also.view_of())
             stamps[i].also = move also
         }
         lib.infos.push(move info)
+    }
+    if !morphs.is_empty() {
+        let code = skull.render.Renderer.morphs(morphs.view_of())
+        if code != 0i32 { lib.model_problems.push("morph targets: graphics error $code") }
     }
     lib.models = move stamps
     true
@@ -355,7 +362,7 @@ fn send_white(id: u32, what: str) needs { skull.render.Renderer } fails { Broken
 @derive(Copy)
 struct Ids { mesh: u32, texture: u32 }
 
-fn upload_model(path: str, name: str, mut also: Vec<str>, mut next: Ids, mut info: skull.world.ModelInfo) -> str needs { std.sys.Fs, skull.render.Renderer } {
+fn upload_model(path: str, name: str, mut also: Vec<str>, mut next: Ids, mut info: skull.world.ModelInfo, mut morphs: Vec<f32>) -> str needs { std.sys.Fs, skull.render.Renderer } {
     try {
         let model = read_model(path, name, mut also)?
         let what = "model \"$name\""
@@ -399,7 +406,13 @@ fn upload_model(path: str, name: str, mut also: Vec<str>, mut next: Ids, mut inf
             let stride = if rigged { skull.model.RIGGED } else { skull.model.PLAIN }
             let (middle, far) = (0u32, 0u32)
             let left = model.parts[i].vertices.len()
-            if left / stride / 3 > DETAILED {
+            let (morph_at, morph_targets) = (0u32, 0u32)
+            if model.parts[i].morph.count > 0u32 {
+                morph_targets = model.parts[i].morph.count
+                morph_at = lay_morphs(model.parts[i].morph, mut morphs, what)?
+            }
+            // A coarser copy would lose which vertex each target moves.
+            if left / stride / 3 > DETAILED && morph_targets == 0u32 {
                 for level in 0..2u64 {
                     // Cubes of this size stay within a couple of pixels where the level is used.
                     let cell = model.radius / (if level == 0 { 64.0 } else { 20.0 })
@@ -422,6 +435,9 @@ fn upload_model(path: str, name: str, mut also: Vec<str>, mut next: Ids, mut inf
                 roughness: model.parts[i].roughness
                 metallic: model.parts[i].metallic
                 glow: model.parts[i].glow
+                morph_at
+                morph_targets
+                morph_first: model.parts[i].morph.first
             })
         }
         info.radius = model.radius
@@ -430,6 +446,25 @@ fn upload_model(path: str, name: str, mut also: Vec<str>, mut next: Ids, mut inf
     } catch {
         Broken { why } => why.clone()
     }
+}
+
+// Appends the targets of one part as `Renderer.morphs` wants them and returns where they start.
+fn lay_morphs(morph: skull.model.MorphTargets, mut out: Vec<f32>, what: str) -> u32 fails { Broken } {
+    let at = out.len() / 4
+    let vertices = morph.of_vertex.len()
+    let table = (vertices + 3) / 4
+    let targets = morph.count.to_u64()
+    let rows = morph.rows.len() / (targets * 6)
+    if at + table + rows * targets * 2 > MOST_MORPHS { fail Broken { why: "$what: too many morph targets in this level" } }
+    for i in 0..table * 4 {
+        let row = if i < vertices { morph.of_vertex[i].to_u64() } else { 0 }
+        out.push(if row == 0 { 0.0 } else { (at + table + (row - 1) * targets * 2).to_f32() })
+    }
+    for k in 0..rows * targets * 2 {
+        for c in 0..3u64 { out.push(morph.rows[k * 3 + c]) }
+        out.push(0.0)
+    }
+    at.to_u32()
 }
 
 // Whether at most one texel in a hundred lets something through.

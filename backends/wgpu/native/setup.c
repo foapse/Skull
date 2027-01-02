@@ -112,7 +112,7 @@ static WGPUPipelineLayout new_pipeline_layout(WGPUBindGroupLayout first, WGPUBin
 }
 
 static int group_frame(void) {
-    WGPUBindGroupEntry entries[4] = {0};
+    WGPUBindGroupEntry entries[5] = {0};
     entries[0].buffer = gpu.uniforms;
     entries[0].size = UNIFORM_FLOATS * sizeof(float);
     entries[1].binding = 1;
@@ -122,7 +122,10 @@ static int group_frame(void) {
     entries[2].textureView = gpu.panorama.view;
     entries[3].binding = 3;
     entries[3].sampler = gpu.panorama_sampler;
-    gpu.frame_group = gpu_new_group(gpu.layouts[0], entries, 4);
+    entries[4].binding = 4;
+    entries[4].buffer = gpu.morphs;
+    entries[4].size = gpu.morph_bytes;
+    gpu.frame_group = gpu_new_group(gpu.layouts[0], entries, 5);
     return gpu.frame_group != NULL;
 }
 
@@ -136,6 +139,18 @@ int gpu_fit_joints(size_t floats) {
     gpu.joints = gpu_new_buffer(bytes, WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst);
     if (!gpu.joints || gpu.failed) return 0;
     gpu.joint_capacity = capacity;
+    return group_frame();
+}
+
+int gpu_set_morphs(const float *data, size_t floats) {
+    /* A binding cannot be empty, so there is always one entry. */
+    uint64_t bytes = floats ? (uint64_t)floats * sizeof(float) : 16;
+    RELEASE(BindGroup, gpu.frame_group);
+    RELEASE(Buffer, gpu.morphs);
+    gpu.morphs = gpu_new_buffer(bytes, WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst);
+    gpu.morph_bytes = bytes;
+    if (!gpu.morphs || gpu.failed) return 0;
+    if (floats) wgpuQueueWriteBuffer(gpu.queue, gpu.morphs, 0, data, floats * sizeof(float));
     return group_frame();
 }
 
@@ -191,7 +206,7 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     gpu.module = wgpuDeviceCreateShaderModule(gpu.device, &module_descriptor);
     if (!gpu.module || gpu.failed) return 0;
 
-    WGPUBindGroupLayoutEntry frame_entries[4] = {0};
+    WGPUBindGroupLayoutEntry frame_entries[5] = {0};
     frame_entries[0].visibility = WGPUShaderStage_Vertex | WGPUShaderStage_Fragment;
     frame_entries[0].buffer.type = WGPUBufferBindingType_Uniform;
     frame_entries[1].binding = 1;
@@ -204,6 +219,8 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     frame_entries[3].binding = 3;
     frame_entries[3].visibility = WGPUShaderStage_Fragment;
     frame_entries[3].sampler.type = WGPUSamplerBindingType_Filtering;
+    frame_entries[4] = frame_entries[1];
+    frame_entries[4].binding = 4;
     WGPUBindGroupLayoutEntry shadow_entries[4] = {0};
     shadow_entries[0].visibility = WGPUShaderStage_Fragment;
     shadow_entries[0].texture.sampleType = WGPUTextureSampleType_Depth;
@@ -239,7 +256,7 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     depth_entry.texture.viewDimension = WGPUTextureViewDimension_2D;
     depth_entry.texture.multisampled = 1;
 
-    gpu.layouts[0] = new_layout(frame_entries, 4);
+    gpu.layouts[0] = new_layout(frame_entries, 5);
     gpu.layouts[1] = new_layout(shadow_entries, 4);
     gpu.layouts[5] = new_layout(&face_entry, 1);
     gpu.layouts[2] = new_layout(post_entries, 4);
@@ -404,6 +421,9 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     if (!gpu_store_image(0, 1, 1, white)) return 0;
     if (!gpu_upload(&gpu.panorama, 1, 1, white)) return 0;
 
+    gpu.morph_bytes = 16;
+    gpu.morphs = gpu_new_buffer(gpu.morph_bytes, WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst);
+    if (!gpu.morphs) return 0;
     gpu.joint_capacity = 0;
     if (!gpu_fit_joints(FIRST_JOINTS * 16)) return 0;
 
