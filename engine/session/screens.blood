@@ -131,7 +131,7 @@ pub fn activate(mut s: Session, action: str) {
         file => {
             s.brought = skull.rules.Luggage {}
             s.rooms.clear()
-            open_level(mut s, file.clone())
+            open_level(mut s, file)
         }
     }
 }

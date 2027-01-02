@@ -16,6 +16,8 @@ pub const CYLINDER_LOW: u32 = 8
 /// The top of a box as a grid that waves can bend. Backends draw it as water.
 pub const WATER: u32 = 9
 pub const SHAPES: u32 = 10
+/// Added to the mesh of a batch that is to be blended over what is behind it.
+pub const GLASS: u32 = 0x10000
 
 /// Position, normal and texture coordinate per vertex.
 pub const VERTEX_FLOATS: u64 = 8

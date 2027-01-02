@@ -328,6 +328,18 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     water.blend = 1;
     gpu.water = new_pipeline(water);
 
+    Recipe glass = mesh;
+    glass.fragment = "fs_glass";
+    glass.depth_test = 2;
+    glass.blend = 1;
+    gpu.glass = new_pipeline(glass);
+    glass.vertex = skinned.vertex;
+    glass.stride = skinned.stride;
+    glass.attributes = skinned.attributes;
+    glass.formats[3] = skinned.formats[3];
+    glass.formats[4] = skinned.formats[4];
+    gpu.glass_skinned = new_pipeline(glass);
+
     /* Particles are hidden by what is in front of them but hide nothing themselves. */
     Recipe speck = {"vs_speck", "fs_speck", gpu.frame_only, SCENE_FORMAT, SAMPLES, SPECK_FLOATS * 4, 3, 0,
                     {WGPUVertexFormat_Float32x4, WGPUVertexFormat_Float32x4, WGPUVertexFormat_Float32x4},
@@ -385,7 +397,7 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     gpu.shadow_group = gpu_new_group(gpu.layouts[1], shadow_bindings, 4);
     wgpuSamplerRelease(sampler);
 
-    return gpu.solid && gpu.shadow && gpu.solid_skinned && gpu.shadow_skinned && gpu.lamp && gpu.lamp_skinned && gpu.far_sun && gpu.far_sun_skinned && gpu.sky && gpu.speck && gpu.water && gpu.bright && gpu.down && gpu.up && gpu.occlude && gpu.frame_group && gpu.shadow_group && !gpu.failed;
+    return gpu.solid && gpu.shadow && gpu.solid_skinned && gpu.shadow_skinned && gpu.lamp && gpu.lamp_skinned && gpu.far_sun && gpu.far_sun_skinned && gpu.sky && gpu.speck && gpu.water && gpu.glass && gpu.glass_skinned && gpu.bright && gpu.down && gpu.up && gpu.occlude && gpu.frame_group && gpu.shadow_group && !gpu.failed;
 }
 
 Output *gpu_output_for(WGPUTextureFormat format) {

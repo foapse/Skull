@@ -121,6 +121,7 @@ color = "#cfc8b8"
 | `at` | center of the object |
 | `rotate` | angle in degrees |
 | `spin` | degrees per second |
+| `opacity` | below 1, what is behind shows through: glass, ghosts, force fields |
 | `move` | offset the object travels to and back |
 | `path` | places it goes round by instead, counted from `at`, as `[[4, 0, 0], [4, 3, 0]]`: at an even pace and back to the start |
 | `period` | seconds for one round; 4 with `move`, and with `path` what 2 units a second takes |

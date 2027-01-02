@@ -120,7 +120,10 @@ fn Editor.fields(e: Editor, i: u64) -> Vec<Field> {
             }
             .Empty => {}
         }
-        if !(item.shape is .Empty) { out.push(color_field(made_color(item.model) ?? item.color)) }
+        if !(item.shape is .Empty) {
+            out.push(color_field(made_color(item.model) ?? item.color))
+            if item.table != "terrain" && item.table != "car" { out.push(numeric_field("Opacity", "opacity", item.opacity)) }
+        }
     }
     out.push(Field { label: "Name", key: "name", value: item.name.clone(), kind: .Text })
     if item.table != "terrain" && item.role != skull.scene.Role.Player { out.push(e.parent_field(i)) }

@@ -22,6 +22,10 @@
 #define INSTANCE_FLOATS 28
 #define MAX_MESHES 4096
 #define MAX_TEXTURES 4096
+/* A batch whose mesh carries this is blended over what is behind it and casts no shadow. */
+#define GLASS_FLAG 0x10000u
+#define MESH_OF(id) ((id) & (GLASS_FLAG - 1))
+
 /* The mesh that is drawn as water, after everything solid and casting no shadow. */
 #define WATER_MESH 9
 #define BATCH_WORDS 4
@@ -81,7 +85,7 @@ typedef struct {
     WGPUShaderModule module;
     WGPUBindGroupLayout layouts[7];
     WGPUPipelineLayout frame_only, casting, lamp_casting, lit, textured, occluding, watery;
-    WGPURenderPipeline solid, shadow, solid_skinned, shadow_skinned, lamp, lamp_skinned, far_sun, far_sun_skinned, sky, bright, down, up, occlude, speck, water;
+    WGPURenderPipeline solid, shadow, solid_skinned, shadow_skinned, lamp, lamp_skinned, far_sun, far_sun_skinned, sky, bright, down, up, occlude, speck, water, glass, glass_skinned;
     WGPUSampler smooth_sampler, wrap_sampler, block_sampler;
     Image images[MAX_TEXTURES];
     /* A normal map that tilts nothing. */

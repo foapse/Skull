@@ -43,6 +43,12 @@ pub fn Seen.pixels(s: Seen, center: math.Vec3, radius: f32) -> f32 {
     radius / reach
 }
 
+/// How far along the view `center` lies.
+pub fn Seen.depth(s: Seen, center: math.Vec3) -> f32 {
+    let near = s.planes[4]
+    near.x * center.x + near.y * center.y + near.z * center.z + near.w
+}
+
 /// One bit for each lamp that throws shadows and reaches into a ball around `center`.
 pub fn Seen.lamps_at(s: Seen, center: math.Vec3, radius: f32) -> u32 {
     let mask = 0u32

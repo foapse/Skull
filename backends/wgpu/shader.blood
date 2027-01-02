@@ -334,6 +334,18 @@ fn shine(n: vec3f, v: vec3f, l: vec3f, diffuse: vec3f, f0: vec3f, roughness: f32
 }
 
 @fragment fn fs_main(i: Out) -> @location(0) vec4f {
+    return shaded(i);
+}
+
+// What lets light through keeps how much next to its roughness.
+@fragment fn fs_glass(i: Out) -> @location(0) vec4f {
+    var own = i;
+    let packed_a = i.color.a;
+    own.color.a = clamp((fract(packed_a) - 0.25) * 2.0, 0.0, 1.0);
+    return vec4f(shaded(own).rgb, clamp((floor(packed_a) - 1.0) / 98.0, 0.0, 1.0));
+}
+
+fn shaded(i: Out) -> vec4f {
     let paint = painted(i);
     // Models and shapes that stretch their texture may bring maps for the same coordinates.
     var uv = i.uv;

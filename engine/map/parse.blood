@@ -236,6 +236,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     if space { keys.push("ground") }
     if solid {
         keys.push("color")
+        keys.push("opacity")
         keys.push("texture")
         keys.push("normal")
         keys.push("tile")
@@ -267,6 +268,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         keys.push("scale")
         keys.push("color")
         keys.push("glow")
+        keys.push("opacity")
         keys.push("animation")
     }
     if solid || mesh {
@@ -344,6 +346,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         roughness: within(t, "roughness", 0.6, 1.0, label)?
         metallic: within(t, "metallic", 0.0, 1.0, label)?
         glow: if spraying { 0.0 } else { within(t, "glow", 0.0, 50.0, label)? }
+        opacity: within(t, "opacity", 1.0, 1.0, label)?
         light
         emitter: if spraying { .Some(emitter(t, label, space)?) } else { .None }
         tile: within(t, "tile", 0.0, 10000.0, label)?

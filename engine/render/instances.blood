@@ -5,6 +5,11 @@ namespace skull.render
 /// as offset and size. A negative "pixelated" is how far the thing gives way to the wind.
 pub const INSTANCE_FLOATS: u64 = 28
 
+// What lets light through carries how much next to its roughness.
+fn thinned(opacity: f32, roughness: f32) -> f32 {
+    1.25 + std.f32.floor(std.num.clamp(opacity, 0.0, 1.0) * 98.0) + std.num.clamp(roughness, 0.0, 1.0) * 0.5
+}
+
 /// Every thing of `scene` that `seen` shows, grouped by shape and texture: `instances` and batches of
 /// (shape, texture, first, count), then the joint matrices of rigged models, then batches of
 /// (lamp, shape, texture, first, count) for what throws shadows in the light of a lamp.
@@ -30,6 +35,9 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
             buckets.push(Bucket { mesh: part.mesh, texture: part.texture })
         }
     }
+    // What can be seen through is drawn one by one, the farthest first.
+    let glass: Vec<Bucket> = []
+    let order: Vec<(f32, u64)> = []
     for i in 0..scene.visuals.len() {
         let visual = scene.visuals.at(i)
         let owner = scene.visuals.owner(i)
@@ -59,8 +67,9 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
         let radius = reach(scene, visual, size)
         if !(visual.glow > 0.0) && seen.tiny(at, radius) { continue }
         if !seen.shows(at, radius) { continue }
-        // Water casts no shadow.
-        let lit = if visual.water { 0u32 } else { seen.lamps_at(at, radius) }
+        // Water and glass cast no shadow.
+        let clear = visual.opacity < 1.0 && !visual.water
+        let lit = if visual.water || clear { 0u32 } else { seen.lamps_at(at, radius) }
         let drawn = detail(mesh, seen.pixels(at, radius))
         if still is .Some(t) { basis = t.matrix() }
         let model = basis.mul(math.Mat4.from_scale(size))
@@ -76,6 +85,14 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
                 visual.roughness, visual.metallic, visual.glow, visual.tile, if visual.pixelated { 1.0 } else { 0.0 },
             ]
             let window = window(scene, scene.visuals.owner(i), visual)
+            if clear {
+                material[3] = thinned(visual.opacity, visual.roughness)
+                let one = Bucket { mesh: drawn + GLASS, texture: visual.texture }
+                add(mut one, columns, material, window, 0u32)
+                order.push((-seen.depth(at), glass.len()))
+                glass.push(move one)
+                continue
+            }
             add(mut buckets[visual.texture.to_u64() * shapes + drawn.to_u64()], columns, material, window, lit)
             continue
         }
@@ -90,6 +107,14 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
                 red * part.color.r.to_f32() / 255.0, green * part.color.g.to_f32() / 255.0, blue * part.color.b.to_f32() / 255.0,
                 part.roughness, part.metallic, visual.glow + part.glow, -1.0, -gives[visual.model.to_u64() - 1],
             ]
+            if clear {
+                material[3] = thinned(visual.opacity, part.roughness)
+                let one = Bucket { mesh: part.mesh + GLASS, texture: part.texture }
+                add(mut one, columns, material, window, 0u32)
+                order.push((-seen.depth(at), glass.len()))
+                glass.push(move one)
+                continue
+            }
             add(mut buckets[start + k], columns, material, window, lit)
         }
     }
@@ -103,6 +128,15 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
         batches.push((out.len() / INSTANCE_FLOATS).to_u32())
         batches.push(count.to_u32())
         out.append_copy(buckets[at].data)
+    }
+    std.Vec.sort_by_key(mut order, { o => (o.0 * 100.0).to_i64() })
+    for i in 0..order.len() {
+        let one = order[i].1
+        batches.push(glass[one].mesh)
+        batches.push(glass[one].texture)
+        batches.push((out.len() / INSTANCE_FLOATS).to_u32())
+        batches.push(1u32)
+        out.append_copy(glass[one].data)
     }
     let lamps = lamp_batches(mut out, buckets)
     (out, batches, joints, lamps)

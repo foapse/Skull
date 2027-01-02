@@ -39,7 +39,7 @@ static void finish_pass(WGPURenderPassEncoder pass) {
 
 static void draw_batch(WGPURenderPassEncoder pass, const uint32_t *batch, WGPURenderPipeline plain,
                        WGPURenderPipeline skinned) {
-    const Mesh *mesh = &gpu.meshes[batch[0]];
+    const Mesh *mesh = &gpu.meshes[MESH_OF(batch[0])];
     wgpuRenderPassEncoderSetPipeline(pass, mesh->skinned ? skinned : plain);
     uint32_t id = batch[1];
     WGPUBindGroup image = id < MAX_TEXTURES && gpu.images[id].group ? gpu.images[id].group : gpu.images[0].group;
@@ -52,7 +52,8 @@ static void draw_batches(WGPURenderPassEncoder pass, const Job *job, WGPURenderP
                          WGPURenderPipeline skinned) {
     wgpuRenderPassEncoderSetVertexBuffer(pass, 1, gpu.instances.buffer, 0, WGPU_WHOLE_SIZE);
     for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS)
-        if (job->batches[i] != WATER_MESH) draw_batch(pass, job->batches + i, plain, skinned);
+        if (job->batches[i] != WATER_MESH && !(job->batches[i] & GLASS_FLAG))
+            draw_batch(pass, job->batches + i, plain, skinned);
 }
 
 /* Depth as seen through the matrix in `slot`, of everything or of what `lamp` reaches if that is
@@ -144,6 +145,8 @@ static void encode_scene(WGPUCommandEncoder encoder, const Job *job) {
         for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS)
             if (job->batches[i] == WATER_MESH) draw_batch(pass, job->batches + i, gpu.water, gpu.water);
     }
+    for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS)
+        if (job->batches[i] & GLASS_FLAG) draw_batch(pass, job->batches + i, gpu.glass, gpu.glass_skinned);
     uint32_t specks = (uint32_t)(job->speck_floats / SPECK_FLOATS);
     if (specks) {
         wgpuRenderPassEncoderSetPipeline(pass, gpu.speck);
@@ -223,7 +226,8 @@ static int prepare(const Job *job) {
     if (code) return code;
     size_t count = job->instance_floats / INSTANCE_FLOATS;
     for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS) {
-        if (job->batches[i] >= MAX_MESHES || !gpu.meshes[job->batches[i]].buffer) return 9;
+        uint32_t mesh = MESH_OF(job->batches[i]);
+        if (mesh >= MAX_MESHES || !gpu.meshes[mesh].buffer) return 9;
         if ((uint64_t)job->batches[i + 2] + job->batches[i + 3] > count) return 1;
     }
     for (size_t i = 0; i + LAMP_WORDS <= job->lamp_words; i += LAMP_WORDS) {

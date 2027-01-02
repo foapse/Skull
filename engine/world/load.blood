@@ -56,6 +56,7 @@ pub fn build(level: skull.scene.Level) -> World {
                 roughness: item.roughness
                 metallic: item.metallic
                 glow: item.glow
+                opacity: item.opacity
                 layer
                 texture: if land { 0u32 } else { texture }
                 tile: item.tile
