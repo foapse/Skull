@@ -54,18 +54,24 @@ step = [4.5, 0]
 [[rect]]
 at = [2, -0.5]
 size = [22, 1]
-color = "#4f7a52"
+texture = "stone"
+tile = 4
+pixelated = true
 
 [[rect]]
 at = [21, -0.5]
 size = [10, 1]
-color = "#4f7a52"
+texture = "stone"
+tile = 4
+pixelated = true
 
 # The way over the gap.
 [[rect]]
 at = [13.8, 0]
 size = [1.8, 0.3]
-color = "#c89048"
+texture = "planks"
+tile = 4
+pixelated = true
 move = [2, 0]
 
 [[figure]]
@@ -79,7 +85,9 @@ strike = true
 [[rect]]
 at = [-1, 1.8]
 size = [3, 0.4]
-color = "#6a7088"
+texture = "bricks"
+tile = 1.6
+pixelated = true
 
 [[rect]]
 at = [6.5, 0.1]
@@ -90,7 +98,9 @@ launch = 4.6
 [[rect]]
 at = [9, 3.8]
 size = [3, 0.4]
-color = "#6a7088"
+texture = "bricks"
+tile = 1.6
+pixelated = true
 
 [prefab.coin]
 [[prefab.coin.circle]]
