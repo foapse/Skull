@@ -1,0 +1,118 @@
+# Ways to get about and things to meet: a jump pad, a ladder, a lift that goes round, someone to
+# answer, a crate that drops a coin, a grenade thrower, and a door into the shed.
+background = "#223049"
+
+[camera]
+view = "third"
+position = [0, 7, 12]
+target = [0, 1, 0]
+
+[sky]
+clouds = 0.4
+
+[values]
+coins = 0
+quest = 0
+
+[prefab.coin]
+[[prefab.coin.cylinder]]
+at = [0, 0, 0]
+radius = 0.3
+height = 0.08
+color = "#ffd040"
+glow = 0.8
+spin = 120
+pickup = true
+add = { coins = 1 }
+
+[[spawn]]
+prefab = "coin"
+id = "coin"
+at = [0, 0.5, 0]
+most = 5
+
+[[box]]
+at = [0, -0.5, 0]
+size = [30, 1, 30]
+color = "#6a7a58"
+
+[[box]]
+player = true
+at = [0, 0.9, 4]
+size = [0.7, 1.6, 0.7]
+health = 6
+shoot = { speed = 16, drop = 12, blast = 2, wait = 0.8 }
+color = "#e8e0d0"
+
+# Thrown up onto the ledge.
+[[box]]
+at = [-6, 0.1, 0]
+size = [1.6, 0.2, 1.6]
+color = "#30c8a0"
+glow = 0.5
+launch = 4
+
+[[box]]
+at = [-6, 3, -3]
+size = [4, 0.4, 3]
+color = "#8890a0"
+
+# Up the wall to the lookout.
+[[box]]
+at = [6, 2.5, -3.6]
+size = [1.2, 5, 0.3]
+color = "#8a6a40"
+climb = true
+
+[[box]]
+at = [6, 4.8, -5.3]
+size = [4, 0.4, 3]
+color = "#8890a0"
+
+# A lift round three corners.
+[[box]]
+at = [10, 0.15, 2]
+size = [2, 0.3, 2]
+color = "#c89048"
+path = [[0, 3, 0], [0, 3, -5], [0, 0, -5]]
+
+[[box]]
+name = "Mara"
+label = "Mara"
+at = [-3, 0.8, 1]
+size = [0.7, 1.6, 0.7]
+color = "#c05a78"
+talk = ["Hello there.", "Shall I keep count of your coins?"]
+answers = [
+  { text = "Please do", set = { quest = 1 }, say = "Counting from now" },
+  { text = "No need", say = "As you like" },
+]
+
+[[box]]
+at = [3, 0.5, -1]
+color = "#a87c48"
+health = 2
+shatter = true
+drops = "coin"
+
+[[box]]
+at = [0, 1.25, -8]
+size = [3, 2.5, 0.4]
+color = "#5a3c28"
+label = "Shed"
+
+[[box]]
+at = [0, 1, -7.6]
+size = [1.2, 2, 0.4]
+color = "#2c1c12"
+goto = "shed.toml#inside"
+
+# Where one comes out of the shed.
+[[group]]
+name = "step"
+at = [0, 0.9, -5.5]
+
+[[text]]
+text = "Coins {coins}"
+anchor = "top left"
+offset = [24, 20]
