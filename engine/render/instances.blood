@@ -52,7 +52,7 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
             // Made into a model when the world was built.
             .Terrain { ground: _, rock: _ } => continue
         }
-        let mesh = if visual.water { WATER } else { shape }
+        let mesh = if visual.water { WATER } else if visual.ramp { WEDGE } else { shape }
         // Most of a large level rests out of view, and is left out before its matrix is worked out.
         let still = scene.resting(owner)
         let basis = math.Mat4.IDENTITY

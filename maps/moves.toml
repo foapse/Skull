@@ -59,6 +59,13 @@ at = [-6, 3, -3]
 size = [4, 0.4, 3]
 color = "#8890a0"
 
+# Or walked up.
+[[box]]
+at = [-11, 1.6, -3]
+size = [6, 3.2, 2]
+color = "#7a8090"
+ramp = true
+
 # Up the wall to the lookout.
 [[box]]
 at = [6, 2.5, -3.6]

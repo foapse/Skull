@@ -61,6 +61,7 @@ pub fn build(level: skull.scene.Level) -> World {
                 glow: item.glow
                 opacity: item.opacity
                 parallax: item.parallax
+                ramp: item.ramp
                 layer
                 texture: if land { 0u32 } else { texture }
                 tile: item.tile
@@ -151,7 +152,7 @@ fn usual_sound(role: skull.scene.Role) -> str {
 fn body(item: skull.scene.Item) -> Option<Body> {
     let (hull, half) = match item.shape {
         .Empty => return .None
-        .Box { size } => (Hull.Box, size.scale(0.5))
+        .Box { size } => (if item.ramp { Hull.Wedge } else { Hull.Box }, size.scale(0.5))
         .Ball { radius } => (Hull.Ball, math.Vec3.splat(radius))
         .Pillar { radius, height } => (Hull.Pillar, math.Vec3.new(radius, height * 0.5, radius))
         .Terrain { ground, rock: _ } => (Hull.Land { ground }, math.Vec3.new(ground.width * 0.5, ground.height, ground.depth * 0.5))

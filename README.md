@@ -181,6 +181,15 @@ tint = "#ffffff"  # colors are multiplied by this
 vignette = 0.0    # darker corners, 0 to 1
 ```
 
+`ramp = true` cuts a box into a slope that rises towards its +x side; `rotate` turns it. It can be walked up while it is no higher than it is long, free bodies roll down it, and everything that finds its way round the level uses it. In 2D, turn a `rect` instead.
+
+```toml
+[[box]]
+at = [2, 1, 0]
+size = [4, 2, 2]
+ramp = true
+```
+
 `water = true` makes a box water: its top is drawn as a waving surface that mirrors the sky, darkens with depth, bends what lies under it and foams where it meets something, and anything that walks into it wades or floats. Holding jump swims up, and pressing it near the surface jumps out. `maps/pool.toml` shows it.
 
 ## Playing

@@ -275,7 +275,10 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     if solid || mesh {
         for key in ["player", "pickup", "hazard", "goal", "solid", "hitbox", "sound", "volume"] { keys.push(key.clone()) }
         if !(t.get("sound") is .None) { keys.push("range") }
-        if space && sized { keys.push("water") }
+        if space && sized {
+            keys.push("water")
+            keys.push("ramp")
+        }
         if sized { keys.push("climb") }
         keys.push("launch")
         if flag(t, "player", label)? {
@@ -351,6 +354,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         glow: if spraying { 0.0 } else { within(t, "glow", 0.0, 50.0, label)? }
         opacity: within(t, "opacity", 1.0, 1.0, label)?
         parallax: scalar(t, "parallax", 0.0, label)?
+        ramp: flag(t, "ramp", label)?
         light
         emitter: if spraying { .Some(emitter(t, label, space)?) } else { .None }
         tile: within(t, "tile", 0.0, 10000.0, label)?

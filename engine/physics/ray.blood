@@ -25,6 +25,18 @@ fn slabs(from: math.Vec3, way: math.Vec3, c: Collider) -> Option<f32> {
     let half: [f32; 3] = [c.half.x, if c.flat { c.half.y } else { c.half.z }, if c.flat { 1.0 } else { c.half.y }]
     let near: f32 = 0.0
     let far = FAR
+    if c.hull is .Wedge {
+        // Only what lies under the slope is part of it.
+        let b = c.half.x * origin[2] - c.half.y * origin[0]
+        let a = c.half.x * direction[2] - c.half.y * direction[0]
+        if std.f32.abs(a) < 0.000001 {
+            if b > 0.0 { return .None }
+        } else if a > 0.0 {
+            far = std.num.min(far, -b / a)
+        } else {
+            near = std.num.max(near, -b / a)
+        }
+    }
     for axis in 0..3u64 {
         if std.f32.abs(direction[axis]) < 0.000001 {
             if std.f32.abs(origin[axis]) > half[axis] { return .None }

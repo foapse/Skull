@@ -15,7 +15,9 @@ pub const CYLINDER_MID: u32 = 7
 pub const CYLINDER_LOW: u32 = 8
 /// The top of a box as a grid that waves can bend. Backends draw it as water.
 pub const WATER: u32 = 9
-pub const SHAPES: u32 = 10
+/// A box cut from one top edge to the opposite bottom one.
+pub const WEDGE: u32 = 10
+pub const SHAPES: u32 = 11
 /// Added to the mesh of a batch that is to be blended over what is behind it.
 pub const GLASS: u32 = 0x10000
 
@@ -40,6 +42,7 @@ pub fn shape(id: u32) -> Vec<f32> {
         7u32 => cylinder(24u32, mut out)
         8u32 => cylinder(12u32, mut out)
         9u32 => surface(64u32, mut out)
+        10u32 => wedge(mut out)
         _ => {}
     }
     out
@@ -100,6 +103,22 @@ fn cube(mut out: Vec<f32>) {
     face(down, x, z, math.Vec3.NEG_Y, mut out)
     face(z, x, y, math.Vec3.Z, mut out)
     face(far, back, y, math.Vec3.NEG_Z, mut out)
+}
+
+fn wedge(mut out: Vec<f32>) {
+    let y = math.Vec3.new(0.0, 0.5, 0.0)
+    let z = math.Vec3.new(0.0, 0.0, 0.5)
+    face(y.neg(), math.Vec3.new(0.5, 0.0, 0.0), z, math.Vec3.NEG_Y, mut out)
+    face(math.Vec3.new(0.5, 0.0, 0.0), z.neg(), y, math.Vec3.X, mut out)
+    let slope = math.Vec3.new(-0.70710677, 0.70710677, 0.0)
+    face(math.Vec3 {}, math.Vec3.new(0.5, 0.5, 0.0), z.neg(), slope, mut out)
+    for side in [0.5f32, -0.5f32] {
+        let normal = math.Vec3.new(0.0, 0.0, side * 2.0)
+        let low = Point { at: math.Vec3.new(-0.5, -0.5, side), normal, u: 0.0, v: 1.0 }
+        let foot = Point { at: math.Vec3.new(0.5, -0.5, side), normal, u: 1.0, v: 1.0 }
+        let top = Point { at: math.Vec3.new(0.5, 0.5, side), normal, u: 1.0, v: 0.0 }
+        triangle(low, foot, top, mut out)
+    }
 }
 
 // Neighbouring triangles must reuse bit-identical points, or hairline gaps show up between them.

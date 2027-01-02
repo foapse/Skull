@@ -84,9 +84,23 @@ fn Pile.surroundings(p: Pile, world: skull.world.World, space: skull.physics.Spa
             // Close to a cylinder of the same size, which is all a box can tell.
             .Pillar => out.solid.push(Shape { at: c.center, turn: math.Quat.IDENTITY, half: math.Vec3.new(c.half.x * 0.88, c.half.y, c.half.x * 0.88), ball: false })
             .Box => out.solid.push(Shape { at: c.center, turn: math.Quat.from_axis_angle(math.Vec3.Y, std.f32.atan2(-c.turn.y, c.turn.x)), half: c.half, ball: false })
+            .Wedge => ramp(c, mut out.solid)
         }
     }
     out
+}
+
+// A ramp holds free bodies as a thin slab along its slope, with a wall at its high end.
+fn ramp(c: skull.physics.Collider, mut out: Vec<Shape>) {
+    let yaw = math.Quat.from_axis_angle(math.Vec3.Y, std.f32.atan2(-c.turn.y, c.turn.x))
+    let (wide, tall) = (c.half.x, c.half.y)
+    let long = std.f32.sqrt(wide * wide + tall * tall)
+    let thin = std.num.min(0.2, tall)
+    let down = math.Vec3.new(tall / long, -wide / long, 0.0).scale(thin)
+    let tilt = yaw.mul(math.Quat.from_axis_angle(math.Vec3.Z, std.f32.atan2(tall, wide)))
+    out.push(Shape { at: c.center.add(yaw.mul_vec3(down)), turn: tilt, half: math.Vec3.new(long, thin, c.half.z), ball: false })
+    let wall = math.Vec3.new(wide - thin, 0.0, 0.0)
+    out.push(Shape { at: c.center.add(yaw.mul_vec3(wall)), turn: yaw, half: math.Vec3.new(thin, tall, c.half.z), ball: false })
 }
 
 // Bodies that may touch each other within this step, found by sweeping along x.

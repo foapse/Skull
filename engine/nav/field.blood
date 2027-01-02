@@ -100,6 +100,16 @@ fn Field.stand_on(mut f: Field, body: skull.physics.Collider) {
                 f.add(cell, body.center.y + ground.height(x, z))
                 continue
             }
+            if body.hull is .Wedge {
+                // Its height at the middle of the cell, if that lies on it.
+                let (x, z) = (spot.x - body.center.x, spot.z - body.center.z)
+                let along = x * body.turn.x + z * body.turn.y
+                let across = z * body.turn.x - x * body.turn.y
+                if std.f32.abs(along) <= body.half.x && std.f32.abs(across) <= body.half.z {
+                    f.add(cell, body.center.y + along / body.half.x * body.half.y)
+                }
+                continue
+            }
             let top = body.center.y + body.half.y
             if top < f.feet - BELOW || top > f.feet + ABOVE { continue }
             let probe = math.Vec3.new(spot.x, top - 0.01, spot.z)
@@ -145,7 +155,7 @@ fn Field.covered(f: Field, body: skull.physics.Collider, margin: f32) -> (u64, u
     let reach = margin + match body.hull {
         .Ball => body.half.x
         .Pillar => body.half.x
-        .Box => std.f32.sqrt(body.half.x * body.half.x + body.half.z * body.half.z)
+        .Box | .Wedge => std.f32.sqrt(body.half.x * body.half.x + body.half.z * body.half.z)
         .Land { ground } => std.num.max(ground.width, ground.depth) * 0.5
     }
     let last = f.side.to_f32()

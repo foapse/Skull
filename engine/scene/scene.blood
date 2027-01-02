@@ -190,6 +190,8 @@ pub struct Item {
     /// In 2D, how much it stays behind as the camera moves: 1 for the far sky, below 0 for
     /// what passes in front.
     pub parallax: f32 = 0.0
+    /// A box cut to a slope that rises towards its +x side.
+    pub ramp: bool = false
     pub light: Option<Light> = .None
     pub emitter: Option<Emitter> = .None
     /// Image file next to the map, empty for a plain surface.

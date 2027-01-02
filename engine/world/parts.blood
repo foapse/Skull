@@ -67,6 +67,7 @@ pub struct Visual {
     pub water: bool = false
     pub opacity: f32 = 1.0
     pub parallax: f32 = 0.0
+    pub ramp: bool = false
 }
 
 @derive(Copy, Eq)
@@ -86,6 +87,8 @@ pub struct Pose {
 
 @derive(Copy)
 pub enum Hull {
+    /// A box whose top slopes from the bottom edge at -x up to the top edge at +x.
+    Wedge
     Box
     Ball
     Pillar
