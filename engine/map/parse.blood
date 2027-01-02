@@ -200,6 +200,8 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         keys.push("color")
         keys.push("intensity")
         keys.push("range")
+        keys.push("cone")
+        keys.push("direction")
     }
     if spraying {
         for i in 0..EMITTER_KEYS.len() { keys.push(EMITTER_KEYS[i].clone()) }
@@ -266,10 +268,17 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     }
     let light: Option<skull.scene.Light> = if lamp {
         let range = within(t, "range", 8.0, 10000.0, label)?
+        let cone = within(t, "cone", 0.0, 360.0, label)?
+        if cone == 0.0 && !(t.get("direction") is .None) { fail BadLevel { why: "$label: direction needs a cone" } }
+        let down = math.Vec3.new(0.0, -1.0, 0.0)
+        let direction = if space { vector(t, "direction", down, label)? } else { point(t, "direction", down, label)? }
+        if !(direction.length() > 0.0) { fail BadLevel { why: "$label: direction must not be zero" } }
         .Some(skull.scene.Light {
             color: color(t, "color", skull.scene.Rgb { r: 255, g: 220, b: 180 }, label)?
             intensity: within(t, "intensity", 3.0, 1000.0, label)?
             range
+            cone
+            direction
         })
     } else {
         .None

@@ -28,6 +28,8 @@ struct Frame {
     tint: vec4f,
     // How strong outlines and the rays of the sun are, and how dark a flat level is.
     extra: vec4f,
+    // Where each spot points and the cosine of half its cone.
+    aims: array<vec4f, 64>,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -229,6 +231,12 @@ fn lamp_fraction(k: u32, lamp: Lamp, world: vec3f, n: vec3f) -> f32 {
     return sum / 8.0;
 }
 
+// A spot fades toward the rim of its cone. A lamp without one holds -2 there and is never cut.
+fn spot(k: u32, from_lamp: vec3f) -> f32 {
+    let aim = frame.aims[k];
+    return smoothstep(aim.w, mix(aim.w, 1.0, 0.2), dot(from_lamp, aim.xyz));
+}
+
 fn far_fraction(world: vec3f, n: vec3f) -> f32 {
     if (frame.far.x < 0.5) {
         return 1.0;
@@ -362,7 +370,9 @@ fn shaded(i: Out) -> vec4f {
             for (var k = 0u; k < u32(frame.counts.x); k++) {
                 let lamp = frame.lamps[k];
                 let near = saturate(1.0 - distance(lamp.place.xy, i.world.xy) / lamp.place.w);
-                light += lamp.color.rgb * smoothstep(0.0, 1.0, near) * 0.5;
+                let away = i.world.xy - lamp.place.xy;
+                let beam = spot(k, vec3f(away / max(length(away), 1e-4), 0.0));
+                light += lamp.color.rgb * smoothstep(0.0, 1.0, near) * beam * 0.5;
             }
             lit = pow(max(light, vec3f(saturate(i.surface.y * 2.0))), vec3f(1.0 / 2.2));
         }
@@ -423,8 +433,8 @@ fn shaded(i: Out) -> vec4f {
             continue;
         }
         let window = saturate(1.0 - pow(distance / reach, 4.0));
-        var fade = window * window / (1.0 + distance * distance);
-        if (k < u32(frame.counts.w)) {
+        var fade = window * window / (1.0 + distance * distance) * spot(k, -toward / max(distance, 1e-4));
+        if (fade > 0.0 && k < u32(frame.counts.w)) {
             fade *= lamp_fraction(k, lamp, i.world, n);
         }
         c += shine(n, view, toward / max(distance, 1e-4), diffuse, f0, roughness) * lamp.color.rgb * fade;

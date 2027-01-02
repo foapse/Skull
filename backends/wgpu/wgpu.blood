@@ -51,8 +51,8 @@ fn source() -> Vec<u8> {
 }
 
 // Same order as the uniform block in the shader.
-fn pack(frame: skull.render.Frame) -> [f32; 612] {
-    let out: [f32; 612] = [0.0; 612]
+fn pack(frame: skull.render.Frame) -> [f32; 868] {
+    let out: [f32; 868] = [0.0; 868]
     for i in 0..16u64 {
         out[i] = frame.camera[i]
         out[16 + i] = frame.light[i]
@@ -82,10 +82,14 @@ fn pack(frame: skull.render.Frame) -> [f32; 612] {
     out[51] = frame.lens[1]
     out[57] = frame.lens[2]
     out[58] = frame.lens[3]
-    let lamps = std.num.min(frame.lights.len(), 512u64)
-    out[56] = (lamps / 8).to_f32()
+    let stride = skull.render.LAMP_FLOATS
+    let lamps = std.num.min(frame.lights.len() / stride, skull.render.MOST_LIGHTS)
+    out[56] = lamps.to_f32()
     out[59] = (frame.faces.len() / (6 * 16)).to_f32()
-    for i in 0..lamps { out[60 + i] = frame.lights[i] }
+    for k in 0..lamps {
+        for j in 0..8u64 { out[60 + k * 8 + j] = frame.lights[k * stride + j] }
+        for j in 0..4u64 { out[612 + k * 4 + j] = frame.lights[k * stride + 8 + j] }
+    }
     if frame.far_light is .Some(far) {
         for i in 0..16u64 { out[572 + i] = far[i] }
         out[588] = 1.0

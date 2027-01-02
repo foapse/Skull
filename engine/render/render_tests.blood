@@ -93,7 +93,7 @@ test "the blank renderer fills the background" {
 test "lamps follow their parents and the nearest ones win" {
     let scene = skull.world.build(skull.map.parse("[[group]]\nname = \"g\"\nat = [5, 0, 0]\n[[light]]\nparent = \"g\"\nat = [0, 2, 0]\n")?)
     let out = lamps(scene, 1.0, math.Vec3 {}, Seen {})
-    assert out.len() == 8
+    assert out.len() == LAMP_FLOATS
     assert out[0] == 5.0 && out[1] == 2.0 && out[3] == 8.0
 }
 

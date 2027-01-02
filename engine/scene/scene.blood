@@ -32,12 +32,15 @@ pub fn Rgb.hex(text: str) -> Option<Rgb> {
     .Some(Rgb { r: digits[0] * 16u8 + digits[1], g: digits[2] * 16u8 + digits[3], b: digits[4] * 16u8 + digits[5] })
 }
 
-/// A lamp that shines in all directions and fades out at `range`.
+/// A lamp that fades out at `range`, shining in all directions or, with a `cone`, as a spot.
 @derive(Copy)
 pub struct Light {
     pub color: Rgb
     pub intensity: f32
     pub range: f32
+    /// Degrees across the beam of a spot, 0 for a lamp without one.
+    pub cone: f32 = 0.0
+    pub direction: math.Vec3 = math.Vec3 {}
 }
 
 @derive(Copy)

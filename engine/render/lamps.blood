@@ -5,7 +5,7 @@ namespace skull.render
 /// Most lamps a frame carries; of those that light something in view, the nearest win.
 pub const MOST_LIGHTS: u64 = 64
 
-/// Position and range, then linear color, for each lamp.
+/// Position and range, linear color, then where a spot points and the cosine of half its cone.
 pub fn lamps(scene: skull.world.World, alpha: f32, eye: math.Vec3, seen: Seen) -> Vec<f32> {
     let found: Vec<(f32, u64)> = []
     for i in 0..scene.lights.len() {
@@ -21,7 +21,8 @@ pub fn lamps(scene: skull.world.World, alpha: f32, eye: math.Vec3, seen: Seen) -
     for k in 0..count {
         let i = found[k].1
         let light = scene.lights.at(i)
-        let at = point(scene.matrix_of(scene.lights.owner(i), alpha).w_axis)
+        let placed = scene.matrix_of(scene.lights.owner(i), alpha)
+        let at = point(placed.w_axis)
         let color = linear(light.color)
         out.push(at.x)
         out.push(at.y)
@@ -31,6 +32,17 @@ pub fn lamps(scene: skull.world.World, alpha: f32, eye: math.Vec3, seen: Seen) -
         out.push(color.y * light.intensity)
         out.push(color.z * light.intensity)
         out.push(0.0)
+        // Turning the lamp or what carries it turns the beam.
+        let beam = if light.cone > 0.0 {
+            let d = light.direction
+            point(placed.x_axis).scale(d.x).add(point(placed.y_axis).scale(d.y)).add(point(placed.z_axis).scale(d.z)).normalize_or_zero()
+        } else {
+            math.Vec3 {}
+        }
+        out.push(beam.x)
+        out.push(beam.y)
+        out.push(beam.z)
+        out.push(if light.cone > 0.0 { std.f32.cos(light.cone * 0.00872665) } else { -2.0 })
     }
     out
 }
@@ -38,7 +50,7 @@ pub fn lamps(scene: skull.world.World, alpha: f32, eye: math.Vec3, seen: Seen) -
 /// The first this many lamps of a frame throw shadows.
 pub const MOST_SHADOWED: u64 = 6
 const LAMP_NEAR: f32 = 0.05
-const LAMP_FLOATS: u64 = 8
+pub const LAMP_FLOATS: u64 = 12
 
 /// For each lamp that throws shadows, sixteen floats per face of a cube around it, in the order
 /// +x, -x, +y, -y, +z, -z: world to clip space as `Frame.camera`.

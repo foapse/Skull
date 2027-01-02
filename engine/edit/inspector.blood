@@ -105,6 +105,7 @@ fn Editor.fields(e: Editor, i: u64) -> Vec<Field> {
         out.push(color_field(light.color))
         out.push(numeric_field("Intensity", "intensity", light.intensity))
         out.push(numeric_field("Range", "range", light.range))
+        out.push(numeric_field("Cone", "cone", light.cone))
     } else {
         match item.shape {
             .Box { size } => out.push(vector_field("Size", "size", size, e.level.mode))

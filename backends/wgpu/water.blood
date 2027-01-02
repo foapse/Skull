@@ -103,7 +103,7 @@ fn ripples(p: vec2f, t: f32) -> vec2f {
             continue;
         }
         let window = saturate(1.0 - pow(distance / lamp.place.w, 4.0));
-        let fade = window * window / (1.0 + distance * distance);
+        let fade = window * window / (1.0 + distance * distance) * spot(k, -toward / max(distance, 1e-4));
         c += lamp.color.rgb * fade * (tint * 0.5 + pow(saturate(dot(mirrored, toward / max(distance, 1e-4))), 90.0) * 6.0);
     }
 

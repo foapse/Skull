@@ -59,7 +59,8 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
     let shown = seen.without(hidden)
     if space && camera.follow && camera.view != skull.scene.View.First { shown.lifted = scene.lifted(camera.target) }
     for k in 0..faces.len() / (6 * 16) {
-        shown.lit_by(math.Vec3.new(lights[k * 8], lights[k * 8 + 1], lights[k * 8 + 2]), lights[k * 8 + 3])
+        let o = k * LAMP_FLOATS
+        shown.lit_by(math.Vec3.new(lights[o], lights[o + 1], lights[o + 2]), lights[o + 3])
     }
     let (placed, batches, joints, lamp_batches) = instances(scene, alpha, shown)
     let far: Option<[f32; 16]> = .None
