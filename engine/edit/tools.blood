@@ -18,12 +18,12 @@ fn made_here(table: str) -> bool {
 // The buttons of the first row, with "More" where there are more.
 fn row_count(mode: skull.scene.Mode) -> u64 { if mode == skull.scene.Mode.Flat { tool_count(mode) } else { tool_count(mode) + 1 } }
 
-fn tool_count(mode: skull.scene.Mode) -> u64 { if mode == skull.scene.Mode.Flat { 3u64 } else { 5u64 } }
+fn tool_count(mode: skull.scene.Mode) -> u64 { if mode == skull.scene.Mode.Flat { 4u64 } else { 5u64 } }
 
 fn tool_table(mode: skull.scene.Mode, index: u64) -> str {
     if index >= MADE { return MADE_TOOLS[index - MADE].clone() }
     let choices: [str; 5] = if mode == skull.scene.Mode.Flat {
-        ["rect", "circle", "group", "", ""]
+        ["rect", "circle", "figure", "group", ""]
     } else {
         ["box", "sphere", "cylinder", "light", "group"]
     }

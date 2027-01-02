@@ -47,6 +47,19 @@ fn looks(t: toml.Value, label: str) -> skull.scene.Looks fails { BadLevel } {
     }
 }
 
+// `at` is where its feet are, as in 3D.
+fn sprite(t: toml.Value, mut item: skull.scene.Item, label: str) fails { BadLevel } {
+    let size = within(t, "scale", 1.0, 100.0, label)?
+    item.shape = skull.scene.Shape.Box { size: math.Vec3.new(size, 1.5 * size, 1.0) }
+    item.before_ground = .Some(item.at)
+    item.at.y += 0.75 * size
+    if t.get("hitbox") is .None { item.hitbox = .Some(math.Vec3.new(0.55 * size, 1.5 * size, 1.0)) }
+    item.color = skull.scene.Rgb { r: 255, g: 255, b: 255 }
+    item.texture = looks(t, label)?.sprite()
+    item.sheet = .Some(skull.scene.Looks.sheet())
+    item.pixelated = true
+}
+
 // A car is a free body with wheels.
 fn car_logic(t: toml.Value, mut item: skull.scene.Item, label: str) fails { BadLevel } {
     if item.role != skull.scene.Role.Scenery || !item.logic.script.is_empty() || item.logic.push {

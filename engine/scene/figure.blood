@@ -4,6 +4,7 @@ namespace skull.scene
 // model, so that everything after the map treats it like any other.
 
 const FIGURE_PREFIX: str = "figure:"
+const SPRITE_PREFIX: str = "sprite:"
 
 /// The colors of a figure.
 @derive(Copy)
@@ -15,15 +16,29 @@ pub struct Looks {
 }
 
 /// The model name that stands for a figure with these colors.
-pub fn Looks.file(l: Looks) -> str {
-    let out = FIGURE_PREFIX.clone()
+pub fn Looks.file(l: Looks) -> str { l.named(FIGURE_PREFIX) }
+
+/// The same for the texture name of the figure of 2D maps.
+pub fn Looks.sprite(l: Looks) -> str { l.named(SPRITE_PREFIX) }
+
+/// The sheet of that texture, as `skull.model.paint` lays it out.
+pub fn Looks.sheet() -> Sheet {
+    Sheet { columns: 13u32, rows: 1u32, fps: 10.0, idle: (0u32, 5u32), walk: (6u32, 9u32), jump: (10u32, 10u32), attack: (11u32, 12u32) }
+}
+
+fn Looks.named(l: Looks, prefix: str) -> str {
+    let out = prefix.clone()
     for c in [l.shirt, l.trousers, l.skin, l.hair] { out = "$out ${c.r} ${c.g} ${c.b}" }
     out
 }
 
 /// The figure a model name stands for, none for the name of a file.
-pub fn Looks.read(file: str) -> Option<Looks> {
-    if !file.starts_with(FIGURE_PREFIX) { return .None }
+pub fn Looks.read(file: str) -> Option<Looks> { Looks.colored(file, FIGURE_PREFIX) }
+
+pub fn Looks.read_sprite(file: str) -> Option<Looks> { Looks.colored(file, SPRITE_PREFIX) }
+
+fn Looks.colored(file: str, prefix: str) -> Option<Looks> {
+    if !file.starts_with(prefix) { return .None }
     let words = file.split(" ")
     if words.len() != 13 { return .None }
     let colors: Vec<Rgb> = []
@@ -35,9 +50,9 @@ pub fn Looks.read(file: str) -> Option<Looks> {
     .Some(Looks { shirt: colors[0], trousers: colors[1], skin: colors[2], hair: colors[3] })
 }
 
-/// Whether the engine makes this model itself, so that no file stands behind the name.
-pub fn made_model_name(file: str) -> bool {
-    if file.starts_with("terrain: ") || file == WHEEL_MODEL { return true }
+/// Whether the engine makes this model or texture itself, so that no file stands behind the name.
+pub fn made_name(file: str) -> bool {
+    if file.starts_with("terrain: ") || file == WHEEL_MODEL || Looks.read_sprite(file) is .Some(_) { return true }
     Looks.read(file) is .Some(_) || limb_read(file) is .Some(_) || Plant.read(file) is .Some(_) || car_paint(file) is .Some(_)
 }
 

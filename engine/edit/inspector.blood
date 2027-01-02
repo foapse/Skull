@@ -107,7 +107,11 @@ fn Editor.fields(e: Editor, i: u64) -> Vec<Field> {
         out.push(numeric_field("Range", "range", light.range))
     } else {
         match item.shape {
-            .Box { size } => out.push(vector_field("Size", "size", size, e.level.mode))
+            .Box { size } => if e.painted(i) {
+                out.push(numeric_field("Scale", "scale", size.x))
+            } else {
+                out.push(vector_field("Size", "size", size, e.level.mode))
+            }
             .Ball { radius } => out.push(numeric_field("Radius", "radius", radius))
             .Pillar { radius, height } => {
                 out.push(numeric_field("Radius", "radius", radius))
@@ -121,7 +125,7 @@ fn Editor.fields(e: Editor, i: u64) -> Vec<Field> {
             .Empty => {}
         }
         if !(item.shape is .Empty) {
-            out.push(color_field(made_color(item.model) ?? item.color))
+            out.push(color_field(made_color(item.model) ?? made_color(item.texture) ?? item.color))
             if item.table != "terrain" && item.table != "car" { out.push(numeric_field("Opacity", "opacity", item.opacity)) }
             if e.level.mode == skull.scene.Mode.Flat {
                 out.push(numeric_field("Glow", "glow", item.glow))
@@ -142,10 +146,11 @@ fn Editor.fields(e: Editor, i: u64) -> Vec<Field> {
     out
 }
 
-// The color of a thing the engine makes, which travels in its model name.
+// The color of a thing the engine makes, which travels in its model or texture name.
 fn made_color(model: str) -> Option<skull.scene.Rgb> {
     if skull.scene.Plant.read(model) is .Some(plant) { return .Some(plant.color) }
     if skull.scene.Looks.read(model) is .Some(looks) { return .Some(looks.shirt) }
+    if skull.scene.Looks.read_sprite(model) is .Some(looks) { return .Some(looks.shirt) }
     skull.scene.car_paint(model)
 }
 

@@ -40,7 +40,7 @@ In the window, drag with the left button to look around, use the wheel to zoom, 
 
 `skull edit` shows the level as it starts and writes every change straight into the map file. Only the lines that change are touched, so comments and layout stay, and you can keep the file open in a text editor or let an AI work on it at the same time. Nothing else is stored.
 
-The viewport sits between Scene on the left and the Inspector on the right. Hiding Scene with Tab gives the viewport more room. The toolbar places boxes, balls, cylinders, lights and groups; "More" adds trees, plants, stones, figures and cars. The docks fit to the window and the playtest fills it.
+The viewport sits between Scene on the left and the Inspector on the right. Hiding Scene with Tab gives the viewport more room. The toolbar places boxes, balls, cylinders, lights and groups; "More" adds trees, plants, stones, figures and cars. In 2D it places rects, circles, figures and groups. The docks fit to the window and the playtest fills it.
 
 | Input | Does |
 |---|---|
@@ -360,7 +360,7 @@ player = true
 color = "#d05050"
 ```
 
-A `[[figure]]` is a person the engine makes itself, with a skeleton that stands, runs and jumps. `at` is where its feet are, and it looks along +z until it walks or is turned with `rotate`. It works wherever a model does: as the player, an enemy with `chase` or `script`, or someone who just stands there.
+A `[[figure]]` is a person the engine makes itself. `at` is where its feet are. In 3D it has a skeleton that stands, runs and jumps, and looks along +z until it walks or is turned with `rotate`. In 2D it is pixel art the engine paints, which also walks, jumps and strikes, and faces the way it goes; `scale = 2` makes it twice as big. It works wherever a model does: as the player, an enemy with `chase` or `script`, or someone who just stands there.
 
 | Key | Meaning |
 |---|---|
@@ -490,7 +490,7 @@ sends = "guards"
 
 Whatever has been hurt shows a bar of the health it has left above itself. `label = "Mara"` writes a name above anything, and is the name that talking shows.
 
-A `[[figure]]` with `health` does not just vanish when it is destroyed: it falls as a ragdoll, away from the player, and lies there until the level starts over.
+A `[[figure]]` with `health` in 3D does not just vanish when it is destroyed: it falls as a ragdoll, away from the player, and lies there until the level starts over.
 
 The player shoots with the left mouse button in first and third person, with F or Ctrl, or the right trigger: where the view points, or with the map's own camera the way they last walked. A player with `strike = true` instead hits what is right in front: things with `health` lose some, enemies that can be stomped are defeated, walking ones are thrown back and free bodies fly. The same keys do it. A table sets `damage` (1), `reach` (1.2), `wait` between blows (0.4) and the `color` of the swing.
 

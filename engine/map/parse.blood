@@ -34,6 +34,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
     } else {
         kinds.push("rect")
         kinds.push("circle")
+        kinds.push("figure")
     }
     kinds.push("group")
     kinds.push("emitter")
@@ -234,12 +235,18 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     let group = kind == "group"
     let lamp = kind == "light"
     let made_here = is_made(kind)
-    let mesh = kind == "model" || made_here
+    // In 2D a figure is a box that shows a painted sheet instead of a model.
+    let drawn = kind == "figure" && !space
+    let mesh = kind == "model" || made_here && !drawn
     let spraying = kind == "emitter"
     let solid = !group && !lamp && !mesh && !spraying
     let keys: Vec<str> = ["name", "parent", "at", "rotate", "spin", "move", "period", "path"]
     if space { keys.push("ground") }
-    if solid {
+    if drawn {
+        made_keys(kind, mut keys)
+        for key in ["color", "opacity", "scale", "glow", "parallax"] { keys.push(key.clone()) }
+    }
+    if solid && !drawn {
         keys.push("color")
         keys.push("opacity")
         keys.push("texture")
@@ -309,7 +316,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     if mesh && kind != "figure" && role == skull.scene.Role.Player && t.get("hitbox") is .None {
         fail BadLevel { why: "$label: a model that is the player needs a hitbox" }
     }
-    let model = if made_here { made_model(t, kind, label)? } else { word(t, "file", label)? }
+    let model = if drawn { "" } else if made_here { made_model(t, kind, label)? } else { word(t, "file", label)? }
     if mesh && model.is_empty() { fail BadLevel { why: "$label: file is missing" } }
 
     let shape = if mesh {
@@ -389,6 +396,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         logic: move logic
     }
     if kind == "car" { car_logic(t, mut made, label)? }
+    if drawn { sprite(t, mut made, label)? }
     backdrop(mut made, label)?
     walker_rules(t, made, label)?
     made

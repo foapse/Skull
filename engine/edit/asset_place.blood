@@ -41,7 +41,7 @@ fn Editor.apply_texture(mut e: Editor, i: u64, name: str, view: View) -> Step {
         e.message = "Change this texture in the object's source file or prefab"
         return .Redraw
     }
-    if item.shape is .Empty || item.shape is .Model { scale: _ } {
+    if item.shape is .Empty || item.shape is .Model { scale: _ } || item.table == "figure" {
         e.message = "This object cannot take a map texture"
         return .Redraw
     }

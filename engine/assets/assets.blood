@@ -206,6 +206,10 @@ fn decode(bytes: [u8], what: str) -> image.Image fails { Broken } {
 }
 
 fn read_image(path: str, name: str) -> image.Image needs { std.sys.Fs } fails { Broken } {
+    if skull.scene.Looks.read_sprite(name) is .Some(looks) {
+        let painted = skull.model.paint(looks)
+        return image.Image { w: painted.w, h: painted.h, pixels: painted.pixels.clone() }
+    }
     let what = "texture \"$name\""
     let bytes = read_file(path, what)?
     decode(bytes.view_of(), what)?

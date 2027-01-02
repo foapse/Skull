@@ -68,11 +68,10 @@ size = [1.8, 0.3]
 color = "#c89048"
 move = [2, 0]
 
-[[rect]]
+[[figure]]
 player = true
-at = [-6, 0.5]
-size = [0.7, 1]
-color = "#f0f0f5"
+at = [-6, 0]
+color = "#e8804a"
 health = 3
 jumps = 2
 strike = true

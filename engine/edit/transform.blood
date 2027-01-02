@@ -12,6 +12,7 @@ fn Editor.can_turn(e: Editor, i: u64) -> bool {
 
 fn Editor.scale_axes(e: Editor, i: u64) -> Vec<ScaleAxis> {
     if e.level.items[i].placed is .Some(_) { return [.All] }
+    if e.painted(i) { return [.All] }
     match e.level.items[i].shape {
         .Box { size: _ } => {
             if e.level.mode == skull.scene.Mode.Space { [.X, .Y, .Z, .All] } else { [.X, .Y, .All] }
@@ -29,6 +30,11 @@ fn Editor.scale_limit(e: Editor, i: u64) -> f32 {
         if scale > 0.0 { return std.num.clamp(100000.0 / scale, 1.0, 64.0) }
     }
     64.0
+}
+
+// A 2D figure is a box to the engine, and a figure with a scale to the map.
+fn Editor.painted(e: Editor, i: u64) -> bool {
+    e.level.mode == skull.scene.Mode.Flat && e.level.items[i].table == "figure"
 }
 
 fn resized(shape: skull.scene.Shape, axis: ScaleAxis, factor: f32) -> skull.scene.Shape {
@@ -59,7 +65,9 @@ fn Editor.transform_source(mut e: Editor, i: u64, change: TransformEdit) -> Opti
                 values.push(("scale", field_number(placement.scale * factor)))
             } else {
                 match resized(e.level.items[i].shape, axis, factor) {
-                    .Box { size } => {
+                    .Box { size } => if e.painted(i) {
+                        values.push(("scale", field_number(size.x)))
+                    } else {
                         let dims = vector_field("", "size", size, e.level.mode)
                         values.push(("size", "[${dims.value}]"))
                     }
