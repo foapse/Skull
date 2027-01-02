@@ -1,10 +1,12 @@
 namespace skull.map
 
-// Objects the engine makes itself, standing on `at`: `[[figure]]`, and plants and stones.
+// Objects the engine makes itself, standing on `at`: figures and creatures, plants and stones.
 
-const MADE_KINDS: [str; 8] = ["figure", "car", "tree", "pine", "bush", "rock", "grass", "flower"]
+const MADE_KINDS: [str; 12] = ["figure", "slime", "wolf", "spider", "bat", "car", "tree", "pine", "bush", "rock", "grass", "flower"]
 
-fn is_made(kind: str) -> bool { kind == "figure" || kind == "car" || skull.scene.Growth.named(kind) is .Some(_) }
+fn is_made(kind: str) -> bool { kind == "figure" || kind == "car" || is_creature(kind) || skull.scene.Growth.named(kind) is .Some(_) }
+
+fn is_creature(kind: str) -> bool { !(skull.scene.Species.named(kind) is .None) }
 
 // The keys that say how it looks.
 fn made_keys(kind: str, mut keys: Vec<str>) {
@@ -16,6 +18,7 @@ fn made_keys(kind: str, mut keys: Vec<str>) {
         for key in ["speed", "power", "grip", "mass"] { keys.push(key.clone()) }
         return
     }
+    if is_creature(kind) { return }
     keys.push("variant")
     if kind == "tree" || kind == "pine" { keys.push("trunk") }
 }
@@ -23,6 +26,7 @@ fn made_keys(kind: str, mut keys: Vec<str>) {
 // The model name that stands for it.
 fn made_model(t: toml.Value, kind: str, label: str) -> str fails { BadLevel } {
     if kind == "car" { return skull.scene.car_file(color(t, "color", skull.scene.Rgb { r: 214, g: 66, b: 52 }, label)?) }
+    if skull.scene.Species.named(kind) is .Some(species) { return creature_of(t, species, label)?.file() }
     let .Some(growth) = skull.scene.Growth.named(kind) else { return looks(t, label)?.file() }
     // Without a number of its own, where it stands picks the shape.
     let at = vector(t, "at", math.Vec3 {}, label)?
@@ -55,6 +59,10 @@ fn looks(t: toml.Value, label: str) -> skull.scene.Looks fails { BadLevel } {
     }
 }
 
+fn creature_of(t: toml.Value, species: skull.scene.Species, label: str) -> skull.scene.Creature fails { BadLevel } {
+    skull.scene.Creature { species, color: color(t, "color", species.usual(), label)? }
+}
+
 // The light of a torch in a figure's hand, which goes where the figure goes.
 fn held_light(item: skull.scene.Item, at: u64) -> Option<skull.scene.Item> {
     let (looks, above) = match item.shape {
@@ -77,17 +85,28 @@ fn held_light(item: skull.scene.Item, at: u64) -> Option<skull.scene.Item> {
     })
 }
 
-// `at` is where its feet are, as in 3D.
-fn sprite(t: toml.Value, mut item: skull.scene.Item, label: str) fails { BadLevel } {
+// `at` is where its feet are, as in 3D. A cell is one and a half units wide and as tall as
+// its rows of pixels, sixteen of them a unit.
+fn sprite(t: toml.Value, kind: str, mut item: skull.scene.Item, label: str) fails { BadLevel } {
     let size = within(t, "scale", 1.0, 100.0, label)?
-    item.shape = skull.scene.Shape.Box { size: math.Vec3.new(1.5 * size, 1.5 * size, 1.0) }
+    let (tall, girth, texture) = match skull.scene.Species.named(kind) {
+        .Some(species) => (species.rows().to_f32() / 16.0, species.girth(), creature_of(t, species, label)?.sprite())
+        .None => (1.5f32, 0.55f32, looks(t, label)?.sprite())
+    }
+    item.shape = skull.scene.Shape.Box { size: math.Vec3.new(1.5 * size, tall * size, 1.0) }
     item.before_ground = .Some(item.at)
-    item.at.y += 0.75 * size
-    if t.get("hitbox") is .None { item.hitbox = .Some(math.Vec3.new(0.55 * size, 1.5 * size, 1.0)) }
+    item.at.y += tall * 0.5 * size
+    if t.get("hitbox") is .None { item.hitbox = .Some(math.Vec3.new(girth * size, tall * size, 1.0)) }
     item.color = skull.scene.Rgb { r: 255, g: 255, b: 255 }
-    item.texture = looks(t, label)?.sprite()
+    item.texture = texture
     item.sheet = .Some(skull.scene.Looks.sheet())
     item.pixelated = true
+}
+
+// A bat that gets about does so through the air.
+fn takes_wing(t: toml.Value, kind: str, mut item: skull.scene.Item) {
+    if skull.scene.Species.named(kind) != .Some(skull.scene.Species.Bat) { return }
+    if item.logic.walks() && t.get("fly") is .None && t.get("jump") is .None { item.logic.fly = true }
 }
 
 // A car is a free body with wheels.
@@ -244,7 +263,10 @@ fn made_box(t: toml.Value, kind: str, label: str) -> Option<math.Vec3> fails { B
         "pine" => math.Vec3.new(0.5, 2.0, 0.5)
         "rock" => math.Vec3.new(1.15, 0.7, 0.95)
         "car" => math.Vec3.new(1.8, 0.9, 3.8)
-        _ => return .None
+        _ => match skull.scene.Species.named(kind) {
+            .Some(species) => species.room()
+            .None => return .None
+        }
     }
     .Some(size.scale(within(t, "scale", 1.0, 100.0, label)?))
 }

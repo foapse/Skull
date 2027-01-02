@@ -36,6 +36,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         kinds.push("rect")
         kinds.push("circle")
         kinds.push("figure")
+        for kind in skull.scene.SPECIES { kinds.push(kind.clone()) }
         kinds.push("light")
     }
     kinds.push("group")
@@ -193,8 +194,9 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     let group = kind == "group" || kind == "house"
     let lamp = kind == "light"
     let made_here = is_made(kind)
-    // In 2D a figure is a box that shows a painted sheet instead of a model.
-    let drawn = kind == "figure" && !space
+    // In 2D figures and creatures are boxes that show a painted sheet instead of a model.
+    let alive = kind == "figure" || is_creature(kind)
+    let drawn = alive && !space
     let mesh = kind == "model" || made_here && !drawn
     let spraying = kind == "emitter"
     let solid = !group && !lamp && !mesh && !spraying
@@ -278,7 +280,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     }
     only(t, keys.view_of(), label)?
     let role = role(t, label)?
-    if mesh && kind != "figure" && role == skull.scene.Role.Player && t.get("hitbox") is .None {
+    if mesh && !alive && role == skull.scene.Role.Player && t.get("hitbox") is .None {
         fail BadLevel { why: "$label: a model that is the player needs a hitbox" }
     }
     let model = if drawn { "" } else if made_here { made_model(t, kind, label)? } else { word(t, "file", label)? }
@@ -363,7 +365,8 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         logic: move logic
     }
     if kind == "car" { car_logic(t, mut made, label)? }
-    if drawn { sprite(t, mut made, label)? }
+    if drawn { sprite(t, kind, mut made, label)? }
+    takes_wing(t, kind, mut made)
     if kind == "house" { house_root(t, mut made, label)? }
     backdrop(mut made, label)?
     walker_rules(t, made, label)?

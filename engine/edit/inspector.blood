@@ -107,8 +107,8 @@ fn Editor.fields(e: Editor, i: u64) -> Vec<Field> {
         out.push(numeric_field("Range", "range", light.range))
     } else {
         match item.shape {
-            .Box { size } => if e.painted(i) {
-                out.push(numeric_field("Scale", "scale", size.y / 1.5))
+            .Box { size } => if e.painted(i) is .Some(tall) {
+                out.push(numeric_field("Scale", "scale", size.y / tall))
             } else {
                 out.push(vector_field("Size", "size", size, e.level.mode))
             }
@@ -170,6 +170,8 @@ fn made_color(model: str) -> Option<skull.scene.Rgb> {
     if skull.scene.Plant.read(model) is .Some(plant) { return .Some(plant.color) }
     if skull.scene.Looks.read(model) is .Some(looks) { return .Some(looks.shirt) }
     if skull.scene.Looks.read_sprite(model) is .Some(looks) { return .Some(looks.shirt) }
+    if skull.scene.Creature.read(model) is .Some(of) { return .Some(of.color) }
+    if skull.scene.Creature.read_sprite(model) is .Some(of) { return .Some(of.color) }
     skull.scene.car_paint(model)
 }
 

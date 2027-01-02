@@ -1,0 +1,128 @@
+namespace skull.model
+
+// The bodies of the creatures, made of the same rounded shapes as figures. Each stands on the
+// origin and looks along +z. Cloth 0 is its color, 1 a darker one, 2 white, 3 dark and 4 red.
+
+fn bit(cloth: u64, x: f32, y: f32, z: f32, half: math.Vec3, joint: u64) -> Blob {
+    Blob { cloth, center: math.Vec3.new(x, y, z), half, round: 0.7, bottom: 1.0, joint }
+}
+
+fn beast_blobs(species: skull.scene.Species) -> Vec<Blob> {
+    let out: Vec<Blob> = []
+    match species {
+        .Slime => {
+            out.push(Blob { cloth: 0, center: math.Vec3.new(0.0, 0.32, 0.0), half: math.Vec3.new(0.36, 0.33, 0.36), round: 0.8, bottom: 1.25, joint: 0 })
+            for side in [1.0f32, -1.0] {
+                out.push(bit(2u64, side * 0.13, 0.42, 0.34, math.Vec3.new(0.075, 0.09, 0.04), 0u64))
+                out.push(bit(3u64, side * 0.125, 0.41, 0.375, math.Vec3.new(0.036, 0.048, 0.022), 0u64))
+            }
+        }
+        .Wolf => {
+            out.push(bit(0u64, 0.0, 0.52, -0.08, math.Vec3.new(0.17, 0.17, 0.38), 0u64))
+            out.push(bit(0u64, 0.0, 0.55, 0.2, math.Vec3.new(0.2, 0.22, 0.2), 0u64))
+            out.push(bit(0u64, 0.0, 0.76, 0.46, math.Vec3.new(0.15, 0.14, 0.16), 1u64))
+            out.push(bit(1u64, 0.0, 0.71, 0.64, math.Vec3.new(0.075, 0.065, 0.13), 1u64))
+            out.push(bit(3u64, 0.0, 0.735, 0.765, math.Vec3.new(0.038, 0.032, 0.03), 1u64))
+            out.push(bit(1u64, 0.0, 0.6, -0.56, math.Vec3.new(0.06, 0.06, 0.2), 2u64))
+            for side in [1.0f32, -1.0] {
+                out.push(Blob { cloth: 1, center: math.Vec3.new(side * 0.09, 0.92, 0.42), half: math.Vec3.new(0.03, 0.085, 0.028), round: 0.6, bottom: 1.9, joint: 1 })
+                out.push(bit(3u64, side * 0.072, 0.8, 0.6, math.Vec3.new(0.026, 0.026, 0.018), 1u64))
+                let (front, back) = if side > 0.0 { (3u64, 5u64) } else { (4u64, 6u64) }
+                for (z, joint) in [(0.24f32, front), (-0.34f32, back)] {
+                    out.push(bit(0u64, side * 0.125, 0.27, z, math.Vec3.new(0.058, 0.22, 0.062), joint))
+                    out.push(bit(1u64, side * 0.125, 0.045, z + 0.025, math.Vec3.new(0.065, 0.045, 0.085), joint))
+                }
+            }
+        }
+        .Spider => {
+            out.push(bit(0u64, 0.0, 0.37, -0.25, math.Vec3.new(0.24, 0.19, 0.28), 0u64))
+            out.push(bit(1u64, 0.0, 0.31, 0.12, math.Vec3.new(0.17, 0.13, 0.18), 0u64))
+            for side in [1.0f32, -1.0] {
+                out.push(bit(4u64, side * 0.055, 0.37, 0.28, math.Vec3.new(0.032, 0.032, 0.025), 0u64))
+                out.push(bit(4u64, side * 0.125, 0.35, 0.25, math.Vec3.new(0.02, 0.02, 0.018), 0u64))
+                out.push(bit(3u64, side * 0.05, 0.21, 0.28, math.Vec3.new(0.022, 0.07, 0.022), 0u64))
+                for row in 0..4u64 {
+                    let joint = 1u64 + row * 2u64 + if side > 0.0 { 0u64 } else { 1u64 }
+                    let z = 0.2 - row.to_f32() * 0.13
+                    let spread = (1.5 - row.to_f32()) * 0.07
+                    out.push(bit(1u64, side * 0.27, 0.39, z + spread * 0.5, math.Vec3.new(0.15, 0.028, 0.028), joint))
+                    out.push(bit(0u64, side * 0.42, 0.22, z + spread, math.Vec3.new(0.027, 0.19, 0.027), joint))
+                    out.push(bit(3u64, side * 0.43, 0.03, z + spread, math.Vec3.new(0.032, 0.032, 0.04), joint))
+                }
+            }
+        }
+        .Bat => {
+            out.push(bit(0u64, 0.0, 0.28, 0.0, math.Vec3.new(0.105, 0.14, 0.095), 0u64))
+            out.push(bit(0u64, 0.0, 0.45, 0.02, math.Vec3.new(0.105, 0.095, 0.09), 0u64))
+            for side in [1.0f32, -1.0] {
+                out.push(Blob { cloth: 1, center: math.Vec3.new(side * 0.065, 0.575, 0.01), half: math.Vec3.new(0.028, 0.07, 0.02), round: 0.6, bottom: 2.0, joint: 0 })
+                out.push(bit(4u64, side * 0.042, 0.47, 0.105, math.Vec3.new(0.024, 0.022, 0.016), 0u64))
+                out.push(bit(2u64, side * 0.025, 0.405, 0.095, math.Vec3.new(0.01, 0.022, 0.01), 0u64))
+                let (wing, tip) = if side > 0.0 { (1u64, 3u64) } else { (2u64, 4u64) }
+                out.push(bit(1u64, side * 0.24, 0.32, 0.0, math.Vec3.new(0.15, 0.1, 0.012), wing))
+                out.push(bit(1u64, side * 0.5, 0.35, 0.0, math.Vec3.new(0.14, 0.065, 0.01), tip))
+            }
+        }
+    }
+    out
+}
+
+// Where each joint turns, and the joint it hangs on.
+fn beast_joints(species: skull.scene.Species) -> Vec<(math.Vec3, Option<u64>)> {
+    let out: Vec<(math.Vec3, Option<u64>)> = []
+    match species {
+        .Slime => out.push((math.Vec3 {}, .None))
+        .Wolf => {
+            out.push((math.Vec3.new(0.0, 0.52, 0.0), .None))
+            out.push((math.Vec3.new(0.0, 0.64, 0.34), .Some(0u64)))
+            out.push((math.Vec3.new(0.0, 0.6, -0.4), .Some(0u64)))
+            for z in [0.24f32, -0.34] {
+                for side in [1.0f32, -1.0] { out.push((math.Vec3.new(side * 0.125, 0.48, z), .Some(0u64))) }
+            }
+        }
+        .Spider => {
+            out.push((math.Vec3.new(0.0, 0.33, 0.0), .None))
+            for row in 0..4u64 {
+                for side in [1.0f32, -1.0] { out.push((math.Vec3.new(side * 0.13, 0.37, 0.2 - row.to_f32() * 0.13), .Some(0u64))) }
+            }
+        }
+        .Bat => {
+            out.push((math.Vec3.new(0.0, 0.32, 0.0), .None))
+            out.push((math.Vec3.new(0.09, 0.33, 0.0), .Some(0u64)))
+            out.push((math.Vec3.new(-0.09, 0.33, 0.0), .Some(0u64)))
+            out.push((math.Vec3.new(0.37, 0.34, 0.0), .Some(1u64)))
+            out.push((math.Vec3.new(-0.37, 0.34, 0.0), .Some(2u64)))
+        }
+    }
+    out
+}
+
+/// Builds the meshes, skeleton and clips of a creature.
+pub fn creature(of: skull.scene.Creature) -> Model {
+    let blobs = beast_blobs(of.species)
+    let dim = skull.scene.Rgb {
+        r: (of.color.r.to_u32() * 65u32 / 100u32).to_u8()
+        g: (of.color.g.to_u32() * 65u32 / 100u32).to_u8()
+        b: (of.color.b.to_u32() * 65u32 / 100u32).to_u8()
+    }
+    let white = skull.scene.Rgb { r: 238, g: 238, b: 232 }
+    let dark = skull.scene.Rgb { r: 30, g: 26, b: 32 }
+    let red = skull.scene.Rgb { r: 235, g: 48, b: 40 }
+    let colors = [of.color, dim, white, dark, red]
+    let model = Model {}
+    // Slime is wet and shiny, fur and shell are not.
+    let usual: f32 = if of.species == skull.scene.Species.Slime { 0.2 } else { 0.8 }
+    for cloth in 0..colors.len() {
+        let vertices: Vec<f32> = []
+        for k in 0..blobs.len() {
+            if blobs[k].cloth == cloth { blob(mut vertices, blobs[k], true) }
+        }
+        if vertices.is_empty() { continue }
+        let part = dyed(move vertices, colors[cloth], if cloth >= 2 { 0.3 } else { usual })
+        if cloth == 4 { part.glow = 1.6 }
+        model.parts.push(move part)
+    }
+    model.radius = 1.4
+    model.rig = .Some(beast_rig(of.species))
+    model
+}

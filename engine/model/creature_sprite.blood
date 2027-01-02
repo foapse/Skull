@@ -1,0 +1,169 @@
+namespace skull.model
+
+// The creatures of 2D maps, in the same thirteen frames as figures, looking right.
+
+fn dab(mut to: Painted, frame: i32, x: i32, y: i32, w: i32, h: i32, color: skull.scene.Rgb) {
+    let rows = to.h.to_i32()
+    for row in 0..h {
+        for column in 0..w {
+            let (px, py) = (x + column, y + row)
+            if px < 0 || px >= CELL_W || py < 0 || py >= rows { continue }
+            let at = (py * CELL_W * FRAMES + frame * CELL_W + px).to_u64() * 4
+            to.pixels[at] = color.r
+            to.pixels[at + 1] = color.g
+            to.pixels[at + 2] = color.b
+            to.pixels[at + 3] = 255u8
+        }
+    }
+}
+
+// A thin line of pixels, for legs and wings.
+fn stroke(mut to: Painted, frame: i32, from: (i32, i32), until: (i32, i32), thick: i32, color: skull.scene.Rgb) {
+    let (dx, dy) = (until.0 - from.0, until.1 - from.1)
+    let across = if dx < 0 { -dx } else { dx }
+    let down = if dy < 0 { -dy } else { dy }
+    let steps = std.num.max(std.num.max(across, down), 1)
+    for k in 0..steps + 1 { dab(mut to, frame, from.0 + dx * k / steps, from.1 + dy * k / steps, 1, thick, color) }
+}
+
+// A dome that sits on the ground, wider below.
+fn slime_frame(mut to: Painted, frame: i32, color: skull.scene.Rgb) {
+    let (tall, half, lift, lean): (i32, i32, i32, i32) = match frame {
+        0 | 1 | 2 => (9, 7, 0, 0)
+        3 | 4 | 5 => (8, 8, 0, 0)
+        6 => (7, 9, 0, 0)
+        7 => (9, 6, 1, 1)
+        8 => (9, 7, 1, 1)
+        9 => (7, 9, 0, 0)
+        10 => (10, 6, 0, 0)
+        11 => (9, 7, 0, 2)
+        _ => (7, 8, 0, 4)
+    }
+    let bottom = 10 - lift
+    for row in 0..tall {
+        let above = tall - 1 - row
+        let wide = match row {
+            0 => half - 4
+            1 => half - 2
+            2 => half - 1
+            _ => half
+        }
+        let middle = 11 + lean * above / tall
+        dab(mut to, frame, middle - wide, bottom - above, wide * 2, 1, color)
+        dab(mut to, frame, middle - wide, bottom - above, 2, 1, shaded(color, 70u32))
+    }
+    let eyes = bottom - tall * 5 / 9
+    let ahead = 12 + lean / 2
+    for x in [ahead, ahead + 4] {
+        dab(mut to, frame, x, eyes, 2, 2, skull.scene.Rgb { r: 245, g: 245, b: 240 })
+        dab(mut to, frame, x + 1, eyes + 1, 1, 1, skull.scene.Rgb { r: 30, g: 26, b: 36 })
+    }
+}
+
+fn wolf_frame(mut to: Painted, frame: i32, color: skull.scene.Rgb) {
+    let dim = shaded(color, 66u32)
+    let dark = skull.scene.Rgb { r: 30, g: 26, b: 36 }
+    // How far ahead the two pairs of legs are, and how the head reaches out.
+    let (first, second, reach, sink): (i32, i32, i32, i32) = match frame {
+        6 => (2, -2, 0, 0)
+        7 => (0, 0, 0, 1)
+        8 => (-2, 2, 0, 0)
+        9 => (0, 0, 0, 1)
+        10 => (3, -3, 1, 0)
+        11 => (1, -1, 2, 0)
+        12 => (2, -2, 3, 0)
+        3 | 4 | 5 => (0, 0, 0, 0)
+        _ => (0, 0, 0, 0)
+    }
+    let tail = if frame >= 3 && frame <= 5 { 1 } else { 0 }
+    // The far legs first.
+    stroke(mut to, frame, (8i32, 9 + sink), (8 + second, 12i32), 1, dim)
+    stroke(mut to, frame, (16i32, 9 + sink), (16 + second, 12i32), 1, dim)
+    stroke(mut to, frame, (5i32, 6 + sink), (2i32, 3 + tail), 2, dim)
+    dab(mut to, frame, 5, 5 + sink, 13, 5, color)
+    dab(mut to, frame, 5, 9 + sink, 13, 1, dim)
+    let head = 14 + reach
+    dab(mut to, frame, head, 2 + sink, 6, 6, color)
+    dab(mut to, frame, head + 6, 5 + sink, 3, 3, dim)
+    dab(mut to, frame, head + 8, 5 + sink, 1, 1, dark)
+    dab(mut to, frame, head + 1, 1 + sink, 2, 1, dim)
+    dab(mut to, frame, head + 4, 4 + sink, 1, 1, skull.scene.Rgb { r: 250, g: 206, b: 60 })
+    dab(mut to, frame, 6 + first, 12, 2, 1, color)
+    stroke(mut to, frame, (6i32, 9 + sink), (6 + first, 12i32), 2, color)
+    stroke(mut to, frame, (14i32, 9 + sink), (14 + first, 12i32), 2, color)
+}
+
+fn spider_frame(mut to: Painted, frame: i32, color: skull.scene.Rgb) {
+    let dim = shaded(color, 88u32)
+    let red = skull.scene.Rgb { r: 240, g: 56, b: 44 }
+    let step = match frame {
+        6 => 1
+        8 => -1
+        _ => 0
+    }
+    let rear = if frame >= 11 { frame - 10 } else { 0 }
+    let spread = if frame == 10 { 1 } else { 0 }
+    for i in 0..4i32 {
+        let hip = 8 + i * 2
+        // The legs fan out, two to each end, and every other one is a step ahead.
+        let out: i32 = match i {
+            0 => -7
+            1 => -4
+            2 => 4
+            _ => 7
+        }
+        let ahead = if i % 2 == 0 { step } else { -step }
+        let lifted = if i == 3 { rear * 2 } else { 0 }
+        let knee = (hip + out * 2 / 3 + ahead, 2 + (i % 2) + spread - lifted / 2)
+        let foot = (hip + out + ahead, 8 - spread - lifted)
+        stroke(mut to, frame, (hip, 6i32), knee, 1, dim)
+        stroke(mut to, frame, knee, foot, 1, dim)
+    }
+    let breathe = if frame >= 3 && frame <= 5 { 1 } else { 0 }
+    dab(mut to, frame, 5, 3 + breathe, 8, 5 - breathe, color)
+    dab(mut to, frame, 6, 2 + breathe, 6, 1, color)
+    dab(mut to, frame, 13, 4, 5, 4, shaded(color, 82u32))
+    dab(mut to, frame, 16, 5, 1, 1, red)
+    dab(mut to, frame, 18, 5, 1, 1, red)
+}
+
+fn bat_frame(mut to: Painted, frame: i32, color: skull.scene.Rgb) {
+    let dim = shaded(color, 70u32)
+    // Where the wing tips are: up, level or down.
+    let beat = match frame {
+        0 | 6 | 10 => 1
+        1 | 5 | 7 | 9 => 4
+        2 | 4 | 8 => 7
+        3 => 9
+        _ => 2
+    }
+    let lunge = if frame >= 11 { frame - 9 } else { 0 }
+    let x = 10 + lunge
+    for (root, tip) in [(x, x - 8), (x + 3, x + 11)] {
+        stroke(mut to, frame, (root, 5i32), ((root + tip) / 2, beat / 2 + 2), 3, dim)
+        stroke(mut to, frame, ((root + tip) / 2, beat / 2 + 2), (tip, beat), 2, dim)
+    }
+    dab(mut to, frame, x, 4, 4, 6, color)
+    dab(mut to, frame, x, 2, 5, 4, color)
+    dab(mut to, frame, x, 1, 1, 1, color)
+    dab(mut to, frame, x + 4, 1, 1, 1, color)
+    dab(mut to, frame, x + 3, 3, 1, 1, skull.scene.Rgb { r: 250, g: 70, b: 56 })
+    dab(mut to, frame, x + 3, 5, 1, 1, skull.scene.Rgb { r: 245, g: 245, b: 240 })
+}
+
+/// The frames of a creature, side by side.
+pub fn paint_creature(of: skull.scene.Creature) -> Painted {
+    let rows = of.species.rows()
+    let out = Painted { w: (CELL_W * FRAMES).to_u32(), h: rows, pixels: [] }
+    for _ in 0..(CELL_W * FRAMES).to_u64() * rows.to_u64() * 4 { out.pixels.push(0u8) }
+    for frame in 0..FRAMES {
+        match of.species {
+            .Slime => slime_frame(mut out, frame, of.color)
+            .Wolf => wolf_frame(mut out, frame, of.color)
+            .Spider => spider_frame(mut out, frame, of.color)
+            .Bat => bat_frame(mut out, frame, of.color)
+        }
+    }
+    outline(mut out)
+    out
+}

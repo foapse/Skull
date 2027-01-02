@@ -40,7 +40,7 @@ In the window, drag with the left button to look around, use the wheel to zoom, 
 
 `skull edit` shows the level as it starts and writes every change straight into the map file. Only the lines that change are touched, so comments and layout stay, and you can keep the file open in a text editor or let an AI work on it at the same time. Nothing else is stored.
 
-The viewport sits between Scene on the left and the Inspector on the right. Hiding Scene with Tab gives the viewport more room. The toolbar places boxes, balls, cylinders, lights and groups; "More" adds trees, plants, stones, figures, cars and houses. In 2D it places rects, circles, figures and groups. The docks fit to the window and the playtest fills it.
+The viewport sits between Scene on the left and the Inspector on the right. Hiding Scene with Tab gives the viewport more room. The toolbar places boxes, balls, cylinders, lights and groups; "More" adds trees, plants, stones, figures, creatures, cars and houses. In 2D it places rects, circles, figures and groups. The docks fit to the window and the playtest fills it.
 
 | Input | Does |
 |---|---|
@@ -385,6 +385,18 @@ A `[[figure]]` is a person the engine makes itself. `at` is where its feet are. 
 | `pants`, `skin`, `hair` | the other colors |
 | `scale` | 1 is 1.75 tall |
 | `hitbox` | what it bumps into, by default [0.55, 1.75, 0.45] times the scale |
+
+## Creatures
+
+```toml
+[[wolf]]
+at = [6, 0, 2]
+hazard = true
+chase = 10
+speed = 4
+```
+
+`[[slime]]`, `[[wolf]]`, `[[spider]]` and `[[bat]]` are animals and monsters the engine makes itself, in 3D with a skeleton and in 2D as pixel art, both of which stand, move and strike. `at` is where the feet are, `color` changes the coat and `scale` the size. They take the same keys as anything else, so `hazard`, `chase`, `patrol`, `health`, `strike`, `script` or `talk` make them what the game needs. A bat that chases or patrols flies unless `fly = false` or `jump` says otherwise.
 
 ## Cutscenes
 
