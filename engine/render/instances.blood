@@ -237,6 +237,7 @@ fn window(scene: skull.world.World, e: skull.world.Entity, visual: skull.world.V
                 .Idle => sheet.idle
                 .Walk => sheet.walk
                 .Jump => sheet.jump
+                .Attack => sheet.attack
             }
             first = clip.0
             last = clip.1

@@ -64,14 +64,16 @@ fn sheet(t: toml.Value, label: str) -> Option<skull.scene.Sheet> fails { BadLeve
     let idle = (0u32, 0u32)
     let walk = all
     let jump = (0u32, 0u32)
+    let attack = (0u32, 0u32)
     if t.get_table("clips") is .Some(clips) {
         let within = "$label: clips"
-        only(clips, ["idle", "walk", "jump"], within)?
+        only(clips, ["idle", "walk", "jump", "attack"], within)?
         idle = clip(clips, "idle", idle, all.1, within)?
         walk = clip(clips, "walk", walk, all.1, within)?
         jump = clip(clips, "jump", idle, all.1, within)?
+        attack = clip(clips, "attack", idle, all.1, within)?
     }
-    .Some(skull.scene.Sheet { columns, rows, fps: within(t, "fps", 8.0, 120.0, label)?, idle, walk, jump })
+    .Some(skull.scene.Sheet { columns, rows, fps: within(t, "fps", 8.0, 120.0, label)?, idle, walk, jump, attack })
 }
 
 fn clip(t: toml.Value, key: str, fallback: (u32, u32), last: u32, label: str) -> (u32, u32) fails { BadLevel } {

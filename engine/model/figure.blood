@@ -188,6 +188,7 @@ fn bones() -> Rig {
     rig.clips.push(clip("idle", 3.2, 16))
     rig.clips.push(clip("walk", 0.64, WALK_KEYS))
     rig.clips.push(clip("jump", 1.0, 1))
+    rig.clips.push(clip("attack", 0.5, 10))
     rig
 }
 
@@ -249,6 +250,23 @@ fn turning(name: str, joint: u64, phase: f32) -> (f32, f32) {
             if joint == ARM_LEFT || joint == ARM_RIGHT { return (-0.5, 0.75 * side) }
             if joint == ELBOW_LEFT || joint == ELBOW_RIGHT { return (-0.8, 0.0) }
             if joint == CHEST { return (0.1, 0.0) }
+        }
+        "attack" => {
+            // The right arm draws back, sweeps through and comes to rest, by tenths of the clip.
+            let tenth = (phase / 6.28318531 * 10.0 + 0.5).to_u32()
+            let arm: f32 = match tenth {
+                0 => 0.4
+                1 => -0.9
+                2 => -1.9
+                3 => -1.7
+                4 => -1.1
+                5 => -0.5
+                _ => 0.0
+            }
+            if joint == ARM_RIGHT { return (arm, -0.15) }
+            if joint == ELBOW_RIGHT { return (-0.35, 0.0) }
+            if joint == ARM_LEFT { return (-0.3 * arm, 0.12) }
+            if joint == CHEST { return (if tenth > 0 && tenth < 5 { 0.22 } else { 0.0 }, 0.0) }
         }
         _ => {
             if joint == ARM_LEFT || joint == ARM_RIGHT { return (0.0, (0.07 + 0.02 * std.f32.sin(phase)) * side) }

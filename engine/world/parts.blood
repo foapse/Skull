@@ -71,7 +71,7 @@ pub struct Visual {
 }
 
 @derive(Copy, Eq)
-pub enum Action { Idle, Walk, Jump }
+pub enum Action { Idle, Walk, Jump, Attack }
 
 /// What something that moves on its own is doing, for picking its animation.
 @derive(Copy)
@@ -83,6 +83,8 @@ pub struct Pose {
     /// What it did before, to fade out of.
     pub before: Action = .Idle
     pub before_since: u64 = 0
+    /// Until this tick walking about does not change the action.
+    pub busy: u64 = 0
 }
 
 @derive(Copy)

@@ -20,6 +20,7 @@ fn Game.swing(mut g: Game, mut world: skull.world.World, player: skull.world.Ent
     way = way.normalize_or_zero()
     flash(mut world, moved, way, blow, 0.35 + shown * 0.65)
     if !fresh { return }
+    if g.player is .Some(player) { world.perform(player, skull.world.Action.Attack, std.num.min(blow.wait, 0.3)) }
     g.add(Event { sound: world.swing, volume: 0.7, at: .Some(moved.center) })
 
     let half = blow.reach * 0.5

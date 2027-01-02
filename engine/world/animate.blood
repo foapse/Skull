@@ -41,6 +41,7 @@ fn World.clip_for(w: World, model: u64, action: Action, usual: Option<u64>) -> O
         .Idle => w.infos[model].rig.find(["idle", "survey", "stand"])
         .Walk => w.infos[model].rig.find(["walk", "run"])
         .Jump => w.infos[model].rig.find(["jump", "fall", "idle"])
+        .Attack => w.infos[model].rig.find(["attack", "strike", "punch"])
     }
     if found is .None { return usual }
     found

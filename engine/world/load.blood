@@ -101,7 +101,7 @@ pub fn build(level: skull.scene.Level) -> World {
     // A script names what it wants to be heard only while running, so the effects wait for it.
     for i in 0..level.items.len() {
         if level.items[i].logic.script.is_empty() { continue }
-        for name in ["jump", "coin", "hurt", "land", "win", "click", "shot", "splash", "thud", "boom", "step", "door", "powerup", "pop", "laser"] {
+        for name in ["jump", "coin", "hurt", "land", "win", "click", "shot", "splash", "thud", "boom", "step", "door", "powerup", "pop", "laser", "swing"] {
             let _ = w.sound(name)
         }
         break

@@ -109,10 +109,11 @@ pub struct Sheet {
     pub columns: u32
     pub rows: u32
     pub fps: f32
-    /// First and last cell while standing, walking and jumping; only the player changes.
+    /// First and last cell while standing, walking, jumping and striking; only the player changes.
     pub idle: (u32, u32)
     pub walk: (u32, u32)
     pub jump: (u32, u32)
+    pub attack: (u32, u32)
 }
 
 /// How a map is looked at: by its own camera, over the player's shoulder, or through their eyes.

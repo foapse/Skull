@@ -779,7 +779,7 @@ player = true
 texture = "textures/skull_moves.png"
 frames = [7, 1]
 fps = 9
-clips = { idle = [0, 1], walk = [2, 5], jump = [6, 6] }
+clips = { idle = [0, 1], walk = [2, 5], jump = [6, 6] }   # also attack, for a strike
 ```
 
 `frames` cuts a texture into columns and rows, numbered left to right and top to bottom, and `fps` sets the speed. Anything with frames loops through all of them. The player instead plays the clip for what they are doing, and in 2D turns to face the way they walk.
@@ -795,7 +795,7 @@ scale = 1.5
 
 Models are binary glTF 2.0 files (`.glb`) with their images embedded, as Blender and most tools export them. `color` tints a copy and `glow` makes it shine. Node transforms, materials, skins, animations and the color, normal, and metallic-roughness textures are read; morph targets are not. See `maps/grove.toml`.
 
-An animated model plays its first clip, or the one named by `animation = "Wave"`. The player plays the clip whose name fits what they do: `idle`, `walk` or `run`, and `jump`. A model that is the player needs a `hitbox` and should face +z. `maps/trail.toml` has one.
+An animated model plays its first clip, or the one named by `animation = "Wave"`. The player plays the clip whose name fits what they do: `idle`, `walk` or `run`, `jump`, and `attack` while striking. A model that is the player needs a `hitbox` and should face +z. `maps/trail.toml` has one.
 
 ## Lights
 

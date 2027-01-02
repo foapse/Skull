@@ -143,6 +143,13 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
     for i in 0..std.num.min(level.items.len(), world.items.len()) {
         if level.items[i].role != skull.scene.Role.Player || world.bodies.find(world.items[i]) is .None { continue }
         players.push(world.items[i])
+        // A figure or model looks where it was turned; a plain box has no face.
+        if players.len() == 1 && level.mode == skull.scene.Mode.Space && level.items[i].shape is .Model { scale: _ } {
+            if world.transform(world.items[i]) is .Some(t) {
+                let ahead = t.rotation.mul_vec3(math.Vec3.new(0.0, 0.0, 1.0))
+                game.facing = math.Vec3.new(ahead.x, 0.0, ahead.z).normalize_or_zero()
+            }
+        }
         if level.items[i].logic.click_walk { game.clickers.push(world.items[i]) }
     }
     // A level played with the mouse alone, or a scene that only runs by itself, needs nobody to

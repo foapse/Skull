@@ -82,12 +82,26 @@ pub fn World.act(mut w: World, e: Entity, action: Action, left: bool) {
     let pose = w.poses.items[i]
     let next = pose
     next.left = left
-    if pose.action != action {
+    if pose.action != action && w.tick >= pose.busy {
         next.action = action
         next.since = w.tick
         next.before = pose.action
         next.before_since = pose.since
     }
+    w.poses.set(e, next)
+}
+
+/// Plays an action through, whatever the entity would otherwise be doing for that long.
+pub fn World.perform(mut w: World, e: Entity, action: Action, seconds: f32) {
+    let .Some(i) = w.poses.find(e) else { return }
+    let next = w.poses.items[i]
+    if next.action != action {
+        next.before = next.action
+        next.before_since = next.since
+    }
+    next.action = action
+    next.since = w.tick
+    next.busy = w.tick + (seconds.to_f64() / STEP).to_u64()
     w.poses.set(e, next)
 }
 
