@@ -1,6 +1,6 @@
 namespace skull.rules
 
-// What a checkpoint keeps, as lines of text: what was collected, defeated and switched on, the
+// What a checkpoint keeps, as lines of text: what is gone and switched on, the
 // map's numbers and what scripts changed about their objects. Everything else starts as the map
 // has it.
 
@@ -11,7 +11,7 @@ pub fn Game.snapshot(g: Game, world: skull.world.World) -> str {
     let out: Vec<str> = []
     out.push("$HEADER\t${world.items.len()}")
     out.push("spawn\t${g.spawn.x}\t${g.spawn.y}\t${g.spawn.z}")
-    out.push("player\t${g.health}\t${g.collected}\t${g.defeated}\t${g.falls}\t${g.age}")
+    out.push("age\t${g.age}")
     for i in 0..g.vars.len() { out.push("value\t${g.vars[i].name}\t${g.vars[i].value}") }
     for i in 0..g.words.len() { out.push("word\t${g.words[i].name}\t${g.words[i].text}") }
     for i in 0..world.items.len() {
@@ -72,13 +72,7 @@ pub fn Game.restore(mut g: Game, mut world: skull.world.World, text: str) -> boo
         let at = number(words[1]).to_u64()
         match words[0] {
             "spawn" => if words.len() == 4 { g.spawn = math.Vec3.new(number(words[1]), number(words[2]), number(words[3])) }
-            "player" => if words.len() == 6 {
-                g.health = std.num.min(at.to_u32(), g.full_health)
-                g.collected = number(words[2]).to_u64()
-                g.defeated = number(words[3]).to_u64()
-                g.falls = number(words[4]).to_u64()
-                g.age = number(words[5])
-            }
+            "age" => g.age = number(words[1])
             // An empty text loses its column to the trimming.
             "word" => { let _ = g.rewrite(words[1], if words.len() > 2 { words[2].clone() } else { "" }) }
             "value" => if words.len() == 3 {

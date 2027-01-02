@@ -12,11 +12,8 @@ pub fn values(s: Session) -> skull.ui.Values {
     let out = skull.ui.Values { seconds: s.seconds }
     if s.game is .Some(game) {
         out = values_of(game, s.seconds)
-        if s.world is .Some(world) {
-            if listener(s) is .Some((_, right)) { complete(mut out, s.widgets.view_of(), game, world, right) }
-        }
+        complete(mut out, s.widgets.view_of(), game)
     }
-    told_bests(s, mut out)
     out.volume = s.options.volume.to_u64()
     out.mouse = s.options.mouse.to_u64()
     out
@@ -24,75 +21,36 @@ pub fn values(s: Session) -> skull.ui.Values {
 
 /// What texts may mention about a game that has been played for `seconds`.
 pub fn values_of(game: skull.rules.Game, seconds: f64) -> skull.ui.Values {
-    let texts = game.texts()
-    for i in 0..game.records.len() { texts.push((game.records[i].name.clone(), "-")) }
-    skull.ui.Values {
-        collected: game.collected
-        total: game.total
-        falls: game.falls
-        health: game.health.to_u64()
-        full_health: game.full_health.to_u64()
-        seconds
-        named: game.numbers()
-        texts
-    }
+    skull.ui.Values { seconds, named: game.numbers(), texts: game.texts() }
 }
 
-/// Fills in what only some widgets need: the signals for those that wait for one, and what a
-/// radar shows, with `right` pointing to the right of the view.
-pub fn complete(mut values: skull.ui.Values, widgets: [skull.scene.Widget], game: skull.rules.Game, world: skull.world.World, right: math.Vec3) {
-    let radar = false
-    let waiting = false
+/// Fills in the signals, which only widgets that wait for one need.
+pub fn complete(mut values: skull.ui.Values, widgets: [skull.scene.Widget], game: skull.rules.Game) {
     for i in 0..widgets.len() {
-        if widgets[i].kind == skull.scene.WidgetKind.Radar { radar = true }
-        if !widgets[i].when.is_empty() { waiting = true }
-    }
-    if waiting { values.on = game.signals() }
-    if !radar { return }
-    let flat = world.mode == skull.scene.Mode.Flat
-    let ahead = math.Vec3.new(right.z, 0.0, -right.x)
-    let found = game.around(world)
-    for i in 0..found.len() {
-        let (off, what) = found[i]
-        // A level seen from the side shows height where the others show depth.
-        let at = if flat { math.Vec2.new(off.x, off.y) } else { math.Vec2.new(off.dot(right), off.dot(ahead)) }
-        let kind: skull.ui.Blip = match what {
-            0 => .Pickup
-            1 => .Goal
-            2 => .Foe
-            3 => .Friend
-            _ => .Talker
-        }
-        values.blips.push((at, kind))
+        if widgets[i].when.is_empty() { continue }
+        values.on = game.signals()
+        return
     }
 }
 
-// Names and health bars farther from the camera than this would only be noise.
+// Names farther from the camera than this would only be noise.
 const TAGS_SEEN: f32 = 45.0
 
-/// Writes the names and health bars of things into a picture seen from `eye`.
+/// Writes the names of things into a picture seen from `eye`.
 pub fn write_tags(mut out: skull.render.Frame, game: skull.rules.Game, world: skull.world.World, eye: math.Vec3, alpha: f32, width: u32, height: u32) {
     let tags = game.tags(world, alpha)
     let flat = world.mode == skull.scene.Mode.Flat
     for i in 0..tags.len() {
         if !flat && tags[i].at.sub(eye).length() > TAGS_SEEN { continue }
         let .Some(spot) = skull.render.projected(out.camera, tags[i].at, width.to_f32(), height.to_f32()) else { continue }
-        skull.ui.tag(mut out.overlay, spot.x, spot.y, tags[i].text, tags[i].share, height)
+        skull.ui.tag(mut out.overlay, spot.x, spot.y, tags[i].text, height)
     }
 }
 
-/// The widgets of a level: its own, and the usual screens and lines it does without.
+/// The widgets of a level: its own, and the usual pause menu if it has none.
 pub fn widgets_of(level: skull.scene.Level, game: skull.rules.Game) -> Vec<skull.scene.Widget> {
-    let needs = skull.ui.Needs { playable: game.player is .Some(_), has_next: !level.next.is_empty(), hurtable: game.full_health > 1u32, saves: saves(level), ends: level.ends(), looks: level.camera.view != skull.scene.View.Fixed }
-    let out = skull.ui.widgets(level.widgets.view_of(), needs)
-    // The usual screen for winning also names the time to beat.
-    for i in 0..level.records.len() {
-        if level.records[i].most || level.records[i].of != "seconds" { continue }
-        for w in 0..out.len() {
-            if out[w].text == "Time {time}" { out[w].text = "Time {time}   Best {${level.records[i].name}}" }
-        }
-    }
-    out
+    let needs = skull.ui.Needs { playable: game.player is .Some(_), saves: saves(level), looks: level.camera.view != skull.scene.View.Fixed }
+    skull.ui.widgets(level.widgets.view_of(), needs)
 }
 
 // The buttons on the screen that are there to be pressed, as indices into the widgets.
@@ -136,13 +94,6 @@ pub fn activate(mut s: Session, action: str) {
             s.dirty = true
         }
         "quit" => s.quit = true
-        "next" => {
-            let next = s.next.clone()
-            if s.game is .Some(game) { s.brought = game.luggage() }
-            s.brought.health = .None
-            s.fade = FADE
-            open_level(mut s, next)
-        }
         file => {
             s.brought = skull.rules.Luggage {}
             s.rooms.clear()

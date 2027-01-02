@@ -37,7 +37,7 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
     }
     kinds.push("group")
     kinds.push("emitter")
-    let known: Vec<str> = ["mode", "background", "camera", "music", "ambient", "sounds", "next", "panel", "text", "button", "bar", "radar", "values", "records", "rule", "spawn", "look", "gravity", "keys"]
+    let known: Vec<str> = ["mode", "background", "camera", "music", "ambient", "sounds", "panel", "text", "button", "bar", "values", "rule", "spawn", "look", "gravity", "keys"]
     if mode == skull.scene.Mode.Space {
         known.push("sun")
         known.push("sky")
@@ -70,16 +70,14 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         ambient: word(doc, "ambient", "the map")?
         sounds: sounds(doc)?
         items: []
-        next: word(doc, "next", "the map")?
         keys: rebinds(doc)?
         values: values(doc)?
         words: words(doc)
-        records: records(doc)?
         rules: rules(doc)?
         spawners: spawners(doc, mode == skull.scene.Mode.Flat)?
         cutscenes: cutscenes(doc)?
     }
-    level.widgets = widgets(doc, level.next)?
+    level.widgets = widgets(doc)?
     if doc.get_table("camera") is .Some(t) { level.watch = word(t, "watch", "camera")? }
 
     let parents: Vec<str> = []
@@ -213,7 +211,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         for key in ["file", "scale", "color", "glow", "opacity", "animation"] { keys.push(key.clone()) }
     }
     if solid || mesh {
-        for key in ["player", "pickup", "hazard", "goal", "solid", "hitbox", "sound", "footstep", "volume"] { keys.push(key.clone()) }
+        for key in ["player", "solid", "hitbox", "sound", "footstep", "volume"] { keys.push(key.clone()) }
         if !(t.get("sound") is .None) { keys.push("range") }
         if space && sized {
             keys.push("water")
@@ -245,8 +243,8 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     keys.push("script")
     for key in ["slide", "time", "appear", "vanish", "hidden"] { keys.push(key.clone()) }
     if solid || mesh {
-        for key in ["sends", "hold", "toggle", "click", "click_walk", "label", "tag", "stomp", "chase", "patrol", "push", "dynamic", "pin", "mass", "bounce", "friction", "health", "shatter", "talk", "answers", "wants", "waiting", "harm", "blast", "drops", "shoot", "strike", "after", "every", "add", "set", "say", "music", "win", "over", "lose", "save", "shake", "goto", "flow", "fly"] { keys.push(key.clone()) }
-        if !(t.get("chase") is .None && t.get("patrol") is .None && t.get("push") is .None && t.get("script") is .None) {
+        for key in ["sends", "hold", "toggle", "click", "click_walk", "label", "tag", "push", "dynamic", "pin", "mass", "bounce", "friction", "shatter", "launch", "after", "every", "add", "set", "say", "music", "save", "shake", "goto", "flow", "fly"] { keys.push(key.clone()) }
+        if !(t.get("push") is .None && t.get("script") is .None) {
             keys.push("speed")
             keys.push("jump")
         }
@@ -355,7 +353,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     }
     if car { car_logic(t, mut made, label)? }
     backdrop(mut made, label)?
-    walker_rules(t, made, label)?
+    body_rules(t, made, label)?
     made
 }
 
@@ -363,7 +361,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
 fn backdrop(mut item: skull.scene.Item, label: str) fails { BadLevel } {
     if item.parallax == 0.0 { return }
     if !(item.parallax >= -1.0 && item.parallax <= 1.0) { fail BadLevel { why: "$label: parallax must be from -1 to 1" } }
-    let played = item.role != skull.scene.Role.Scenery || item.logic.health > 0u32 || !item.logic.sends.is_empty() || item.logic.loose is .Some(_)
+    let played = item.role != skull.scene.Role.Scenery || !item.logic.sends.is_empty() || item.logic.loose is .Some(_)
     if played { fail BadLevel { why: "$label: parallax is for scenery that nothing can touch" } }
     item.solid = false
 }
@@ -396,18 +394,6 @@ fn role(t: toml.Value, label: str) -> skull.scene.Role fails { BadLevel } {
         found = skull.scene.Role.Player
         count += 1
     }
-    if flag(t, "pickup", label)? {
-        found = skull.scene.Role.Pickup
-        count += 1
-    }
-    if flag(t, "hazard", label)? {
-        found = skull.scene.Role.Hazard
-        count += 1
-    }
-    if flag(t, "goal", label)? {
-        found = skull.scene.Role.Goal
-        count += 1
-    }
     if flag(t, "water", label)? {
         found = skull.scene.Role.Water
         count += 1
@@ -416,7 +402,7 @@ fn role(t: toml.Value, label: str) -> skull.scene.Role fails { BadLevel } {
         found = skull.scene.Role.Ladder
         count += 1
     }
-    if count > 1 { fail BadLevel { why: "$label: choose one of player, pickup, hazard, goal, water and climb" } }
+    if count > 1 { fail BadLevel { why: "$label: choose one of player, water and climb" } }
     found
 }
 

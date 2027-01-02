@@ -22,7 +22,6 @@ fn save_of(path: str) -> str {
 /// Keeps the save if a checkpoint was reached since the last call.
 pub fn persist(mut s: Session) needs { std.sys.Fs } {
     keep_options(mut s)
-    keep_records(mut s, false)
     let .Some(game) = s.game.take() else { return }
     if game.wants_save && !s.editing && s.players == 1 {
         game.wants_save = false
@@ -48,7 +47,6 @@ pub fn persist(mut s: Session) needs { std.sys.Fs } {
 /// Writes what may not be on disk yet, before the game closes.
 pub fn finish(mut s: Session) needs { std.sys.Fs } {
     persist(mut s)
-    keep_records(mut s, true)
 }
 
 // Opens the level the save is from; `reload` then puts the progress back.

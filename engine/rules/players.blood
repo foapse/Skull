@@ -8,9 +8,6 @@ namespace skull.rules
 struct Pilot {
     player: skull.world.Entity
     walker: skull.physics.Walker
-    health: u32
-    grace: f32
-    cooling: f32
     facing: math.Vec3
     seat: Option<u64>
     held: Option<skull.world.Entity>
@@ -47,9 +44,6 @@ fn Game.take(mut g: Game, i: u64) {
     g.pilots[g.taken] = Pilot {
         player
         walker: g.walker
-        health: g.health
-        grace: g.grace
-        cooling: g.cooling
         facing: g.facing
         seat: g.seat
         held: g.held
@@ -58,9 +52,6 @@ fn Game.take(mut g: Game, i: u64) {
     let next = g.pilots[i]
     g.player = .Some(next.player)
     g.walker = next.walker
-    g.health = next.health
-    g.grace = next.grace
-    g.cooling = next.cooling
     g.facing = next.facing
     g.seat = next.seat
     g.held = next.held
@@ -72,7 +63,7 @@ fn Game.seat_players(mut g: Game, world: skull.world.World, players: [skull.worl
     for i in 0..players.len() {
         let beside = math.Vec3 {}
         if world.transform(players[i]) is .Some(t) { beside = t.position.sub(g.start) }
-        g.pilots.push(Pilot { player: players[i], walker: skull.physics.Walker.new(), health: g.health, grace: 0.0, cooling: 0.0, facing: g.facing, seat: .None, held: .None, beside })
+        g.pilots.push(Pilot { player: players[i], walker: skull.physics.Walker.new(), facing: g.facing, seat: .None, held: .None, beside })
     }
 }
 
@@ -91,10 +82,6 @@ fn Game.quarry(g: Game, world: skull.world.World, from: math.Vec3) -> Option<(u6
     best
 }
 
-fn Game.health_of(g: Game, i: u64) -> u32 {
-    if i == g.taken { g.health } else { g.pilots[i].health }
-}
-
 // Which player `e` is, if one.
 fn Game.pilot_of(g: Game, e: skull.world.Entity) -> Option<u64> {
     for i in 0..g.pilots.len() {
@@ -109,12 +96,15 @@ fn Game.advance(mut g: Game, mut world: skull.world.World, asked: skull.physics.
     let turn = Turn { there: false, moved: nobody(), walk: math.Vec3 {}, asked: controls }
     let .Some(player) = g.player else { return turn }
     if controls.act { g.use_key(mut world, player, controls) }
-    g.browse(mut controls)
     if g.seat is .Some(n) {
         turn.moved = g.ride(mut world, player, n, controls)
         turn.asked.fire = false
     } else {
         controls = g.stroll(world, player, controls)
+        let way = controls.walk
+        if world.mode == skull.scene.Mode.Flat { way.z = 0.0 }
+        // Which way the player looks when nothing else says.
+        if way.length() > 0.1 { g.facing = way.normalize_or_zero() }
         let falling = if g.walker.grounded { 0.0 } else { g.walker.velocity.y }
         let .Some(walked) = g.walker.walk(mut world, g.space, player, controls) else { return turn }
         turn.moved = walked
@@ -160,7 +150,6 @@ pub fn Game.step_all(mut g: Game, mut world: skull.world.World, controls: [skull
         turns.push(g.advance(mut world, asked))
     }
     g.take(0)
-    g.reply(mut world)
     for i in 0..g.pilots.len() {
         if !turns[i].there || g.pilots.is_empty() { continue }
         g.take(i)
@@ -172,40 +161,24 @@ pub fn Game.step_all(mut g: Game, mut world: skull.world.World, controls: [skull
     }
     g.take(0)
     g.shove_crates(mut world, turns.view_of())
-    g.chauffeur(world)
-    g.drift_off(world)
     g.tumble(mut world, turns.view_of())
     g.take(g.local)
     g.offer(world)
     g.take(0)
     g.chart(world, turns[0].moved)
-    g.roam(mut world)
     g.act(mut world)
     g.switch(mut world, turns.view_of())
     for i in 0..g.pilots.len() {
         if !turns[i].there { continue }
         g.take(i)
-        g.touch(mut world, turns[i].moved)
-        g.fight(mut world, turns[i].moved, turns[i].asked)
-    }
-    g.take(0)
-    g.volley(mut world)
-    g.burn(mut world)
-    for i in 0..g.pilots.len() {
-        g.take(i)
-        g.blink(mut world)
+        g.spring(world, turns[i].moved)
     }
     g.take(0)
     g.judge(mut world)
-    // A rule that takes all health takes it from everyone.
-    if g.doomed {
-        g.doomed = false
-        for i in 1..g.pilots.len() { g.pilots[i].health = 0u32 }
-    }
     for i in 0..g.pilots.len() {
         if !turns[i].there { continue }
         g.take(i)
-        g.mourn(mut world, turns[i].moved)
+        g.catch_fallen(mut world, turns[i].moved)
     }
     g.take(0)
     g.warp(mut world)
@@ -215,31 +188,18 @@ pub fn Game.step_all(mut g: Game, mut world: skull.world.World, controls: [skull
         g.spawn = g.position(world) ?? g.spawn
         g.wants_save = true
     }
-    if g.goals == 0 && g.total > 0 && g.collected == g.total { g.win(mut world, .None) }
     g.take(g.local)
 }
 
-// Dead or fallen out of the level.
-fn Game.mourn(mut g: Game, mut world: skull.world.World, moved: skull.physics.Moved) {
-    let .Some(player) = g.player else { return }
-    let lost = moved.center.y < g.floor
-    if lost { g.add(Event { sound: world.fall, volume: 1.0 }) }
-    let killed = g.health == 0u32
-    if killed { burst_of(mut world, "puff", player, 30u32) }
-    if !killed && !lost { return }
-    g.falls += 1
-    // Alone the level starts over; in company only the one who lost does.
-    if g.pilots.len() > 1 { g.revive(mut world) } else { g.respawn(mut world) }
-}
-
-// Puts the player taken up back to where they start, unhurt.
-fn Game.revive(mut g: Game, mut world: skull.world.World) {
+// Whoever fell out of the level is put back where they start.
+fn Game.catch_fallen(mut g: Game, mut world: skull.world.World, moved: skull.physics.Moved) {
     let .Some(e) = g.player else { return }
+    if !(moved.center.y < g.floor) { return }
+    g.add(Event { sound: world.fall, volume: 1.0 })
     g.walker = skull.physics.Walker.new()
     g.seat = .None
-    g.health = g.full_health
-    g.grace = 0.0
-    g.cooling = 0.0
+    g.held = .None
+    g.stop_stroll(g.taken)
     world.set_invisible(e, false)
     let .Some(t) = world.transform(e) else { return }
     let moved = t
@@ -259,11 +219,11 @@ pub fn Game.position_of(g: Game, world: skull.world.World, i: u64) -> Option<mat
 pub fn Game.mark(g: Game, world: skull.world.World) -> u32 {
     let movers: Vec<skull.world.Entity> = []
     for i in 0..g.pilots.len() { movers.push(g.pilots[i].player) }
-    for i in 0..g.walkers.len() { movers.push(g.walkers[i].entity) }
     for i in 0..g.minds.len() { movers.push(g.minds[i].entity) }
     for i in 0..g.crates.len() { movers.push(g.crates[i].entity) }
     for i in 0..g.rides.len() { movers.push(g.rides[i].entity) }
-    let out = 2166136261u32 ^ (g.collected + g.falls * 31 + g.defeated * 977).to_u32()
+    let out = 2166136261u32
+    for i in 0..g.vars.len() { out = (out ^ g.vars[i].value.to_u64().to_u32()) * 16777619u32 }
     for i in 0..movers.len() {
         let .Some(t) = world.transform(movers[i]) else { continue }
         for x in [t.position.x, t.position.y, t.position.z] { out = (out ^ std.f32.to_bits(x)) * 16777619u32 }

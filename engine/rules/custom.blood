@@ -29,9 +29,6 @@ struct Watch {
 }
 
 fn Game.learn(mut g: Game, level: skull.scene.Level) {
-    for i in 0..level.records.len() {
-        g.records.push(skull.scene.Record { name: level.records[i].name.clone(), of: level.records[i].of.clone(), most: level.records[i].most })
-    }
     for i in 0..level.values.len() {
         g.vars.push(Var { name: level.values[i].name.clone(), value: level.values[i].start })
     }
@@ -49,7 +46,6 @@ fn Game.learn(mut g: Game, level: skull.scene.Level) {
             sends: level.rules[i].sends.clone()
             deed: g.deeds.len()
         })
-        if level.rules[i].does.win { g.goals += 1 }
         g.deeds.push(copy(level.rules[i].does))
     }
 }
@@ -59,16 +55,12 @@ fn copy(d: skull.scene.Does) -> skull.scene.Does {
     for i in 0..d.changes.len() {
         changes.push(skull.scene.Change { name: d.changes[i].name.clone(), amount: d.changes[i].amount, set: d.changes[i].set })
     }
-    skull.scene.Does { changes: move changes, say: d.say.clone(), music: d.music.clone(), win: d.win, over: d.over, lose: d.lose, save: d.save, shake: d.shake, leads: d.leads.clone() }
+    skull.scene.Does { changes: move changes, say: d.say.clone(), music: d.music.clone(), save: d.save, shake: d.shake, leads: d.leads.clone() }
 }
 
-/// A number of the map, or one of health, collected, defeated, falls and seconds.
+/// A number of the map, or the seconds played.
 pub fn Game.value(g: Game, name: str) -> i64 {
     match name {
-        "health" => if g.pilots.is_empty() { g.health.to_u64().to_i64() } else { g.health_of(0).to_u64().to_i64() }
-        "collected" => g.collected.to_i64()
-        "defeated" => g.defeated.to_i64()
-        "falls" => g.falls.to_i64()
         "seconds" => g.age.to_i64()
         _ => {
             for i in 0..g.vars.len() {
@@ -106,10 +98,6 @@ fn Game.rewrite(mut g: Game, name: str, move text: str) -> bool {
 
 fn Game.change(mut g: Game, name: str, amount: i64, set: bool) {
     let value = if set { amount } else { g.value(name) + amount }
-    if name == "health" {
-        g.health = std.num.clamp(value, 0, g.full_health.to_u64().to_i64()).to_u64().to_u32()
-        return
-    }
     for i in 0..g.vars.len() {
         if g.vars[i].name == name { g.vars[i].value = value }
     }
@@ -125,10 +113,6 @@ fn Game.perform(mut g: Game, mut world: skull.world.World, deed: u64, by: Option
         g.message_left = SAID
     }
     if !g.deeds[deed].music.is_empty() { world.music = world.sound(g.deeds[deed].music) }
-    if g.deeds[deed].lose {
-        g.health = 0u32
-        g.doomed = true
-    }
     if g.deeds[deed].save { g.save_asked = true }
     if !g.deeds[deed].leads.is_empty() {
         let to = g.deeds[deed].leads.clone()
@@ -139,8 +123,6 @@ fn Game.perform(mut g: Game, mut world: skull.world.World, deed: u64, by: Option
         }
     }
     if g.deeds[deed].shake > 0.0 { g.rumble(g.deeds[deed].shake, .None, 0.0) }
-    if g.deeds[deed].over && !g.won { g.over = true }
-    if g.deeds[deed].win && !g.over { g.win(mut world, .None) }
 }
 
 fn Game.holds(g: Game, i: u64) -> bool {

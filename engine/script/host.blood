@@ -18,12 +18,9 @@ pub struct Senses {
     pub touching: bool
     pub distance: f32
     pub sees: bool
-    pub health: f32
-    pub hurt: bool
     /// Whether it stands on something, and whether it is in water deep enough to swim.
     pub grounded: bool
     pub swimming: bool
-    pub player_health: f32
     pub time: f32
     pub dt: f32
     /// Counted from where the map put the object.
@@ -63,15 +60,12 @@ pub enum Legs {
 pub struct Orders {
     pub legs: Legs = .Still
     pub jump: bool = false
-    pub shoot: bool = false
-    /// Shoot at this place, counted from home.
-    pub shoot_at: Option<math.Vec3> = .None
     pub die: bool = false
     pub move_to: Option<math.Vec3> = .None
     pub turn: Option<f32> = .None
     /// One per line: "say text", "label text", "send signal", "set name number", "add name number",
     /// "write name text", "tell tag word", "tellat x y z word", "called word name", "color #rrggbb",
-    /// "glow number", "shown 0 or 1", "sound name", "burst effect count" with or without x y z, "push x y z", "harm x y z amount",
+    /// "glow number", "shown 0 or 1", "sound name", "burst effect count" with or without x y z, "push x y z",
     /// "spawn id" or "spawn id x y z".
     pub lines: str = ""
 }
@@ -98,9 +92,7 @@ pub fn run(name: str, senses: Senses, mut memory: Vec<f32>, things: [f32], heard
     data[FIXED] = things.len().to_f32()
     data[0] = senses.distance
     data[1] = flag(senses.sees)
-    data[2] = senses.health
-    data[3] = flag(senses.hurt) + 2.0 * flag(senses.grounded) + 4.0 * flag(senses.swimming)
-    data[4] = senses.player_health
+    data[3] = flag(senses.grounded) + 2.0 * flag(senses.swimming)
     data[5] = senses.time
     data[6] = senses.dt
     data[7] = senses.at.x
@@ -155,8 +147,6 @@ pub fn run(name: str, senses: Senses, mut memory: Vec<f32>, things: [f32], heard
     .Did { orders: Orders {
         legs
         jump: data[17] > 0.5
-        shoot: data[18] > 0.5
-        shoot_at: if data[53] > 0.5 { .Some(math.Vec3.new(sound_number(data[54]), sound_number(data[55]), sound_number(data[56]))) } else { .None }
         die: data[19] > 0.5
         move_to: if data[20] > 0.5 { .Some(math.Vec3.new(sound_number(data[21]), sound_number(data[22]), sound_number(data[23]))) } else { .None }
         turn: if data[24] > 0.5 { .Some(sound_number(data[25])) } else { .None }

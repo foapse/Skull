@@ -52,14 +52,13 @@ Building blocks, each described in `GUIDE.md`:
 |---|---|
 | a level in rows of letters | `[[grid]]` with `legend` and `rows` |
 | many copies of one thing | `[prefab.name]`, `[[use]]`, `[[scatter]]` |
-| moving and acting | `jumps = 2`, `dash = 4`, `wall_jump = true`, `strike = true` or `shoot = true` on the player |
+| moving and acting | `jumps = 2`, `dash = 4`, `wall_jump = true` on the player, `launch = 4` on a pad |
 | slopes | `ramp = true` on a box, `rotate` on a 2D rect |
-| things to do | `pickup`, `hazard`, `goal`, `health`, `talk`, `sends` and `on`, `[[rule]]`, `[values]`, `win` and `over` |
-| enemies | `hazard` with `chase`, `patrol` or `shoot` on anything |
+| things that happen | `sends` and `on`, `[[rule]]`, `[values]`, `[[spawn]]`, `[[cutscene]]` |
+| things that move by themselves | `move`, `path`, `dynamic`, `drive`, and `script` for behaviour of your own |
 | belts, wind, updrafts | `flow = [x, y, z]` |
 | depth in 2D | `parallax` |
-| another level or place | `next`, or `goto = "cave.toml"` or `goto = "#name"` on a door |
-| best times and scores | `[records]` |
+| another level or place | `goto = "cave.toml"` or `goto = "#name"` on a door |
 | mood and style | `[sky]`, `[sun]`, `[look]` with `bloom`, `vignette`, `outline`, `rays` |
 "##
 

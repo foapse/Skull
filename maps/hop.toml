@@ -2,7 +2,6 @@
 mode = "2d"
 background = "#a8d8f0"
 music = "sounds/hop.wav"
-next = "trail.toml"
 
 [camera]
 height = 12
@@ -56,7 +55,7 @@ texture = "textures/coin_spin.png"
 pixelated = true
 frames = [4, 1]
 fps = 8
-pickup = true
+solid = false
 
 [[rect]]
 at = [-3, 0]
@@ -65,7 +64,7 @@ texture = "textures/coin_spin.png"
 pixelated = true
 frames = [4, 1]
 fps = 8
-pickup = true
+solid = false
 
 [[rect]]
 at = [13, 2.5]
@@ -74,19 +73,13 @@ texture = "textures/coin_spin.png"
 pixelated = true
 frames = [4, 1]
 fps = 8
-pickup = true
+solid = false
 
-# Falling in here sends you back.
+# Lava, for the look of it.
 [[rect]]
 at = [2, -4]
 size = [40, 1]
 color = "#e0603c"
-hazard = true
-
-[[text]]
-text = "Coins {collected}/{total}   Falls {falls}"
-anchor = "top"
-offset = [0, 20]
 
 [[text]]
 text = "{time}"

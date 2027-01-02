@@ -149,8 +149,6 @@ fn play_window(path: str, handle: u64, mut input: skull.input.Input, mut library
             if session.game is .Some(game) {
                 let looking = if skull.session.wants_mouse(session) { "mouse looks, Esc pauses" } else { "drag to look" }
                 help = "WASD or arrows, space jumps, $looking, R restart, M mute, H hide"
-                if game.total > 0 { stats = "$stats, collected ${game.collected}/${game.total}" }
-                if game.falls > 0 { stats = "$stats, falls ${game.falls}" }
             }
             hud(mut shot.overlay, [session.path.clone(), stats, help.clone(), error], window.width, window.scale)
         }

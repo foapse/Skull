@@ -36,7 +36,6 @@ pub struct Session {
     /// Set once the game asked to be closed.
     pub quit: bool = false
     pub view_width: f32 = 1280.0
-    next: str = ""
     // What was brought from the map before, and where to start in this one.
     brought: skull.rules.Luggage = skull.rules.Luggage {}
     arrival: str = ""
@@ -50,11 +49,6 @@ pub struct Session {
     pub options: Options = Options {}
     options_read: bool = false
     options_changed: bool = false
-    bests: Vec<Best> = []
-    bests_changed: bool = false
-    bests_kept: f64 = 0.0
-    // The level was taken up halfway: from a checkpoint or on coming back to it.
-    partial: bool = false
     /// Time played, without pauses and menus.
     pub seconds: f64 = 0.0
     mouse_down: bool = false
@@ -143,7 +137,6 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock, std.s
             s.pending = ""
         }
         game.play_as(s.local)
-        if s.game is .None || restart { s.partial = resumed || !s.entry.is_empty() }
         if s.game is .None || restart {
             s.focus = game.spawn
             if game.subject(built) is .Some(e) { s.focus = built.matrix_of(e, 1.0).transform_point3(math.Vec3 {}) }
@@ -157,14 +150,13 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock, std.s
         let fresh = s.world is .None
         s.widgets = widgets_of(next, game)
         if s.editing { s.widgets.clear() }
-        s.next = next.next.clone()
         let titled = !skull.ui.buttons(s.widgets.view_of(), skull.scene.Screen.Title).is_empty()
         if fresh || restart { s.seconds = 0.0 }
         let travelled = s.travelled
         s.travelled = false
         if fresh && titled && !resumed && !travelled {
             go(mut s, skull.scene.Screen.Title)
-        } else if fresh || restart || s.screen == skull.scene.Screen.Won || s.screen == skull.scene.Screen.Over || (s.screen == skull.scene.Screen.Title && !titled) {
+        } else if fresh || restart || (s.screen == skull.scene.Screen.Title && !titled) {
             go(mut s, skull.scene.Screen.Play)
         }
         s.game = if game.player is .Some(_) { .Some(move game) } else { .None }
@@ -382,7 +374,7 @@ pub fn simulate(mut s: Session, controls: [skull.physics.Controls]) needs { skul
     let .Some(world) = s.world.take() else { return }
     if s.game.take() is .Some(playing) {
         step(mut playing, mut world, controls)
-        if s.screen == skull.scene.Screen.Play && !playing.won && !playing.over { s.seconds = s.seconds + skull.world.STEP }
+        if s.screen == skull.scene.Screen.Play { s.seconds = s.seconds + skull.world.STEP }
         s.game = .Some(move playing)
     } else {
         world.step()
@@ -390,7 +382,7 @@ pub fn simulate(mut s: Session, controls: [skull.physics.Controls]) needs { skul
     s.world = .Some(move world)
 }
 
-/// Moves the camera along after the steps of `seconds`, and shows that the game was won.
+/// Moves the camera along after the steps of `seconds`.
 pub fn settle(mut s: Session, seconds: f64) {
     // A long first frame must not use it up at once.
     s.fade = std.num.max(s.fade - std.num.min(seconds.to_f32(), 0.05), 0.0)
@@ -403,11 +395,6 @@ pub fn settle(mut s: Session, seconds: f64) {
     if s.game.take() is .Some(playing) {
         if playing.subject(world) is .Some(e) { track(mut s, world, e, seconds) }
         if playing.driving() is .Some((yaw, speed)) { chase(mut s, yaw, speed, seconds) }
-        if s.screen == skull.scene.Screen.Play {
-            note_records(mut s, playing)
-            if playing.won { go(mut s, skull.scene.Screen.Won) }
-            if playing.over { go(mut s, skull.scene.Screen.Over) }
-        }
         s.game = .Some(move playing)
     }
     s.world = .Some(move world)
@@ -452,12 +439,6 @@ pub fn frame(s: Session, width: u32, height: u32) -> Option<skull.render.Frame> 
                 if s.game is .Some(game) { hidden = game.player }
             }
             let out = skull.render.frame_without(world, view, s.ticker.alpha(), width, height, hidden)
-            // A red flash for a moment after being hurt.
-            if s.game is .Some(game) {
-                if game.grace > 0.7 && s.screen == skull.scene.Screen.Play {
-                    skull.text.rect(mut out.overlay, 0.0, 0.0, width.to_f32(), height.to_f32(), [0.8, 0.05, 0.05, game.grace - 0.7])
-                }
-            }
             if hidden is .Some(_) && s.screen == skull.scene.Screen.Play {
                 let (x, y) = (width.to_f32() * 0.5, height.to_f32() * 0.5)
                 skull.text.rect(mut out.overlay, x - 2.0, y - 2.0, 4.0, 4.0, [1.0, 1.0, 1.0, 0.75])
@@ -476,9 +457,6 @@ pub fn frame(s: Session, width: u32, height: u32) -> Option<skull.render.Frame> 
                 skull.ui.draw(mut out.overlay, s.widgets.view_of(), s.screen, values(s), focused(s), width, height)
                 if s.game is .Some(game) {
                     if game.message_left > 0.0 && s.screen == skull.scene.Screen.Play { skull.ui.notice(mut out.overlay, game.message, width, height) }
-                    if s.screen == skull.scene.Screen.Play {
-                        if game.speech() is .Some((name, line)) { skull.ui.dialogue(mut out.overlay, name, line, game.choices().view_of(), game.picked_choice(), width, height) }
-                    }
                 }
             }
             if s.fade > 0.0 { skull.text.rect(mut out.overlay, 0.0, 0.0, width.to_f32(), height.to_f32(), [0.0, 0.0, 0.0, s.fade / FADE]) }

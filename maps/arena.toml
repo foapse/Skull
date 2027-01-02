@@ -1,8 +1,5 @@
-# Fighting: click or press F to shoot. Turrets fire at what they can see, sentries run at you and
-# hurt by touch. Destroy all of them to open the gate, then time the blinking beam. Ammunition,
-# score and messages are values and rules of this map.
+# A walled hall with a gate, a blinking beam and prefabs placed many times.
 background = "#1c2236"
-next = "halls.toml"
 
 [camera]
 view = "first"
@@ -18,7 +15,7 @@ score = 0
 
 [[rule]]
 when = "start"
-say = "Destroy every guard"
+say = "Touch every guard to open the gate"
 
 [[rule]]
 when = "guards"
@@ -28,7 +25,7 @@ save = true
 
 [[rule]]
 when = "ammo <= 0"
-say = "Out of ammunition"
+say = "Nothing left"
 
 [prefab.ammo]
 [[prefab.ammo.box]]
@@ -37,9 +34,9 @@ size = [0.45, 0.3, 0.45]
 color = "#ffc840"
 glow = 1.2
 spin = 70
-pickup = true
+solid = false
 add = { ammo = 20 }
-say = "Ammunition"
+say = "Supplies"
 
 [prefab.medkit]
 [[prefab.medkit.box]]
@@ -48,9 +45,8 @@ size = [0.4, 0.4, 0.4]
 color = "#50ff90"
 glow = 1.2
 spin = 70
-pickup = true
-add = { health = 3 }
-say = "Patched up"
+solid = false
+say = "Found it"
 
 [prefab.turret]
 [[prefab.turret.cylinder]]
@@ -66,10 +62,8 @@ at = [0, 1.35, 0]
 radius = 0.4
 color = "#ff5a48"
 glow = 1.4
-health = 3
 sends = "guards"
 add = { score = 100 }
-shoot = { wait = 1.4, speed = 13, range = 17, color = "#ff4a3a", size = 0.22 }
 
 [prefab.sentry]
 [[prefab.sentry.cylinder]]
@@ -78,11 +72,6 @@ radius = 0.4
 height = 1.6
 color = "#b84ad0"
 glow = 0.5
-hazard = true
-harm = 1
-health = 2
-chase = 9
-speed = 3.2
 sends = "guards"
 add = { score = 50 }
 
@@ -162,7 +151,6 @@ size = [25.5, 0.15, 0.15]
 color = "#ff3048"
 glow = 4
 solid = false
-harm = 2
 on = "pulse"
 vanish = true
 
@@ -171,7 +159,7 @@ at = [0, 0.6, -15]
 size = [0.8, 1.2, 0.8]
 color = "#6cff8a"
 glow = 2
-goal = true
+solid = false
 
 [[light]]
 at = [0, 2.5, -15]
@@ -198,14 +186,12 @@ at = [0, 0.9, 14]
 size = [0.7, 1.7, 0.7]
 jump = 1.2
 speed = 5
-health = 6
-shoot = { wait = 0.22, speed = 30, range = 40, uses = "ammo" }
 
 [[use]]
 prefab = "ammo"
 at = [-11, 0, 12]
 
-# Supplies in the middle of the hall come back a while after they were taken.
+# Things in the middle of the hall that come out again and again.
 [[spawn]]
 prefab = "ammo"
 at = [11, 0, 0]
@@ -268,13 +254,13 @@ scale = 3
 color = "#c8d0ff"
 
 [[text]]
-text = "Ammo {ammo}"
+text = "Supplies {ammo}"
 anchor = "bottom right"
 offset = [-24, -24]
 scale = 3
 color = "#ffd860"
 
-# A last wave that comes from behind the gate once it opens, a few at a time.
+# What comes from behind the gate once it opens, a few at a time.
 [prefab.ambusher]
 [[prefab.ambusher.cylinder]]
 at = [0, 0.8, 0]
@@ -282,11 +268,6 @@ radius = 0.4
 height = 1.6
 color = "#ff8a30"
 glow = 0.6
-hazard = true
-harm = 1
-health = 2
-chase = 8
-speed = 3.6
 add = { score = 75 }
 
 [[spawn]]
@@ -304,13 +285,3 @@ on = "guards"
 every = 4
 most = 2
 count = 4
-
-[[bar]]
-value = "health"
-anchor = "bottom left"
-offset = [20, -20]
-text = "Health {health}"
-
-[[radar]]
-anchor = "top right"
-offset = [-20, 20]

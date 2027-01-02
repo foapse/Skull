@@ -8,7 +8,7 @@ fn car_logic(t: toml.Value, mut item: skull.scene.Item, label: str) fails { BadL
     if item.role != skull.scene.Role.Scenery || !item.logic.script.is_empty() || item.logic.push || item.ramp {
         fail BadLevel { why: "$label: a car is only a car" }
     }
-    for key in ["move", "path", "spin", "parent", "slide", "chase", "jump"] {
+    for key in ["move", "path", "spin", "parent", "slide", "jump"] {
         if !(t.get(key) is .None) { fail BadLevel { why: "$label: a car cannot use $key" } }
     }
     if item.shape is .Model { scale: _ } {

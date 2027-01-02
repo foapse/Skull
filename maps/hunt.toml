@@ -23,15 +23,12 @@ player = true
 at = [0, 0.875, 3]
 size = [0.55, 1.75, 0.45]
 color = "#d85048"
-health = 10
 
 [[cylinder]]
 at = [-2, 0.8, -8]
 radius = 0.4
 height = 1.6
 color = "#ff8a30"
-hazard = true
-harm = 1
 speed = 3
 script = "hunter"
 
@@ -40,7 +37,6 @@ at = [7, 0.6, 3]
 size = [1, 1.2, 1]
 color = "#6a7fd0"
 script = "turret"
-shoot = { wait = 0.8 }
 
 [[box]]
 at = [-7, 0.2, 4]
@@ -66,7 +62,3 @@ id = "crate"
 prefab = "crate"
 most = 5
 lasts = 12
-
-[[text]]
-text = "Health {health}  Score {score}"
-anchor = "top"

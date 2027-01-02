@@ -1,5 +1,5 @@
 # A village built from the prefabs in parts/village.toml, seen over the player's shoulder: the
-# mouse turns the view. Step on the red plates, then collect the gold they raise.
+# mouse turns the view. Step on the red plates to raise what stands by the shrines.
 background = "#1d2440"
 include = ["parts/village.toml"]
 
@@ -67,13 +67,6 @@ prefab = "shrine"
 at = [5, 0, 2]
 rotate = -40
 
-[[text]]
-text = "Gold {collected}/{total}"
-anchor = "top"
-offset = [0, 18]
-scale = 3
-color = "#ffd24a"
-
 [[use]]
 prefab = "campfire"
 at = [3, 0, -2]
@@ -84,11 +77,9 @@ effect = "fireflies"
 area = [18, 1.6, 12]
 rate = 7
 
-# Press E next to her to talk.
 [[box]]
 name = "Mara"
 label = "Mara"
 at = [2.4, 0.875, 3.4]
 size = [0.55, 1.75, 0.45]
 color = "#8a4fb0"
-talk = ["Evening. The red plates by the shrines still work, you know.", "Step on both and see what they raise."]

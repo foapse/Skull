@@ -12,7 +12,7 @@
 | `skull.nav` | `engine/nav` | the way around obstacles to one goal, for those who chase | none |
 | `skull.script` | `engine/script` | what a script senses and may order, and running a built library of them | loads libraries |
 | `skull.compiler` | `engine/compiler` | building the Blood files next to a map into that library | files, processes |
-| `skull.rules` | `engine/rules` | the game: score, signals, doors, enemies, health, shooting, winning, scripted play | none |
+| `skull.rules` | `engine/rules` | play on top of a world: signals, values, rules, doors, spawning, driving, checkpoints, scripted objects | none |
 | `skull.map` | `engine/map` | TOML maps, loading, change detection | files |
 | `skull.net` | `engine/net` | games shared over the network: handshake and lockstep over TCP | network |
 | `skull.input` | `engine/input` | keys, mouse and gamepad as plain data | none |
@@ -67,23 +67,23 @@ Not done yet: despawning looks at every entity, and pools of other packages are 
 
 ## Physics
 
-Solids are boxes, balls, upright cylinders and hilly land, which is a function from place to height that drawing and collision share (`skull.scene.Ground`). A `Walker` is an upright box that walks, falls and jumps and gets pushed out of whatever it overlaps. It does not know who steers it: the keyboard steers the player's, a few lines of behaviour steer an enemy's.
+Solids are boxes, balls, upright cylinders and hilly land, which is a function from place to height that drawing and collision share (`skull.scene.Ground`). A `Walker` is an upright box that walks, falls and jumps and gets pushed out of whatever it overlaps. It does not know who steers it: the keyboard steers the player's, a map's script steers any other.
 
 A `Space` is how a walker finds what is near. Bodies are filed in a grid of 4 unit cells: those that never move once, moving ones again at every `refresh`, which the game calls once a step. Wide ones such as floors are looked at each time. So the cost of a step follows what is close by, not the size of the level. What moves more than a unit between two refreshes can be missed until the next.
 
-One step of one walker in a level with 10,000 still solids takes 2 µs (`blood bench`). Ten seconds of play with 400 enemies chasing the player take 1.1 s, and with about 2000, 3 s, finding their way included; with 100 scripted enemies 1.3 s and with 500, 5 s (`skull sim`). Crates are walkers the rules steer: they go where the player presses them and do not push each other.
+One step of one walker in a level with 10,000 still solids takes 2 µs (`blood bench`). Ten seconds of play with 100 scripted walkers chasing the player take 1.3 s and with 500, 5 s, finding their way included (`skull sim`). Crates are walkers the rules steer: they go where the player presses them and do not push each other.
 
-Free bodies are the other kind, in `skull.dynamics`: boxes and balls with mass that turn as they are pushed. Contacts between boxes come from testing the axes of both and cutting one face by the other, and are solved one after another with impulses, twice per step and starting from what was needed last time, which is what lets a stack stand. A body that has barely moved for a while sleeps and costs next to nothing until something moving touches it. They collide with the still things of the level, with land and with each other; walkers collide with them, a tipped box as the upright box around it, and push them. Things that move without being free, such as doors and enemies, do not push them yet.
+Free bodies are the other kind, in `skull.dynamics`: boxes and balls with mass that turn as they are pushed. Contacts between boxes come from testing the axes of both and cutting one face by the other, and are solved one after another with impulses, twice per step and starting from what was needed last time, which is what lets a stack stand. A body that has barely moved for a while sleeps and costs next to nothing until something moving touches it. They collide with the still things of the level, with land and with each other; walkers collide with them, a tipped box as the upright box around it, and push them. Things that move without being free, such as doors and walkers a script moves, do not push them yet.
 
-A car is a free box on four springs (`car.blood`): each wheel looks down for the ground, pushes up by how far it is in and drives, brakes and holds sideways through friction bounded by that push. Land and still boxes carry wheels, other free bodies do not yet. The wheels are not drawn. While the player drives, the rules move their unseen body along, so that the camera, chasers and pickups need no notion of a car.
+A car is a free box on four springs (`car.blood`): each wheel looks down for the ground, pushes up by how far it is in and drives, brakes and holds sideways through friction bounded by that push. Land and still boxes carry wheels, other free bodies do not yet. The wheels are not drawn. While the player drives, the rules move their unseen body along, so that the camera and chasers need no notion of a car.
 
 300 crates and balls falling into one heap take 1 ms a step on average and 4.4 ms at worst, 600 take 3.6 ms and 16 ms (`skull perf`).
 
 ## Rules
 
-`skull.rules.Game` is the state of play on top of a `World`, without a window and with the same result every run. Objects talk through named signals: some send one, such as a switch or a defeated enemy, others wait for it, such as a door. Neither side knows the other, so a new kind of sender or reaction touches one place.
+`skull.rules.Game` is the state of play on top of a `World`, without a window and with the same result every run. Objects talk through named signals: some send one, such as a switch or a plate, others wait for it, such as a door. Neither side knows the other, so a new kind of sender or reaction touches one place.
 
-Nothing here knows a genre: health, harm, guns and timers are each a key any object can have, and they meet the rest through signals.
+Nothing here knows a genre. The rules have no health, weapons, enemies or winning: a game builds those from signals, values, rules and scripts.
 
 A map extends the rules with data, not code: numbers (`[values]`), and `Does`, a list of changes, a message, winning or losing, attached to an object or to a condition (`[[rule]]`). A new action is a field there and a line in `Game.perform`.
 
@@ -91,7 +91,7 @@ Shots are points the rules move and test against what the `Space` finds near the
 
 A `[[spawn]]` creates nothing at run time. `skull.map` unfolds the prefab as many times as can be there at once, `skull.rules` keeps those copies absent, and sending one means resetting it to its start. So a broken prefab fails at load time, memory has a fixed bound and collision needs no updates. The price is that the number alive at once is limited (500 per block).
 
-A checkpoint keeps only what play changed, by item position in the level (`skull.rules` `save.blood`). Restoring builds the level fresh and applies that, so the map stays the only description of the world and a save is a few hundred bytes. It does not keep things in motion: shots, enemy positions and timers start as the map has them.
+A checkpoint keeps only what play changed, by item position in the level (`skull.rules` `save.blood`). Restoring builds the level fresh and applies that, so the map stays the only description of the world and a save is a few hundred bytes. It does not keep things in motion: walkers and timers start as the map has them.
 
 Chasers do not search one by one. `skull.nav.Field` is a grid of half units around the player, which holds for every floor of every cell, up to four over one another, how far it is to walk from there; each chaser heads for a lower cell, or straight at the player when nothing is in between. It is built from the same colliders walkers bump into, only while someone is near enough to care, at most twice a second or when the player has moved. Stairs and ways down are part of it. For those with a jump height a second grid is built that also leads up ledges, using the lowest jump among them.
 

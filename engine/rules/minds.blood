@@ -8,7 +8,6 @@ struct Mind {
     name: str
     home: math.Vec3
     angle: f32
-    gun: skull.scene.Gun
     memory: Vec<f32> = []
     orders: skull.script.Orders = skull.script.Orders {}
     // Only once it has been told to walk, so that what never walks does not fall.
@@ -17,9 +16,7 @@ struct Mind {
     chasing: bool = false
     height: f32 = 0.0
     leap: Leap = Leap {}
-    cooling: f32 = 0.0
     age: f32 = 0.0
-    health: u32 = 0
     broken: bool = false
     // Looking is costly, so it is done a few times a second, each object at its own moment.
     saw: bool = false
@@ -91,7 +88,7 @@ pub fn Game.heard(g: Game, world: skull.world.World) -> str {
     let out = ""
     let signals = g.signals()
     for i in 0..signals.len() { out.push("signal ${signals[i]}\n") }
-    for name in ["health", "collected", "defeated", "falls", "seconds"] { out.push("value $name ${g.value(name)}\n") }
+    out.push("value seconds ${g.value("seconds")}\n")
     for i in 0..g.vars.len() { out.push("value ${g.vars[i].name} ${g.vars[i].value}\n") }
     for i in 0..g.words.len() { out.push("word ${g.words[i].name} ${g.words[i].text}\n") }
     out
@@ -107,15 +104,9 @@ pub fn Game.ask(mut g: Game, world: skull.world.World, i: u64) -> Option<Ask> {
         .Some(body) => body.center
         .None => world.matrix_of(e, 1.0).transform_point3(math.Vec3 {})
     }
-    let .Some((who, prey)) = g.quarry(world, center) else { return .None }
+    let .Some((_, prey)) = g.quarry(world, center) else { return .None }
     let distance = prey.sub(center).length()
-    let health = 0u32
-    for k in 0..g.targets.len() {
-        if g.targets[k].entity == e { health = g.targets[k].left }
-    }
     let dt = skull.world.STEP.to_f32()
-    let hurt = health < g.minds[i].health
-    g.minds[i].health = health
     g.minds[i].age += dt
     g.minds[i].look_in -= dt
     if g.minds[i].look_in <= 0.0 {
@@ -133,11 +124,8 @@ pub fn Game.ask(mut g: Game, world: skull.world.World, i: u64) -> Option<Ask> {
         touching: g.touched(world, e)
         distance
         sees: g.minds[i].saw
-        health: health.to_f32()
-        hurt
         grounded
         swimming
-        player_health: g.health_of(who).to_f32()
         time: g.minds[i].age
         dt
         at: t.position.sub(g.minds[i].home)
@@ -224,7 +212,6 @@ fn Game.act(mut g: Game, mut world: skull.world.World) {
         if !free { g.reposition(mut world, i) }
         if world.transform(e) is .Some(t) && g.quarry(world, t.position) is .Some((_, at)) { prey = at }
         if !free { g.stride(mut world, i, prey) }
-        g.aim_and_fire(mut world, i, prey)
     }
 }
 
@@ -292,24 +279,6 @@ fn arrive(way: math.Vec3) -> math.Vec3 {
     if way.length() < NEAR { math.Vec3 {} } else { way.normalize_or_zero() }
 }
 
-fn Game.aim_and_fire(mut g: Game, mut world: skull.world.World, i: u64, prey: math.Vec3) {
-    g.minds[i].cooling = std.num.max(g.minds[i].cooling - skull.world.STEP.to_f32(), 0.0)
-    let mark = g.minds[i].orders.shoot_at
-    if (!g.minds[i].orders.shoot && mark is .None) || g.minds[i].cooling > 0.0 { return }
-    let e = g.minds[i].entity
-    let gun = g.minds[i].gun
-    let .Some(body) = skull.physics.collider(world, e) else { return }
-    // At a place of its choosing it hurts things, as the player's shots do; otherwise the player.
-    let target = match mark {
-        .Some(offset) => g.minds[i].home.add(offset)
-        .None => prey
-    }
-    let way = target.sub(body.center)
-    if way.length() < 0.01 { return }
-    g.shoot(mut world, Shot { at: body.center, velocity: way.normalize_or_zero().scale(gun.speed), far: gun.range, by: e, gun, friendly: !(mark is .None) })
-    g.minds[i].cooling = gun.wait
-}
-
 // Back to how the map has it, with nothing remembered.
 fn Game.reset_mind(mut g: Game, mut world: skull.world.World, i: u64) {
     let e = g.minds[i].entity
@@ -334,9 +303,7 @@ fn Game.reset_mind(mut g: Game, mut world: skull.world.World, i: u64) {
     g.minds[i].displaced = false
     g.minds[i].chasing = false
     g.minds[i].leap = Leap {}
-    g.minds[i].cooling = 0.0
     g.minds[i].age = 0.0
-    g.minds[i].health = 0u32
     g.minds[i].saw = false
     g.minds[i].look_in = -1.0
 }

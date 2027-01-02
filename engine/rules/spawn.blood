@@ -11,7 +11,7 @@ struct Member {
     entity: skull.world.Entity
     copy: u64
     home: math.Vec3
-    // Can be taken or destroyed; with none of these left, the copy is gone.
+    // Can be destroyed; with none of these left, the copy is gone.
     vital: bool
     // Hangs on nothing, so it is what gets moved when the copy is placed elsewhere.
     root: bool
@@ -50,12 +50,9 @@ fn Game.breed(mut g: Game, level: skull.scene.Level, mut world: skull.world.Worl
     for i in 0..std.num.min(level.items.len(), world.items.len()) {
         let .Some(of) = level.items[i].spawned else { continue }
         let e = world.items[i]
-        let role = level.items[i].role
-        let vital = role != skull.scene.Role.Scenery || level.items[i].logic.health > 0u32
+        let vital = !level.items[i].logic.script.is_empty() || level.items[i].logic.shatter
         let root = level.items[i].parent is .None
         g.broods[of.spawner].members.push(Member { entity: e, copy: of.copy, home: level.items[i].at, vital, root })
-        // Supplies that come again do not count towards collecting everything.
-        if role == skull.scene.Role.Pickup && !(world.bodies.find(e) is .None) { g.total -= 1 }
         while g.life.len() <= e.slot() { g.life.push(Life.Lasting) }
         g.life[e.slot()] = .Waiting
         world.set_absent(e, true)
@@ -116,7 +113,7 @@ fn Game.hatch(mut g: Game, mut world: skull.world.World) {
     }
 }
 
-// Whether everything in a copy that could be taken or destroyed is.
+// Whether everything in a copy that could be destroyed is.
 fn Game.spent(g: Game, b: u64, c: u64) -> bool {
     let any = false
     for m in 0..g.broods[b].members.len() {
@@ -156,7 +153,6 @@ fn Game.send(mut g: Game, mut world: skull.world.World, b: u64, offset: math.Vec
         if g.broods[b].out[c] >= 0.0 { continue }
         g.broods[b].out[c] = 0.0
         g.broods[b].made += 1
-        let shown = false
         for m in 0..g.broods[b].members.len() {
             let member = g.broods[b].members[m]
             if member.copy != c { continue }
@@ -164,10 +160,6 @@ fn Game.send(mut g: Game, mut world: skull.world.World, b: u64, offset: math.Vec
             world.set_absent(member.entity, false)
             let home = if member.root { member.home.add(offset) } else { member.home }
             g.renew(mut world, member.entity, home)
-            if member.vital && !shown {
-                burst_of(mut world, "puff", member.entity, 14u32)
-                shown = true
-            }
         }
         return
     }
@@ -177,18 +169,6 @@ fn Game.send(mut g: Game, mut world: skull.world.World, b: u64, offset: math.Vec
 fn Game.renew(mut g: Game, mut world: skull.world.World, e: skull.world.Entity, home: math.Vec3) {
     world.shift(e, home)
     g.pile.put(mut world, e, home)
-    for i in 0..g.targets.len() {
-        if g.targets[i].entity == e { g.targets[i].left = g.targets[i].full }
-    }
-    for i in 0..g.gunners.len() {
-        if g.gunners[i].entity == e { g.gunners[i].cooling = g.gunners[i].gun.wait }
-    }
-    for i in 0..g.walkers.len() {
-        if g.walkers[i].entity != e { continue }
-        g.walkers[i].walker = skull.physics.Walker.new()
-        g.walkers[i].next = 0
-        g.walkers[i].keen = false
-    }
     for i in 0..g.crates.len() {
         if g.crates[i].entity == e { g.crates[i].walker = skull.physics.Walker.new() }
     }
@@ -210,15 +190,3 @@ fn Game.renew(mut g: Game, mut world: skull.world.World, e: skull.world.Entity, 
     }
 }
 
-// After the player lost, what is out goes back and comes again.
-fn Game.unhatch(mut g: Game, mut world: skull.world.World) {
-    for b in 0..g.broods.len() {
-        for c in 0..g.broods[b].out.len() {
-            if g.broods[b].out[c] < 0.0 { continue }
-            g.retire(mut world, b, c)
-            g.broods[b].made -= 1
-        }
-        g.broods[b].wait = 0.0
-        g.broods[b].was = false
-    }
-}

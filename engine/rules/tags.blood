@@ -1,19 +1,17 @@
 namespace skull.rules
 
-// What is written above things: their names, and how much health the hurt ones have left.
+// What is written above things: their names.
 
 /// One thing to write above an object.
 pub struct Tag {
     pub at: math.Vec3
     pub text: str = ""
-    /// The health left, 0 to 1, none shown if negative.
-    pub share: f32 = -1.0
 }
 
 struct Named {
     entity: skull.world.Entity
     text: str
-    // What the map wrote, which comes back when the level starts over.
+    // What the map wrote, which a save does not need to keep.
     base: str
 }
 
@@ -30,40 +28,15 @@ fn Game.write_above(mut g: Game, e: skull.world.Entity, move text: str) {
     g.named.push(Named { entity: e, text, base: "" })
 }
 
-fn Game.rename_all_back(mut g: Game) {
-    for i in 0..g.named.len() { g.named[i].text = g.named[i].base.clone() }
-}
-
 /// What to write now, with places as they are drawn `alpha` of the way through a step.
 pub fn Game.tags(g: Game, world: skull.world.World, alpha: f32) -> Vec<Tag> {
     let out: Vec<Tag> = []
     for i in 0..g.named.len() {
         let e = g.named[i].entity
         let .Some(at) = top_of(world, e, alpha) else { continue }
-        out.push(Tag { at, text: g.named[i].text.clone(), share: g.left_of(e) })
-    }
-    for i in 0..g.targets.len() {
-        let target = g.targets[i]
-        if target.left >= target.full || target.left == 0u32 || g.played(target.entity) || g.labelled(target.entity) { continue }
-        let .Some(at) = top_of(world, target.entity, alpha) else { continue }
-        out.push(Tag { at, share: target.left.to_f32() / target.full.to_f32() })
+        out.push(Tag { at, text: g.named[i].text.clone() })
     }
     out
-}
-
-fn Game.labelled(g: Game, e: skull.world.Entity) -> bool {
-    for i in 0..g.named.len() {
-        if g.named[i].entity == e { return true }
-    }
-    false
-}
-
-fn Game.left_of(g: Game, e: skull.world.Entity) -> f32 {
-    for i in 0..g.targets.len() {
-        let target = g.targets[i]
-        if target.entity == e && target.left < target.full { return target.left.to_f32() / target.full.to_f32() }
-    }
-    -1.0
 }
 
 fn top_of(world: skull.world.World, e: skull.world.Entity, alpha: f32) -> Option<math.Vec3> {

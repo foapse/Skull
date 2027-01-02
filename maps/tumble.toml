@@ -1,5 +1,5 @@
-# Free bodies: walk into them, jump on them, shoot them (F). The red button drops more, and the
-# red barrels blow up. The brick wall breaks into rubble.
+# Free bodies: walk into them, jump on them, pick them up with E and throw them with F. The red
+# button drops more. The brick wall breaks into rubble.
 background = "#a9cbe8"
 
 [camera]
@@ -47,7 +47,6 @@ player = true
 at = [-7, 0.875, 6]
 size = [0.55, 1.75, 0.45]
 color = "#e05050"
-shoot = { wait = 0.25 }
 
 [prefab.crate]
 [[prefab.crate.box]]
@@ -266,8 +265,6 @@ size = [0.8, 1.2, 0.8]
 color = "#c8402c"
 dynamic = true
 mass = 20
-health = 2
-blast = 4
 
 [[box]]
 at = [-8, 0.6, -6.2]
@@ -275,8 +272,6 @@ size = [0.8, 1.2, 0.8]
 color = "#c8402c"
 dynamic = true
 mass = 20
-health = 2
-blast = 4
 
 [[box]]
 at = [-10.4, 0.6, -6.4]
@@ -284,13 +279,17 @@ size = [0.8, 1.2, 0.8]
 color = "#c8402c"
 dynamic = true
 mass = 20
-health = 2
-blast = 4
 
-# A wall that comes apart when shot or blown up.
+# A wall that comes apart when the plate before it is stepped on.
 [[box]]
 at = [-11, 1.1, -2]
 size = [0.4, 2.2, 4.5]
 color = "#b5654a"
-health = 2
 shatter = true
+on = "break"
+
+[[box]]
+at = [-8.4, 0.05, -2]
+size = [1.2, 0.1, 1.2]
+color = "#e0b040"
+sends = "break"

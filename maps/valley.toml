@@ -70,7 +70,7 @@ color = "#d64234"
 ground = true
 rotate = 180
 
-# This one drives itself.
+# A second one.
 [[box]]
 car = true
 at = [-18, 0.85, 22]
@@ -79,7 +79,6 @@ ground = true
 rotate = 90
 color = "#3f6fd0"
 speed = 16
-patrol = [[18, 0, 22], [18, 0, -18], [-18, 0, -18]]
 
 # The way in: a flight over the woods down to the player.
 [[cutscene]]

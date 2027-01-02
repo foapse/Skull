@@ -34,7 +34,7 @@ pub struct World {
     pub treads: Pool<u32> = Pool<u32> {}
     /// The entity of each item of the level, in the level's order.
     pub items: Vec<Entity> = []
-    /// Sound ids of the music, of falling out of the level and of winning, 0 for none.
+    /// Sound ids of the music and of falling out of the level, 0 for none.
     pub music: u32 = 0
     /// The loop of the place, and what falling bodies, water and cars sound like.
     pub ambient: u32 = 0
@@ -43,16 +43,11 @@ pub struct World {
     pub wade: u32 = 0
     pub engine: u32 = 0
     pub fall: u32 = 0
-    pub win: u32 = 0
     pub click: u32 = 0
     pub step: u32 = 0
-    pub boom: u32 = 0
-    pub stomp: u32 = 0
-    pub swing: u32 = 0
     pub lands: Vec<Land> = []
     /// The meshes that stand as solid things, triangle by triangle.
     pub facets: Vec<Facet> = []
-    pub shot: u32 = 0
     priv clips: Vec<str> = []
     // The file behind each of them.
     priv clip_files: Vec<str> = []

@@ -5,8 +5,9 @@ fn label(text: str, x: f32, y: f32) -> skull.scene.Widget {
 }
 
 test "numbers are filled into texts" {
-    let values = Values { collected: 2, total: 5, falls: 1, seconds: 65.43 }
-    assert fill("{collected}/{total}, {falls} falls, {time}", values) == "2/5, 1 falls, 1:05.4"
+    let named: Vec<(str, i64)> = [("score", 2)]
+    let values = Values { named: move named, seconds: 65.43 }
+    assert fill("{score} points, {time}", values) == "2 points, 1:05.4"
 }
 
 test "widgets sit at their corner and grow with the window" {
@@ -29,9 +30,8 @@ test "a pointer finds the button on the current screen" {
 
 test "levels without menus get the usual ones" {
     let none: Vec<skull.scene.Widget> = []
-    let made = widgets(none.view_of(), Needs { playable: true, has_next: true })
+    let made = widgets(none.view_of(), Needs { playable: true })
     assert buttons(made.view_of(), skull.scene.Screen.Pause).len() == 5
-    assert buttons(made.view_of(), skull.scene.Screen.Won).len() == 3
     assert buttons(made.view_of(), skull.scene.Screen.Play).is_empty()
     assert widgets(none.view_of(), Needs {}).is_empty()
 
@@ -39,7 +39,6 @@ test "levels without menus get the usual ones" {
     own.push(skull.scene.Widget { kind: skull.scene.WidgetKind.Button, text: "x", action: "quit", show: .Some(skull.scene.Screen.Pause) })
     let kept = widgets(own.view_of(), Needs { playable: true })
     assert buttons(kept.view_of(), skull.scene.Screen.Pause).len() == 1
-    assert buttons(kept.view_of(), skull.scene.Screen.Won).len() == 2
 }
 
 test "drawing only touches the current screen" {

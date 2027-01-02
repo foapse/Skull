@@ -101,28 +101,19 @@ pub fn build(level: skull.scene.Level) -> World {
             spray.texture = texture
             w.emitters.set(e, spray)
         }
-        if item.role == skull.scene.Role.Player || item.logic.walks() || !item.logic.script.is_empty() { w.poses.set(e, Pose {}) }
+        if item.role == skull.scene.Role.Player || !item.logic.script.is_empty() { w.poses.set(e, Pose {}) }
         if !item.animation.is_empty() { w.clips_wanted.set(e, item.animation.clone()) }
         if body(item) is .Some(found) { w.bodies.set(e, found) }
         let acts = !item.logic.sends.is_empty() || !item.logic.does.nothing()
         let usual = if acts && item.role == skull.scene.Role.Scenery { "click" } else { usual_sound(item.role) }
         let sound = if item.sound.is_empty() { w.listed(usual) } else { w.sound(item.sound) }
         // Scenery hums all the time; everything else is heard when something happens to it.
-        let looping = item.role == skull.scene.Role.Scenery && !acts && !item.logic.walks()
+        let looping = item.role == skull.scene.Role.Scenery && !acts
         if sound != 0u32 { w.noises.set(e, Noise { sound, volume: item.volume, range: item.range, looping }) }
-        // A car that drives itself is heard coming.
-        if item.logic.drive is .Some(_) && !item.logic.patrol.is_empty() {
-            let motor = w.listed("engine")
-            if motor != 0u32 { w.noises.set(e, Noise { sound: motor, volume: 0.35, range: 25.0, looping: true }) }
-        }
-        if item.logic.gun is .Some(_) || !item.logic.script.is_empty() { w.shot = w.listed("shot") }
-        if item.logic.strike is .Some(_) { w.swing = w.listed("swing") }
         if item.role == skull.scene.Role.Player {
-            w.fall = w.listed("hurt")
-            w.win = w.listed("win")
+            w.fall = w.listed("fall")
             w.click = w.listed("click")
             w.step = w.listed("step")
-            w.stomp = w.listed("land")
         }
         if !item.name.is_empty() { let _ = w.name(e, item.name) }
     }
@@ -133,11 +124,6 @@ pub fn build(level: skull.scene.Level) -> World {
     if w.ambient == 0u32 && level.sky.rain > 0.0 { w.ambient = w.listed("rain") }
     for i in 0..level.items.len() {
         if level.items[i].logic.loose is .Some(_) && w.thud == 0u32 { w.thud = w.listed("thud") }
-        let charged = level.items[i].logic.blast > 0.0
-        if level.items[i].logic.gun is .Some(gun) {
-            if gun.blast > 0.0 { charged = true }
-        }
-        if charged && w.boom == 0u32 { w.boom = w.listed("boom") }
         if level.items[i].logic.drive is .Some(_) && w.engine == 0u32 { w.engine = w.listed("engine") }
         if level.items[i].role == skull.scene.Role.Water && w.splash == 0u32 {
             w.splash = w.listed("splash")
@@ -199,9 +185,6 @@ fn box_sides(size: math.Vec3) -> Vec<f32> {
 fn usual_sound(role: skull.scene.Role) -> str {
     match role {
         .Player => "jump"
-        .Pickup => "coin"
-        .Hazard => "hurt"
-        .Goal => ""
         .Scenery => ""
         .Water => ""
         .Ladder => ""
@@ -225,8 +208,7 @@ fn body(item: skull.scene.Item) -> Option<Body> {
         }
     }
     // Something to walk through is only worth a body if touching it does something.
-    let fights = item.logic.health > 0u32 || item.logic.harm > 0u32 || !(item.logic.gun is .None)
-    if item.piece_of is .None && item.role == skull.scene.Role.Scenery && !item.solid && item.logic.sends.is_empty() && !item.logic.walks() && item.logic.script.is_empty() && !item.logic.click && !fights && item.logic.does.nothing() && item.logic.flow.length() == 0.0 { return .None }
+    if item.piece_of is .None && item.role == skull.scene.Role.Scenery && !item.solid && item.logic.sends.is_empty() && item.logic.script.is_empty() && !item.logic.click && item.logic.launch == 0.0 && item.logic.does.nothing() && item.logic.flow.length() == 0.0 { return .None }
     let lift = 0.0f32
     if item.hitbox is .Some(size) {
         hull = Hull.Box

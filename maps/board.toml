@@ -1,6 +1,6 @@
 # Played with the mouse: click the ground to put something up, the red block to score and the
 # blue one to open the wall. The buttons or the keys 1 and 2 choose between posts and blocks. Click the green unit, then a place,
-# to send it there, or drag a frame around several. Posts shoot at the red creeps that come through.
+# to send it there, or drag a frame around several. Posts light up while a red creep is close.
 [camera]
 position = [0, 14, 10]
 target = [0, 0, 0]
@@ -97,8 +97,6 @@ at = [0, 0.5, 0]
 radius = 0.45
 color = "#d8503c"
 tag = "creep"
-health = 3
-patrol = [[18, 0, 0]]
 
 [[spawn]]
 id = "post"
@@ -125,4 +123,3 @@ radius = 0.4
 height = 1.4
 color = "#c9c2b0"
 script = "watchpost"
-shoot = { wait = 0.6, speed = 18, range = 10, color = "#ffd060" }

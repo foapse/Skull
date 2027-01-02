@@ -11,23 +11,12 @@ pub struct Event {
 }
 
 const MOST_EVENTS: u64 = 64
-// How high the player is thrown by landing on an enemy.
-const STOMP_BOUNCE: f32 = 1.2
 
-/// The state of play on top of a world: the player, the score, the signals and everyone who
-/// walks on their own.
+/// The state of play on top of a world: the players, the signals and everything that moves on
+/// its own. What a game is about, and how it is won or lost, is for its map and scripts to say.
 pub struct Game {
     pub player: Option<skull.world.Entity> = .None
     pub walker: skull.physics.Walker = skull.physics.Walker.new()
-    pub collected: u64 = 0
-    pub total: u64 = 0
-    pub falls: u64 = 0
-    pub defeated: u64 = 0
-    goals: u64 = 0
-    /// A goal was touched, or without goals everything was collected.
-    pub won: bool = false
-    /// The run was lost for good.
-    pub over: bool = false
     /// The map the player is on the way to, as "file.toml" or "file.toml#place".
     pub leaving: str = ""
     pub spawn: math.Vec3 = math.Vec3 {}
@@ -41,22 +30,19 @@ pub struct Game {
     floor: f32 = -1000.0
     senders: Vec<Sender> = []
     receivers: Vec<Receiver> = []
-    walkers: Vec<Npc> = []
     minds: Vec<Mind> = []
     // For the random numbers of scripts.
     dice: u64 = 0x9e3779b97f4a7c15
-    // The ways to the player for those who chase, and where and how long ago they led.
+    // The ways to the player for the scripts that chase, and where and how long ago they led.
     field: skull.nav.Field = skull.nav.Field {}
     high: skull.nav.Field = skull.nav.Field {}
     charted: math.Vec3 = math.Vec3 {}
     chart_age: f32 = 100.0
     footing: f32 = 0.0
     crates: Vec<Crate> = []
+    pads: Vec<Pad> = []
     pile: skull.dynamics.Pile = skull.dynamics.Pile {}
     rides: Vec<Ride> = []
-    routes: Vec<Route> = []
-    talkers: Vec<Talker> = []
-    talk: Option<Talk> = .None
     cuts: Vec<Cut> = []
     playing: Option<u64> = .None
     played: f32 = 0.0
@@ -89,35 +75,12 @@ pub struct Game {
     // Whose fields are in the game, and who plays on this machine.
     taken: u64 = 0
     local: u64 = 0
-    // A rule has just taken all health.
-    doomed: bool = false
     space: skull.physics.Space = skull.physics.Space.empty()
-    stompable: Vec<skull.world.Entity> = []
-    /// What is left of the player's health, and how much there was.
-    pub health: u32 = 0
-    pub full_health: u32 = 0
-    /// Seconds for which the player cannot be hurt again.
-    pub grace: f32 = 0.0
-    gun: Option<skull.scene.Gun> = .None
-    blow: Option<skull.scene.Blow> = .None
-    cooling: f32 = 0.0
     facing: math.Vec3 = math.Vec3 {}
-    targets: Vec<Target> = []
-    charges: Vec<Charge> = []
-    fuses: Vec<Fuse> = []
-    stings: Vec<Sting> = []
-    pads: Vec<Pad> = []
-    loot: Vec<Loot> = []
-    gunners: Vec<Gunner> = []
-    shots: Vec<Shot> = []
     clocks: Vec<Clock> = []
-    // The value shots take from.
-    ammo: str = ""
     vars: Vec<Var> = []
     // Jumps within the map that wait for the step to end.
     warps: Vec<Warp> = []
-    /// The bests the map wants remembered.
-    pub records: Vec<skull.scene.Record> = []
     words: Vec<Phrase> = []
     watches: Vec<Watch> = []
     broods: Vec<Brood> = []
@@ -126,7 +89,7 @@ pub struct Game {
     deeds: Vec<skull.scene.Does> = []
     // Signals switched on by rules.
     raised: Vec<str> = []
-    // Seconds since the player last started.
+    // Seconds played.
     age: f32 = 0.0
     /// What the map last said, shown while `message_left` is above zero.
     pub message: str = ""
@@ -143,11 +106,6 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
     let game = Game {}
     for i in 0..level.keys.len() { if level.keys[i].action == "use" { game.use_key = level.keys[i].label.clone() } }
     game.facing = if level.mode == skull.scene.Mode.Flat { math.Vec3.X } else { math.Vec3.new(0.0, 0.0, -1.0) }
-    for i in 0..world.bodies.len() {
-        let body = world.bodies.at(i)
-        if body.role == skull.scene.Role.Pickup { game.total += 1 }
-        if body.role == skull.scene.Role.Goal { game.goals += 1 }
-    }
     let players: Vec<skull.world.Entity> = []
     for i in 0..std.num.min(level.items.len(), world.items.len()) {
         if level.items[i].role != skull.scene.Role.Player || world.bodies.find(world.items[i]) is .None { continue }
@@ -183,7 +141,6 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
     game.seat_players(world, players.view_of())
     let movers: Vec<skull.world.Entity> = []
     for i in 0..players.len() { movers.push(players[i]) }
-    for i in 0..game.walkers.len() { movers.push(game.walkers[i].entity) }
     for i in 0..game.minds.len() { movers.push(game.minds[i].entity) }
     for i in 0..game.crates.len() { movers.push(game.crates[i].entity) }
     for i in 0..game.receivers.len() { movers.push(game.receivers[i].entity) }
@@ -209,7 +166,7 @@ pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game 
 fn lively(level: skull.scene.Level) -> bool {
     if !level.rules.is_empty() || !level.spawners.is_empty() || !level.cutscenes.is_empty() || !level.watch.is_empty() { return true }
     for i in 0..level.items.len() {
-        let acts = !level.items[i].logic.script.is_empty() || level.items[i].logic.walks() || !(level.items[i].logic.loose is .None)
+        let acts = !level.items[i].logic.script.is_empty() || !(level.items[i].logic.loose is .None)
         if acts || !level.items[i].logic.sends.is_empty() || level.items[i].logic.effect != skull.scene.Effect.Nothing { return true }
     }
     false
@@ -246,100 +203,17 @@ pub fn Game.carry_over(mut g: Game, mut world: skull.world.World, old: Game, old
     world.place(e, moved)
 }
 
-/// Back to the start, and crates and everyone who walks back to theirs.
-pub fn Game.respawn(mut g: Game, mut world: skull.world.World) {
-    let .Some(e) = g.player else { return }
-    g.walker = skull.physics.Walker.new()
-    g.age = 0.0
-    g.seat = .None
-    g.held = .None
-    g.talk = .None
-    g.send_home(mut world)
-    g.restart_routes()
-    g.pile.reset(mut world)
-    g.bury(mut world)
-    for i in 0..g.crates.len() { g.put_back(mut world, i) }
-    g.recover(mut world)
-    g.unhatch(mut world)
-    for i in 0..g.minds.len() { g.reset_mind(mut world, i) }
-    let .Some(t) = world.transform(e) else { return }
-    let moved = t
-    moved.position = g.spawn
-    world.place(e, moved)
-}
-
 /// Runs one step of a game for one player. Call after `World.step`.
 pub fn Game.step(mut g: Game, mut world: skull.world.World, controls: skull.physics.Controls) {
     let all: Vec<skull.physics.Controls> = [controls]
     g.step_all(mut world, all.view_of())
 }
 
-// Collects, wins and runs into hazards.
-fn Game.touch(mut g: Game, mut world: skull.world.World, moved: skull.physics.Moved) {
-    let .Some(player) = g.player else { return }
-    let nearby = g.space.near(world, player, moved.center, moved.half.length() + 1.0)
-    for i in 0..nearby.len() {
-        let other = nearby[i]
-        if other.role == skull.scene.Role.Scenery || other.role == skull.scene.Role.Water || other.role == skull.scene.Role.Ladder { continue }
-        if skull.physics.overlap(moved.center, moved.half, other) is .None { continue }
-        if other.role == skull.scene.Role.Goal {
-            g.win(mut world, .Some(other.entity))
-        } else if other.role == skull.scene.Role.Hazard {
-            if g.stomps(moved, other) {
-                g.stomp(mut world, other.entity)
-            } else if g.runs_over() {
-                g.destroy(mut world, other.entity)
-            } else {
-                g.run_into(mut world, other.entity)
-            }
-        } else if world.alive(other.entity) {
-            g.hear(world, other.entity)
-            g.fired(mut world, other.entity)
-            burst_of(mut world, "sparkle", other.entity, 24u32)
-            if g.life_of(other.entity) == Life.Lasting { g.collected += 1 }
-            g.remove(mut world, other.entity)
-        }
-    }
-}
-
-// Coming down on it from above, and it is one that gives way.
-fn Game.stomps(g: Game, moved: skull.physics.Moved, other: skull.physics.Collider) -> bool {
-    let fall = g.walker.velocity.y * skull.world.STEP.to_f32()
-    if !(g.walker.velocity.y < 0.0) || moved.center.y - moved.half.y - fall < other.center.y { return false }
-    for i in 0..g.stompable.len() {
-        if g.stompable[i] == other.entity { return true }
-    }
-    false
-}
-
-fn Game.stomp(mut g: Game, mut world: skull.world.World, enemy: skull.world.Entity) {
-    if g.sturdy(enemy) { g.hit(mut world, enemy, 1u32) } else { g.destroy(mut world, enemy) }
-    g.walker.bounce(STOMP_BOUNCE)
-}
-
+// Gone for good, or until its spawner sends it again. What shatters leaves its pieces.
 fn Game.destroy(mut g: Game, mut world: skull.world.World, e: skull.world.Entity) {
-    g.light(world, e)
     g.fired(mut world, e)
     g.collapse(mut world, e)
-    g.leave_behind(mut world, e)
-    g.add(Event { sound: world.stomp, volume: 1.0, at: .Some(place_of(world, e)) })
-    burst_of(mut world, "puff", e, 26u32)
     g.remove(mut world, e)
-    g.defeated += 1
-}
-
-// Only the first time counts.
-fn Game.win(mut g: Game, mut world: skull.world.World, goal: Option<skull.world.Entity>) {
-    if g.won || g.over { return }
-    g.won = true
-    if g.position(world) is .Some(at) { confetti(mut world, at) }
-    if goal is .Some(e) {
-        if world.noises.find(e) is .Some(_) {
-            g.hear(world, e)
-            return
-        }
-    }
-    g.add(Event { sound: world.win, volume: 1.0 })
 }
 
 fn Game.hear(mut g: Game, world: skull.world.World, e: skull.world.Entity) {

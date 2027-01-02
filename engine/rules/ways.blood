@@ -1,0 +1,80 @@
+namespace skull.rules
+
+// How what walks after the player gets there: the jumps it makes and the ways worked out for it.
+
+// A place counts as reached within this distance.
+const NEAR: f32 = 0.25
+// Seconds for which a way that was worked out is good enough, and the farthest it reaches.
+const CHART_LASTS: f32 = 0.5
+const CHART_REACH: f32 = 45.0
+// A way round leads farther than the straight one, by up to this much.
+const DETOUR: f32 = 1.5
+
+// Carries a jump through: what took off toward a ledge keeps heading there until it lands.
+@derive(Copy)
+struct Leap {
+    heading: math.Vec3 = math.Vec3 {}
+    flying: bool = false
+}
+
+fn Leap.steer(mut l: Leap, grounded: bool, way: skull.nav.Way) -> skull.physics.Controls {
+    if l.flying && !grounded { return skull.physics.Controls { walk: l.heading, jump_held: true } }
+    l.flying = way.jump && grounded
+    l.heading = way.walk
+    skull.physics.Controls { walk: way.walk, jump: l.flying, jump_held: l.flying }
+}
+
+// Where to walk from `at`, in the plane the level is walked in.
+fn towards(at: math.Vec3, goal: math.Vec3, flat: bool) -> math.Vec3 {
+    let way = goal.sub(at)
+    way.y = 0.0
+    if flat { way.z = 0.0 }
+    way
+}
+
+fn feet_of(world: skull.world.World, e: skull.world.Entity, at: math.Vec3) -> f32 {
+    match skull.physics.collider(world, e) {
+        .Some(body) => body.center.y - body.half.y
+        .None => at.y
+    }
+}
+
+// Works out the ways to the player, once for all scripts that are after it, and once more for
+// those that jump.
+fn Game.chart(mut g: Game, world: skull.world.World, moved: skull.physics.Moved) {
+    let .Some(player) = g.player else { return }
+    if world.mode == skull.scene.Mode.Flat { return }
+    // The floor last stood on, so that a jump does not lift the ground away.
+    if g.walker.grounded { g.footing = moved.center.y - moved.half.y }
+    g.chart_age += skull.world.STEP.to_f32()
+    let reach = 0.0f32
+    // The lowest jump among those who jump, so that none is led where it cannot get.
+    let climb = 0.0f32
+    for i in 0..g.minds.len() {
+        if !g.minds[i].chasing { continue }
+        let .Some(t) = world.transform(g.minds[i].entity) else { continue }
+        let far = towards(t.position, moved.center, false).length()
+        if far < CHART_REACH {
+            reach = std.num.max(reach, far * DETOUR + 4.0)
+            climb = lower(climb, g.minds[i].height)
+        }
+    }
+    if reach == 0.0 { return }
+    if g.chart_age < CHART_LASTS && towards(g.charted, moved.center, false).length() < 1.0 { return }
+    g.chart_age = 0.0
+    g.charted = moved.center
+    reach = std.num.min(reach, CHART_REACH)
+    let solids: Vec<skull.physics.Collider> = []
+    let nearby = g.space.near(world, player, moved.center, reach * 1.5)
+    for i in 0..nearby.len() {
+        if nearby[i].solid { solids.push(nearby[i]) }
+    }
+    g.field.build(solids.view_of(), moved.center, g.footing, reach, 0.4, 0.0)
+    if climb > 0.0 { g.high.build(solids.view_of(), moved.center, g.footing, reach, 0.4, climb) }
+}
+
+// The lower of two jump heights, where 0 stands for none.
+fn lower(climb: f32, height: f32) -> f32 {
+    if height <= 0.0 { return climb }
+    if climb <= 0.0 { height } else { std.num.min(climb, height) }
+}

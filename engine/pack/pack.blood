@@ -91,7 +91,6 @@ fn take(path: str, mut maps: Vec<str>, mut files: Vec<str>) needs { std.sys.Fs }
         skull.map.BadLevel { why } => fail CannotPack { why: "$path: $why" }
     }
     let beside = folder_of(path)
-    if !level.next.is_empty() { add(mut maps, join(beside, level.next)) }
     for i in 0..level.widgets.len() {
         if level.widgets[i].action.ends_with(".toml") { add(mut maps, join(beside, level.widgets[i].action)) }
     }

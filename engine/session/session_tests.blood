@@ -26,9 +26,9 @@ fn tap(mut s: Session, key: u8) {
     control(mut s, input)
 }
 
-const LEVEL: str = "next = \"after.toml\"\n[[button]]\ntext = \"Start\"\nshow = \"title\"\naction = \"start\"\n[[box]]\nat = [0, -0.5, 0]\nsize = [20, 1, 20]\n[[box]]\nplayer = true\nat = [0, 0.5, 0]\n[[sphere]]\nat = [0, 0.5, 0]\npickup = true\n"
+const LEVEL: str = "[[button]]\ntext = \"Start\"\nshow = \"title\"\naction = \"start\"\n[[box]]\nat = [0, -0.5, 0]\nsize = [20, 1, 20]\n[[box]]\nplayer = true\nat = [0, 0.5, 0]\n[[box]]\nat = [2, 0.5, 0]\nsolid = false\ngoto = \"after.toml\"\n"
 
-test "goes from the title through pause to winning and the next level" {
+test "goes from the title through pause and through a door to the next level" {
     provide { std.sys.Host, skull.script.Library } {
         let after = opened("after", "[[box]]\n")
         assert after.screen == skull.scene.Screen.Play
@@ -45,16 +45,14 @@ test "goes from the title through pause to winning and the next level" {
         tap(mut s, skull.input.KEY_ESCAPE)
         assert s.screen == skull.scene.Screen.Play
 
-        advance(mut s, 0.05)
-        assert s.screen == skull.scene.Screen.Won
-        // The first button of the won screen leads on.
-        tap(mut s, skull.input.KEY_ENTER)
+        tap(mut s, skull.input.KEY_D)
+        for _ in 0..20 { advance(mut s, 0.05) }
         assert reload(mut s) is .Loaded { objects: _, ms: _ }
         assert s.path.ends_with("after.toml") && s.screen == skull.scene.Screen.Play
     }
 }
 
-const CHECKPOINTS: str = "[values]\nscore = 0\n[[rule]]\nwhen = \"collected >= 1\"\nadd = { score = 7 }\nsave = true\n[[box]]\nat = [0, -0.5, 0]\nsize = [20, 1, 20]\n[[box]]\nplayer = true\nat = [0, 0.5, 0]\n[[sphere]]\nat = [0, 0.5, 0]\npickup = true\n[[sphere]]\nat = [8, 0.5, 0]\npickup = true\n"
+const CHECKPOINTS: str = "[values]\nscore = 0\ncoins = 0\n[[rule]]\nwhen = \"coins >= 1\"\nadd = { score = 7 }\nsave = true\n[[box]]\nat = [0, -0.5, 0]\nsize = [20, 1, 20]\n[[box]]\nplayer = true\nat = [0, 0.5, 0]\n[[sphere]]\nat = [0, 0.5, 0]\nsolid = false\nadd = { coins = 1 }\n"
 
 test "a checkpoint is written to a file that a later session continues from" {
     provide { std.sys.Host, skull.script.Library } {
@@ -67,10 +65,10 @@ test "a checkpoint is written to a file that a later session continues from" {
         activate(mut later, "continue")
         let _ = reload(mut later)
         let game = values(later)
-        // The coin stays taken, and the rule does not add a second time.
-        assert game.collected == 1 && game.total == 2
+        // Neither the touch nor the rule counts a second time.
+        assert game.named[1].1 == 1
         advance(mut later, 0.5)
-        assert values(later).named[0].1 == 7
+        assert values(later).named[0].1 == 7 && values(later).named[1].1 == 1
     }
 }
 
@@ -87,23 +85,23 @@ test "playtest checkpoints stay within one preview" {
         assert reload(mut trial) is .Loaded { objects: _, ms: _ }
         activate(mut trial, "continue")
         let _ = reload(mut trial)
-        assert values(trial).collected == 0
+        assert values(trial).named[1].1 == 0
         for _ in 0..30 { advance(mut trial, 0.05) }
         persist(mut trial)
         assert std.sys.Fs.read_text(standard.save_file)? == saved
-        assert values(trial).collected == 1 && values(trial).named[0].1 == 7
+        assert values(trial).named[1].1 == 1 && values(trial).named[0].1 == 7
 
         activate(mut trial, "restart")
         let _ = reload(mut trial)
-        assert values(trial).collected == 0
+        assert values(trial).named[1].1 == 0
         activate(mut trial, "continue")
         let _ = reload(mut trial)
-        assert values(trial).collected == 1
+        assert values(trial).named[1].1 == 1
 
         let new_trial = preview(standard.path)
         let _ = reload(mut new_trial)
         activate(mut new_trial, "continue")
         let _ = reload(mut new_trial)
-        assert values(new_trial).collected == 0
+        assert values(new_trial).named[1].1 == 0
     }
 }

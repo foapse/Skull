@@ -9,7 +9,7 @@ struct Sender {
     entity: skull.world.Entity
     signal: str
     trigger: skull.scene.Trigger
-    // Pickups and enemies switch on when they are taken or defeated, not when touched.
+    // Switched by time, not by touch.
     consumed: bool
     // Switched by the mouse instead of by touch.
     click: bool = false
@@ -41,22 +41,17 @@ struct Receiver {
 
 fn Game.wire(mut g: Game, level: skull.scene.Level, i: u64, mut world: skull.world.World) {
     let e = world.items[i]
-    let role = level.items[i].role
-    g.arm(level, i, e)
     let acts = !level.items[i].logic.does.nothing()
     if !level.items[i].logic.sends.is_empty() || acts {
         let deed: Option<u64> = .None
         if acts {
             deed = .Some(g.deeds.len())
-            if level.items[i].logic.does.win { g.goals += 1 }
             g.deeds.push(copy(level.items[i].logic.does))
         }
         let (after, every) = (level.items[i].logic.after, level.items[i].logic.every)
         let timed = after > 0.0 || every > 0.0
         if timed { g.clocks.push(Clock { sender: g.senders.len(), after, every }) }
-        let talks = !level.items[i].logic.talk.is_empty()
-        let consumed = talks || role == skull.scene.Role.Pickup || level.items[i].logic.stomp || level.items[i].logic.health > 0u32 || timed
-        g.senders.push(Sender { entity: e, signal: level.items[i].logic.sends.clone(), trigger: level.items[i].logic.trigger, consumed, click: level.items[i].logic.click, deed })
+        g.senders.push(Sender { entity: e, signal: level.items[i].logic.sends.clone(), trigger: level.items[i].logic.trigger, consumed: timed, click: level.items[i].logic.click, deed })
     }
     let effect = level.items[i].logic.effect
     if effect != skull.scene.Effect.Nothing {
@@ -69,21 +64,17 @@ fn Game.wire(mut g: Game, level: skull.scene.Level, i: u64, mut world: skull.wor
             time: level.items[i].logic.time
         })
     }
-    if !level.items[i].logic.talk.is_empty() { g.give_voice(level, i, e) }
     if !level.items[i].logic.tag.is_empty() { g.tagged.push(Tagged { entity: e, tag: level.items[i].logic.tag.clone() }) }
     // Scripts find a thing by its name the way they find one by its tag.
     if !level.items[i].name.is_empty() { g.tagged.push(Tagged { entity: e, tag: "@${level.items[i].name}" }) }
     if !level.items[i].logic.label.is_empty() { g.named.push(Named { entity: e, text: level.items[i].logic.label.clone(), base: level.items[i].logic.label.clone() }) }
-    if level.items[i].logic.stomp { g.stompable.push(e) }
-    // A car with a patrol drives it, and is not walked.
-    if level.items[i].logic.walks() && level.items[i].logic.drive is .None { g.walkers.push(npc(level, i, e)) }
+    if level.items[i].logic.launch > 0.0 { g.pads.push(Pad { entity: e, height: level.items[i].logic.launch }) }
     if !level.items[i].logic.script.is_empty() {
         g.minds.push(Mind {
             entity: e
             name: level.items[i].logic.script.clone()
             home: level.items[i].at
             angle: level.items[i].rotate
-            gun: level.items[i].logic.gun ?? skull.scene.Gun {}
             height: level.items[i].logic.leap
         })
     }
@@ -163,6 +154,7 @@ fn Game.react(mut g: Game, mut world: skull.world.World) {
                     world.place(e, moved)
                 }
             }
+            .Shatter => if on { g.destroy(mut world, e) }
             .Nothing => {}
         }
     }
@@ -218,7 +210,7 @@ fn Game.switch(mut g: Game, mut world: skull.world.World, turns: [Turn]) {
     }
 }
 
-// A pickup or enemy is gone; its signal stays on.
+// What is gone leaves its signal on.
 fn Game.fired(mut g: Game, mut world: skull.world.World, e: skull.world.Entity) {
     for i in 0..g.senders.len() {
         if g.senders[i].entity == e { g.turn(mut world, i, true) }

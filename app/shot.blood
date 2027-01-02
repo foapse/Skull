@@ -52,8 +52,6 @@ fn asked(args: [str]) -> Option<Ask> {
                 "play" => ask.screen = skull.scene.Screen.Play
                 "title" => ask.screen = skull.scene.Screen.Title
                 "pause" => ask.screen = skull.scene.Screen.Pause
-                "won" => ask.screen = skull.scene.Screen.Won
-                "over" => ask.screen = skull.scene.Screen.Over
                 "map" => ask.above = true
                 "around" => ask.around = true
                 "names" => ask.names = true
@@ -155,7 +153,7 @@ fn write_names(mut frame: skull.render.Frame, level: skull.scene.Level, world: s
         if level.items[i].name.is_empty() || i >= world.items.len() || !world.shown(world.items[i]) { continue }
         let at = world.matrix_of(world.items[i], 1.0).transform_point3(math.Vec3 {})
         let .Some(spot) = skull.render.projected(frame.camera, at, width.to_f32(), height.to_f32()) else { continue }
-        skull.ui.tag(mut frame.overlay, spot.x, spot.y, level.items[i].name, -1.0, height)
+        skull.ui.tag(mut frame.overlay, spot.x, spot.y, level.items[i].name, height)
     }
 }
 
@@ -167,7 +165,7 @@ fn played(mut world: skull.world.World, level: skull.scene.Level, game: skull.ru
     let frame = skull.render.frame_without(world, view, 1.0, 1280u32, 720u32, hidden)
     let widgets = skull.session.widgets_of(level, game)
     let told = values.clone()
-    skull.session.complete(mut told, widgets.view_of(), game, world, view.target.sub(view.at).cross(math.Vec3.Y).normalize_or_zero())
+    skull.session.complete(mut told, widgets.view_of(), game)
     let focus_button: Option<u64> = .None
     let buttons = skull.ui.buttons(widgets.view_of(), screen)
     if screen != skull.scene.Screen.Play && !buttons.is_empty() { focus_button = .Some(buttons[0]) }
@@ -177,9 +175,6 @@ fn played(mut world: skull.world.World, level: skull.scene.Level, game: skull.ru
         if screen == skull.scene.Screen.Play { skull.session.write_tags(mut frame, game, world, view.at, 1.0, 1280u32, 720u32) }
         skull.ui.draw(mut frame.overlay, widgets.view_of(), screen, told, focus_button, 1280u32, 720u32)
         if game.message_left > 0.0 && screen == skull.scene.Screen.Play { skull.ui.notice(mut frame.overlay, game.message, 1280u32, 720u32) }
-        if screen == skull.scene.Screen.Play {
-            if game.speech() is .Some((name, line)) { skull.ui.dialogue(mut frame.overlay, name, line, game.choices().view_of(), game.picked_choice(), 1280u32, 720u32) }
-        }
     }
     frame
 }
@@ -193,7 +188,7 @@ fn around(level: skull.scene.Level, world: skull.world.World, ask: Ask) -> Optio
         let .Some(view) = placed(level, world, ask, sides[k]) else { return .None }
         let frame = skull.render.frame_without(world, view, 1.0, 640u32, 360u32, .None)
         if ask.names { write_names(mut frame, level, world, 640u32, 360u32) }
-        skull.ui.tag(mut frame.overlay, 320.0, 30.0, titles[k], -1.0, 720u32)
+        skull.ui.tag(mut frame.overlay, 320.0, 30.0, titles[k], 720u32)
         views.push(skull.render.pixels(frame)?)
     }
     let whole: Vec<u8> = []

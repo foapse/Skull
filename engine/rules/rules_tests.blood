@@ -60,24 +60,6 @@ test "jumps as high as asked and lands again" {
     assert r.game.walker.grounded && near(at(r).y, 0.5)
 }
 
-test "collects pickups and restarts after a hazard" {
-    let r = start("${FLOOR}[[sphere]]\nat = [2, 0.5, 0]\nradius = 0.3\npickup = true\n[[box]]\nat = [5, 0.25, 0]\nsize = [1, 0.5, 4]\nhazard = true\n[sounds]\ncoin = \"c.wav\"\nwin = \"w.wav\"\nhurt = \"h.wav\"\n")
-    assert r.game.total == 1
-    hold(mut r, 0.5, skull.physics.Controls {})
-    hold(mut r, 0.6, skull.physics.Controls { walk: math.Vec3.new(1.0, 0.0, 0.0) })
-    assert r.game.collected == 1
-    assert r.game.falls == 0
-    hold(mut r, 0.4, skull.physics.Controls { walk: math.Vec3.new(1.0, 0.0, 0.0) })
-    assert r.game.falls == 1
-    assert at(r).x < 2.0
-    // The only pickup is also the last one, so taking it wins.
-    let sounds = r.world.sounds()
-    assert r.game.won && r.game.events.len() == 3
-    assert sounds[r.game.events[0].sound.to_u64() - 1] == "coin"
-    assert sounds[r.game.events[1].sound.to_u64() - 1] == "win"
-    assert sounds[r.game.events[2].sound.to_u64() - 1] == "hurt"
-}
-
 test "a moving platform carries the player" {
     let r = start("[[box]]\nat = [0, 0, 0]\nsize = [2, 0.5, 2]\nmove = [6, 0, 0]\nperiod = 4\n[[box]]\nplayer = true\nat = [0, 1, 0]\n")
     hold(mut r, 0.5, skull.physics.Controls {})
@@ -134,14 +116,6 @@ test "scripts drive the player and refuse unknown words" {
     assert refusal(mut r, "right soon").contains("seconds")
 }
 
-test "touching a goal wins, whatever is left to collect" {
-    let r = start("${FLOOR}[[sphere]]\nat = [2, 0.5, 0]\nradius = 0.3\ngoal = true\n[[sphere]]\nat = [-3, 0.5, 0]\nradius = 0.3\npickup = true\n")
-    hold(mut r, 0.5, skull.physics.Controls {})
-    assert !r.game.won
-    hold(mut r, 0.6, skull.physics.Controls { walk: math.Vec3.new(1.0, 0.0, 0.0) })
-    assert r.game.won && r.game.collected == 0
-}
-
 test "a pressure plate holds a door open only while stood on" {
     let r = start("${FLOOR}[[box]]\nat = [2, 0.05, 0]\nsize = [1, 0.1, 1]\nsends = \"gate\"\nhold = true\n[[box]]\nname = \"door\"\nat = [8, 1, 0]\nsize = [1, 2, 2]\non = \"gate\"\nslide = [0, 3, 0]\ntime = 0.2\n")
     hold(mut r, 0.5, skull.physics.Controls {})
@@ -153,14 +127,12 @@ test "a pressure plate holds a door open only while stood on" {
     assert !r.game.signal("gate") && door(r).y < 3.0
 }
 
-test "a pushed crate holds a plate down, and returns with the player" {
+test "a pushed crate holds a plate down" {
     let r = start("${FLOOR}[[box]]\nname = \"crate\"\nat = [1.2, 0.5, 0]\nsize = [1, 1, 1]\npush = true\n[[box]]\nat = [4, 0.05, 0]\nsize = [1, 0.1, 1]\nsends = \"gate\"\nhold = true\n")
     hold(mut r, 0.5, skull.physics.Controls {})
     hold(mut r, 1.0, skull.physics.Controls { walk: math.Vec3.new(1.0, 0.0, 0.0) })
     hold(mut r, 0.3, skull.physics.Controls { walk: math.Vec3.new(-1.0, 0.0, 0.0) })
     assert r.game.signal("gate") && crate(r).x > 3.0
-    r.game.respawn(mut r.world)
-    assert near(crate(r).x, 1.2)
 }
 
 fn crate(r: Run) -> math.Vec3 {
@@ -175,46 +147,12 @@ fn door(r: Run) -> math.Vec3 {
     t.position
 }
 
-const ENEMY: str = "[[sphere]]\nat = [4, 0.4, 0]\nradius = 0.4\nhazard = true\nstomp = true\nchase = 10\nspeed = 3\nsends = \"clear\"\n"
-
-test "an enemy runs at the player, who loses on touching and wins by landing on it" {
-    let r = start("${FLOOR}${ENEMY}")
-    hold(mut r, 1.5, skull.physics.Controls {})
-    assert r.game.falls == 1 && r.game.defeated == 0
-
-    // Dropped onto it from above.
-    let above = start("[[box]]\nat = [0, -0.5, 0]\nsize = [20, 1, 20]\n[[box]]\nplayer = true\nat = [4, 4, 0]\n${ENEMY}")
-    hold(mut above, 0.8, skull.physics.Controls {})
-    assert above.game.defeated == 1 && above.game.falls == 0
-    assert above.game.signal("clear")
-}
-
 test "a wall between two points cuts the sight short" {
     let r = start("${FLOOR}[[box]]\nat = [0, 2, 4]\nsize = [6, 4, 0.5]\n")
     let head = math.Vec3.new(0.0, 1.5, 0.0)
     assert r.game.sight(r.world, head, math.Vec3.new(0.0, 1.5, -6.0)) == 1.0
     let share = r.game.sight(r.world, head, math.Vec3.new(0.0, 1.5, 8.0))
     assert share > 0.3 && share < 0.5
-}
-
-const TARGET: str = "[[box]]\nat = [5, 0.7, 0]\nsize = [1, 1.4, 1]\nhealth = 2\nsends = \"down\"\n"
-
-test "shots wear a target down until it is gone and sends its signal" {
-    let r = start("${FLOOR}shoot = true\n${TARGET}")
-    hold(mut r, 0.5, skull.physics.Controls {})
-    hold(mut r, 0.25, skull.physics.Controls { fire: true, aim: math.Vec3.X })
-    assert r.game.defeated == 0 && !r.game.signal("down")
-    hold(mut r, 0.5, skull.physics.Controls { fire: true, aim: math.Vec3.X })
-    assert r.game.defeated == 1 && r.game.signal("down")
-}
-
-test "harm and enemy shots take health, and with none left the player starts over" {
-    let r = start("${FLOOR}health = 2\n[[box]]\nat = [5, 0.7, 0]\nsize = [1, 1.4, 1]\nshoot = { wait = 0.2 }\n")
-    // The first shot passes over the player, who is still falling.
-    hold(mut r, 1.0, skull.physics.Controls {})
-    assert r.game.health == 1u32 && r.game.falls == 0
-    hold(mut r, 2.0, skull.physics.Controls {})
-    assert r.game.falls >= 1
 }
 
 test "a timed signal switches on, and one that repeats goes off again" {
@@ -225,13 +163,12 @@ test "a timed signal switches on, and one that repeats goes off again" {
     assert r.game.signal("late") && !r.game.signal("blink")
 }
 
-const KEEPING: str = "[values]\nscore = 0\nammo = 2\n[[rule]]\nwhen = \"score >= 5\"\nsends = \"rich\"\nsay = \"Enough\"\n"
+const KEEPING: str = "[values]\nscore = 0\n[[rule]]\nwhen = \"score >= 5\"\nsends = \"rich\"\nsay = \"Enough\"\n"
 
-test "values change by pickups and shots, and a rule acts once its condition comes true" {
-    let coin = "[[sphere]]\nat = [0, 0.5, 0]\nradius = 0.3\npickup = true\nadd = { score = 5 }\n"
-    let r = start("${KEEPING}${FLOOR}shoot = { uses = \"ammo\", wait = 0.1 }\n${coin}")
-    hold(mut r, 1.0, skull.physics.Controls { fire: true })
-    assert r.game.value("ammo") == 0
+test "touching changes a value once, and a rule acts once its condition comes true" {
+    let gem = "[[sphere]]\nat = [0, 0.5, 0]\nradius = 0.3\nsolid = false\nadd = { score = 5 }\n"
+    let r = start("${KEEPING}${FLOOR}${gem}")
+    hold(mut r, 1.0, skull.physics.Controls {})
     assert r.game.value("score") == 5 && r.game.signal("rich") && r.game.message == "Enough"
 }
 
@@ -248,12 +185,11 @@ test "what asks for the ground stands on the hills and stays on them while walki
     assert end.x > 5.0 && std.f32.abs(end.y - 0.5 - ground.height(end.x, end.z)) < 0.3
 }
 
-test "spawned things appear, come again once taken and stop at their count" {
-    let coin = "[values]\nscore = 0\n[prefab.coin]\n[[prefab.coin.sphere]]\nat = [0, 0.5, 0]\nradius = 0.3\npickup = true\nadd = { score = 1 }\n"
-    let r = start("${coin}${FLOOR}[[spawn]]\nprefab = \"coin\"\nat = [0, 0, 0]\nevery = 1\ncount = 2\n")
+test "spawned things appear, expire, come again and stop at their count" {
+    let gem = "[values]\nscore = 0\n[prefab.gem]\n[[prefab.gem.sphere]]\nat = [0, 0.5, 0]\nradius = 0.3\nsolid = false\nadd = { score = 1 }\n"
+    let r = start("${gem}${FLOOR}[[spawn]]\nprefab = \"gem\"\nat = [0, 0, 0]\nevery = 1\nlasts = 0.5\ncount = 2\n")
     hold(mut r, 0.8, skull.physics.Controls {})
     assert r.game.value("score") == 1
     hold(mut r, 3.0, skull.physics.Controls {})
-    // Supplies are not part of what there is to collect.
-    assert r.game.value("score") == 2 && r.game.total == 0 && r.game.collected == 0
+    assert r.game.value("score") == 2
 }

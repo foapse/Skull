@@ -2,15 +2,15 @@ namespace skull.scene
 
 /// Which part of a game is showing.
 @derive(Copy, Eq)
-pub enum Screen { Title, Play, Pause, Won, Over }
+pub enum Screen { Title, Play, Pause }
 
 @derive(Copy, Eq)
-pub enum WidgetKind { Text, Button, Panel, Bar, Radar }
+pub enum WidgetKind { Text, Button, Panel, Bar }
 
 /// A piece of the game's interface. Sizes and offsets are in pixels of a 720 pixel high window.
 pub struct Widget {
     pub kind: WidgetKind
-    /// What it says. `{collected}`, `{total}`, `{falls}` and `{time}` are filled in.
+    /// What it says. `{time}` and the map's values are filled in, as in `{score}`.
     pub text: str = ""
     /// Where it sits, from (0, 0) at the top left to (1, 1). The widget's matching point goes there.
     pub anchor: math.Vec2 = math.Vec2 { x: 0.5, y: 0.5 }
@@ -23,14 +23,12 @@ pub struct Widget {
     pub opacity: f32 = 1.0
     /// The screen it is on, every screen if none.
     pub show: Option<Screen> = .Some(Screen.Play)
-    /// What a button does: "start", "resume", "restart", "next", "quit", an option of the player
+    /// What a button does: "start", "resume", "restart", "continue", "quit", an option of the player
     /// such as "volume", or a map file to load.
     pub action: str = ""
-    /// What a bar shows, "health" or one of the map's values, and what fills it.
+    /// Which of the map's values a bar shows, and what fills it.
     pub value: str = ""
     pub max: f32 = 100.0
     /// Only shown while this signal is on or this value is not 0.
     pub when: str = ""
-    /// How far a radar sees, in world units.
-    pub range: f32 = 30.0
 }

@@ -8,7 +8,7 @@ pub fn hunter(mut me: Me) {
 
 pub fn turret(mut me: Me) {
     me.turn(me.time * 45.0)
-    if me.sees && me.distance < 14.0 { me.shoot() }
+    me.glow(if me.sees && me.distance < 14.0 { 1.5 } else { 0.0 })
     if me.every(1.0) { me.add("score", 1) }
 }
 

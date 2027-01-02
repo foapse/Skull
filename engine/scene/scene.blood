@@ -100,12 +100,6 @@ pub struct Look {
 pub enum Role {
     Scenery
     Player
-    /// Disappears and is counted when the player touches it.
-    Pickup
-    /// Sends the player back to the start.
-    Hazard
-    /// Wins the level when the player touches it.
-    Goal
     /// Can be walked into and swum in.
     Water
     /// Can be walked into and climbed.
@@ -284,12 +278,9 @@ pub struct Level {
     pub widgets: Vec<Widget> = []
     pub values: Vec<Value> = []
     pub words: Vec<Word> = []
-    pub records: Vec<Record> = []
     pub rules: Vec<Rule> = []
     pub spawners: Vec<Spawner> = []
     pub cutscenes: Vec<Cutscene> = []
-    /// The map that follows once this one is won, empty for none.
-    pub next: str = ""
     /// The name of what the camera follows instead of the player, empty for none.
     pub watch: str = ""
     /// The actions the map puts on other keys than usual.

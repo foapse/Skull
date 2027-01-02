@@ -4,8 +4,6 @@ namespace skull.rules
 
 // How near its middle the player has to stand to get in.
 const IN_REACH: f32 = 3.2
-// Faster than this, what is hit is run over instead of hurting.
-const RUNS_OVER: f32 = 5.0
 
 @derive(Copy)
 struct Ride {
@@ -20,7 +18,6 @@ fn Game.park(mut g: Game, level: skull.scene.Level, world: skull.world.World) {
         let .Some(drive) = level.items[i].logic.drive else { continue }
         let e = world.items[i]
         g.pile.wheels(e, drive)
-        g.route(level, i)
         g.rides.push(Ride { entity: e, speed: drive.speed })
     }
 }
@@ -37,8 +34,7 @@ pub fn Game.car_taken(g: Game) -> Option<skull.world.Entity> {
     .Some(g.rides[n].entity)
 }
 
-// Out of the car, or down with what is held, or on with a conversation, or into the car
-// nearby, or else up with something.
+// Out of the car, or down with what is held, or into the car nearby, or else up with something.
 fn Game.use_key(mut g: Game, mut world: skull.world.World, player: skull.world.Entity, controls: skull.physics.Controls) {
     if g.seat is .Some(n) {
         g.leave(mut world, player, n)
@@ -48,7 +44,6 @@ fn Game.use_key(mut g: Game, mut world: skull.world.World, player: skull.world.E
         g.held = .None
         return
     }
-    if g.converse(mut world) { return }
     let found = g.nearest_car(world)
     if found is .None {
         g.held = g.within_grasp(world, controls)
@@ -115,16 +110,14 @@ fn Game.leave(mut g: Game, mut world: skull.world.World, player: skull.world.Ent
 
 // Says how to get in while the player stands by a car and nothing else is being said.
 fn Game.offer(mut g: Game, world: skull.world.World) {
-    if g.seat is .Some(_) || g.message_left > 0.0 || !(g.talk is .None) { return }
-    let talker = !(g.someone_to_talk_to(world) is .None)
-    if !talker && g.nearest_car(world) is .None { return }
+    if g.seat is .Some(_) || g.message_left > 0.0 || g.nearest_car(world) is .None { return }
     let key = if g.use_key.is_empty() { "E" } else { g.use_key.clone() }
-    g.message = if talker { "$key: talk" } else { "$key: drive" }
+    g.message = "$key: drive"
     g.message_left = skull.world.STEP.to_f32() * 2.0
 }
 
-// One step at the wheel. The player travels along unseen, so that the camera, those who chase
-// and what can be collected all follow the car.
+// One step at the wheel. The player travels along unseen, so that the camera and those who chase
+// follow the car.
 fn Game.ride(mut g: Game, mut world: skull.world.World, player: skull.world.Entity, n: u64, controls: skull.physics.Controls) -> skull.physics.Moved {
     let car = g.rides[n].entity
     g.pile.control(car, controls.drive.y, controls.drive.x, controls.jump_held)
@@ -143,9 +136,3 @@ fn Game.ride(mut g: Game, mut world: skull.world.World, player: skull.world.Enti
     skull.physics.Moved { jumped: false, splashed: false, center: at.add(math.Vec3.new(0.0, 0.9, 0.0)), half: math.Vec3.new(1.3, 0.8, 1.3) }
 }
 
-fn Game.runs_over(g: Game) -> bool {
-    match g.driving() {
-        .Some((_, speed)) => std.f32.abs(speed) > RUNS_OVER
-        .None => false
-    }
-}

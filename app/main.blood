@@ -1,6 +1,6 @@
 namespace skull.app
 
-const USAGE: str = "usage:\n  skull new <folder> [--2d]\n  skull run <map> [--headless | --no-ui]\n  skull edit <map>\n  skull shot <map> [out.png] [seconds] [title | pause | won | over | map | around] [names] [from=x,y,z] [at=name or x,y,z]\n  skull sim <map> \"right 1, right+jump 0.5\" [out.png] [watch=name,name]\n  skull perf <map> [frames]\n  skull check <map>\n  skull pack <map> <folder>\n  skull host <map> [--players n] [--port p] [--script \"right 1\"]\n  skull join <map> [address] [--script \"left 1\"]"
+const USAGE: str = "usage:\n  skull new <folder> [--2d]\n  skull run <map> [--headless | --no-ui]\n  skull edit <map>\n  skull shot <map> [out.png] [seconds] [title | pause | map | around] [names] [from=x,y,z] [at=name or x,y,z]\n  skull sim <map> \"right 1, right+jump 0.5\" [out.png] [watch=name,name]\n  skull perf <map> [frames]\n  skull check <map>\n  skull pack <map> <folder>\n  skull host <map> [--players n] [--port p] [--script \"right 1\"]\n  skull join <map> [address] [--script \"left 1\"]"
 
 pub fn main() -> u8 {
     provide { std.sys.Host, skull.win32.Backend, skull.wgpu.Backend, skull.wasapi.Backend, skull.script.Library } {
@@ -113,7 +113,6 @@ fn check(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, sk
 // Loads every map this one leads to, so that a broken link shows before a player finds it.
 fn linked(level: skull.scene.Level, path: str) -> bool needs { std.sys.Fs, std.sys.Stdio } {
     let files = level.doors()
-    if !level.next.is_empty() { files.push(level.next.clone()) }
     for i in 0..level.widgets.len() {
         if level.widgets[i].action.ends_with(".toml") { files.push(level.widgets[i].action.clone()) }
     }
@@ -174,8 +173,6 @@ fn sim(path: str, script: str, out: str, watched: str) -> u8 needs { std.sys.Fs,
             let depth = if level.mode == skull.scene.Mode.Space { ", ${tenths(at.z)}" } else { "" }
             let footing = if game.walker.grounded { "on the ground" } else { "in the air" }
             let word = command.trim()
-            let won = if game.won { ", won" } else if game.over { ", over" } else { "" }
-            let foes = if game.defeated > 0 { ", defeated ${game.defeated}" } else { "" }
             let numbers = game.numbers()
             let kept = ""
             for i in 0..numbers.len() { kept = "$kept, ${numbers[i].0} ${numbers[i].1}" }
@@ -186,14 +183,14 @@ fn sim(path: str, script: str, out: str, watched: str) -> u8 needs { std.sys.Fs,
             for i in 0..signals.len() { active = "$active ${signals[i]}" }
             if !active.is_empty() { active = ", on:$active" }
             // A level played with the mouse alone has nobody standing anywhere.
-            let stands = if game.embodied(world) { " at (${tenths(at.x)}, ${tenths(at.y)}$depth), $footing," } else { "" }
-            skull.player.say("$word:$stands collected ${game.collected}/${game.total}, falls ${game.falls}$foes$kept$active$won$heard")
+            let stands = if game.embodied(world) { ", at (${tenths(at.x)}, ${tenths(at.y)}$depth), $footing" } else { "" }
+            let told = "$stands$kept$active$heard"
+            skull.player.say("$word:${if told.is_empty() { "" } else { told[1..told.len()].clone() }}")
             for i in 0..followed.len() { skull.player.say("  ${followed[i]}: ${whereabouts(world, followed[i], level.mode)}") }
         }
         if out.is_empty() { return 0u8 }
-        let screen = if game.won { skull.scene.Screen.Won } else if game.over { skull.scene.Screen.Over } else { skull.scene.Screen.Play }
         let values = skull.session.values_of(game, played)
-        picture(mut world, level, game, path, Ask { out: out.clone(), screen }, values)
+        picture(mut world, level, game, path, Ask { out: out.clone(), screen: skull.scene.Screen.Play }, values)
     } catch {
         skull.map.BadLevel { why } => { skull.player.say("error: $why"); 1u8 }
         skull.rules.BadScript { why } => { skull.player.say("error: $why"); 1u8 }

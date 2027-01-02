@@ -1,0 +1,22 @@
+namespace skull.rules
+
+// What throws a player up who lands on it.
+
+@derive(Copy)
+struct Pad {
+    entity: skull.world.Entity
+    height: f32
+}
+
+fn Game.spring(mut g: Game, world: skull.world.World, moved: skull.physics.Moved) {
+    let .Some(player) = g.player else { return }
+    let reach = moved.half.add(math.Vec3.splat(REACH))
+    for i in 0..g.pads.len() {
+        let .Some(pad) = skull.physics.collider(world, g.pads[i].entity) else { continue }
+        // Only from above.
+        if moved.center.y - moved.half.y < pad.center.y + pad.half.y - 0.3 || g.walker.velocity.y > 0.0 { continue }
+        if skull.physics.overlap(moved.center, reach, pad) is .None { continue }
+        g.walker.fling(g.pads[i].height)
+        g.hear(world, player)
+    }
+}

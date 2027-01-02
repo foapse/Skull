@@ -15,7 +15,6 @@ fn Editor.behaviour_fields(e: Editor, i: u64, mut out: Vec<Field>) {
     let item: view skull.scene.Item = e.level.items[i]
     if !(item.light is .None) || item.table == "terrain" { return }
     out.push(text_field("Label", "label", item.logic.label))
-    out.push(numeric_field("Health", "health", item.logic.health.to_f32()))
     out.push(text_field("Sends", "sends", item.logic.sends))
     out.push(text_field("Waits for", "on", item.logic.on))
     out.push(text_field("Tag", "tag", item.logic.tag))
@@ -29,7 +28,6 @@ fn Editor.behaviour_fields(e: Editor, i: u64, mut out: Vec<Field>) {
         out.push(numeric_field("Jumps", "jumps", item.jumps.to_f32()))
         out.push(numeric_field("Dash", "dash", item.dash))
         out.push(switch_field("Wall jump", "wall_jump", item.wall_jump))
-        out.push(switch_field("Strike", "strike", !(item.logic.strike is .None)))
         return
     }
     out.push(numeric_field("Jump pad", "launch", item.logic.launch))
@@ -38,12 +36,12 @@ fn Editor.behaviour_fields(e: Editor, i: u64, mut out: Vec<Field>) {
     if item.shape is .Box { size: _ } {
         out.push(switch_field("Climbable", "climb", item.role == skull.scene.Role.Ladder))
         out.push(switch_field("Slippery", "slippery", item.slippery))
+        out.push(switch_field("Shatters", "shatter", item.logic.shatter))
     }
-    out.push(text_field("Drops", "drops", item.logic.drops))
     out.push(switch_field("Solid", "solid", item.solid))
     out.push(switch_field("Physics", "dynamic", !(item.logic.loose is .None)))
     out.push(switch_field("Clickable", "click", item.logic.click))
-    if item.logic.walks() || !item.logic.script.is_empty() { out.push(switch_field("Flies", "fly", item.logic.fly)) }
+    if !item.logic.script.is_empty() { out.push(switch_field("Flies", "fly", item.logic.fly)) }
 }
 
 fn Editor.flip(mut e: Editor, i: u64, field: Field) -> Step {

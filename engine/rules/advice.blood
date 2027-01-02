@@ -9,19 +9,12 @@ const DEPTH: f32 = 40.0
 /// What looks wrong about how `level` starts, as sentences.
 pub fn advice(level: skull.scene.Level, world: skull.world.World) -> Vec<str> {
     let out: Vec<str> = []
-    let played = false
-    let wanted = false
-    for i in 0..level.items.len() {
-        if level.items[i].role == skull.scene.Role.Player { played = true }
-        if level.items[i].role == skull.scene.Role.Pickup || level.items[i].role == skull.scene.Role.Goal { wanted = true }
-    }
     if !level.watch.is_empty() && world.find(level.watch) is .None { out.push("the camera watches \"${level.watch}\", which nothing is named") }
-    if wanted && !played { out.push("nobody can take the pickups or reach the goal: add a [player]") }
     // What stays put and is in the way.
     let solids: Vec<(u64, skull.physics.Collider)> = []
     let count = std.num.min(level.items.len(), world.items.len())
     for i in 0..count {
-        let logic_moves = level.items[i].logic.loose is .Some(_) || level.items[i].logic.push || level.items[i].logic.walks()
+        let logic_moves = level.items[i].logic.loose is .Some(_) || level.items[i].logic.push
         if logic_moves || level.items[i].role == skull.scene.Role.Player { continue }
         if skull.physics.collider(world, world.items[i]) is .Some(body) {
             if body.solid { solids.push((i, body)) }
@@ -31,18 +24,17 @@ pub fn advice(level: skull.scene.Level, world: skull.world.World) -> Vec<str> {
         if out.len() >= MOST_ADVICE { break }
         if !(level.items[i].piece_of is .None) { continue }
         let role = level.items[i].role
-        let stands = role == skull.scene.Role.Player || level.items[i].logic.walks()
-        let taken = role == skull.scene.Role.Pickup || role == skull.scene.Role.Goal
+        let stands = role == skull.scene.Role.Player
         let loose = level.items[i].logic.loose is .Some(_) && level.items[i].logic.pins.is_empty() && level.items[i].logic.drive is .None
-        if !stands && !taken && !loose { continue }
+        if !stands && !loose { continue }
         let .Some(body) = skull.physics.collider(world, world.items[i]) else { continue }
         // Shrunk a little, as touching is not being inside.
-        let inner = if taken { math.Vec3.splat(0.05) } else { body.half.sub(math.Vec3.splat(0.08)) }
+        let inner = body.half.sub(math.Vec3.splat(0.08))
         for k in 0..solids.len() {
             let (other, solid) = solids[k]
             if other == i || skull.physics.overlap(body.center, inner, solid) is .None { continue }
             // Walking up a slope or a step is no harm.
-            let what = if taken { "cannot be taken" } else if loose { "will be pushed out hard" } else { "cannot move freely" }
+            let what = if loose { "will be pushed out hard" } else { "cannot move freely" }
             out.push("${called(level, i)} starts inside ${called(level, other)} and $what")
             break
         }
@@ -67,19 +59,12 @@ fn unheard(level: skull.scene.Level, mut out: Vec<str>) {
         // A script may wait for anything.
         if !level.items[i].logic.script.is_empty() { return }
         waited.push(level.items[i].logic.on.clone())
-        waited.push(level.items[i].logic.wants.clone())
     }
     for i in 0..level.rules.len() { waited.push(level.rules[i].signal.clone()) }
     for i in 0..level.spawners.len() { waited.push(level.spawners[i].on.clone()) }
     for i in 0..level.cutscenes.len() { waited.push(level.cutscenes[i].on.clone()) }
     let told: Vec<str> = []
     for i in 0..level.items.len() {
-        for k in 0..level.items[i].logic.answers.len() {
-            let answer = level.items[i].logic.answers[k].sends.clone()
-            if answer.is_empty() || has(waited.view_of(), answer) || has(told.view_of(), answer) || out.len() >= MOST_ADVICE { continue }
-            out.push("${called(level, i)} answers \"$answer\", which nothing waits for")
-            told.push(answer)
-        }
         let signal = level.items[i].logic.sends.clone()
         if signal.is_empty() || has(waited.view_of(), signal) || has(told.view_of(), signal) || out.len() >= MOST_ADVICE { continue }
         out.push("${called(level, i)} sends \"$signal\", which nothing waits for")

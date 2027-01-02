@@ -1,6 +1,5 @@
-# Walk around, jump on the crates and collect the gold. The camera follows; drag to turn it.
+# Walk around, jump on the crates. The camera follows; drag to turn it.
 background = "#a9cbe8"
-next = "hop.toml"
 
 [camera]
 position = [0, 6, 10]
@@ -56,7 +55,7 @@ at = [2.5, 1.6, 0]
 radius = 0.25
 color = "#ffd24a"
 glow = 2
-pickup = true
+solid = false
 move = [0, 0.3, 0]
 period = 2
 
@@ -65,14 +64,14 @@ at = [2.4, 3.6, -3]
 radius = 0.25
 color = "#ffd24a"
 glow = 2
-pickup = true
+solid = false
 
 [[sphere]]
 at = [-7.5, 3.6, -3]
 radius = 0.25
 color = "#ffd24a"
 glow = 2
-pickup = true
+solid = false
 
 [[model]]
 file = "models/pine.glb"
@@ -99,12 +98,6 @@ hitbox = [1.8, 0.9, 1.8]
 # Heard only nearby, from the side the rock is on.
 sound = "sounds/crickets.wav"
 range = 9
-
-[[text]]
-text = "Gold {collected}/{total}"
-anchor = "top"
-offset = [0, 20]
-color = "#ffd24a"
 
 [[text]]
 text = "{time}"

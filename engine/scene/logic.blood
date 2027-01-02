@@ -13,33 +13,7 @@ pub enum Trigger {
 
 /// What an object does while the signal it waits for is on.
 @derive(Copy, Eq)
-pub enum Effect { Nothing, Slide, Appear, Vanish }
-
-/// A blow at arm's length.
-@derive(Copy)
-pub struct Blow {
-    pub damage: u32 = 1
-    pub reach: f32 = 1.2
-    /// Seconds between two blows.
-    pub wait: f32 = 0.4
-    pub color: Rgb = Rgb { r: 235, g: 245, b: 255 }
-}
-
-/// Something that fires: the player when asked to, everything else at a player it can see.
-@derive(Copy)
-pub struct Gun {
-    pub damage: u32 = 1
-    pub speed: f32 = 24.0
-    /// Seconds between two shots.
-    pub wait: f32 = 0.3
-    pub range: f32 = 30.0
-    pub size: f32 = 0.14
-    pub color: Rgb = Rgb { r: 255, g: 206, b: 80 }
-    /// How fast a shot is pulled down, for arrows and grenades.
-    pub sink: f32 = 0.0
-    /// How far it blows up around where it ends.
-    pub blast: f32 = 0.0
-}
+pub enum Effect { Nothing, Slide, Appear, Vanish, Shatter }
 
 /// How heavy, springy and grippy a free body is.
 @derive(Copy)
@@ -63,27 +37,14 @@ pub struct Logic {
     pub time: f32 = 0.6
     /// Never drawn, for trigger zones and invisible walls.
     pub hidden: bool = false
-    /// Runs after the player within this distance.
-    pub chase: f32 = 0.0
-    /// Jump height of what walks, if the map gives one: such a one also follows up ledges.
+    /// Jump height of what a script walks, if the map gives one: such a one also follows up ledges.
     pub leap: f32 = 0.0
-    /// Walks from its start to each of these and back again.
-    pub patrol: Vec<math.Vec3> = []
-    /// Breaks into pieces when destroyed.
+    /// Breaks into pieces when destroyed or switched on.
     pub shatter: bool = false
-    /// What it says, one line for each press of the use key.
-    pub talk: Vec<str> = []
-    /// What can be answered once `talk` is through, picked with the number keys.
-    pub answers: Vec<Answer> = []
-    /// The signal it waits for before saying that, and what it says until then.
-    pub wants: str = ""
-    pub waiting: Vec<str> = []
-    /// Walks, patrols and chases through the air, where gravity has no hold on it.
+    /// A script walks it through the air, where gravity has no hold on it.
     pub fly: bool = false
     /// Carries along whatever stands on it or moves through it, in units per second.
     pub flow: math.Vec3 = math.Vec3 {}
-    /// A hazard that is defeated by landing on it.
-    pub stomp: bool = false
     /// The mouse does what touching does.
     pub click: bool = false
     /// A player who walks to wherever the mouse clicks.
@@ -101,32 +62,17 @@ pub struct Logic {
     pub pins: Vec<math.Vec3> = []
     /// A car the player can get into.
     pub drive: Option<Drive> = .None
-    /// Damage it takes to destroy it, or to defeat the player; 0 if it cannot be damaged.
-    pub health: u32 = 0
-    /// Health its touch takes from the player. A hazard without it takes everything.
-    pub harm: u32 = 0
-    /// How far it blows up around itself when destroyed, 0 for not at all.
-    pub blast: f32 = 0.0
     /// How high it throws a player who lands on it, 0 for not at all.
     pub launch: f32 = 0.0
-    /// The id of a spawn that brings something out where this is destroyed.
-    pub drops: str = ""
-    pub gun: Option<Gun> = .None
-    /// Only the player's.
-    pub strike: Option<Blow> = .None
     /// Switches its signal on after this many seconds of play.
     pub after: f32 = 0.0
     /// Switches its signal on and off again, this many seconds each.
     pub every: f32 = 0.0
-    /// Happens each time the object is switched on: touched, taken or destroyed.
+    /// Happens each time the object is switched on: touched, clicked or destroyed.
     pub does: Does = Does {}
-    /// The value one of the player's shots takes from, empty for shooting without end.
-    pub ammo: str = ""
     /// The function in `scripts` next to the map that steers this object, empty for none.
     pub script: str = ""
 }
-
-pub fn Logic.walks(l: Logic) -> bool { l.chase > 0.0 || !l.patrol.is_empty() }
 
 /// How a car drives.
 @derive(Copy)

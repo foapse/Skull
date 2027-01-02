@@ -64,7 +64,6 @@ fn Game.carry(mut g: Game, world: skull.world.World, moved: skull.physics.Moved,
     }
     if controls.fire {
         g.held = .None
-        g.cooling = 0.4
         g.pile.carry(e, way.scale(THROW).add(math.Vec3.new(0.0, 2.5, 0.0)))
         return true
     }

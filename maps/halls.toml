@@ -1,5 +1,5 @@
-# First person: the mouse looks around, WASD walks. Find the three crystals, which open the
-# way to the green light.
+# First person: the mouse looks around, WASD walks. Walk into all three crystals to open the
+# gate.
 background = "#222a45"
 
 [camera]
@@ -38,7 +38,7 @@ size = [0.25, 0.45, 0.25]
 rotate = 45
 color = "#7ae0ff"
 glow = 2.2
-pickup = true
+solid = false
 sends = "crystals"
 move = [0, 0.15, 0]
 period = 2.5
@@ -190,17 +190,10 @@ at = [0, 0.6, -19.5]
 size = [0.8, 1.2, 0.8]
 color = "#6cff8a"
 glow = 2
-goal = true
+solid = false
 
 [[light]]
 at = [0, 2.5, -19.5]
 color = "#6cff8a"
 intensity = 5
 range = 8
-
-[[text]]
-text = "Crystals {collected}/{total}"
-anchor = "top"
-offset = [0, 18]
-scale = 3
-color = "#9ae8ff"

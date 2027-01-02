@@ -5,27 +5,17 @@ const DESIGN_HEIGHT: f32 = 720.0
 
 /// The numbers a text may mention.
 pub struct Values {
-    pub collected: u64 = 0
-    pub total: u64 = 0
-    pub falls: u64 = 0
-    pub health: u64 = 0
     /// Time played.
     pub seconds: f64 = 0.0
     /// The map's own, by name.
     pub named: Vec<(str, i64)> = []
-    pub full_health: u64 = 1
     pub texts: Vec<(str, str)> = []
     /// The signals that are on.
     pub on: Vec<str> = []
-    /// What a radar may show: where it is from the player, right and ahead, and what it is.
-    pub blips: Vec<(math.Vec2, Blip)> = []
     /// The player's own choices, percent.
     pub volume: u64 = 100
     pub mouse: u64 = 100
 }
-
-@derive(Copy, Eq)
-pub enum Blip { Pickup, Goal, Foe, Friend, Talker }
 
 /// A rectangle in window pixels.
 @derive(Copy)
@@ -49,14 +39,10 @@ pub fn clock_text(tenths: u64) -> str {
     "$minutes:$pad$seconds.$tenth"
 }
 
-/// `text` with `{collected}`, `{total}`, `{falls}`, `{health}` and `{time}` filled in.
+/// `text` with `{time}` and the map's values filled in.
 pub fn fill(text: str, values: Values) -> str {
     let time = clock_text((values.seconds * 10.0).to_u64())
-    let out = text.replace("{collected}", "${values.collected}")
-        .replace("{total}", "${values.total}")
-        .replace("{falls}", "${values.falls}")
-        .replace("{health}", "${values.health}")
-        .replace("{time}", time)
+    let out = text.replace("{time}", time)
     for i in 0..values.named.len() {
         let name = values.named[i].0.clone()
         out = out.replace("{$name}", "${values.named[i].1}")
@@ -91,7 +77,6 @@ pub fn letterbox(mut out: Vec<f32>, say: str, width: u32, height: u32) {
     skull.text.draw(mut out, say, std.f32.round((w - long) * 0.5), std.f32.round(h - bar * 0.5 - skull.text.HEIGHT * s * 0.5), s, [1.0, 0.95, 0.85, 1.0])
 }
 
-/// A box across the bottom with who speaks and what they say.
 /// The rectangle being dragged between two pixels.
 pub fn marquee(mut out: Vec<f32>, a: math.Vec2, b: math.Vec2) {
     let (x, y) = (std.num.min(a.x, b.x), std.num.min(a.y, b.y))
@@ -104,60 +89,14 @@ pub fn marquee(mut out: Vec<f32>, a: math.Vec2, b: math.Vec2) {
     skull.text.rect(mut out, x + w - 2.0, y, 2.0, h, edge)
 }
 
-pub fn tag(mut out: Vec<f32>, x: f32, y: f32, text: str, share: f32, height: u32) {
-    let s = std.num.max(std.f32.round(2.0 * height.to_f32() / DESIGN_HEIGHT), 1.0)
-    let bottom = std.f32.round(y)
-    if share >= 0.0 {
-        let (wide, tall) = (30.0 * s, 4.0 * s)
-        let left = std.f32.round(x - wide * 0.5)
-        skull.text.rect(mut out, left, bottom - tall, wide, tall, [0.05, 0.06, 0.09, 0.8])
-        let color: [f32; 4] = if share > 0.5 { [0.35, 0.85, 0.4, 1.0] } else { [0.92, 0.35, 0.25, 1.0] }
-        skull.text.rect(mut out, left + s, bottom - tall + s, (wide - 2.0 * s) * share, tall - 2.0 * s, color)
-        bottom -= tall + 2.0 * s
-    }
+/// Writes `text` centred above the point at `x`, `y`.
+pub fn tag(mut out: Vec<f32>, x: f32, y: f32, text: str, height: u32) {
     if text.is_empty() { return }
+    let s = std.num.max(std.f32.round(2.0 * height.to_f32() / DESIGN_HEIGHT), 1.0)
     let wide = skull.text.cells(text).to_f32() * skull.text.ADVANCE * s
-    let (left, top) = (std.f32.round(x - wide * 0.5), bottom - skull.text.HEIGHT * s)
+    let (left, top) = (std.f32.round(x - wide * 0.5), std.f32.round(y) - skull.text.HEIGHT * s)
     skull.text.draw(mut out, text, left + s, top + s, s, [0.0, 0.0, 0.0, 0.75])
     skull.text.draw(mut out, text, left, top, s, [1.0, 1.0, 1.0, 1.0])
-}
-
-pub fn dialogue(mut out: Vec<f32>, name: str, line: str, choices: [str], picked: u64, width: u32, height: u32) {
-    let (w, h) = (width.to_f32(), height.to_f32())
-    let s = std.num.max(std.f32.round(3.0 * h / DESIGN_HEIGHT), 1.0)
-    let row = (skull.text.HEIGHT + 3.0) * s
-    let wide = std.num.min(w * 0.8, 260.0 * skull.text.ADVANCE * s)
-    // Broken between words into rows that fit.
-    let rows: Vec<str> = []
-    let current = ""
-    for word in line.split(" ") {
-        let longer = if current.is_empty() { word.clone() } else { "$current $word" }
-        if !current.is_empty() && skull.text.cells(longer).to_f32() * skull.text.ADVANCE * s > wide - 40.0 {
-            rows.push(current.clone())
-            current = word.clone()
-        } else {
-            current = longer
-        }
-    }
-    rows.push(current)
-    let said = rows.len()
-    for i in 0..choices.len() {
-        let mark = if i == picked { ">" } else { " " }
-        rows.push("$mark ${i + 1}   ${choices[i]}")
-    }
-    let named: f32 = if name.is_empty() { 0.0 } else { 1.0 }
-    let tall = (rows.len().to_f32() + named) * row + 10.0 * s
-    let (x, y) = (std.f32.round((w - wide) * 0.5), std.f32.round(h - tall - 24.0))
-    skull.text.rect(mut out, x, y, wide, tall, [0.05, 0.06, 0.09, 0.82])
-    let at = y + 6.0 * s
-    if !name.is_empty() {
-        skull.text.draw(mut out, name, x + 20.0, at, s, [1.0, 0.82, 0.4, 1.0])
-        at += row
-    }
-    for i in 0..rows.len() {
-        let color: [f32; 4] = if i < said { [0.95, 0.96, 1.0, 1.0] } else if i == said + picked { [1.0, 1.0, 1.0, 1.0] } else { [0.62, 0.86, 1.0, 1.0] }
-        skull.text.draw(mut out, rows[i], x + 20.0, at + i.to_f32() * row, s, color)
-    }
 }
 
 // Window pixels per font pixel; whole numbers keep the letters sharp.
@@ -174,7 +113,7 @@ pub fn place(widget: skull.scene.Widget, label: str, width: u32, height: u32) ->
     let (w, h) = match widget.kind {
         .Text => (text, line)
         .Panel => (widget.size.x * zoom, widget.size.y * zoom)
-        .Bar | .Radar => (widget.size.x * zoom, widget.size.y * zoom)
+        .Bar => (widget.size.x * zoom, widget.size.y * zoom)
         .Button => {
             let w = if widget.size.x > 0.0 { widget.size.x * zoom } else { text + 14.0 * s }
             let h = if widget.size.y > 0.0 { widget.size.y * zoom } else { line + 8.0 * s }
@@ -253,7 +192,6 @@ pub fn draw(mut out: Vec<f32>, widgets: [skull.scene.Widget], screen: skull.scen
         match widgets[i].kind {
             .Panel => skull.text.rect(mut out, area.x, area.y, area.w, area.h, tint(color, 1.0, opacity))
             .Bar => bar(mut out, widgets[i], area, label, values, s)
-            .Radar => radar(mut out, widgets[i], area, values)
             .Text => {
                 // A shadow keeps text readable over any picture.
                 skull.text.draw(mut out, label, area.x + s, area.y + s, s, [0.0, 0.0, 0.0, 0.65 * opacity])
@@ -279,10 +217,6 @@ pub fn draw(mut out: Vec<f32>, widgets: [skull.scene.Widget], screen: skull.scen
 fn bar(mut out: Vec<f32>, widget: skull.scene.Widget, area: Area, label: str, values: Values, s: f32) {
     let value: f32 = 0.0
     let full = widget.max
-    if widget.value == "health" {
-        value = values.health.to_f32()
-        full = values.full_health.to_f32()
-    }
     for i in 0..values.named.len() {
         if values.named[i].0 == widget.value { value = values.named[i].1.to_f32() }
     }
@@ -294,36 +228,6 @@ fn bar(mut out: Vec<f32>, widget: skull.scene.Widget, area: Area, label: str, va
     let y = std.f32.round(area.y + (area.h - skull.text.HEIGHT * s) * 0.5)
     skull.text.draw(mut out, label, area.x + edge + 3.0 * s + s, y + s, s, [0.0, 0.0, 0.0, 0.7])
     skull.text.draw(mut out, label, area.x + edge + 3.0 * s, y, s, [1.0, 1.0, 1.0, 1.0])
-}
-
-// The player is in the middle and what lies ahead is up.
-fn radar(mut out: Vec<f32>, widget: skull.scene.Widget, area: Area, values: Values) {
-    skull.text.rect(mut out, area.x, area.y, area.w, area.h, tint(widget.color, 1.0, widget.opacity))
-    let (cx, cy) = (area.x + area.w * 0.5, area.y + area.h * 0.5)
-    let dot = std.num.max(std.f32.round(area.w * 0.045), 3.0)
-    let reach = area.w * 0.5 - dot
-    for i in 0..values.blips.len() {
-        let (at, kind) = values.blips[i]
-        let x = at.x / widget.range * reach
-        let y = -at.y / widget.range * reach
-        let far = std.num.max(std.f32.abs(x), std.f32.abs(y))
-        if far > reach {
-            // The way to the goal stays on the rim.
-            if kind != Blip.Goal { continue }
-            x = x * reach / far
-            y = y * reach / far
-        }
-        let color: [f32; 4] = match kind {
-            .Pickup => [1.0, 0.82, 0.25, 1.0]
-            .Goal => [0.35, 0.95, 0.5, 1.0]
-            .Foe => [1.0, 0.3, 0.25, 1.0]
-            .Friend => [0.35, 0.65, 1.0, 1.0]
-            .Talker => [0.85, 0.6, 1.0, 1.0]
-        }
-        skull.text.rect(mut out, cx + x - dot * 0.5, cy + y - dot * 0.5, dot, dot, color)
-    }
-    skull.text.rect(mut out, cx - dot * 0.5, cy - dot * 0.5, dot, dot, [1.0, 1.0, 1.0, 1.0])
-    skull.text.rect(mut out, cx - dot * 0.2, cy - dot * 1.3, dot * 0.4, dot * 0.8, [1.0, 1.0, 1.0, 1.0])
 }
 
 fn tint(c: skull.scene.Rgb, bright: f32, opacity: f32) -> [f32; 4] {

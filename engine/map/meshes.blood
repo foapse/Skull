@@ -14,7 +14,7 @@ fn still_shapes(level: skull.scene.Level) fails { BadLevel } {
         let what = if level.items[i].model.is_empty() { "a ${level.items[i].table}" } else { "model \"${level.items[i].model}\"" }
         let key = if leans { "tilt" } else { "hitbox = \"mesh\"" }
         let moves = level.items[i].travel.length() > 0.0 || !level.items[i].path.is_empty() || level.items[i].spin != 0.0 || !(level.items[i].parent is .None)
-        let acts = level.items[i].role != skull.scene.Role.Scenery || level.items[i].logic.walks() || level.items[i].logic.click || level.items[i].logic.health > 0u32 || !(level.items[i].logic.loose is .None) || !(level.items[i].logic.drive is .None) || !level.items[i].logic.sends.is_empty() || !level.items[i].logic.does.nothing()
+        let acts = level.items[i].role != skull.scene.Role.Scenery || !level.items[i].logic.script.is_empty() || level.items[i].logic.push || level.items[i].logic.click || !(level.items[i].logic.loose is .None) || !(level.items[i].logic.drive is .None) || !level.items[i].logic.sends.is_empty() || !level.items[i].logic.does.nothing()
         if moves || acts { fail BadLevel { why: "$what: $key is for scenery that stays where it is" } }
         if leans && level.items[i].ramp { fail BadLevel { why: "$what: a ramp takes no tilt; tilt a flat box instead" } }
         if leans && !(level.items[i].hitbox is .None) && level.items[i].solid { fail BadLevel { why: "$what: a hitbox stays upright; with tilt use hitbox = \"mesh\"" } }

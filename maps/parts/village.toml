@@ -67,7 +67,7 @@ size = [1, 0.1, 0.06]
 color = "#8d6a45"
 solid = false
 
-# A coin on a post that belongs together: stepping on the plate raises the post's own coin.
+# A ball on a post that belongs together: stepping on the plate raises the post's own ball.
 [prefab.shrine]
 [[prefab.shrine.box]]
 at = [0, 0.05, 1.2]
@@ -89,7 +89,7 @@ at = [0, 1.5, 0]
 radius = 0.25
 color = "#ffd24a"
 glow = 2
-pickup = true
+solid = false
 on = "self.stepped"
 appear = true
 

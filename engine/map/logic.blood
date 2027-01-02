@@ -22,15 +22,20 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
     let slides = t.get("slide") is .Some(_)
     let appear = flag(t, "appear", label)?
     let vanish = flag(t, "vanish", label)?
+    let shatter = flag(t, "shatter", label)?
     let effects = (if slides { 1u32 } else { 0u32 }) + (if appear { 1u32 } else { 0u32 }) + (if vanish { 1u32 } else { 0u32 })
     if on.is_empty() && effects > 0u32 { fail BadLevel { why: "$label: slide, appear and vanish need on = \"name\"" } }
-    if !on.is_empty() && effects != 1u32 { fail BadLevel { why: "$label: on needs exactly one of slide, appear and vanish" } }
+    // What shatters may wait for a signal, or else for a script to destroy it.
+    let breaks = !on.is_empty() && shatter
+    if !on.is_empty() && effects + (if breaks { 1u32 } else { 0u32 }) != 1u32 { fail BadLevel { why: "$label: on needs exactly one of slide, appear, vanish and shatter" } }
     let effect = if slides {
         skull.scene.Effect.Slide
     } else if appear {
         skull.scene.Effect.Appear
     } else if vanish {
         skull.scene.Effect.Vanish
+    } else if breaks {
+        skull.scene.Effect.Shatter
     } else {
         skull.scene.Effect.Nothing
     }
@@ -45,16 +50,6 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         fail BadLevel { why: "$label: flow belongs to scenery and water" }
     }
 
-    let stomp = flag(t, "stomp", label)?
-    if stomp && role != skull.scene.Role.Hazard { fail BadLevel { why: "$label: only a hazard can be stomped" } }
-
-    let health = whole(t, "health", 0.0, label)?
-    let harm = whole(t, "harm", 0.0, label)?
-    let taken = role == skull.scene.Role.Pickup || role == skull.scene.Role.Goal
-    if health > 0u32 && taken { fail BadLevel { why: "$label: a pickup or goal cannot have health" } }
-    if harm > 0u32 && (taken || role == skull.scene.Role.Player) { fail BadLevel { why: "$label: harm belongs to hazards and scenery" } }
-    let blast = within(t, "blast", 0.0, 100.0, label)?
-    if blast > 0.0 && health == 0u32 { fail BadLevel { why: "$label: blast needs health, as it goes off when that is gone" } }
     let after = within(t, "after", 0.0, 3600.0, label)?
     let every = within(t, "every", 0.0, 3600.0, label)?
     if after > 0.0 || every > 0.0 {
@@ -70,10 +65,8 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         time
         hidden: flag(t, "hidden", label)?
         fly: flag(t, "fly", label)?
-        chase: within(t, "chase", 0.0, 1000.0, label)?
         leap: if role == skull.scene.Role.Player || t.get("jump") is .None { 0.0 } else { within(t, "jump", 0.0, 100.0, label)? }
-        patrol: points(t, "patrol", if space { 3 } else { 2 }, label)?
-        stomp
+        shatter
         click: flag(t, "click", label)?
         flow
         click_walk: flag(t, "click_walk", label)?
@@ -82,24 +75,18 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         push: flag(t, "push", label)?
         loose: loose(t, label)?
         pins: points(t, "pin", if space { 3 } else { 2 }, label)?
-        talk: lines(t, "talk", label)?
-        answers: answers(t, label)?
-        wants: identifier(t, "wants", label)?
-        waiting: lines(t, "waiting", label)?
-        health
-        shatter: flag(t, "shatter", label)?
-        harm
-        blast
         launch: within(t, "launch", 0.0, 100.0, label)?
-        drops: identifier(t, "drops", label)?
-        gun: gun(t, label)?
-        strike: blow(t, label, role)?
         after
         every
         does: does(t, label)?
-        ammo: ammo(t, label)?
         script: identifier(t, "script", label)?
     }
+}
+
+fn whole(t: toml.Value, key: str, fallback: f32, label: str) -> u32 fails { BadLevel } {
+    let n = within(t, key, fallback, 1000000.0, label)?
+    if n != std.f32.floor(n) { fail BadLevel { why: "$label: $key must be a whole number" } }
+    n.to_u64().to_u32()
 }
 
 // `dynamic = true` with what the body is made of.
@@ -116,82 +103,6 @@ fn loose(t: toml.Value, label: str) -> Option<skull.scene.Loose> fails { BadLeve
         bounce: within(t, "bounce", usual.bounce, 1.0, label)?
         friction: within(t, "friction", usual.friction, 2.0, label)?
     })
-}
-
-// `shoot = { uses = "ammo" }`.
-fn ammo(t: toml.Value, label: str) -> str fails { BadLevel } {
-    let .Some(g) = t.get_table("shoot") else { return "" }
-    word(g, "uses", "$label: shoot")?
-}
-
-fn whole(t: toml.Value, key: str, fallback: f32, label: str) -> u32 fails { BadLevel } {
-    let n = within(t, key, fallback, 1000000.0, label)?
-    if n != std.f32.floor(n) { fail BadLevel { why: "$label: $key must be a whole number" } }
-    n.to_u64().to_u32()
-}
-
-// `shoot = true` or a table that changes the usual gun.
-fn gun(t: toml.Value, label: str) -> Option<skull.scene.Gun> fails { BadLevel } {
-    if t.get("shoot") is .None { return .None }
-    let usual = skull.scene.Gun {}
-    let .Some(g) = t.get_table("shoot") else {
-        if flag(t, "shoot", label)? { return .Some(usual) }
-        return .None
-    }
-    let inside = "$label: shoot"
-    only(g, ["damage", "speed", "wait", "range", "size", "color", "uses", "drop", "blast"], inside)?
-    let out = skull.scene.Gun {
-        damage: whole(g, "damage", 1.0, inside)?
-        speed: within(g, "speed", usual.speed, 500.0, inside)?
-        wait: within(g, "wait", usual.wait, 60.0, inside)?
-        range: within(g, "range", usual.range, 10000.0, inside)?
-        size: within(g, "size", usual.size, 5.0, inside)?
-        color: color(g, "color", usual.color, inside)?
-        sink: within(g, "drop", 0.0, 500.0, inside)?
-        blast: within(g, "blast", 0.0, 100.0, inside)?
-    }
-    if !(out.speed > 0.0) { fail BadLevel { why: "$inside: speed must be positive" } }
-    .Some(out)
-}
-
-// `strike = true` or a table that changes the usual blow.
-fn blow(t: toml.Value, label: str, role: skull.scene.Role) -> Option<skull.scene.Blow> fails { BadLevel } {
-    if t.get("strike") is .None { return .None }
-    let usual = skull.scene.Blow {}
-    let out = usual
-    if t.get_table("strike") is .Some(b) {
-        let inside = "$label: strike"
-        only(b, ["damage", "reach", "wait", "color"], inside)?
-        out = skull.scene.Blow {
-            damage: whole(b, "damage", 1.0, inside)?
-            reach: within(b, "reach", usual.reach, 100.0, inside)?
-            wait: within(b, "wait", usual.wait, 60.0, inside)?
-            color: color(b, "color", usual.color, inside)?
-        }
-    } else if !flag(t, "strike", label)? {
-        return .None
-    }
-    if role != skull.scene.Role.Player { fail BadLevel { why: "$label: strike is for the player; others hurt by touch or shoot" } }
-    if !(t.get("shoot") is .None) { fail BadLevel { why: "$label: choose one of shoot and strike, as both use the fire key" } }
-    .Some(out)
-}
-
-// `answers = [{ text = "Yes", sends = "quest" }, { text = "No" }]`
-fn answers(t: toml.Value, label: str) -> Vec<skull.scene.Answer> fails { BadLevel } {
-    let out: Vec<skull.scene.Answer> = []
-    if t.get("answers") is .None { return out }
-    let list = t.get_array("answers") ?? []
-    for i in 0..list.len() {
-        let entry = list[i].clone()
-        let inside = "$label: answer #${i + 1}"
-        only(entry, ["text", "sends", "add", "set", "say", "music", "win", "over", "lose", "save", "shake", "goto"], inside)?
-        let text = word(entry, "text", inside)?
-        if text.is_empty() { fail BadLevel { why: "$inside needs text" } }
-        out.push(skull.scene.Answer { text, sends: word(entry, "sends", inside)?, does: does(entry, inside)? })
-    }
-    if out.is_empty() || out.len() > 9 { fail BadLevel { why: "$label: answers must be a list of 1 to 9 tables" } }
-    if t.get("talk") is .None { fail BadLevel { why: "$label: answers need talk" } }
-    out
 }
 
 // The length of the way through `points` and back to the start.
@@ -226,25 +137,6 @@ fn points(t: toml.Value, key: str, width: u64, label: str) -> Vec<math.Vec3> fai
     out
 }
 
-// A list of things to say, or a single one.
-fn lines(t: toml.Value, key: str, label: str) -> Vec<str> fails { BadLevel } {
-    let out: Vec<str> = []
-    if t.get(key) is .None { return out }
-    let one = t.get_str(key) ?? ""
-    if !one.is_empty() {
-        out.push(one.clone())
-        return out
-    }
-    let list = t.get_array(key) ?? []
-    for i in 0..list.len() {
-        let entry = list[i].clone()
-        let .Str { v } = entry else { fail BadLevel { why: "$label: $key must be a list of texts" } }
-        if !v.is_empty() { out.push(v.clone()) }
-    }
-    if out.is_empty() { fail BadLevel { why: "$label: $key must be a text or a list of texts" } }
-    out
-}
-
 // The name becomes a function call in the scripts' code.
 // A name that Blood code can write, as scripts and what they ask for have.
 fn identifier(t: toml.Value, key: str, label: str) -> str fails { BadLevel } {
@@ -259,42 +151,27 @@ fn identifier(t: toml.Value, key: str, label: str) -> str fails { BadLevel } {
     name
 }
 
-// Figures that walk on their own need a body and may not also be moved by something else.
-fn walker_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLevel } {
+// What the physics or a script moves needs a body and may not also be moved by something else.
+fn body_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLevel } {
     loose_rules(t, item, label)?
-    if item.logic.talk.is_empty() && (!item.logic.wants.is_empty() || !item.logic.waiting.is_empty()) {
-        fail BadLevel { why: "$label: wants and waiting belong to talk" }
-    }
-    if !item.logic.talk.is_empty() && (item.role == skull.scene.Role.Player || item.logic.loose is .Some(_) || item.logic.drive is .Some(_)) {
-        fail BadLevel { why: "$label: only what stands there or walks about can talk" }
-    }
     if item.logic.shatter {
-        if item.logic.health == 0u32 { fail BadLevel { why: "$label: shatter needs health, as it breaks when that is gone" } }
         if !(item.shape is .Box { size: _ }) { fail BadLevel { why: "$label: only boxes shatter" } }
         if !(t.get("parent") is .None) { fail BadLevel { why: "$label: something that shatters cannot have a parent" } }
     }
     if !item.logic.script.is_empty() {
         if item.role == skull.scene.Role.Player { fail BadLevel { why: "$label: the player cannot have a script" } }
-        if item.logic.walks() || item.logic.push { fail BadLevel { why: "$label: choose one of script, chase, patrol and push" } }
+        if item.logic.push { fail BadLevel { why: "$label: choose one of script and push" } }
     }
-    if item.logic.push {
-        if item.role != skull.scene.Role.Scenery || !item.solid { fail BadLevel { why: "$label: only solid scenery can be pushed" } }
-        if item.logic.walks() { fail BadLevel { why: "$label: choose one of push, chase and patrol" } }
-    }
-    if item.logic.fly && !item.logic.walks() && item.logic.script.is_empty() {
-        fail BadLevel { why: "$label: fly needs chase, patrol or a script" }
-    }
+    if item.logic.fly && item.logic.script.is_empty() { fail BadLevel { why: "$label: fly needs a script" } }
     if item.logic.fly && !(t.get("jump") is .None) { fail BadLevel { why: "$label: something that flies does not jump" } }
-    if !item.logic.walks() && !item.logic.push { return }
-    if item.role != skull.scene.Role.Hazard && item.role != skull.scene.Role.Scenery {
-        fail BadLevel { why: "$label: only hazards and scenery can chase or patrol" }
-    }
-    if item.shape is .Empty { fail BadLevel { why: "$label: something without a shape cannot walk" } }
+    if !item.logic.push { return }
+    if item.role != skull.scene.Role.Scenery || !item.solid { fail BadLevel { why: "$label: only solid scenery can be pushed" } }
+    if item.shape is .Empty { fail BadLevel { why: "$label: something without a shape cannot be pushed" } }
     if item.shape is .Model { scale: _ } {
-        if item.hitbox is .None { fail BadLevel { why: "$label: a model that walks needs a hitbox" } }
+        if item.hitbox is .None { fail BadLevel { why: "$label: a model that is pushed needs a hitbox" } }
     }
     for key in ["move", "path", "spin", "parent", "slide", "flow"] {
-        if !(t.get(key) is .None) { fail BadLevel { why: "$label: something that walks cannot also use $key" } }
+        if !(t.get(key) is .None) { fail BadLevel { why: "$label: something pushed cannot also use $key" } }
     }
 }
 
@@ -303,16 +180,14 @@ fn loose_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLev
     if item.logic.loose is .None && !item.logic.pins.is_empty() { fail BadLevel { why: "$label: pin belongs to dynamic" } }
     // A car is checked where it is read.
     if item.logic.loose is .None || item.logic.drive is .Some(_) { return }
-    if item.role != skull.scene.Role.Scenery && item.role != skull.scene.Role.Hazard {
-        fail BadLevel { why: "$label: only scenery and hazards can be dynamic" }
-    }
+    if item.role != skull.scene.Role.Scenery { fail BadLevel { why: "$label: only scenery can be dynamic" } }
     let fits = match item.shape {
         .Box { size: _ } => true
         .Ball { radius: _ } => true
         _ => false
     }
     if !fits { fail BadLevel { why: "$label: dynamic is for boxes and spheres, or rects and circles" } }
-    if item.logic.walks() || item.logic.push { fail BadLevel { why: "$label: something dynamic cannot walk or be pushed" } }
+    if item.logic.push { fail BadLevel { why: "$label: something dynamic cannot be pushed" } }
     for key in ["move", "path", "spin", "parent", "slide", "hitbox", "flow"] {
         if !(t.get(key) is .None) { fail BadLevel { why: "$label: something dynamic cannot also use $key" } }
     }
@@ -326,9 +201,6 @@ fn signals_connect(level: skull.scene.Level, labels: [str]) fails { BadLevel } {
     }
     for i in 0..level.items.len() {
         if !level.items[i].logic.sends.is_empty() { sent.insert(level.items[i].logic.sends.clone(), i) }
-        for k in 0..level.items[i].logic.answers.len() {
-            if !level.items[i].logic.answers[k].sends.is_empty() { sent.insert(level.items[i].logic.answers[k].sends.clone(), i) }
-        }
     }
     for i in 0..level.widgets.len() {
         let action = level.widgets[i].action.clone()
@@ -353,27 +225,10 @@ fn signals_connect(level: skull.scene.Level, labels: [str]) fails { BadLevel } {
         if !level.camera.cursor { fail BadLevel { why: "$label: click needs cursor = true in [camera]" } }
         if level.items[i].shape is .Model { scale: _ } && level.items[i].hitbox is .None { fail BadLevel { why: "$label: a model needs a hitbox to be clicked" } }
     }
-    for i in 0..level.items.len() {
-        let wanted = level.items[i].logic.drops.clone()
-        if wanted.is_empty() { continue }
-        let there = false
-        for k in 0..level.spawners.len() {
-            if level.spawners[k].id == wanted { there = true }
-        }
-        let label = labels[i].clone()
-        if !there { fail BadLevel { why: "$label: there is no [[spawn]] with id \"$wanted\"" } }
-    }
     for i in 0..level.spawners.len() {
         let wanted = level.spawners[i].on.clone()
         if !wanted.is_empty() && sent.get_view_str(wanted) is .None {
             fail BadLevel { why: "spawn #${i + 1}: nothing sends \"$wanted\"" }
-        }
-    }
-    for i in 0..level.items.len() {
-        let wanted = level.items[i].logic.wants.clone()
-        if !wanted.is_empty() && sent.get_view_str(wanted) is .None {
-            let label = labels[i].clone()
-            fail BadLevel { why: "$label: nothing sends \"$wanted\"" }
         }
     }
     for i in 0..level.cutscenes.len() {

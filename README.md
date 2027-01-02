@@ -23,7 +23,7 @@ skull edit maps/courtyard.toml             change the map with the mouse
 skull run maps/courtyard.toml --no-ui      same, without the overlay
 skull run maps/courtyard.toml --headless   no window, just load and report
 skull shot maps/courtyard.toml out.png 2   render the frame at 2 seconds to a PNG
-skull shot maps/trail.toml out.png 0 title the same with the title, pause or won screen
+skull shot maps/trail.toml out.png 0 title the same with the title or pause screen
 skull shot maps/valley.toml out.png 0 map  the whole level from above
 skull shot maps/village.toml out.png around
                                            four views of the level; add at=name to circle one thing
@@ -73,7 +73,7 @@ The viewport sits between Scene on the left and the Inspector on the right. Hidi
 
 Enter vector values as comma-separated coordinates and colors as hex, such as `#ffd9a8`. The Inspector edits a placed prefab's position, rotation, and scale in `[[use]]`. Objects from an included file are read-only in the current map.
 
-Below how an object looks, the Inspector holds what it does: its label, health, the signals it sends and waits for, its tag and script, and yes-or-no fields for solid, physics and clickable that a click turns around. A change the map cannot take is refused and says why.
+Below how an object looks, the Inspector holds what it does: its label, the signals it sends and waits for, its tag and script, and yes-or-no fields for solid, physics and clickable that a click turns around. A change the map cannot take is refused and says why.
 
 With nothing selected the Inspector holds the mood of the level: background, sun, sky and everything of `[look]`, written to the map as you enter it.
 
@@ -224,9 +224,6 @@ Give one object `player = true` and the level can be played: WASD or the arrows 
 | `jumps` | how often the player can jump before landing again: 2 for a double jump (1) |
 | `dash` | how far the player dashes with Shift or the gamepad's B button, once per flight (0, none) |
 | `wall_jump` | `true` lets the player slide down a wall they push against and jump off it, to climb between two walls |
-| `pickup` | disappears and is counted when touched |
-| `hazard` | sends the player back to the start, as does falling out of the level |
-| `goal` | wins the level when touched; without a goal, collecting every pickup wins |
 | `solid` | `false` lets the player pass through |
 | `slippery` | `true` makes a box or rect icy: whoever walks on it is slow to get going and to stop |
 | `hitbox` | size used for collisions instead of the shape's own; a model is solid only if it has one. `"mesh"` takes the shape of a model that stands still |
@@ -234,6 +231,8 @@ Give one object `player = true` and the level can be played: WASD or the arrows 
 In 2D, a `rect` with `rotate` is a ramp; up to about 45 degrees it can be walked up and stood on.
 
 `follow = true` under `[camera]` keeps the player in view, and `watch = "name"` follows the object of that name instead. Saving the map while playing keeps the player where they are, unless their start was moved.
+
+Whoever falls out of the level is put back at the start. The engine has no built-in health, weapons, enemies or winning: a game says what happens with signals, values, rules and scripts.
 
 `skull sim` walks along the world's axes, whatever the view. It takes commands separated by commas: `left`, `right`, `forward`, `back`, `jump`, `dash`, `fire`, `use` and `wait`, joined with `+`, each followed by seconds. A third argument saves a picture of where it ended up.
 
@@ -246,7 +245,7 @@ skull host maps/valley.toml --players 3
 skull join maps/valley.toml 192.168.0.4
 ```
 
-The host listens on port 27315 (`--port` changes it); over the internet that port has to be forwarded. Everyone gets their own color and health, and whoever loses starts again without setting the others back. Nothing in a map has to be written for it.
+The host listens on port 27315 (`--port` changes it); over the internet that port has to be forwarded. Everyone gets their own color, and whoever falls out of the level starts again without setting the others back. Nothing in a map has to be written for it.
 
 Only key presses travel: each machine computes the whole game. With `--script "right 1, jump 0.2"` both commands run without a window and print where everyone ended up, which is how to test it. Saving, restarting and reloading a changed map are off while playing together.
 
@@ -273,7 +272,7 @@ A player with `click_walk = true` walks to wherever is clicked and finds the way
 
 With `click = true` the mouse does what touching does: once by default, back and forth with `toggle`, and with `hold` every click counts anew, which makes a button. Dragging draws a rectangle, and scripts of what lies under it hear that, which picks out several units at once. In `skull sim`, `box:-3:2:3:5` drags one from above. Scripts hear where was clicked and which number keys are pressed, enough for choosing what to build or use. In `skull sim`, `1` to `9` press those keys and `click:2:-4` clicks the ground at x 2, z -4, in 2D at x 2, y -4.
 
-## Doors, switches, crates and enemies
+## Doors, switches and crates
 
 ```toml
 [[box]]
@@ -287,32 +286,27 @@ size = [3, 2.5, 0.4]
 on = "gate"
 slide = [0, -2.6, 0]
 
-[[sphere]]
-at = [-3, 0.45, -1]
-hazard = true
-stomp = true
-patrol = [[3, 0.45, -1]]
-speed = 2.5
+[[box]]
+at = [-3, 0.5, -1]
+push = true
 ```
 
 Objects talk through signals with names you choose. A signal is on when everything that sends it is, so two plates with the same name both have to be pressed.
 
 | Key | Meaning |
 |---|---|
-| `sends` | the signal this object switches on: when touched, and for a pickup or stompable enemy when it is taken or defeated |
+| `sends` | the signal this object switches on when touched |
 | `hold`, `toggle` | on only while touched, or switched over by each touch; otherwise it stays on |
 | `on` | the signal this object waits for, together with one of the next three |
 | `slide`, `time` | moves by this offset while the signal is on, in `time` seconds (0.6) |
 | `appear`, `vanish` | is only there, or is gone, while the signal is on |
+| `shatter` | `true` on a box: it breaks into rubble when the signal comes, or without `on` when its script says `me.die()` |
 | `hidden` | never drawn: trigger zones (with `solid = false`) and invisible walls |
 | `after`, `every` | the signal is switched by time instead of touch: on after so many seconds, or on and off in turns |
 | `push` | can be shoved by walking into it, at `speed` (2.5), and falls; it presses switches too |
-| `chase` | runs after the player who comes this close |
-| `patrol` | list of points to walk to, from `at` and back again |
-| `fly` | `true` lets it chase and patrol straight through the air, up and down too: ghosts, drones, birds |
-| `stomp` | a hazard that is defeated by landing on it |
+| `fly` | `true` lets its script move it straight through the air, up and down too |
 
-Chasers find their way around walls, doors and crates, up stairs and down from low ledges, and keep away from holes. Give one `jump = 1.5` and it also jumps up after the player and drops from higher places. Anything with `chase` or `patrol` walks like the player, with `speed` and gravity, and needs a `hitbox` if it is a model. With `on` and `appear` it joins only once a signal comes, which makes waves: a `[[rule]]` can send one after a time or a score. Dying puts enemies and crates back where they began. `maps/vault.toml` puts it together.
+`label = "Mara"` writes a name above anything. `maps/vault.toml` has a crate, a plate and a gate.
 
 ## Scatter
 
@@ -353,13 +347,10 @@ size = [1.8, 0.9, 3.8]
 color = "#d04838"
 ```
 
-A box or model with `car = true` stands on four sprung wheels, which are felt but not drawn. Walk up to it and press E to get in, E again to get out; W and S give gas and brake or reverse, A and D steer and space pulls the handbrake. It drives over hills, jumps off edges, shoves free bodies, runs over enemies when it is fast and gets back on its wheels if it lands on its roof. In third person the view follows where it goes. A model that is a car needs a `hitbox`.
-
-A car with a `patrol` drives it by itself while nobody sits in it: it finds its way round the scenery, waits for whoever stands in front of it and backs out when it gets caught.
+A box or model with `car = true` stands on four sprung wheels, which are felt but not drawn. Walk up to it and press E to get in, E again to get out; W and S give gas and brake or reverse, A and D steer and space pulls the handbrake. It drives over hills, jumps off edges, shoves free bodies and gets back on its wheels if it lands on its roof. In third person the view follows where it goes. A model that is a car needs a `hitbox`.
 
 | Key | Meaning |
 |---|---|
-| `patrol` | points to drive round, `[[18, 0, 22], [18, 0, -18]]` |
 | `speed` | top speed, units per second (22) |
 | `power` | how fast it gets there (12) |
 | `grip` | how much the tyres hold, low values drift (1.8) |
@@ -388,31 +379,6 @@ say = "The valley"
 
 The camera flies through `path`, looking at `look`, which is one point or a list of them to pass along as well. Meanwhile the game waits, the screen gets black bars and `say` is written under the picture. `on` is `"start"` (the default) or a signal; each plays once, and E, space or fire cut it short. 3D only.
 
-## Talking
-
-```toml
-[[box]]
-name = "Mara"
-at = [3, 0.9, 2]
-size = [0.6, 1.8, 0.6]
-talk = ["You found it!", "The gate is open now."]
-wants = "key"
-waiting = ["I lost my key somewhere by the pond."]
-sends = "gate"
-```
-
-E next to someone with `talk` shows one line per press; they turn to the player. When the last line is through, `sends` switches on and `add`, `set`, `say` and the like happen. With `wants`, they say `waiting` until that signal is on.
-
-`answers` lets the player say something back: they are listed with the last line; a number key picks one, or jump goes through them and use takes the one marked. Each may `sends`, `add`, `set`, `say`, `goto` and the like; with answers, those of the object itself are left out.
-
-```toml
-talk = "Will you find my key?"
-answers = [
-  { text = "Of course", sends = "quest" },
-  { text = "What do I get?", say = "My thanks" },
-]
-```
-
 ## Physics
 
 ```toml
@@ -428,7 +394,7 @@ dynamic = true
 bounce = 0.6
 ```
 
-`dynamic = true` makes a box or sphere a free body: it falls, tumbles, stacks, rolls, floats in water and can be stood on. Walking into it pushes it, the lighter the faster, and shots knock it about. E picks up what weighs 60 or less and lets it go again; fire throws it. What falls out of the level starts over, and so does everything when the player does.
+`dynamic = true` makes a box or sphere a free body: it falls, tumbles, stacks, rolls, floats in water and can be stood on. Walking into it pushes it, the lighter the faster. E picks up what weighs 60 or less and lets it go again; fire throws it. What falls out of the level starts over.
 
 | Key | Meaning |
 |---|---|
@@ -436,7 +402,7 @@ bounce = 0.6
 | `bounce` | how much of a hard fall comes back, 0 to 1 (0.1) |
 | `friction` | how much it grips, 0 for ice (0.6) |
 
-In 2D, `rect` and `circle` do the same and stay in their plane (`maps/stack.toml`). Not together with anything else that moves the object, such as `move`, `spin`, `parent` or `chase`. Stacks placed in a map should sit flush. `maps/tumble.toml` has a pyramid, a wall, balls and logs in a pool.
+In 2D, `rect` and `circle` do the same and stay in their plane (`maps/stack.toml`). Not together with anything else that moves the object, such as `move`, `spin` or `parent`. Stacks placed in a map should sit flush. `maps/tumble.toml` has a pyramid, a wall, balls and logs in a pool.
 
 `pin` holds points of a free body, counted from its `at`, with two numbers each in 2D. Bodies that name the same place hang on each other; a place only one body names stays where it is.
 
@@ -471,58 +437,19 @@ size = [1, 6, 0.4]
 climb = true
 ```
 
-## Health and shooting
-
-```toml
-[[box]]
-player = true
-at = [0, 0.9, 0]
-health = 6
-shoot = true
-
-[[sphere]]
-at = [4, 1, -6]
-health = 3
-shoot = { wait = 1.4, speed = 13, color = "#ff4a3a" }
-sends = "guards"
-```
-
-| Key | Meaning |
-|---|---|
-| `health` | damage it takes before it is destroyed, or before the player starts over (1); destroyed things switch their `sends` signal on |
-| `harm` | what touching it takes from the player; without it a `hazard` takes everything |
-| `shoot` | `true`, or a table with `damage` (1), `speed` (24), `wait` between shots (0.3), `range` (30), `size` and `color`; `drop` pulls the shot down for arrows and grenades (try 10), and `blast` makes it explode that far around where it ends |
-| `shatter` | a box that breaks into rubble when destroyed; needs `health` |
-| `drops` | the `id` of a `[[spawn]]` that brings something out where this is destroyed: a coin, ammunition, what is left of a crate |
-| `blast` | how far it blows up around itself when destroyed: free bodies fly, things and players lose health, and other such things go off in turn; needs `health` |
-
-Whatever has been hurt shows a bar of the health it has left above itself. `label = "Mara"` writes a name above anything, and is the name that talking shows.
-
-The player shoots with the left mouse button in first and third person, with F or Ctrl, or the right trigger: where the view points, or with the map's own camera the way they last walked. A player with `strike = true` instead hits what is right in front: things with `health` lose some, enemies that can be stomped are defeated, walking ones are thrown back and free bodies fly. The same keys do it. A table sets `damage` (1), `reach` (1.2), `wait` between blows (0.4) and the `color` of the swing.
-
-```toml
-[[rect]]
-player = true
-at = [0, 0.5]
-strike = { damage = 2, reach = 1.5 }
-```
-
-Everything else that can shoot fires at the player when in range and in sight. After being hurt the player cannot be hurt for a second. `maps/arena.toml` puts it together.
-
 ## Values and rules
 
-A map keeps numbers of its own and says what happens when something comes about, so a score, ammunition or keys need no code.
+A map keeps numbers of its own and says what happens when something comes about, so a counter or a key needs no code.
 
 ```toml
 [values]
 score = 0
-ammo = 30
 
 [[sphere]]
 at = [4, 0.5, 0]
-pickup = true
-add = { ammo = 20 }
-say = "Ammunition"
+solid = false
+add = { score = 100 }
+say = "Found it"
 
 [[rule]]
 when = "score >= 500"
@@ -532,21 +459,19 @@ say = "The bridge is down"
 
 | Key | Meaning |
 |---|---|
-| `add`, `set` | change values; `health` can be changed too, up to what the player started with |
+| `add`, `set` | change values |
 | `say` | shows a line of text for a few seconds |
-| `music` | changes the music, one tune fading into the other: `"boss.wav"` when the boss appears, or `"none"` |
-| `win`, `lose` | wins the level, or starts the player over |
-| `over` | ends the run with the screen for a lost game, as after `when = "falls >= 3"` or when time is up |
-| `shake` | shakes the view, 0.1 for a nudge to 0.5 for a heavy blow; blasts do so by themselves |
+| `music` | changes the music, one tune fading into the other: `"cave.wav"` on entering a cave, or `"none"` |
+| `shake` | shakes the view, 0.1 for a nudge to 0.5 for a heavy blow |
 | `sends` | switches a signal on |
 | `goto` | takes the player to another map, as `"cave.toml"`, or `"cave.toml#door"` to start at the object named `door` there |
-| `when` | of a `[[rule]]`: `"start"`, the name of a signal, a comparison such as `"ammo <= 0"`, or a time: `"every 1"`, `"after 30"` |
+| `when` | of a `[[rule]]`: `"start"`, the name of a signal, a comparison such as `"score <= 0"`, or a time: `"every 1"`, `"after 30"` |
 
-On an object these happen each time it is switched on: touched, taken or destroyed. A `[[rule]]` acts each time its `when` comes true. Through `goto` and `next`, values that both maps have keep their numbers and texts, so a score or a key goes along. A door also keeps the health, and a map one comes back to through a door is as it was left. A door one arrives in does nothing until it has been left.
+On an object these happen each time it is switched on: touched or clicked. A `[[rule]]` acts each time its `when` comes true. Through `goto`, values that both maps have keep their numbers and texts, so a score or a key goes along, and a map one comes back to through a door is as it was left. A door one arrives in does nothing until it has been left.
 
 `goto = "#name"` jumps to the object of that name within the same map, which makes a teleporter: two doors that name each other lead there and back. Whoever stands in it goes; a `[[rule]]` moves everyone.
 
-Comparisons can read the map's values and `health`, `collected`, `defeated`, `falls` and `seconds` since the player last started. Texts show a value as `{score}`. With `shoot = { uses = "ammo" }` every shot takes one and none are left at 0.
+Comparisons can read the map's values and `seconds`, the time played. Texts show a value as `{score}`.
 
 ## Scripts
 
@@ -567,7 +492,6 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 | A script reads | |
 |---|---|
 | `me.distance`, `me.sees` | to the player, and whether nothing is in between |
-| `me.health`, `me.hurt`, `me.player_health` | |
 | `me.touching` | the player is against it |
 | `me.grounded`, `me.swimming` | it stands on something, or is in water deep enough to swim; once the script has told it to walk or jump |
 | `me.time`, `me.dt` | seconds the object has been there, and one step |
@@ -583,9 +507,6 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 |---|---|
 | `me.chase()`, `me.flee()`, `me.go_home()` | finding the way around walls |
 | `me.go(x, z)`, `me.walk(x, z)`, `me.jump()` | |
-| `me.shoot()` | at the player, with the object's `shoot` gun or the usual one |
-| `me.shoot_at(x, y, z)` | at a place, hurting what has health there |
-| `me.harm(x, y, z, 2)` | takes health at a place at once, from anything or the player |
 | `me.nearest("enemy")` | where the nearest thing with `tag = "enemy"` is, if there is one |
 | `me.count("enemy")` | how many things have that tag |
 | `me.find("gate")` | where the thing with that `name` is, none once it is gone |
@@ -601,17 +522,17 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 | `me.shake(0.3)` | shakes the view |
 | `me.say("..")`, `me.send("alarm")`, `me.set("score", 0)`, `me.add("score", 1)` | |
 | `me.spawn("crate")`, `me.spawn_at("crate", x, y, z)` | a copy of the `[[spawn]]` with that `id`, here or elsewhere |
-| `me.die()` | counts as defeated |
+| `me.die()` | it is gone, and its signal is on; what has `shatter` leaves rubble |
 
 `me.every(s)` is true once every `s` seconds, `me.after(s)` once after `s` seconds, and `me.random()` gives a number from 0 up to 1 that is the same in every run. Walking starts with the first order to walk, from then on the object has gravity. `maps/hunt.toml` shows four scripts.
 
 ## Spawning
 
-`[[spawn]]` places a prefab while the game runs, for waves, supplies that come back or hazards that keep falling:
+`[[spawn]]` places a prefab while the game runs, for waves, things that come back or rocks that keep falling:
 
 ```toml
 [[spawn]]
-prefab = "sentry"
+prefab = "rock"
 at = [9, 0, 3]
 on = "alarm"    # wait for this signal; without it, from the start
 every = 4       # another one 4 seconds after there is room
@@ -619,9 +540,9 @@ most = 3        # at once
 count = 10      # in all, 0 for no end
 ```
 
-The first one appears at once. Without `every`, one appears each time the signal comes on. With `id = "rock"` a script can bring one out wherever it likes; without `on` it then appears only when asked. `lasts = 5` takes one away again after five seconds. A copy is gone once everything in it that can be taken or destroyed is, and the rest of it goes with it. It takes the other keys of `[[use]]` except `repeat` and `step`.
+The first one appears at once. Without `every`, one appears each time the signal comes on. With `id = "rock"` a script can bring one out wherever it likes; without `on` it then appears only when asked. `lasts = 5` takes one away again after five seconds. A copy is gone once everything in it that has a script or `shatter` is, and the rest of it goes with it. It takes the other keys of `[[use]]` except `repeat` and `step`.
 
-All copies that can be there at once are made while the map loads, so mistakes show up before playing. Spawned things can `add`, `set` and `say` but not `sends`; to react to them, watch a value such as `defeated >= 10` with a `[[rule]]`. Spawned pickups do not count towards collecting everything.
+All copies that can be there at once are made while the map loads, so mistakes show up before playing. Spawned things can `add`, `set` and `say` but not `sends`; to react to them, watch a value with a `[[rule]]`.
 
 ## Checkpoints
 
@@ -637,24 +558,7 @@ save = true
 say = "Checkpoint"
 ```
 
-From then on the player starts over there, and the progress is written next to the first map (`arena.toml` writes `arena.save`): what was collected, defeated and switched on, crates, health and the values. The pause menu gets a "Last checkpoint" button, and a `[[button]]` with `action = "continue"` can put the same on a title screen. A save is ignored if objects were added to or removed from the map since.
-
-## Records
-
-```toml
-[values]
-score = 0
-
-[records]
-best_time = { least = "seconds" }
-top = { most = "score" }
-
-[[text]]
-text = "Score {score}   Top {top}"
-anchor = "top"
-```
-
-A record is kept between starts of the game, one per level, in a file next to the first map (`arena.records`). `most` is the highest the value ever was. `least` is the lowest with which the level was won. It reads a value of `[values]` or `health`, `collected`, `defeated`, `falls` or `seconds`, and texts show it by its name, with a dash until there is one. A `least` time also appears on the usual screen for winning; a run taken up from a checkpoint does not count for it. Playing together keeps no records.
+From then on the player starts over there, and the progress is written next to the first map (`arena.toml` writes `arena.save`): what is gone and switched on, crates and the values. The pause menu gets a "Last checkpoint" button, and a `[[button]]` with `action = "continue"` can put the same on a title screen. A save is ignored if objects were added to or removed from the map since.
 
 ## Hills
 
@@ -744,15 +648,13 @@ Ready-made: `fire`, `smoke`, `sparks`, `magic`, `fountain`, `rain`, `snow` and `
 
 `texture = "fx/smoke.png"` draws each particle with your own picture, transparency and all, and `frames = [4, 4]` plays a sheet of columns and rows once over the particle's life, for explosions and flames. The picture keeps its colors unless `color` tints it.
 
-Some happen by themselves: a sparkle when something is collected, a puff when an enemy goes or the player dies, dust after a hard landing and confetti on winning. Particles are decoration and pass through everything.
+Dust after a hard landing and splashes happen by themselves. Particles are decoration and pass through everything.
 
 ## Interface
 
 ```toml
-next = "level2.toml"
-
 [[text]]
-text = "Gold {collected}/{total}"
+text = "Score {score}"
 anchor = "top"
 offset = [0, 20]
 
@@ -762,34 +664,33 @@ action = "start"
 show = "title"
 
 [[bar]]
-value = "health"
+value = "fuel"
 anchor = "bottom left"
 offset = [20, -20]
 
-[[radar]]
-anchor = "top right"
-offset = [-20, 20]
+[values]
+score = 0
+fuel = 100
 ```
 
-`[[text]]`, `[[button]]`, `[[panel]]`, `[[bar]]` and `[[radar]]` build the interface of a game. Sizes are in pixels of a 720 pixel high window and scale with it.
+`[[text]]`, `[[button]]`, `[[panel]]` and `[[bar]]` build the interface of a game. Sizes are in pixels of a 720 pixel high window and scale with it.
 
 | Key | Meaning |
 |---|---|
-| `text` | what it says; `{collected}`, `{total}`, `{falls}`, `{health}` and `{time}` are filled in |
+| `text` | what it says; `{time}` and the map's values such as `{score}` are filled in |
 | `anchor`, `offset` | `center` (if left out), a side such as `top` or a corner such as `bottom right`, and the distance from there |
-| `value`, `max` | what a bar shows, `health` or a name from `[values]`, and how much fills it (100, health fills with the player's own) |
-| `range` | how far a radar sees (30): pickups, the goal, enemies that move, other players and people to talk to, with what lies ahead up |
-| `size` | `[width, height]` of a panel, bar, radar or button; a button without one fits its text |
+| `value`, `max` | what a bar shows, a name from `[values]`, and how much fills it (100) |
+| `size` | `[width, height]` of a panel, bar or button; a button without one fits its text |
 | `scale`, `color`, `opacity` | size of the letters (3), color, and how solid a panel or text is |
-| `show` | `play` (if left out), `title`, `pause`, `won`, `over` or `always` |
-| `action` | of a button: `start`, `resume`, `restart`, `next`, `quit`, `volume`, `mouse`, `fullscreen`, a map file to load, or `send:name` |
+| `show` | `play` (if left out), `title`, `pause` or `always` |
+| `action` | of a button: `start`, `resume`, `restart`, `continue`, `quit`, `volume`, `mouse`, `fullscreen`, a map file to load, or `send:name` |
 | `when` | only there while this signal is on or this value of `[values]` is not 0 |
 
 A button with `action = "send:buy"` switches the signal `buy` on for a moment, which objects, rules and scripts hear: enough for a shop or a build menu, which `when` opens and closes. In `skull sim`, `press:buy` presses it. `maps/board.toml` has two.
 
 The usual pause menu lets a player set loudness, full screen and, where the mouse turns the view, how fast it does. The choices are kept next to the first map (`arena.options`). A menu of your own does the same with the actions `volume`, `fullscreen` and `mouse`, and shows them with `{volume}` and `{mouse}`.
 
-A level with a button on the title screen starts there. A game gets a pause menu and a screen for winning without asking, and one for a lost run where the map has an `over`; widgets with `show = "pause"`, `"won"` or `"over"` replace them. `next` names the map that follows, and `skull check` makes sure it loads. Menus work with mouse, keyboard and gamepad.
+A level with a button on the title screen starts there. A game gets a pause menu without asking; widgets with `show = "pause"` replace it. Menus work with mouse, keyboard and gamepad.
 
 ## Sound
 
@@ -801,9 +702,8 @@ ambient = "forest.wav"       # a second loop under it: the sound of the place
 
 [sounds]
 jump = "sfx/jump.wav"
-coin = "sfx/coin.wav"
 step = "sfx/step.wav"
-boom = "sfx/explosion.wav"
+thud = "sfx/thud.wav"
 bang = "sfx/bang.wav"        # any further name, for objects, rules and scripts
 ```
 
@@ -811,10 +711,9 @@ The engine plays these names by itself when they are listed, and is silent other
 
 | Name | Heard when |
 |---|---|
-| `jump`, `coin`, `hurt` | the player jumps, takes a pickup, touches a hazard or falls |
-| `land`, `win`, `click` | an enemy is beaten, the level is won, something is clicked |
+| `jump`, `fall` | the player jumps, or falls out of the level |
+| `click` | something is clicked |
 | `step`, `wade` | the player walks, or walks in water |
-| `shot`, `swing`, `boom` | a gun fires, a blow swings, something explodes |
 | `thud`, `splash`, `engine` | a loose body hits something, something enters water, a car runs |
 | `rain` | it rains and the map names no `ambient` |
 
@@ -842,7 +741,7 @@ player = true
 texture = "textures/skull_moves.png"
 frames = [7, 1]
 fps = 9
-clips = { idle = [0, 1], walk = [2, 5], jump = [6, 6] }   # also attack, for a strike
+clips = { idle = [0, 1], walk = [2, 5], jump = [6, 6] }
 ```
 
 `frames` cuts a texture into columns and rows, numbered left to right and top to bottom, and `fps` sets the speed. Anything with frames loops through all of them. The player instead plays the clip for what they are doing, and in 2D turns to face the way they walk.
