@@ -137,6 +137,17 @@ fn Editor.fields(e: Editor, i: u64) -> Vec<Field> {
             }
         }
     }
+    if item.table == "house" && item.shape is .Empty {
+        if item.hitbox is .Some(size) { out.push(vector_field("Size", "size", size, .Space)) }
+        out.push(color_field(item.color))
+        for k in 0..e.level.items.len() {
+            if e.level.items[k].parent == .Some(i) && e.level.items[k].lid {
+                let (roof, shade) = (color_field(e.level.items[k].color), "Roof color")
+                out.push(Field { label: shade.clone(), key: "roof", value: roof.value.clone(), kind: .Color })
+                break
+            }
+        }
+    }
     out.push(Field { label: "Name", key: "name", value: item.name.clone(), kind: .Text })
     if item.table != "terrain" && item.role != skull.scene.Role.Player { out.push(e.parent_field(i)) }
     if made_here(item.table) {} else if item.shape is .Model { scale: _ } {

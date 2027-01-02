@@ -83,13 +83,20 @@ fn window_at(mut out: Vec<skull.scene.Item>, of: skull.scene.Item, at: u64, cent
     out.push(move glass)
 }
 
-// The pieces of the house at `at` in the level, `scale` times the size written.
-fn house_parts(t: toml.Value, house: skull.scene.Item, at: u64, scale: f32, label: str) -> Vec<skull.scene.Item> fails { BadLevel } {
+// The group the pieces hang on keeps the size and the wall color, for the editor to show.
+fn house_root(t: toml.Value, mut item: skull.scene.Item, label: str) fails { BadLevel } {
     let size = vector(t, "size", math.Vec3.new(6.0, 3.0, 5.0), label)?
     if !(size.x >= 3.0 && size.y >= 2.4 && size.z >= 3.0 && size.x <= 100.0 && size.y <= 30.0 && size.z <= 100.0) {
         fail BadLevel { why: "$label: a house is from [3, 2.4, 3] to [100, 30, 100]" }
     }
-    let paint = color(t, "color", skull.scene.Rgb { r: 255, g: 255, b: 255 }, label)?
+    item.hitbox = .Some(size)
+    item.color = color(t, "color", skull.scene.Rgb { r: 255, g: 255, b: 255 }, label)?
+}
+
+// The pieces of the house at `at` in the level, `scale` times the size written.
+fn house_parts(t: toml.Value, house: skull.scene.Item, at: u64, scale: f32, label: str) -> Vec<skull.scene.Item> fails { BadLevel } {
+    let size = vector(t, "size", math.Vec3.new(6.0, 3.0, 5.0), label)?
+    let paint = house.color
     let texture = if !(t.get("texture") is .None) { word(t, "texture", label)? } else if t.get("color") is .None { "bricks" } else { "" }
     let roofing = color(t, "roof", skull.scene.Rgb { r: 176, g: 84, b: 66 }, label)?
     let (w, h, d) = (size.x, size.y, size.z)

@@ -410,6 +410,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     }
     if kind == "car" { car_logic(t, mut made, label)? }
     if drawn { sprite(t, mut made, label)? }
+    if kind == "house" { house_root(t, mut made, label)? }
     backdrop(mut made, label)?
     walker_rules(t, made, label)?
     made
