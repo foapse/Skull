@@ -81,6 +81,7 @@ fn scatter(list: [toml.Value], mut prefabs: Map<str, toml.Value>, kinds: [str], 
         let first = out.len()
         let around = Around { called: label.clone(), prefix: "${file}scatter${j + 1}/" }
         place_uses(uses.view_of(), prefabs, kinds, around, false, mut out)?
+        for i in first..out.len() { out[i].strewn = true }
         if !flag(t, "steep", label)? {
             for i in first..out.len() { out[i].clear = true }
         }

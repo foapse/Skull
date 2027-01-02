@@ -23,6 +23,8 @@ struct Entry {
     spawned: Option<skull.scene.Spawned> = .None
     // Scattered, and dropped where the land is too steep or wet.
     clear: bool = false
+    // Scattered, which no plant is inside a house.
+    strewn: bool = false
 }
 
 // What surrounds the `[[use]]` blocks being unfolded.

@@ -341,7 +341,7 @@ color = "#e8dcc0"
 roof = "#a04a38"
 ```
 
-A `[[house]]` is a floor, four walls with a way in at the front (+z, until turned), windows and a gabled roof, all ordinary solid boxes, so one can walk in and chasers find their way round it. `size` is width, height of the walls and depth (`[6, 3, 5]`). `color` paints the walls, which are brick if neither it nor `texture` is given, and `roof` the roof. It can be placed with `[[use]]`, and `[[scatter]]` with `of = "house"` makes a village.
+A `[[house]]` is a floor, four walls with a way in at the front (+z, until turned), windows and a gabled roof, all ordinary solid boxes, so one can walk in and chasers find their way round it. `size` is width, height of the walls and depth (`[6, 3, 5]`). `color` paints the walls, which are brick if neither it nor `texture` is given, and `roof` the roof. It can be placed with `[[use]]`, and `[[scatter]]` with `of = "house"` makes a village. Scattered plants keep out of houses.
 
 The roof is a `lid`: while what the camera follows is under it, it is not drawn, so a third-person or following camera looks into the room. Any box takes `lid = true`, for the ceiling of a cave or the next floor of a tower.
 
