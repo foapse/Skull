@@ -53,12 +53,16 @@ pub fn parse_with(text: str, parts: Parts) -> skull.scene.Level fails { BadLevel
         only(parts.docs[i], shared.view_of(), file)?
     }
 
+    let sky = sky(doc)?
+    // A sky is a day unless it says otherwise; stars ask for a night.
+    let backdrop = if sky.on && sky.stars == 0.0 { skull.scene.Rgb { r: 169, g: 200, b: 232 } } else { skull.scene.Rgb { r: 27, g: 29, b: 35 } }
+
     let level = skull.scene.Level {
         mode
-        background: color(doc, "background", skull.scene.Rgb { r: 27, g: 29, b: 35 }, "the map")?
+        background: color(doc, "background", backdrop, "the map")?
         camera: camera(doc, mode)?
         sun: sun(doc)?
-        sky: sky(doc)?
+        sky
         look: look(doc)?
         gravity: within(doc, "gravity", 1.0, 5.0, "the map")?
         music: word(doc, "music", "the map")?

@@ -155,7 +155,7 @@ range = 9
 
 `gravity = 0.3` at the top of a map is how hard things fall there, 1 being as on earth: jumps go higher and last longer, and free bodies drift down.
 
-Without more, the `background` color fades a little from top to bottom. A 3D map with a `[sky]` gets a sky to look around in, with the sun where its light comes from and `background` at the horizon:
+Without more, the `background` color fades a little from top to bottom. A 3D map with a `[sky]` gets a sky to look around in, with the sun where its light comes from and `background` at the horizon (a pale day blue if it is left out and there are no stars):
 
 ```toml
 [sky]
