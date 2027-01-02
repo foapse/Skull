@@ -107,11 +107,12 @@ pub fn Game.restore(mut g: Game, mut world: skull.world.World, text: str) -> boo
                     for k in 3..words.len() { g.minds[m].memory.push(number(words[k])) }
                 }
             }
-            "look" => if words.len() == 4 && at < world.items.len() {
+            "look" => if words.len() >= 4 && at < world.items.len() {
                 for m in 0..g.minds.len() {
                     if g.minds[m].entity != world.items[at] { continue }
                     g.paint(mut world, m, "color", words[2])
                     g.paint(mut world, m, "glow", words[3])
+                    if words.len() > 4 { g.paint(mut world, m, "opacity", words[4]) }
                 }
             }
             "hidden" => if words.len() == 3 && at < world.items.len() {
@@ -146,7 +147,7 @@ fn Game.keep_dress(g: Game, world: skull.world.World, m: u64, i: u64, mut out: V
     let e = g.minds[m].entity
     if !(g.minds[m].painted is .None) && world.visuals.find(e) is .Some(v) {
         let look = world.visuals.at(v)
-        out.push("look\t$i\t${look.color.written()}\t${look.glow}")
+        out.push("look\t$i\t${look.color.written()}\t${look.glow}\t${look.opacity}")
     } else if !(g.minds[m].lamp is .None) && world.lights.find(e) is .Some(l) {
         let light = world.lights.at(l)
         out.push("look\t$i\t${light.color.written()}\t${light.intensity}")

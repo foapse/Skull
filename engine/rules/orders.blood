@@ -39,7 +39,7 @@ fn Game.speak(mut g: Game, mut world: skull.world.World, i: u64) {
             "set" => if words.len() == 3 { g.change(words[1], std.num.parse_i64(words[2]) ?? 0, true) }
             "add" => if words.len() == 3 { g.change(words[1], std.num.parse_i64(words[2]) ?? 0, false) }
             "spawn" => g.place_copy(mut world, i, words)
-            "color" | "glow" => g.paint(mut world, i, words[0], words[1])
+            "color" | "glow" | "opacity" => g.paint(mut world, i, words[0], words[1])
             "shake" => g.rumble(std.num.clamp((std.num.parse_f64(words[1]) ?? 0.0).to_f32(), 0.0, 2.0), .None, 0.0)
             "push" => if words.len() == 4 { g.shove(i, words) }
             "harm" => if words.len() == 5 { g.smite(mut world, i, words) }
@@ -75,11 +75,17 @@ fn Game.paint(mut g: Game, mut world: skull.world.World, i: u64, what: str, to: 
     if world.visuals.find(e) is .Some(at) {
         let look = world.visuals.at(at).to_owned()
         if g.minds[i].painted is .None { g.minds[i].painted = .Some(look) }
-        if what == "glow" { look.glow = glow } else { look.color = color ?? look.color }
+        if what == "glow" {
+            look.glow = glow
+        } else if what == "opacity" {
+            look.opacity = std.num.clamp(glow, 0.0, 1.0)
+        } else {
+            look.color = color ?? look.color
+        }
         world.visuals.set(e, look)
     }
     // For a lamp, glow is how bright it is.
-    if world.lights.find(e) is .Some(at) {
+    if what != "opacity" && world.lights.find(e) is .Some(at) {
         let light = world.lights.at(at).to_owned()
         if g.minds[i].lamp is .None { g.minds[i].lamp = .Some(light) }
         if what == "glow" { light.intensity = glow } else { light.color = color ?? light.color }

@@ -537,6 +537,7 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 | `me.push(x, y, z)` | adds speed to an object with `dynamic = true`, which only this and physics move |
 | `me.label("..")` | write above the object |
 | `me.color("#ff4030")`, `me.glow(2)`, `me.visible(false)` | paint the object, let it shine, hide it; for a lamp, its color, brightness and switch |
+| `me.opacity(0.3)` | how solid the object looks |
 | `me.write("title", "..")`, `me.text("title")` | a text of `[values]`, such as `title = "Wave 1"`, which widgets show as `{title}` |
 | `me.sound("boom")`, `me.burst("sparkle", 20)`, `me.burst_at("puff", 12, x, y, z)` | a built-in sound or a file the map names; particles of a ready-made effect |
 | `me.shake(0.3)` | shakes the view |
