@@ -109,6 +109,7 @@ fn Game.advance(mut g: Game, mut world: skull.world.World, asked: skull.physics.
     let turn = Turn { there: false, moved: nobody(), walk: math.Vec3 {}, asked: controls }
     let .Some(player) = g.player else { return turn }
     if controls.act { g.use_key(mut world, player, controls) }
+    g.browse(mut controls)
     if g.seat is .Some(n) {
         turn.moved = g.ride(mut world, player, n, controls)
         turn.asked.fire = false

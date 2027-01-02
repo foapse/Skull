@@ -114,7 +114,7 @@ pub fn tag(mut out: Vec<f32>, x: f32, y: f32, text: str, share: f32, height: u32
     skull.text.draw(mut out, text, left, top, s, [1.0, 1.0, 1.0, 1.0])
 }
 
-pub fn dialogue(mut out: Vec<f32>, name: str, line: str, choices: [str], width: u32, height: u32) {
+pub fn dialogue(mut out: Vec<f32>, name: str, line: str, choices: [str], picked: u64, width: u32, height: u32) {
     let (w, h) = (width.to_f32(), height.to_f32())
     let s = std.num.max(std.f32.round(3.0 * h / DESIGN_HEIGHT), 1.0)
     let row = (skull.text.HEIGHT + 3.0) * s
@@ -133,7 +133,10 @@ pub fn dialogue(mut out: Vec<f32>, name: str, line: str, choices: [str], width: 
     }
     rows.push(current)
     let said = rows.len()
-    for i in 0..choices.len() { rows.push("${i + 1}   ${choices[i]}") }
+    for i in 0..choices.len() {
+        let mark = if i == picked { ">" } else { " " }
+        rows.push("$mark ${i + 1}   ${choices[i]}")
+    }
     let named: f32 = if name.is_empty() { 0.0 } else { 1.0 }
     let tall = (rows.len().to_f32() + named) * row + 10.0 * s
     let (x, y) = (std.f32.round((w - wide) * 0.5), std.f32.round(h - tall - 24.0))
@@ -144,7 +147,7 @@ pub fn dialogue(mut out: Vec<f32>, name: str, line: str, choices: [str], width: 
         at += row
     }
     for i in 0..rows.len() {
-        let color: [f32; 4] = if i < said { [0.95, 0.96, 1.0, 1.0] } else { [0.62, 0.86, 1.0, 1.0] }
+        let color: [f32; 4] = if i < said { [0.95, 0.96, 1.0, 1.0] } else if i == said + picked { [1.0, 1.0, 1.0, 1.0] } else { [0.62, 0.86, 1.0, 1.0] }
         skull.text.draw(mut out, rows[i], x + 20.0, at + i.to_f32() * row, s, color)
     }
 }

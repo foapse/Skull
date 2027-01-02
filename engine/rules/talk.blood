@@ -30,6 +30,8 @@ struct Talk {
     ready: bool
     // The lines are through and an answer is waited for.
     asking: bool = false
+    // The answer the use key would give; jump moves it.
+    pick: u64 = 0
 }
 
 fn Game.give_voice(mut g: Game, level: skull.scene.Level, i: u64, e: skull.world.Entity) {
@@ -65,8 +67,10 @@ fn Game.someone_to_talk_to(g: Game, world: skull.world.World) -> Option<u64> {
 // What the use key does to a conversation. False if there is none to have.
 fn Game.converse(mut g: Game, mut world: skull.world.World) -> bool {
     if g.talk is .Some(talk) {
-        // Only a number answers.
-        if talk.asking { return true }
+        if talk.asking {
+            g.give(mut world, talk.pick)
+            return true
+        }
         let said = talk
         said.line += 1
         let lines = if said.ready { g.talkers[said.who].lines.len() } else { g.talkers[said.who].waiting.len() }
@@ -98,14 +102,31 @@ fn Game.asks(g: Game, talk: Talk) -> bool {
 
 // Takes the answer whose number was pressed.
 fn Game.reply(mut g: Game, mut world: skull.world.World) {
+    let number = g.number.to_u64()
+    if number > 0 { g.give(mut world, number - 1) }
+}
+
+fn Game.give(mut g: Game, mut world: skull.world.World, answer: u64) {
     let .Some(talk) = g.talk else { return }
-    let pick = g.number.to_u64()
-    if !talk.asking || pick == 0 || pick > g.talkers[talk.who].answers.len() { return }
+    if !talk.asking || answer >= g.talkers[talk.who].answers.len() { return }
     g.talk = .None
-    let signal = g.talkers[talk.who].answers[pick - 1].sends.clone()
+    let signal = g.talkers[talk.who].answers[answer].sends.clone()
     if !signal.is_empty() { g.raised.push(signal) }
-    let deed = g.talkers[talk.who].answers[pick - 1].deed
+    let deed = g.talkers[talk.who].answers[answer].deed
     g.perform(mut world, deed)
+}
+
+// While answers are shown, jump goes through them instead of jumping.
+fn Game.browse(mut g: Game, mut controls: skull.physics.Controls) {
+    let .Some(talk) = g.talk else { return }
+    if !talk.asking { return }
+    if controls.jump {
+        let next = talk
+        next.pick = (talk.pick + 1) % g.talkers[talk.who].answers.len()
+        g.talk = .Some(next)
+    }
+    controls.jump = false
+    controls.jump_held = false
 }
 
 fn Game.finish_talk(mut g: Game, mut world: skull.world.World, who: u64) {
@@ -136,6 +157,14 @@ fn Game.talking(g: Game, e: skull.world.Entity) -> bool {
 fn Game.drift_off(mut g: Game, world: skull.world.World) {
     if g.talk is .Some(talk) {
         if !g.within_earshot(world, talk.who, LEFT) { g.talk = .None }
+    }
+}
+
+/// Which of `choices` the use key would give.
+pub fn Game.picked_choice(g: Game) -> u64 {
+    match g.talk {
+        .Some(talk) => talk.pick
+        .None => 0
     }
 }
 
