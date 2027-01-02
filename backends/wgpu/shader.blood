@@ -262,20 +262,38 @@ fn tilt(uv: vec2f, du: vec2f, dv: vec2f) -> vec3f {
     }
 }
 
+// The angle by which the taps of a shadow are turned at a pixel. It differs between neighbours and
+// with the spot within the pixel this frame looks at, so that gathering frames evens it out.
+fn turned(pixel: vec2f) -> f32 {
+    let aside = dot(frame.jitter.xy * frame.screen.xy, vec2f(0.5, 0.309));
+    return fract(52.9829189 * fract(dot(pixel, vec2f(0.06711056, 0.00583715))) + aside) * 6.2831853;
+}
+
+// The `k`th of `count` points spread evenly over a disc of radius 1.
+fn spread(k: i32, count: f32, turn: f32) -> vec2f {
+    let angle = f32(k) * 2.3999632 + turn;
+    return vec2f(cos(angle), sin(angle)) * sqrt((f32(k) + 0.5) / count);
+}
+
 // How much of lamp `k` reaches `world`, by the map of the face the point lies behind.
-fn lamp_fraction(k: u32, lamp: Lamp, world: vec3f, n: vec3f) -> f32 {
+fn lamp_fraction(k: u32, lamp: Lamp, world: vec3f, n: vec3f, turn: f32) -> f32 {
     let offset = world - lamp.place.xyz;
     // Pushed off the surface by about two texels of the map at this distance.
-    let at = offset + n * (max(abs(offset.x), max(abs(offset.y), abs(offset.z))) * 0.01 + 0.015);
+    let texel = 2.0 / f32(textureDimensions(lamp_maps).x);
+    let at = offset + n * (max(abs(offset.x), max(abs(offset.y), abs(offset.z))) * texel * 2.5 + 0.015);
     let deep = max(abs(at.x), max(abs(at.y), abs(at.z)));
     let near = 0.05;
     let far = max(lamp.place.w, near * 2.0);
     let reference = far / (far - near) * (1.0 - near / max(deep, near)) - 0.0001;
-    let soft = deep * 0.005;
+    // A disc that faces the lamp, turned differently from pixel to pixel.
+    let ahead = normalize(at);
+    let side = normalize(cross(ahead, select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(ahead.y) > 0.9)));
+    let above = cross(ahead, side);
+    let soft = deep * 0.012;
     var sum = 0.0;
-    for (var c = 0u; c < 8u; c++) {
-        let corner = vec3f(f32(c & 1u), f32((c >> 1u) & 1u), f32(c >> 2u)) * 2.0 - 1.0;
-        sum += textureSampleCompareLevel(lamp_maps, shadow_sampler, at + corner * soft, k, reference);
+    for (var c = 0; c < 8; c++) {
+        let tap = spread(c, 8.0, turn) * soft;
+        sum += textureSampleCompareLevel(lamp_maps, shadow_sampler, at + side * tap.x + above * tap.y, k, reference);
     }
     return sum / 8.0;
 }
@@ -305,7 +323,47 @@ fn far_fraction(world: vec3f, n: vec3f) -> f32 {
     return sum / 9.0;
 }
 
-fn lit_fraction(world: vec3f, n: vec3f) -> f32 {
+// The sun as the shadows see it: how far they blur for each unit between a surface and what casts
+// on it, and at the most.
+const SUN_SPREAD: f32 = 0.05;
+const SUN_BLUR: f32 = 0.5;
+
+// Looks for what is in the way of the sun first, and blurs by how far off it is.
+fn sun_fraction(uv: vec2f, depth: f32, n: vec3f, turn: f32) -> f32 {
+    let m = frame.light_view_proj;
+    // Shadow map coordinates and depth for each unit in the world.
+    let across = 0.5 * length(vec3f(m[0].x, m[1].x, m[2].x));
+    let deeper = length(vec3f(m[0].z, m[1].z, m[2].z));
+    // A surface that lies flat to the sun changes its own depth quickly from tap to tap.
+    let facing = clamp(dot(n, frame.sun.xyz), 0.3, 1.0);
+    let steep = sqrt(1.0 - facing * facing) / facing;
+    var sum = 0.0;
+    var found = 0.0;
+    for (var k = 0; k < 16; k++) {
+        var tap = vec2f(0.0);
+        if (k > 0) {
+            tap = spread(k, 16.0, turn) * SUN_BLUR;
+        }
+        let there = textureLoad(shadow_map, vec2i((uv + tap * across) * 2048.0), 0);
+        if (there < depth - length(tap) * steep * deeper) {
+            sum += there;
+            found += 1.0;
+        }
+    }
+    if (found == 0.0) {
+        return 1.0;
+    }
+    // At the least two texels wide, which keeps hard shadows from showing steps.
+    let width = clamp((depth - sum / found) / deeper * SUN_SPREAD, 2.0 / (across * 2048.0), SUN_BLUR);
+    var lit = 0.0;
+    for (var k = 0; k < 20; k++) {
+        let tap = spread(k, 20.0, turn) * width;
+        lit += textureSampleCompareLevel(shadow_map, shadow_sampler, uv + tap * across, depth - length(tap) * steep * deeper);
+    }
+    return lit / 20.0;
+}
+
+fn lit_fraction(world: vec3f, n: vec3f, turn: f32) -> f32 {
     let p = frame.light_view_proj * vec4f(world + n * frame.options.y, 1.0);
     // 1 well inside the near map, 0 outside it, so that one fades into the other.
     let near = 1.0 - smoothstep(0.85, 0.98, max(abs(p.x), abs(p.y)));
@@ -313,17 +371,11 @@ fn lit_fraction(world: vec3f, n: vec3f) -> f32 {
         return far_fraction(world, n);
     }
     let uv = vec2f(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
-    var sum = 0.0;
-    for (var y = -2; y <= 2; y++) {
-        for (var x = -2; x <= 2; x++) {
-            let at = uv + vec2f(f32(x), f32(y)) / 2048.0;
-            sum += textureSampleCompareLevel(shadow_map, shadow_sampler, at, p.z - 0.0008);
-        }
-    }
+    let close = sun_fraction(uv, p.z - 0.0008, n, turn);
     if (near >= 1.0) {
-        return sum / 25.0;
+        return close;
     }
-    return mix(far_fraction(world, n), sum / 25.0, near);
+    return mix(far_fraction(world, n), close, near);
 }
 
 // Clouds that pass over the ground, drifting with those in the sky.
@@ -520,7 +572,7 @@ fn shaded(i: Out) -> vec4f {
 
     var direct = shine(n, view, frame.sun.xyz, diffuse, f0, roughness);
     if (any(direct > vec3f(0.0))) {
-        direct *= lit_fraction(i.world, n) * overcast(i.world);
+        direct *= lit_fraction(i.world, n, turned(i.pos.xy)) * overcast(i.world);
     }
     var c = direct * frame.sun_color.rgb;
 
@@ -535,7 +587,7 @@ fn shaded(i: Out) -> vec4f {
         let window = saturate(1.0 - pow(distance / reach, 4.0));
         var fade = window * window / (1.0 + distance * distance) * spot(k, -toward / max(distance, 1e-4));
         if (fade > 0.0 && k < u32(frame.counts.w)) {
-            fade *= lamp_fraction(k, lamp, i.world, n);
+            fade *= lamp_fraction(k, lamp, i.world, n, turned(i.pos.xy));
         }
         c += shine(n, view, toward / max(distance, 1e-4), diffuse, f0, roughness) * lamp.color.rgb * fade;
     }

@@ -48,7 +48,7 @@ pub fn lamps(scene: skull.world.World, alpha: f32, eye: math.Vec3, seen: Seen) -
 }
 
 /// The first this many lamps of a frame throw shadows.
-pub const MOST_SHADOWED: u64 = 6
+pub const MOST_SHADOWED: u64 = 32
 const LAMP_NEAR: f32 = 0.05
 pub const LAMP_FLOATS: u64 = 12
 

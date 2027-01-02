@@ -68,7 +68,7 @@ fn ripples(p: vec2f, t: f32) -> vec2f {
         above = open_air(mirrored);
     }
     let tint = pow(i.color.rgb, vec3f(2.2));
-    let shade = lit_fraction(i.world, vec3f(0.0, 1.0, 0.0));
+    let shade = lit_fraction(i.world, vec3f(0.0, 1.0, 0.0), turned(i.pos.xy));
     let sunlight = frame.sun_color.rgb * saturate(frame.sun.y) * shade;
     let size = vec2f(textureDimensions(behind));
     let pixel = vec2i(i.pos.xy);

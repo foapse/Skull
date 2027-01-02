@@ -162,14 +162,23 @@ int gpu_set_panorama(uint32_t w, uint32_t h, const uint8_t *pixels) {
     return gpu_upload(&gpu.panorama, w, h, pixels) && group_frame();
 }
 
-/* The shadow maps of the lamps: one texture seen as cubes for reading, and face by face for drawing. */
-static int new_lamp_maps(void) {
+/* The shadow maps of the lamps: one texture seen as cubes for reading, and face by face for
+   drawing. It grows with the level, and past a few lamps each face is smaller. */
+int gpu_fit_lamps(uint32_t lamps) {
+    if (lamps <= gpu.lamp_room) return 1;
+    uint32_t room = lamps <= 6 ? 6 : lamps <= 16 ? 16 : 32;
+    uint32_t size = room <= 6 ? 512 : 384;
+    RELEASE(BindGroup, gpu.shadow_group);
+    for (uint32_t i = 0; i < LAMP_FACES; i++) RELEASE(TextureView, gpu.lamp_faces[i]);
+    gpu_drop_target(&gpu.lamp_maps);
+    gpu.lamp_room = 0;
+
     WGPUTextureDescriptor descriptor = {0};
     descriptor.usage = WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding;
     descriptor.dimension = WGPUTextureDimension_2D;
-    descriptor.size.width = LAMP_SIZE;
-    descriptor.size.height = LAMP_SIZE;
-    descriptor.size.depthOrArrayLayers = LAMP_FACES;
+    descriptor.size.width = size;
+    descriptor.size.height = size;
+    descriptor.size.depthOrArrayLayers = room * 6;
     descriptor.format = WGPUTextureFormat_Depth32Float;
     descriptor.mipLevelCount = 1;
     descriptor.sampleCount = 1;
@@ -179,17 +188,34 @@ static int new_lamp_maps(void) {
     view.format = WGPUTextureFormat_Depth32Float;
     view.dimension = WGPUTextureViewDimension_CubeArray;
     view.mipLevelCount = 1;
-    view.arrayLayerCount = LAMP_FACES;
+    view.arrayLayerCount = room * 6;
     view.aspect = WGPUTextureAspect_All;
     gpu.lamp_maps.view = wgpuTextureCreateView(gpu.lamp_maps.texture, &view);
     if (!gpu.lamp_maps.view) return 0;
     view.dimension = WGPUTextureViewDimension_2D;
     view.arrayLayerCount = 1;
-    for (uint32_t i = 0; i < LAMP_FACES; i++) {
+    for (uint32_t i = 0; i < room * 6; i++) {
         view.baseArrayLayer = i;
         gpu.lamp_faces[i] = wgpuTextureCreateView(gpu.lamp_maps.texture, &view);
         if (!gpu.lamp_faces[i]) return 0;
     }
+
+    WGPUBindGroupEntry entries[4] = {0};
+    entries[0].textureView = gpu.shadow_map.view;
+    entries[1].binding = 1;
+    entries[1].sampler = gpu.shadow_sampler;
+    entries[2].binding = 2;
+    entries[2].textureView = gpu.lamp_maps.view;
+    entries[3].binding = 3;
+    entries[3].textureView = gpu.far_map.view;
+    gpu.shadow_group = gpu_new_group(gpu.layouts[1], entries, 4);
+    if (!gpu.shadow_group) return 0;
+    gpu.lamp_room = room;
+    return 1;
+}
+
+/* Where the matrices of the views from lamps and from the sun are put. */
+static int new_views(void) {
     gpu.face_buffer = gpu_new_buffer(VIEW_SLOTS * FACE_STRIDE, WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst);
     if (!gpu.face_buffer) return 0;
     WGPUBindGroupEntry entry = {0};
@@ -411,7 +437,7 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     sampler_descriptor.lodMaxClamp = 32.0f;
     sampler_descriptor.compare = WGPUCompareFunction_LessEqual;
     sampler_descriptor.maxAnisotropy = 1;
-    WGPUSampler sampler = wgpuDeviceCreateSampler(gpu.device, &sampler_descriptor);
+    gpu.shadow_sampler = wgpuDeviceCreateSampler(gpu.device, &sampler_descriptor);
     WGPUSamplerDescriptor smooth = sampler_descriptor;
     smooth.compare = WGPUCompareFunction_Undefined;
     gpu.smooth_sampler = wgpuDeviceCreateSampler(gpu.device, &smooth);
@@ -443,20 +469,11 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     gpu.joint_capacity = 0;
     if (!gpu_fit_joints(FIRST_JOINTS * 16)) return 0;
 
-    if (!new_lamp_maps()) return 0;
+    if (!new_views()) return 0;
     if (!gpu_new_target(&gpu.far_map, SHADOW_SIZE, SHADOW_SIZE, WGPUTextureFormat_Depth32Float, 1,
                     WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding)) return 0;
+    if (!gpu_fit_lamps(1)) return 0;
 
-    WGPUBindGroupEntry shadow_bindings[4] = {0};
-    shadow_bindings[0].textureView = gpu.shadow_map.view;
-    shadow_bindings[1].binding = 1;
-    shadow_bindings[1].sampler = sampler;
-    shadow_bindings[2].binding = 2;
-    shadow_bindings[2].textureView = gpu.lamp_maps.view;
-    shadow_bindings[3].binding = 3;
-    shadow_bindings[3].textureView = gpu.far_map.view;
-    gpu.shadow_group = gpu_new_group(gpu.layouts[1], shadow_bindings, 4);
-    wgpuSamplerRelease(sampler);
     if (!bounce_pipelines(mesh) || !temporal_pipelines() || !exposure_pipeline()) return 0;
 
     return gpu.solid && gpu.shadow && gpu.solid_skinned && gpu.shadow_skinned && gpu.lamp && gpu.lamp_skinned && gpu.far_sun && gpu.far_sun_skinned && gpu.sky && gpu.speck && gpu.water && gpu.mirror && gpu.glass && gpu.glass_skinned && gpu.bright && gpu.down && gpu.up && gpu.occlude && gpu.frame_group && gpu.shadow_group && !gpu.failed;

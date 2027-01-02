@@ -314,6 +314,7 @@ static int prepare(const Job *job) {
     for (size_t face = 0; face < job->face_floats / 16; face++)
         wgpuQueueWriteBuffer(gpu.queue, gpu.face_buffer, face * FACE_STRIDE, job->faces + face * 16, 16 * sizeof(float));
     if (!gpu_fit_joints(job->joint_floats)) return 5;
+    if (!gpu_fit_lamps((uint32_t)(job->face_floats / (6 * 16)))) return 4;
     if (job->joint_floats)
         wgpuQueueWriteBuffer(gpu.queue, gpu.joints, 0, job->joints, job->joint_floats * sizeof(float));
     wgpuQueueWriteBuffer(gpu.queue, gpu.uniforms, 0, job->uniforms, UNIFORM_FLOATS * sizeof(float));

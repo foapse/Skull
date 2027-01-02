@@ -1,0 +1,36 @@
+# Shadows of the sun: sharp where a thing touches the ground, soft the farther they fall. A tall
+# post, a slab in the air, a box and a ball.
+background = "#9cc3e0"
+
+[sun]
+from = [0.6, 0.7, 0.35]
+
+[camera]
+position = [0, 13, 10]
+target = [-2, 0, -1]
+
+[[box]]
+at = [0, -0.5, 0]
+size = [40, 1, 30]
+color = "#d8d8d8"
+
+[[cylinder]]
+at = [2, 3, 2]
+radius = 0.18
+height = 6
+color = "#b05030"
+
+[[box]]
+at = [2, 6, -4]
+size = [3, 0.2, 3]
+color = "#3060b0"
+
+[[box]]
+at = [-3, 0.75, 3]
+size = [1.5, 1.5, 1.5]
+color = "#40a050"
+
+[[sphere]]
+at = [4, 0.6, 3]
+radius = 0.6
+color = "#d0b040"

@@ -4,13 +4,17 @@ Lights, particles, textures, animation and models.
 
 ## Lights
 
-A `[[light]]` shines in all directions up to `range` and can move and attach like any object. Of the lamps that light something in view the 64 nearest are used, and the first 6 of those throw shadows, as the sun does. What glows lets a lamp's light through, so a lamp can sit inside a bulb or a flame. See `maps/gallery.toml`.
+A `[[light]]` shines in all directions up to `range` and can move and attach like any object. Of the lamps that light something in view the 64 nearest are used, and the first 32 of those throw shadows, as the sun does. What glows lets a lamp's light through, so a lamp can sit inside a bulb or a flame. See `maps/gallery.toml`.
 
 `cone = 40` makes it a spot with a beam that many degrees across, for torches, headlights and stage lights. It shines down unless `direction = [x, y, z]` says otherwise, and `rotate`, `spin` and whatever it is attached to turn the beam with it.
 
 A `[[group]]` is not drawn. It is a pivot that carries whatever is attached to it, as in `maps/orrery.toml`, where a moon circles a planet that circles a sun.
 
 In a 2D map `[[light]]` works too, for torches and caves. A map with a lamp is dim wherever none shines; `dark` under `[look]` says how dim, from 0 to 1 (0.7), and what glows stays bright. 2D lamps throw no shadows. Spots work there too, with `direction = [x, y]`.
+
+## Shadows
+
+A shadow of the sun is sharp where the thing that casts it touches the ground and grows softer the farther it falls, so that the foot of a post is crisp and its tip is blurred. Lamp shadows have a soft edge that widens with the distance from the lamp. There is nothing to set. `maps/shadows.toml` shows the sun, `maps/lamps.toml` thirty-two lamps.
 
 ## Indirect light
 

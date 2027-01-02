@@ -12,9 +12,9 @@
 #include <webgpu/wgpu.h>
 
 #define SHADOW_SIZE 2048
-#define LAMP_SIZE 512
-/* Six faces for each lamp that throws shadows, and the spacing of their matrices in the buffer. */
-#define LAMP_FACES 36
+/* Six faces for each of the 32 lamps that can throw shadows, and the spacing of their matrices in
+   the buffer. */
+#define LAMP_FACES 192
 #define FACE_STRIDE 256
 /* The slot after the lamps' faces holds the wider view of the sun. */
 #define FAR_SLOT LAMP_FACES
@@ -129,7 +129,7 @@ typedef struct {
     uint32_t spot;
     int latest, gathered;
     WGPURenderPipeline solid, shadow, solid_skinned, shadow_skinned, lamp, lamp_skinned, far_sun, far_sun_skinned, sky, bright, down, up, occlude, speck, water, mirror, glass, glass_skinned;
-    WGPUSampler smooth_sampler, wrap_sampler, block_sampler;
+    WGPUSampler smooth_sampler, wrap_sampler, block_sampler, shadow_sampler;
     Image images[MAX_TEXTURES];
     /* A normal map that tilts nothing. */
     Target flat, panorama;
@@ -147,6 +147,8 @@ typedef struct {
     Target behind;
     WGPUBindGroup behind_group;
     Target lamp_maps, far_map;
+    /* How many lamps there is room for in `lamp_maps`. */
+    uint32_t lamp_room;
     WGPUTextureView lamp_faces[LAMP_FACES];
     WGPUBuffer face_buffer;
     WGPUBindGroup face_group;
@@ -198,6 +200,8 @@ WGPUBindGroup gpu_new_group(WGPUBindGroupLayout layout, const WGPUBindGroupEntry
 int gpu_fit_joints(size_t floats);
 int gpu_set_morphs(const float *data, size_t floats);
 int gpu_setup(const uint8_t *shader, size_t shader_len);
+/* Makes room for the shadow maps of `lamps` lamps, and binds them. */
+int gpu_fit_lamps(uint32_t lamps);
 Output *gpu_output_for(WGPUTextureFormat format);
 int gpu_resize(uint32_t w, uint32_t h);
 void gpu_draw_batch(WGPURenderPassEncoder pass, const uint32_t *batch, WGPURenderPipeline plain,

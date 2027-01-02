@@ -70,11 +70,9 @@ pub fn Seen.depth(s: Seen, center: math.Vec3) -> f32 {
 /// One bit for each lamp that throws shadows and reaches into a ball around `center`.
 pub fn Seen.lamps_at(s: Seen, center: math.Vec3, radius: f32) -> u32 {
     let mask = 0u32
-    let bit = 1u32
     for i in 0..s.casting.len() {
         let lamp = s.casting[i]
-        if center.distance(math.Vec3.new(lamp.x, lamp.y, lamp.z)) < lamp.w + radius { mask = mask | bit }
-        bit = bit * 2u32
+        if center.distance(math.Vec3.new(lamp.x, lamp.y, lamp.z)) < lamp.w + radius { mask = mask | (1u32 << i.to_u32()) }
     }
     mask
 }

@@ -187,8 +187,8 @@ fn lamp_batches(mut out: Vec<f32>, buckets: Vec<Bucket>) -> Vec<u32> {
         for k in 0..buckets[at].lit.len() { reached = reached | buckets[at].lit[k] }
     }
     let lamp = 0u32
-    let bit = 1u32
-    while bit <= reached {
+    while lamp < 32u32 && reached >> lamp != 0u32 {
+        let bit = 1u32 << lamp
         for at in 0..buckets.len() {
             let first = out.len() / INSTANCE_FLOATS
             for k in 0..buckets[at].lit.len() {
@@ -205,7 +205,6 @@ fn lamp_batches(mut out: Vec<f32>, buckets: Vec<Bucket>) -> Vec<u32> {
             batches.push(count.to_u32())
         }
         lamp += 1u32
-        bit = bit * 2u32
     }
     batches
 }

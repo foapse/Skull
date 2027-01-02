@@ -103,6 +103,8 @@ A new behaviour is a field in `skull.scene.Logic`, its key in `skull.map`, and a
 
 For large levels, what rests and is out of view is left out before its matrix is worked out, what would be smaller than a pixel is dropped unless it glows, small spheres and pillars are drawn with fewer corners, and the views from a lamp draw only what it reaches. `skull perf` on 45,000 posts and balls with six lamps, 18,500 of them in view, takes 4.5 ms to build a frame and 4.4 ms to draw and read it back.
 
+The sun's shadow is filtered by how far the surface is from what casts on it: the shadow map is first searched for what is in the way, and the blur widens with that distance. Both the search and the blur turn their taps from pixel to pixel and from frame to frame, and gathering frames evens that out.
+
 Light that bounces is worked out in the backend, in a box of 36 by 18 by 36 units around what the camera looks at. `Frame.bounce` says where the box is and what stands in it, seen by the camera or not. Every frame those things are drawn into voxels of a quarter unit, which keep a color and which ways their surfaces face. A grid of 6,912 points, 1.5 units apart, sends 192 rays each through the voxels (`backends/wgpu/bounce.blood`), asks at each hit whether sun and lamps reach it, and adds what the points measured the frame before, which is how light bounces more than once. A point keeps the light from 36 directions and how far the next surface is in 144, and a surface blends the eight points around it, passing over those behind a wall. The rays are the same every frame, so nothing flickers. A picture drawn from nothing runs five rounds first, so that `skull shot` shows the settled light.
 
 Unless a map fixes the exposure, a small compute pass measures every frame how bright the finished scene is (`backends/wgpu/exposure.blood`): the mean of the logarithms at 2,304 spots. A picture between dim and glaring is left at 1. Beyond that the exposure makes up part of the difference, between 0.6 and 2, and moves there over about a second of level time. The number stays on the graphics card, and a picture drawn from nothing takes it at once.
@@ -148,7 +150,7 @@ The editor has no format of its own. Each action rewrites the few lines of the m
 - Each shape is uploaded once and drawn instanced, in one draw call per shape and texture, or per model part. All instance data is rebuilt every frame something moves.
 - Nothing behind a wall is skipped, only what is outside the view. Culling looks at every object one by one, without a grid or tree, and models and terrain have one level of detail.
 - Bouncing light takes about half a millisecond a frame on an RTX 4070 Ti and 75 MB of video memory, whatever the level holds. It is not tried on weaker cards.
-- Every pixel loops over all lamps in the frame, which is fine for dozens and not for thousands. The six nearest lamps throw shadows, each from six 512 pixel views of what it reaches; which six they are can change as the camera moves.
+- Every pixel loops over all lamps in the frame, which is fine for dozens and not for thousands. The 32 nearest lamps throw shadows, each from six views of what it reaches, drawn anew every frame: 512 pixels wide up to six lamps, and 384 beyond, which then takes 113 MB of video memory. In `maps/lamps.toml` all 32 cost about 2 ms a frame more than six did.
 - While a window is being dragged or resized, Windows holds the program inside its own loop and the picture stands still.
 
 ## Sound

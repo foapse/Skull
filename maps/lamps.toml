@@ -1,0 +1,558 @@
+# Thirty-two lamps that all throw shadows, each over a post and a ball.
+background = "#06080c"
+
+[sun]
+intensity = 0.05
+
+[camera]
+position = [0, 19, 24]
+target = [0, 0, 1]
+
+[[box]]
+at = [0, -0.5, 0]
+size = [44, 1, 28]
+color = "#b8b8b8"
+
+[[light]]
+at = [-17.5, 2.6, -9]
+range = 6
+color = "#ffb060"
+intensity = 6
+
+[[cylinder]]
+at = [-16.6, 0.75, -8.7]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [-18.3, 0.4, -8.1]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [-12.5, 2.6, -9]
+range = 6
+color = "#60a0ff"
+intensity = 6
+
+[[cylinder]]
+at = [-11.6, 0.75, -8.7]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [-13.3, 0.4, -8.1]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [-7.5, 2.6, -9]
+range = 6
+color = "#ff6070"
+intensity = 6
+
+[[cylinder]]
+at = [-6.6, 0.75, -8.7]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [-8.3, 0.4, -8.1]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [-2.5, 2.6, -9]
+range = 6
+color = "#70ff90"
+intensity = 6
+
+[[cylinder]]
+at = [-1.6, 0.75, -8.7]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [-3.3, 0.4, -8.1]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [2.5, 2.6, -9]
+range = 6
+color = "#ffb060"
+intensity = 6
+
+[[cylinder]]
+at = [3.4, 0.75, -8.7]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [1.7, 0.4, -8.1]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [7.5, 2.6, -9]
+range = 6
+color = "#60a0ff"
+intensity = 6
+
+[[cylinder]]
+at = [8.4, 0.75, -8.7]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [6.7, 0.4, -8.1]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [12.5, 2.6, -9]
+range = 6
+color = "#ff6070"
+intensity = 6
+
+[[cylinder]]
+at = [13.4, 0.75, -8.7]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [11.7, 0.4, -8.1]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [17.5, 2.6, -9]
+range = 6
+color = "#70ff90"
+intensity = 6
+
+[[cylinder]]
+at = [18.4, 0.75, -8.7]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [16.7, 0.4, -8.1]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [-17.5, 2.6, -3]
+range = 6
+color = "#60a0ff"
+intensity = 6
+
+[[cylinder]]
+at = [-16.6, 0.75, -2.7]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [-18.3, 0.4, -2.1]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [-12.5, 2.6, -3]
+range = 6
+color = "#ff6070"
+intensity = 6
+
+[[cylinder]]
+at = [-11.6, 0.75, -2.7]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [-13.3, 0.4, -2.1]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [-7.5, 2.6, -3]
+range = 6
+color = "#70ff90"
+intensity = 6
+
+[[cylinder]]
+at = [-6.6, 0.75, -2.7]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [-8.3, 0.4, -2.1]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [-2.5, 2.6, -3]
+range = 6
+color = "#ffb060"
+intensity = 6
+
+[[cylinder]]
+at = [-1.6, 0.75, -2.7]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [-3.3, 0.4, -2.1]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [2.5, 2.6, -3]
+range = 6
+color = "#60a0ff"
+intensity = 6
+
+[[cylinder]]
+at = [3.4, 0.75, -2.7]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [1.7, 0.4, -2.1]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [7.5, 2.6, -3]
+range = 6
+color = "#ff6070"
+intensity = 6
+
+[[cylinder]]
+at = [8.4, 0.75, -2.7]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [6.7, 0.4, -2.1]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [12.5, 2.6, -3]
+range = 6
+color = "#70ff90"
+intensity = 6
+
+[[cylinder]]
+at = [13.4, 0.75, -2.7]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [11.7, 0.4, -2.1]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [17.5, 2.6, -3]
+range = 6
+color = "#ffb060"
+intensity = 6
+
+[[cylinder]]
+at = [18.4, 0.75, -2.7]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [16.7, 0.4, -2.1]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [-17.5, 2.6, 3]
+range = 6
+color = "#ff6070"
+intensity = 6
+
+[[cylinder]]
+at = [-16.6, 0.75, 3.3]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [-18.3, 0.4, 3.9]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [-12.5, 2.6, 3]
+range = 6
+color = "#70ff90"
+intensity = 6
+
+[[cylinder]]
+at = [-11.6, 0.75, 3.3]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [-13.3, 0.4, 3.9]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [-7.5, 2.6, 3]
+range = 6
+color = "#ffb060"
+intensity = 6
+
+[[cylinder]]
+at = [-6.6, 0.75, 3.3]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [-8.3, 0.4, 3.9]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [-2.5, 2.6, 3]
+range = 6
+color = "#60a0ff"
+intensity = 6
+
+[[cylinder]]
+at = [-1.6, 0.75, 3.3]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [-3.3, 0.4, 3.9]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [2.5, 2.6, 3]
+range = 6
+color = "#ff6070"
+intensity = 6
+
+[[cylinder]]
+at = [3.4, 0.75, 3.3]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [1.7, 0.4, 3.9]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [7.5, 2.6, 3]
+range = 6
+color = "#70ff90"
+intensity = 6
+
+[[cylinder]]
+at = [8.4, 0.75, 3.3]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [6.7, 0.4, 3.9]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [12.5, 2.6, 3]
+range = 6
+color = "#ffb060"
+intensity = 6
+
+[[cylinder]]
+at = [13.4, 0.75, 3.3]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [11.7, 0.4, 3.9]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [17.5, 2.6, 3]
+range = 6
+color = "#60a0ff"
+intensity = 6
+
+[[cylinder]]
+at = [18.4, 0.75, 3.3]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [16.7, 0.4, 3.9]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [-17.5, 2.6, 9]
+range = 6
+color = "#70ff90"
+intensity = 6
+
+[[cylinder]]
+at = [-16.6, 0.75, 9.3]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [-18.3, 0.4, 9.9]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [-12.5, 2.6, 9]
+range = 6
+color = "#ffb060"
+intensity = 6
+
+[[cylinder]]
+at = [-11.6, 0.75, 9.3]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [-13.3, 0.4, 9.9]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [-7.5, 2.6, 9]
+range = 6
+color = "#60a0ff"
+intensity = 6
+
+[[cylinder]]
+at = [-6.6, 0.75, 9.3]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [-8.3, 0.4, 9.9]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [-2.5, 2.6, 9]
+range = 6
+color = "#ff6070"
+intensity = 6
+
+[[cylinder]]
+at = [-1.6, 0.75, 9.3]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [-3.3, 0.4, 9.9]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [2.5, 2.6, 9]
+range = 6
+color = "#70ff90"
+intensity = 6
+
+[[cylinder]]
+at = [3.4, 0.75, 9.3]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [1.7, 0.4, 9.9]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [7.5, 2.6, 9]
+range = 6
+color = "#ffb060"
+intensity = 6
+
+[[cylinder]]
+at = [8.4, 0.75, 9.3]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [6.7, 0.4, 9.9]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [12.5, 2.6, 9]
+range = 6
+color = "#60a0ff"
+intensity = 6
+
+[[cylinder]]
+at = [13.4, 0.75, 9.3]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [11.7, 0.4, 9.9]
+radius = 0.4
+color = "#d0d0d0"
+
+[[light]]
+at = [17.5, 2.6, 9]
+range = 6
+color = "#ff6070"
+intensity = 6
+
+[[cylinder]]
+at = [18.4, 0.75, 9.3]
+radius = 0.15
+height = 1.5
+color = "#d0d0d0"
+
+[[sphere]]
+at = [16.7, 0.4, 9.9]
+radius = 0.4
+color = "#d0d0d0"

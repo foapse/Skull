@@ -12,7 +12,7 @@ Items are done from top to bottom, one at a time. Only the owner of the reposito
   Done when thin posts and distant edges hold still under a still camera and moving things leave no trails.
 - [x] **Automatic exposure.**
   Done when the picture adapts over about a second on the way from a dark room into sunlight, and `[look]` can fix it to one value.
-- [ ] **Soft shadows from many lamps.**
+- [x] **Soft shadows from many lamps.**
   Done when sun shadows soften with the distance from what casts them and 32 lamps throw shadows within the frame budget.
 - [ ] **Materials on shapes.**
   Done when a box takes the same roughness, metallic, occlusion and emission textures as a glTF model.
