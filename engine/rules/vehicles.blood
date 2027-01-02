@@ -120,7 +120,8 @@ fn Game.offer(mut g: Game, world: skull.world.World) {
     if g.seat is .Some(_) || g.message_left > 0.0 || !(g.talk is .None) { return }
     let talker = !(g.someone_to_talk_to(world) is .None)
     if !talker && g.nearest_car(world) is .None { return }
-    g.message = if talker { "E: talk" } else { "E: drive" }
+    let key = if g.use_key.is_empty() { "E" } else { g.use_key.clone() }
+    g.message = if talker { "$key: talk" } else { "$key: drive" }
     g.message_left = skull.world.STEP.to_f32() * 2.0
 }
 

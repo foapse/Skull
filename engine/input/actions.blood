@@ -12,10 +12,10 @@ pub struct Bindings {
     pub right: [u8; 2]
     pub forward: [u8; 2]
     pub back: [u8; 2]
-    pub jump: [u8; 1]
+    pub jump: [u8; 2]
     pub fire: [u8; 2]
-    pub act: [u8; 1]
-    pub dash: [u8; 1]
+    pub act: [u8; 2]
+    pub dash: [u8; 2]
     pub pad_dash: u16 = PAD_B
     pub pad_jump: u16 = PAD_A
     pub pad_act: u16 = PAD_X
@@ -27,10 +27,11 @@ pub fn Bindings.usual() -> Bindings {
         right: [KEY_D, KEY_RIGHT]
         forward: [KEY_W, KEY_UP]
         back: [KEY_S, KEY_DOWN]
-        jump: [KEY_SPACE]
+        // No key has the code 0.
+        jump: [KEY_SPACE, 0]
         fire: [KEY_F, KEY_CONTROL]
-        act: [KEY_E]
-        dash: [KEY_SHIFT]
+        act: [KEY_E, 0]
+        dash: [KEY_SHIFT, 0]
     }
 }
 
@@ -62,7 +63,6 @@ pub fn actions(input: Input, bindings: Bindings) -> Actions {
     let length = walk.length()
     if length > 1.0 { walk = walk.scale(1.0 / length) }
     let pad = input.pad.connected && input.pad.buttons & bindings.pad_jump != 0u16
-    let key = bindings.jump[0]
     let number = 0u8
     for i in 0..9u8 {
         if input.pressed(KEY_1 + i) { number = i + 1u8 }
@@ -70,15 +70,17 @@ pub fn actions(input: Input, bindings: Bindings) -> Actions {
     Actions {
         number
         walk
-        jump_pressed: input.pressed(key)
-        jump_held: input.down(key) || pad
+        jump_pressed: tapped(input, bindings.jump)
+        jump_held: input.down(bindings.jump[0]) || input.down(bindings.jump[1]) || pad
         fire: amount(input, bindings.fire) > 0.0 || (input.pad.connected && input.pad.right_trigger > 0.5)
-        act: input.pressed(bindings.act[0])
+        act: tapped(input, bindings.act)
         act_held: input.pad.connected && input.pad.buttons & bindings.pad_act != 0u16
-        dash: input.pressed(bindings.dash[0])
+        dash: tapped(input, bindings.dash)
         dash_held: input.pad.connected && input.pad.buttons & bindings.pad_dash != 0u16
     }
 }
+
+fn tapped(input: Input, keys: [u8; 2]) -> bool { input.pressed(keys[0]) || input.pressed(keys[1]) }
 
 // 1 if either key is down or was tapped since the last poll.
 fn amount(input: Input, keys: [u8; 2]) -> f32 {

@@ -368,6 +368,17 @@ A car with a `patrol` drives it by itself while nobody sits in it: it finds its 
 | `grip` | how much the tyres hold, low values drift (1.8) |
 | `mass` | what it weighs against other bodies (60) |
 
+## Keys
+
+```toml
+[keys]
+jump = ["space", "k"]
+use = "f"
+fire = "control"
+```
+
+A map can put `left`, `right`, `forward`, `back`, `jump`, `fire`, `use` and `dash` on up to two keys each: letters other than M and R, `space`, `shift`, `control`, `alt`, `tab`, `enter`, `left`, `up`, `right` and `down`. Actions not named keep their usual keys, and the gamepad stays as it is.
+
 ## Figures
 
 ```toml

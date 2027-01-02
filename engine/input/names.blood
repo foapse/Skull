@@ -1,0 +1,31 @@
+namespace skull.input
+
+// The keys a map can ask for. Escape, M, R, the numbers and the F keys stay with the engine.
+
+const KEY_NAMES: [str; 34] = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "n", "o", "p", "q", "s", "t", "u", "v", "w", "x", "y", "z", "space", "shift", "control", "alt", "tab", "enter", "left", "up", "right", "down"]
+const KEY_LABELS: [str; 34] = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "N", "O", "P", "Q", "S", "T", "U", "V", "W", "X", "Y", "Z", "Space", "Shift", "Ctrl", "Alt", "Tab", "Enter", "Left", "Up", "Right", "Down"]
+const KEY_CODES: [u8; 34] = [65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 78, 79, 80, 81, 83, 84, 85, 86, 87, 88, 89, 90, 32, 16, 17, 18, 9, 13, 37, 38, 39, 40]
+
+/// The code of a key and what to call it on screen.
+pub fn key_named(name: str) -> Option<(u8, str)> {
+    for i in 0..KEY_NAMES.len() {
+        if KEY_NAMES[i] == name { return .Some((KEY_CODES[i], KEY_LABELS[i].clone())) }
+    }
+    .None
+}
+
+/// Gives an action other keys. False if there is no such action.
+pub fn Bindings.rebind(mut b: Bindings, action: str, keys: [u8; 2]) -> bool {
+    match action {
+        "left" => b.left = keys
+        "right" => b.right = keys
+        "forward" => b.forward = keys
+        "back" => b.back = keys
+        "jump" => b.jump = keys
+        "fire" => b.fire = keys
+        "use" => b.act = keys
+        "dash" => b.dash = keys
+        _ => return false
+    }
+    true
+}

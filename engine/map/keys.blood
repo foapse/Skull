@@ -1,0 +1,42 @@
+namespace skull.map
+
+// `[keys]`: other keys for what a player can do.
+
+fn rebinds(doc: toml.Value) -> Vec<skull.scene.Rebind> fails { BadLevel } {
+    let out: Vec<skull.scene.Rebind> = []
+    if doc.get("keys") is .None { return out }
+    let bad = BadLevel { why: "keys are written as action = \"key\" or action = [\"key\", \"other\"]" }
+    let .Some(table) = doc.get_table("keys") else { fail bad }
+    let .Table { entries } = table else { fail bad }
+    let probe = skull.input.Bindings.usual()
+    for i in 0..entries.len() {
+        let action = entries[i].key.clone()
+        if !probe.rebind(action, [0u8, 0u8]) {
+            fail BadLevel { why: "keys: there is no action \"$action\", only left, right, forward, back, jump, fire, use and dash" }
+        }
+        let names: Vec<str> = []
+        match entries[i].value {
+            .Str { v } => names.push(v.clone())
+            .Array { items } => {
+                for k in 0..items.len() {
+                    let .Str { v } = items[k] else { fail bad }
+                    names.push(v.clone())
+                }
+            }
+            _ => fail bad
+        }
+        if names.is_empty() || names.len() > 2u64 { fail bad }
+        let keys: [u8; 2] = [0, 0]
+        let label = ""
+        for k in 0..names.len() {
+            let name = names[k].clone()
+            let .Some((code, shown)) = skull.input.key_named(name) else {
+                fail BadLevel { why: "keys: \"$name\" cannot be bound, use a letter other than m and r, space, shift, control, alt, tab, enter, left, up, right or down" }
+            }
+            keys[k] = code
+            if k == 0u64 { label = shown }
+        }
+        out.push(skull.scene.Rebind { action: move action, keys, label: move label })
+    }
+    out
+}

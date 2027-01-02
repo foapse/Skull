@@ -84,6 +84,8 @@ pub struct Game {
     // The car the player sits in.
     seat: Option<u64> = .None
     pilots: Vec<Pilot> = []
+    // What the screen calls the use key, empty for the usual one.
+    use_key: str = ""
     // Whose fields are in the game, and who plays on this machine.
     taken: u64 = 0
     local: u64 = 0
@@ -139,6 +141,7 @@ pub struct Game {
 /// A game on `world`, which must just have been built from `level`.
 pub fn Game.new(level: skull.scene.Level, mut world: skull.world.World) -> Game {
     let game = Game {}
+    for i in 0..level.keys.len() { if level.keys[i].action == "use" { game.use_key = level.keys[i].label.clone() } }
     game.facing = if level.mode == skull.scene.Mode.Flat { math.Vec3.X } else { math.Vec3.new(0.0, 0.0, -1.0) }
     for i in 0..world.bodies.len() {
         let body = world.bodies.at(i)

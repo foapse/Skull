@@ -5,6 +5,8 @@ pub struct Session {
     pub path: str
     pub world: Option<skull.world.World> = .None
     camera: Option<skull.scene.Camera> = .None
+    // The keys of the level, the usual ones until it says otherwise.
+    keys: Option<skull.input.Bindings> = .None
     ticker: skull.world.Ticker = skull.world.Ticker.new()
     pub rig: skull.render.Rig = skull.render.Rig {}
     pub error: str = ""
@@ -107,6 +109,9 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock, std.s
     try {
         let next = skull.map.load_for(s.path, s.players)?
         let objects = next.items.len()
+        let keys = skull.input.Bindings.usual()
+        for i in 0..next.keys.len() { let _ = keys.rebind(next.keys[i].action, next.keys[i].keys) }
+        s.keys = .Some(keys)
         let built = skull.world.build(next)
         // The editor points at things where the map has them.
         if s.editing { built.flatten() }
@@ -217,7 +222,7 @@ pub fn control(mut s: Session, input: skull.input.Input) {
 fn steer(mut s: Session, input: skull.input.Input) {
     let .Some(camera) = s.camera else { return }
     let .Some(mode) = mode_of(s) else { return }
-    let actions = skull.input.actions(input, skull.input.Bindings.usual())
+    let actions = skull.input.actions(input, s.keys ?? skull.input.Bindings.usual())
     let walk = math.Vec3 {}
     let aim = math.Vec3 {}
     // The left button fires while the mouse turns the view; otherwise it drags the camera.

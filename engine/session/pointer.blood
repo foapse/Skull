@@ -4,7 +4,7 @@ namespace skull.session
 
 // The left button of this poll: where it went down, and what letting go means.
 fn pointing(mut s: Session, input: skull.input.Input, pressed: bool) {
-    s.slide = skull.input.actions(input, skull.input.Bindings.usual()).walk
+    s.slide = skull.input.actions(input, s.keys ?? skull.input.Bindings.usual()).walk
     if pressed && !skull.ui.covers(s.widgets.view_of(), s.screen, values(s), input.mouse, s.view_width.to_u32(), s.view_height.to_u32()) {
         s.drag_from = .Some(input.mouse)
     }

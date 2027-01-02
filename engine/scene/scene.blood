@@ -271,4 +271,14 @@ pub struct Level {
     pub next: str = ""
     /// The name of what the camera follows instead of the player, empty for none.
     pub watch: str = ""
+    /// The actions the map puts on other keys than usual.
+    pub keys: Vec<Rebind> = []
+}
+
+pub struct Rebind {
+    pub action: str
+    /// Key codes, 0 where there is no second one.
+    pub keys: [u8; 2]
+    /// What to call the first one on screen.
+    pub label: str
 }
