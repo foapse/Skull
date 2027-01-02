@@ -119,8 +119,10 @@ pub fn instances(scene: skull.world.World, alpha: f32, seen: Seen) -> (Vec<f32>,
                 red * part.color.r.to_f32() / 255.0, green * part.color.g.to_f32() / 255.0, blue * part.color.b.to_f32() / 255.0,
                 part.roughness, part.metallic, visual.glow + part.glow, -1.0, -gives[visual.model.to_u64() - 1],
             ]
-            if clear {
-                material[3] = thinned(visual.opacity, part.roughness)
+            if clear || part.blend {
+                material[3] = thinned(visual.opacity * part.opacity, part.roughness)
+                // Below a half and above none, the shader lets the image's own transparency through.
+                if part.blend { material[7] = 0.25 }
                 let one = Bucket { mesh: level_of(part, level) + GLASS, texture: part.texture }
                 add(mut one, columns, material, window, 0u32)
                 order.push((-seen.depth(at), glass.len()))

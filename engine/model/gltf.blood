@@ -21,6 +21,9 @@ pub struct Part {
     pub glow: f32
     /// The image's transparency is to be ignored.
     pub opaque: bool
+    /// Seen through as far as its image and `opacity` say, not cut out.
+    pub blend: bool = false
+    pub opacity: f32 = 1.0
     /// What is more see-through than this is cut out.
     pub cutoff: f32 = 0.5
     /// Seen from behind too.
@@ -417,11 +420,15 @@ fn material(doc: std.json.Value, binary: [u8], index: Option<f32>) -> Part fails
     part.cutoff = std.num.clamp(number(m, "alphaCutoff") ?? 0.5, 0.0, 1.0)
     if m.get_view("alphaMode") is .Some(mode) {
         part.opaque = (mode.as_str() ?? "OPAQUE") == "OPAQUE"
+        part.blend = (mode.as_str() ?? "OPAQUE") == "BLEND"
     }
     if m.get_view("pbrMetallicRoughness") is .Some(pbr) {
         part.metallic = number(pbr, "metallicFactor") ?? 1.0
         part.roughness = number(pbr, "roughnessFactor") ?? 1.0
-        if pbr.get_view("baseColorFactor") is .Some(f) { part.color = shade(f) }
+        if pbr.get_view("baseColorFactor") is .Some(f) {
+            part.color = shade(f)
+            if part.blend { part.opacity = std.num.clamp(item(f, 3) ?? 1.0, 0.0, 1.0) }
+        }
         if pbr.get_view("baseColorTexture") is .Some(t) {
             part.image = image_bytes(doc, binary, number(t, "index") ?? 0.0)?
             lay(t, mut part)

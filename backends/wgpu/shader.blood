@@ -382,7 +382,15 @@ fn shine(n: vec3f, v: vec3f, l: vec3f, diffuse: vec3f, f0: vec3f, roughness: f32
     var own = i;
     let packed_a = i.color.a;
     own.color.a = clamp((fract(packed_a) - 0.25) * 2.0, 0.0, 1.0);
-    return vec4f(shaded(own).rgb, clamp((floor(packed_a) - 1.0) / 98.0, 0.0, 1.0));
+    var covering = clamp((floor(packed_a) - 1.0) / 98.0, 0.0, 1.0);
+    if (blended(i)) {
+        covering *= painted(i).a * i.tint.a;
+    }
+    return vec4f(shaded(own).rgb, covering);
+}
+
+fn blended(i: Out) -> bool {
+    return i.surface.w > 0.2 && i.surface.w < 0.3;
 }
 
 fn shaded(i: Out) -> vec4f {
@@ -399,7 +407,7 @@ fn shaded(i: Out) -> vec4f {
     let p = i.local / max(i.surface.z, 1e-4);
     let tx = dpdx(p);
     let ty = dpdy(p);
-    if (paint.a * i.tint.a < 0.5) {
+    if (paint.a * i.tint.a < select(0.5, 0.004, blended(i))) {
         discard;
     }
     let base = i.color.rgb * paint.rgb * i.tint.rgb;

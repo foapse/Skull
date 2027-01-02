@@ -354,13 +354,17 @@ fn upload_model(path: str, name: str, mut next: Ids, mut info: skull.world.Model
         for i in 0..model.parts.len() {
             let texture = 0u32
             let plain = model.parts[i].image.is_empty()
+            let blend = model.parts[i].blend
             let detailed = !model.parts[i].bumps.is_empty() || !model.parts[i].shine.is_empty() || !model.parts[i].occlusion.is_empty() || model.parts[i].glow > 0.0
             if !plain || detailed {
                 if plain {
                     send_white(next.texture, what)?
                 } else {
                     let picture = decode(model.parts[i].image.view_of(), what)?
-                    if model.parts[i].opaque {
+                    // Many files call everything see-through. What covers all but a little is drawn
+                    // solid, which sorts itself.
+                    if blend && model.parts[i].opacity >= 1.0 && covers(picture) { blend = false }
+                    if blend {} else if model.parts[i].opaque {
                         for k in 0..picture.pixels.len() / 4 { picture.pixels[k * 4 + 3] = 255u8 }
                     } else if model.parts[i].cutoff != 0.5 {
                         // The shader cuts at a half, so the model's own limit is applied here.
@@ -402,6 +406,8 @@ fn upload_model(path: str, name: str, mut next: Ids, mut info: skull.world.Model
                 mesh
                 middle
                 far
+                blend
+                opacity: model.parts[i].opacity
                 texture
                 color: model.parts[i].color
                 roughness: model.parts[i].roughness
@@ -415,6 +421,15 @@ fn upload_model(path: str, name: str, mut next: Ids, mut info: skull.world.Model
     } catch {
         Broken { why } => why.clone()
     }
+}
+
+// Whether at most one texel in a hundred lets something through.
+fn covers(picture: image.Image) -> bool {
+    let through = 0u64
+    for k in 0..picture.pixels.len() / 4 {
+        if picture.pixels[k * 4 + 3] < 250u8 { through += 1 }
+    }
+    through * 100 <= picture.pixels.len() / 4
 }
 
 fn send_mesh(id: u32, vertices: [f32], rigged: bool, what: str) needs { skull.render.Renderer } fails { Broken } {

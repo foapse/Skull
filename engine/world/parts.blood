@@ -159,6 +159,9 @@ pub struct ModelPart {
     pub roughness: f32
     pub metallic: f32
     pub glow: f32
+    /// Drawn over what is behind it, by how much `opacity` and its image cover.
+    pub blend: bool = false
+    pub opacity: f32 = 1.0
 }
 
 /// What the world knows about a model once its file is loaded.
