@@ -163,7 +163,7 @@ fn body(item: skull.scene.Item) -> Option<Body> {
     }
     // Something to walk through is only worth a body if touching it does something.
     let fights = item.logic.health > 0u32 || item.logic.harm > 0u32 || !(item.logic.gun is .None)
-    if item.piece_of is .None && item.role == skull.scene.Role.Scenery && !item.solid && item.logic.sends.is_empty() && !item.logic.walks() && item.logic.script.is_empty() && !item.logic.click && !fights && item.logic.does.nothing() { return .None }
+    if item.piece_of is .None && item.role == skull.scene.Role.Scenery && !item.solid && item.logic.sends.is_empty() && !item.logic.walks() && item.logic.script.is_empty() && !item.logic.click && !fights && item.logic.does.nothing() && item.logic.flow.length() == 0.0 { return .None }
     let lift = 0.0f32
     if item.hitbox is .Some(size) {
         hull = Hull.Box
@@ -176,5 +176,5 @@ fn body(item: skull.scene.Item) -> Option<Body> {
     // Crates give way slower than anyone walks, and never jump.
     let speed: f32 = if item.logic.push && item.speed == 6.0 { 2.5 } else { item.speed }
     let jump: f32 = if item.logic.push { 0.0 } else { item.jump }
-    .Some(Body { role: item.role, hull, half, lift, speed, jump, jumps: item.jumps, dash: item.dash, solid: item.solid })
+    .Some(Body { role: item.role, hull, half, lift, speed, jump, jumps: item.jumps, dash: item.dash, solid: item.solid, flow: item.logic.flow })
 }

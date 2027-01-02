@@ -7,6 +7,7 @@ struct Around {
     solid: Vec<Shape> = []
     land: Vec<skull.physics.Collider> = []
     water: Vec<skull.physics.Collider> = []
+    flows: Vec<skull.physics.Collider> = []
 }
 
 /// Moves every body through one step of `skull.world.STEP` seconds. `space` holds what never
@@ -59,6 +60,7 @@ fn Pile.surroundings(p: Pile, world: skull.world.World, space: skull.physics.Spa
     let near = space.near_but(world, b.entity, b.shape.at, reach, p.own.view_of())
     for k in 0..near.len() {
         let c = near[k]
+        if c.flow.length() > 0.0 { out.flows.push(c) }
         // The shapes of a 2D level have no depth of their own, and turn in its plane.
         if p.flat {
             if c.role == skull.scene.Role.Water {
@@ -134,10 +136,26 @@ fn bound(b: Body) -> f32 {
     (if b.shape.ball { b.shape.half.x } else { b.shape.half.length() }) + 0.1
 }
 
-// Gravity, and in water lift and drag.
+// The currents a body is caught in, added up.
+fn caught(flows: [skull.physics.Collider], shape: Shape) -> math.Vec3 {
+    let out = math.Vec3 {}
+    let half = shape.half.add(math.Vec3.splat(0.08))
+    for i in 0..flows.len() {
+        if skull.physics.overlap(shape.at, half, flows[i]) is .Some(_) { out = out.add(flows[i].flow) }
+    }
+    out
+}
+
+// Harder than friction holds, so that a belt takes along what lies on it.
+const DRAG: f32 = 60.0
+
+// Gravity, currents, and in water lift and drag.
 fn Pile.pull(mut p: Pile, world: skull.world.World, around: Around, i: u64, dt: f32) {
     let b = p.bodies[i]
-    if b.asleep || world.absent(b.entity) { return }
+    if world.absent(b.entity) { return }
+    let drift = caught(around.flows.view_of(), b.shape)
+    if b.asleep && drift.length() == 0.0 { return }
+    p.bodies[i].asleep = false
     let velocity = b.velocity
     velocity.y = velocity.y - skull.physics.GRAVITY * world.gravity * dt
     let radius = if b.shape.ball { b.shape.half.x } else { std.num.max(b.shape.half.y, 0.05) }
@@ -150,6 +168,11 @@ fn Pile.pull(mut p: Pile, world: skull.world.World, around: Around, i: u64, dt: 
         p.bodies[i].spin = b.spin.scale(1.0 - under * 3.0 * dt)
         break
     }
+    let most = DRAG * dt
+    if drift.x != 0.0 { velocity.x = velocity.x + std.num.clamp(drift.x - velocity.x, -most, most) }
+    if drift.z != 0.0 { velocity.z = velocity.z + std.num.clamp(drift.z - velocity.z, -most, most) }
+    // An updraft lifts harder than gravity pulls.
+    if drift.y > 0.0 && velocity.y < drift.y { velocity.y = std.num.min(velocity.y + skull.physics.GRAVITY * world.gravity * 3.0 * dt, drift.y) }
     p.bodies[i].velocity = velocity
 }
 

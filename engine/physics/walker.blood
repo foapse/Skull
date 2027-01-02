@@ -190,13 +190,17 @@ pub fn Walker.walk(mut w: Walker, mut world: skull.world.World, space: Space, e:
         w.velocity = w.way.scale(if w.dashing > 0.0 { DASH_SPEED } else { body.speed })
     }
 
-    let travel = w.velocity.scale(dt)
+    let drift = current(nearby.view_of(), center, half)
+    // An updraft lifts harder than gravity pulls.
+    if drift.y > 0.0 && w.velocity.y < drift.y { w.velocity.y = approach(w.velocity.y, drift.y, GRAVITY * world.gravity * 3.0 * dt) }
+    drift.y = 0.0
+    let travel = w.velocity.add(drift).scale(dt)
     let was_grounded = w.grounded
     w.grounded = false
     let thin = std.num.max(std.num.min(half.x, half.y), 0.05)
     let parts = std.num.clamp((travel.length() / (thin * 0.5)).to_u32() + 1u32, 1u32, 16u32)
     for _ in 0..parts {
-        center = center.add(w.velocity.scale(dt / parts.to_f32()))
+        center = center.add(w.velocity.add(drift).scale(dt / parts.to_f32()))
         resolve(mut w, mut center, half, nearby.view_of(), was_grounded)
     }
     // Stay on the ground when it drops away gently, as on the way down a stair.
@@ -225,6 +229,19 @@ pub fn Walker.walk(mut w: Walker, mut world: skull.world.World, space: Space, e:
     world.place(e, transform)
     w.show(mut world, e, walk, flat)
     .Some(Moved { jumped, splashed, center, half })
+}
+
+// The currents a body of `half` at `center` is caught in, added up.
+fn current(nearby: [Collider], center: math.Vec3, half: math.Vec3) -> math.Vec3 {
+    let out = math.Vec3 {}
+    for i in 0..nearby.len() {
+        let c = nearby[i]
+        if c.flow.length() == 0.0 { continue }
+        // A solid box carries what stands on it, not what leans against its side.
+        if c.solid && c.hull is .Box && center.y - half.y < c.center.y + c.half.y - 0.1 { continue }
+        if overlap(center, half.add(math.Vec3.splat(0.08)), c) is .Some(_) { out = out.add(c.flow) }
+    }
+    out
 }
 
 // Which way a 2D figure was last seen walking.
@@ -321,7 +338,7 @@ fn shape_of(world: skull.world.World, e: skull.world.Entity) -> Option<Collider>
         half = room
         turn = math.Vec2.new(1.0, 0.0)
     }
-    .Some(Collider { entity: e, role: body.role, solid: body.solid && body.role == skull.scene.Role.Scenery, hull: body.hull, center, half, turn: turn.normalize_or_zero(), flat })
+    .Some(Collider { entity: e, role: body.role, solid: body.solid && body.role == skull.scene.Role.Scenery, hull: body.hull, center, half, turn: turn.normalize_or_zero(), flat, flow: body.flow })
 }
 
 // `point` in the space of a matrix that only rotates and moves.

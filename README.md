@@ -190,6 +190,15 @@ size = [4, 2, 2]
 ramp = true
 ```
 
+`flow = [x, y, z]` carries along whatever stands on an object or moves through it, at that speed in the directions of the world: a conveyor belt on a solid box, wind or a current with `solid = false` (add `hidden = true` to leave it unseen), and with a `y` an updraft that lifts. It takes players, walkers, crates and free bodies. In 2D it is `[x, y]`.
+
+```toml
+[[box]]
+at = [0, 0.25, 0]
+size = [8, 0.5, 2]
+flow = [3, 0, 0]
+```
+
 `water = true` makes a box water: its top is drawn as a waving surface that mirrors the sky, darkens with depth, bends what lies under it and foams where it meets something, and anything that walks into it wades or floats. Holding jump swims up, and pressing it near the surface jumps out. `maps/pool.toml` shows it.
 
 ## Playing

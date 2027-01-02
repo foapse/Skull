@@ -40,6 +40,10 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
     let slide = if space { vector(t, "slide", zero, label)? } else { point(t, "slide", zero, label)? }
     let time = within(t, "time", 0.6, 600.0, label)?
     if !(time > 0.0) { fail BadLevel { why: "$label: time must be positive" } }
+    let flow = if space { vector(t, "flow", zero, label)? } else { point(t, "flow", zero, label)? }
+    if !(t.get("flow") is .None) && role != skull.scene.Role.Scenery && role != skull.scene.Role.Water {
+        fail BadLevel { why: "$label: flow belongs to scenery and water" }
+    }
 
     let stomp = flag(t, "stomp", label)?
     if stomp && role != skull.scene.Role.Hazard { fail BadLevel { why: "$label: only a hazard can be stomped" } }
@@ -70,6 +74,7 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         patrol: points(t, "patrol", if space { 3 } else { 2 }, label)?
         stomp
         click: flag(t, "click", label)?
+        flow
         click_walk: flag(t, "click_walk", label)?
         label: word(t, "label", label)?
         tag: identifier(t, "tag", label)?
@@ -283,7 +288,7 @@ fn walker_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLe
     if item.shape is .Model { scale: _ } {
         if item.hitbox is .None { fail BadLevel { why: "$label: a model that walks needs a hitbox" } }
     }
-    for key in ["move", "path", "spin", "parent", "slide"] {
+    for key in ["move", "path", "spin", "parent", "slide", "flow"] {
         if !(t.get(key) is .None) { fail BadLevel { why: "$label: something that walks cannot also use $key" } }
     }
 }
@@ -303,7 +308,7 @@ fn loose_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLev
     }
     if !fits { fail BadLevel { why: "$label: dynamic is for boxes and spheres, or rects and circles" } }
     if item.logic.walks() || item.logic.push { fail BadLevel { why: "$label: something dynamic cannot walk or be pushed" } }
-    for key in ["move", "path", "spin", "parent", "slide", "hitbox"] {
+    for key in ["move", "path", "spin", "parent", "slide", "hitbox", "flow"] {
         if !(t.get(key) is .None) { fail BadLevel { why: "$label: something dynamic cannot also use $key" } }
     }
 }
