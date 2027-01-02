@@ -1,0 +1,26 @@
+namespace skull.scene
+
+// The textures the engine paints itself go by a name without a dot, and `skull.model.surface`
+// knows them by their place in this list.
+
+pub const SURFACES: [str; 8] = ["bricks", "stone", "planks", "tiles", "metal", "grass", "dirt", "sand"]
+
+const BUMPS_PREFIX: str = "bumps:"
+
+pub fn surface_named(name: str) -> Option<u64> {
+    for i in 0..SURFACES.len() {
+        if SURFACES[i] == name { return .Some(i) }
+    }
+    .None
+}
+
+/// The name of the normal map that goes with a surface.
+pub fn bumps_of(name: str) -> str {
+    let out = BUMPS_PREFIX.clone()
+    "$out$name"
+}
+
+pub fn bumps_named(name: str) -> Option<u64> {
+    if !name.starts_with(BUMPS_PREFIX) { return .None }
+    surface_named(name[BUMPS_PREFIX.len()..name.len()])
+}

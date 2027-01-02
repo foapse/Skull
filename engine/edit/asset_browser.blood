@@ -52,7 +52,11 @@ pub fn Editor.scan_assets(mut e: Editor, folder: str) needs { std.sys.Fs } {
             }
         }
     }
-    e.assets.textures = move textures
+    // The engine's own surfaces come before the folder's pictures.
+    let surfaces: Vec<str> = []
+    for name in skull.scene.SURFACES { surfaces.push(name.clone()) }
+    for i in 0..textures.len() { surfaces.push(textures[i].clone()) }
+    e.assets.textures = move surfaces
     e.assets.models = move models
     e.assets.problem = problem
     e.filter_assets(false)

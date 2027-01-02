@@ -805,6 +805,8 @@ tile = 3
 
 `normal = "textures/brick_n.png"` adds a normal map that lies where the texture does, so that light catches bumps and joints. It works with or without a texture, and expects the usual OpenGL kind, green pointing up.
 
+The engine also paints a few textures itself, so a map looks like something without a single image file: `bricks`, `stone`, `planks`, `tiles`, `metal`, `grass`, `dirt` and `sand`, written without a dot, as in `texture = "bricks"`. They repeat every 2 units unless `tile` says otherwise, bring their own bumps in 3D, and take a tint from `color` like any other. `skull.model.surface` paints them.
+
 ## Animation
 
 ```toml

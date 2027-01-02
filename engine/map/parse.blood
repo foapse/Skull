@@ -370,8 +370,8 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         ramp: flag(t, "ramp", label)?
         light
         emitter: if spraying { .Some(emitter(t, label, space)?) } else { .None }
-        tile: within(t, "tile", 0.0, 10000.0, label)?
-        normal: word(t, "normal", label)?
+        tile: within(t, "tile", if skull.scene.surface_named(texture) is .Some(_) { 2.0 } else { 0.0 }, 10000.0, label)?
+        normal: normal_map(t, texture, space, label)?
         pixelated: flag(t, "pixelated", label)?
         texture
         model
@@ -409,6 +409,12 @@ fn backdrop(mut item: skull.scene.Item, label: str) fails { BadLevel } {
     let played = item.role != skull.scene.Role.Scenery || item.logic.health > 0u32 || !item.logic.sends.is_empty() || item.logic.loose is .Some(_)
     if played { fail BadLevel { why: "$label: parallax is for scenery that nothing can touch" } }
     item.solid = false
+}
+
+// A surface of the engine's own brings its bumps along, which only 3D lights.
+fn normal_map(t: toml.Value, texture: str, space: bool, label: str) -> str fails { BadLevel } {
+    if space && t.get("normal") is .None && skull.scene.surface_named(texture) is .Some(_) { return skull.scene.bumps_of(texture) }
+    word(t, "normal", label)?
 }
 
 fn word(t: toml.Value, key: str, label: str) -> str fails { BadLevel } {

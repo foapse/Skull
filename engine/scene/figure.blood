@@ -53,6 +53,7 @@ fn Looks.colored(file: str, prefix: str) -> Option<Looks> {
 /// Whether the engine makes this model or texture itself, so that no file stands behind the name.
 pub fn made_name(file: str) -> bool {
     if file.starts_with("terrain: ") || file == WHEEL_MODEL || Looks.read_sprite(file) is .Some(_) { return true }
+    if surface_named(file) is .Some(_) || bumps_named(file) is .Some(_) { return true }
     Looks.read(file) is .Some(_) || limb_read(file) is .Some(_) || Plant.read(file) is .Some(_) || car_paint(file) is .Some(_)
 }
 

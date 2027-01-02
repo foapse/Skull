@@ -207,12 +207,17 @@ fn decode(bytes: [u8], what: str) -> image.Image fails { Broken } {
 
 fn read_image(path: str, name: str) -> image.Image needs { std.sys.Fs } fails { Broken } {
     if skull.scene.Looks.read_sprite(name) is .Some(looks) {
-        let painted = skull.model.paint(looks)
-        return image.Image { w: painted.w, h: painted.h, pixels: painted.pixels.clone() }
+        return picture_of(skull.model.paint(looks))
     }
+    if skull.scene.surface_named(name) is .Some(which) { return picture_of(skull.model.surface(which)) }
+    if skull.scene.bumps_named(name) is .Some(which) { return picture_of(skull.model.surface_bumps(which)) }
     let what = "texture \"$name\""
     let bytes = read_file(path, what)?
     decode(bytes.view_of(), what)?
+}
+
+fn picture_of(painted: skull.model.Painted) -> image.Image {
+    image.Image { w: painted.w, h: painted.h, pixels: painted.pixels.clone() }
 }
 
 fn read_model(path: str, name: str) -> skull.model.Model needs { std.sys.Fs } fails { Broken } {
