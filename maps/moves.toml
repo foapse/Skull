@@ -41,6 +41,8 @@ player = true
 at = [0, 0.9, 4]
 size = [0.7, 1.6, 0.7]
 health = 6
+jumps = 2
+dash = 4
 shoot = { speed = 16, drop = 12, blast = 2, wait = 0.8 }
 color = "#e8e0d0"
 

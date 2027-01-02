@@ -191,6 +191,8 @@ Give one object `player = true` and the level can be played: WASD or the arrows 
 |---|---|
 | `player` | the object you control, one per map |
 | `speed`, `jump` | of the player: units per second (6) and jump height (2.2) |
+| `jumps` | how often the player can jump before landing again: 2 for a double jump (1) |
+| `dash` | how far the player dashes with Shift or the gamepad's B button, once per flight (0, none) |
 | `pickup` | disappears and is counted when touched |
 | `hazard` | sends the player back to the start, as does falling out of the level |
 | `goal` | wins the level when touched; without a goal, collecting every pickup wins |
@@ -199,7 +201,7 @@ Give one object `player = true` and the level can be played: WASD or the arrows 
 
 `follow = true` under `[camera]` keeps the player in view, and `watch = "name"` follows the object of that name instead. Saving the map while playing keeps the player where they are, unless their start was moved.
 
-`skull sim` walks along the world's axes, whatever the view. It takes commands separated by commas: `left`, `right`, `forward`, `back`, `jump`, `fire`, `use` and `wait`, joined with `+`, each followed by seconds. A third argument saves a picture of where it ended up.
+`skull sim` walks along the world's axes, whatever the view. It takes commands separated by commas: `left`, `right`, `forward`, `back`, `jump`, `dash`, `fire`, `use` and `wait`, joined with `+`, each followed by seconds. A third argument saves a picture of where it ended up.
 
 ## Together
 

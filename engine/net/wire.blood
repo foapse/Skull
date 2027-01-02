@@ -3,7 +3,7 @@ namespace skull.net
 // What goes over the wire. Numbers travel as their bits, so that all machines compute with
 // exactly the same ones.
 
-const FRAME: u64 = 130
+const FRAME: u64 = 131
 
 /// What one player did in one tick, and a mark of what their game looked like before it.
 @derive(Copy)
@@ -31,6 +31,7 @@ fn write(mut out: std.bytes.Bytes, f: Frame) {
     out.push_u32_le(c.press)
     for i in 0..16u64 { out.push_u32_le(std.f32.to_bits(c.sides[i])) }
     out.push_u32_le(f.mark)
+    out.push_byte(if c.dash { 1u8 } else { 0u8 })
 }
 
 fn word(bytes: std.bytes.Bytes, at: u64) -> u32 {
@@ -62,6 +63,7 @@ fn read(bytes: std.bytes.Bytes, at: u64) -> Frame {
         press: word(bytes, at + 58)
         boxed: flags & 64u8 != 0u8
         sides
+        dash: bytes.byte(at + 130) != 0u8
     }
     Frame { controls, mark: word(bytes, at + 126) }
 }

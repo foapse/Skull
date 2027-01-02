@@ -8,6 +8,8 @@ const FASTEST_FALL: f32 = 30.0
 const CUT: f32 = 2.5
 const COYOTE: f32 = 0.1
 const BUFFER: f32 = 0.12
+const DASH_SPEED: f32 = 18.0
+const DASH_REST: f32 = 0.45
 const STEP_UP: f32 = 0.35
 const SNAP: f32 = 0.25
 
@@ -18,6 +20,8 @@ pub struct Controls {
     /// The jump key went down since the previous step.
     pub jump: bool = false
     pub jump_held: bool = false
+    /// The dash key went down.
+    pub dash: bool = false
     /// Moves without turning to face the way, as a pushed crate does.
     pub sliding: bool = false
     pub fire: bool = false
@@ -58,11 +62,19 @@ pub struct Walker {
     pub velocity: math.Vec3 = math.Vec3 {}
     pub grounded: bool = false
     ground: Option<skull.world.Entity> = .None
-    coyote: f32 = 0.0
+    // Starts full: a walker that has just appeared stands, although no step has said so yet.
+    coyote: f32 = 0.1
     buffer: f32 = 0.0
     wet: f32 = 0.0
     // Thrown up by something, which letting go of jump does not cut short.
     thrown: bool = false
+    // Jumps used since the ground, and the dash: how long it still takes, its way, the wait
+    // before the next one, and whether the one for this flight is spent.
+    air: u32 = 0
+    dashing: f32 = 0.0
+    way: math.Vec3 = math.Vec3 {}
+    rested: f32 = 0.0
+    dashed: bool = false
 }
 
 /// Where a walker ended up.
@@ -82,6 +94,9 @@ pub fn Walker.bounce(mut w: Walker, height: f32) {
     w.velocity.y = std.f32.sqrt(2.0 * GRAVITY * height)
     w.grounded = false
     w.ground = .None
+    // Stomping or being thrown gives the jumps and the dash back.
+    w.air = 0
+    w.dashed = false
 }
 
 /// Moves `e` through one step of `skull.world.STEP` seconds. Call after `World.step`. Nothing
@@ -134,11 +149,30 @@ pub fn Walker.walk(mut w: Walker, mut world: skull.world.World, space: Space, e:
     let jumped = false
     w.buffer = if controls.jump { BUFFER } else { w.buffer - dt }
     w.coyote = if w.grounded { COYOTE } else { w.coyote - dt }
-    if w.buffer > 0.0 && w.coyote > 0.0 && body.jump > 0.0 {
+    if w.grounded || wet > 0.0 {
+        w.air = 0
+        w.dashed = false
+    }
+    // Further jumps in the air, which water and ladders have no use for.
+    let again = w.coyote <= 0.0 && w.air + 1 < body.jumps && wet == 0.0
+    if w.buffer > 0.0 && (w.coyote > 0.0 || again) && body.jump > 0.0 {
+        let used = if w.coyote > 0.0 { 0u32 } else { w.air + 1 }
         w.bounce(body.jump)
+        w.air = used
+        w.thrown = false
         w.buffer = 0.0
         w.coyote = 0.0
         jumped = true
+    }
+    w.rested = w.rested - dt
+    if controls.dash && body.dash > 0.0 && w.rested <= 0.0 && !w.dashed {
+        // The way being walked, or else the way being faced.
+        let ahead = transform.rotation.mul_vec3(math.Vec3.new(0.0, 0.0, 1.0))
+        if flat { ahead = math.Vec3.new(if facing_left(world, e) { -1.0 } else { 1.0 }, 0.0, 0.0) }
+        w.way = if walk.length() > 0.1 { walk.normalize_or_zero() } else { math.Vec3.new(ahead.x, 0.0, ahead.z).normalize_or_zero() }
+        w.dashing = body.dash / DASH_SPEED
+        w.rested = w.dashing + DASH_REST
+        w.dashed = !w.grounded
     }
     w.thrown = w.thrown && w.velocity.y > 0.0
     if wet > 0.0 {
@@ -149,6 +183,11 @@ pub fn Walker.walk(mut w: Walker, mut world: skull.world.World, space: Space, e:
     } else {
         let pull = if w.velocity.y > 0.0 && !controls.jump_held && !w.thrown { GRAVITY * CUT } else { GRAVITY }
         w.velocity.y = std.num.max(w.velocity.y - pull * world.gravity * dt, -FASTEST_FALL)
+    }
+    if w.dashing > 0.0 {
+        // Straight on, without falling.
+        w.dashing = w.dashing - dt
+        w.velocity = w.way.scale(if w.dashing > 0.0 { DASH_SPEED } else { body.speed })
     }
 
     let travel = w.velocity.scale(dt)
@@ -186,6 +225,14 @@ pub fn Walker.walk(mut w: Walker, mut world: skull.world.World, space: Space, e:
     world.place(e, transform)
     w.show(mut world, e, walk, flat)
     .Some(Moved { jumped, splashed, center, half })
+}
+
+// Which way a 2D figure was last seen walking.
+fn facing_left(world: skull.world.World, e: skull.world.Entity) -> bool {
+    match world.poses.find(e) {
+        .Some(i) => world.poses.at(i).left
+        .None => false
+    }
 }
 
 // Lets the animation follow what the walker does.

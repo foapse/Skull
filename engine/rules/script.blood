@@ -72,10 +72,11 @@ pub fn plan(command: str) -> Command fails { BadScript } {
                 controls.jump_held = true
             }
             "fire" => controls.fire = true
+            "dash" => controls.dash = true
             "wait" => {}
             _ => {
                 let unknown = word.clone()
-                fail BadScript { why: "\"$unknown\" is not one of left, right, forward, back, jump, fire, use, wait" }
+                fail BadScript { why: "\"$unknown\" is not one of left, right, forward, back, jump, dash, fire, use, wait" }
             }
         }
     }
@@ -87,6 +88,7 @@ pub fn Command.pressed(c: Command, i: u64) -> skull.physics.Controls {
     let now = c.controls
     now.jump = now.jump && i == 0
     now.act = now.act && i == 0
+    now.dash = now.dash && i == 0
     now.click = now.click && i == 0
     now.boxed = now.boxed && i == 0
     if i > 0 {

@@ -52,6 +52,7 @@ pub struct Session {
     pub seconds: f64 = 0.0
     mouse_down: bool = false
     use_down: bool = false
+    dash_down: bool = false
     pad: u16 = 0
     /// Shows the level as it starts, without playing it.
     pub editing: bool = false
@@ -234,10 +235,12 @@ fn steer(mut s: Session, input: skull.input.Input) {
     let jump = s.controls.jump || pressed || (held && !s.controls.jump_held)
     let used = actions.act || (actions.act_held && !s.use_down)
     s.use_down = actions.act_held
+    let dash = s.controls.dash || actions.dash || (actions.dash_held && !s.dash_down)
+    s.dash_down = actions.dash_held
     let (click, click_from, click_way) = (s.controls.click, s.controls.click_from, s.controls.click_way)
     let (boxed, sides) = (s.controls.boxed, s.controls.sides)
     let number = if actions.number != 0u8 { actions.number } else { s.controls.number }
-    s.controls = skull.physics.Controls { walk, jump, jump_held: held, fire: fire || s.controls.fire, aim, drive: actions.walk, act: used || s.controls.act, click, click_from, click_way, number, press: s.controls.press, boxed, sides }
+    s.controls = skull.physics.Controls { walk, jump, jump_held: held, fire: fire || s.controls.fire, aim, drive: actions.walk, act: used || s.controls.act, dash, click, click_from, click_way, number, press: s.controls.press, boxed, sides }
 }
 
 fn mode_of(s: Session) -> Option<skull.scene.Mode> {
@@ -350,6 +353,7 @@ pub fn intent(mut s: Session) -> skull.physics.Controls {
     let controls = s.controls
     s.controls.jump = false
     s.controls.act = false
+    s.controls.dash = false
     s.controls.click = false
     s.controls.boxed = false
     s.controls.number = 0u8

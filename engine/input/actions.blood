@@ -2,6 +2,7 @@ namespace skull.input
 
 // XInput button bits.
 pub const PAD_A: u16 = 4096
+pub const PAD_B: u16 = 8192
 pub const PAD_X: u16 = 16384
 
 /// Which keys mean what. Replace entries to remap the controls.
@@ -14,6 +15,8 @@ pub struct Bindings {
     pub jump: [u8; 1]
     pub fire: [u8; 2]
     pub act: [u8; 1]
+    pub dash: [u8; 1]
+    pub pad_dash: u16 = PAD_B
     pub pad_jump: u16 = PAD_A
     pub pad_act: u16 = PAD_X
 }
@@ -27,6 +30,7 @@ pub fn Bindings.usual() -> Bindings {
         jump: [KEY_SPACE]
         fire: [KEY_F, KEY_CONTROL]
         act: [KEY_E]
+        dash: [KEY_SHIFT]
     }
 }
 
@@ -42,6 +46,9 @@ pub struct Actions {
     pub act: bool = false
     /// The gamepad's use button is down; whoever reads it notices when that starts.
     pub act_held: bool = false
+    /// The dash key went down, and the gamepad's button for it is down.
+    pub dash: bool = false
+    pub dash_held: bool = false
     /// The number key from 1 to 9 that went down, 0 for none.
     pub number: u8 = 0
 }
@@ -68,6 +75,8 @@ pub fn actions(input: Input, bindings: Bindings) -> Actions {
         fire: amount(input, bindings.fire) > 0.0 || (input.pad.connected && input.pad.right_trigger > 0.5)
         act: input.pressed(bindings.act[0])
         act_held: input.pad.connected && input.pad.buttons & bindings.pad_act != 0u16
+        dash: input.pressed(bindings.dash[0])
+        dash_held: input.pad.connected && input.pad.buttons & bindings.pad_dash != 0u16
     }
 }
 
