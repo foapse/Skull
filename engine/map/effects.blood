@@ -2,7 +2,7 @@ namespace skull.map
 
 // `[[emitter]]`: a ready-made effect, with whatever of it the map wants different.
 
-const EMITTER_KEYS: [str; 13] = ["effect", "rate", "life", "speed", "spread", "direction", "area", "gravity", "drag", "size", "color", "fade_to", "alpha"]
+const EMITTER_KEYS: [str; 15] = ["effect", "rate", "life", "speed", "spread", "direction", "area", "gravity", "drag", "size", "color", "fade_to", "alpha", "texture", "frames"]
 
 fn emitter(t: toml.Value, label: str, space: bool) -> skull.scene.Emitter fails { BadLevel } {
     let named = word(t, "effect", label)?
@@ -19,6 +19,17 @@ fn emitter(t: toml.Value, label: str, space: bool) -> skull.scene.Emitter fails 
     spec.gravity = scalar(t, "gravity", spec.gravity, label)?
     spec.drag = within(t, "drag", spec.drag, 60.0, label)?
     if numbers(t, "size", 2, label)? is .Some(pair) { spec.size = [pair[0], pair[1]] }
+    if numbers(t, "frames", 2, label)? is .Some(pair) {
+        for k in 0..2u64 {
+            if !(pair[k] >= 1.0 && pair[k] <= 64.0) { fail BadLevel { why: "$label: frames must be between 1 and 64 each" } }
+            spec.frames[k] = pair[k].to_u32()
+        }
+    }
+    // A picture of your own shows its own colors unless the map tints it.
+    if !(t.get("texture") is .None) {
+        let white = skull.scene.Rgb { r: 255, g: 255, b: 255 }
+        spec.color = [white, white]
+    }
     spec.color[0] = color(t, "color", spec.color[0], label)?
     // One color given and no second one keeps that color all the way.
     let end = if t.get("color") is .None { spec.color[1] } else { spec.color[0] }

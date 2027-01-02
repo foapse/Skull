@@ -32,7 +32,9 @@
 /* A lamp, then a batch. */
 #define LAMP_WORDS 5
 #define OVERLAY_FLOATS 6
-#define SPECK_FLOATS 12
+#define SPECK_FLOATS 16
+/* As the mesh of a batch: particles, not a mesh. */
+#define SPECK_FLAG 0x20000u
 #define RIGGED_FLOATS 20
 #define FIRST_JOINTS 256
 #define UNIFORM_FLOATS 868

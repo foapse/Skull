@@ -101,5 +101,6 @@ fn falling(sky: skull.scene.Sky, middle: math.Vec3, time: f32, light: f32, mut o
         for value in [nearby(x, middle.x), middle.y - 6.0 + fallen * HIGH, nearby(z, middle.z), size] { out.push(value) }
         for value in [tinted.x, tinted.y, tinted.z, cover] { out.push(value) }
         for value in [0.0f32, if wet { 0.6 } else { 0.0 }, 0.0, 0.0] { out.push(value) }
+        for value in [0.0f32, 0.0, 1.0, 1.0] { out.push(value) }
     }
 }

@@ -26,6 +26,8 @@ pub struct Emitter {
     pub glow: f32 = 0.0
     /// Seconds of travel each one is drawn out over, for streaks.
     pub streak: f32 = 0.0
+    /// Columns and rows of its picture, played once over the life of a particle.
+    pub frames: [u32; 2] = [1u32, 1u32]
 }
 
 fn rgb(r: u8, g: u8, b: u8) -> Rgb { Rgb { r, g, b } }

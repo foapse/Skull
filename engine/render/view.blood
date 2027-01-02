@@ -76,13 +76,17 @@ pub fn frame_without(scene: skull.world.World, camera: skull.scene.Camera, alpha
     if space && scene.sky.on { sky = .Some([day.clouds, day.stars, time * scene.sky.wind, (scene.sky.haze + scene.sky.rain * 0.35 + scene.sky.snow * 0.35) * HAZE]) }
     // Smoke in a night scene must not look lit by day.
     let light: f32 = if space { std.num.clamp(0.35 + day.strength * 0.6, 0.0, 1.0) } else { 1.0 }
-    let particles = specks(scene, eye, seen, alpha, light)
+    let (particles, sprites) = specks(scene, eye, seen, alpha, light)
     let weather: [f32; 3] = if space && scene.sky.on { [day.dim, scene.sky.rain, scene.sky.snow] } else { [0.0, 0.0, 0.0] }
     if space && scene.sky.on {
         let ahead = target.sub(eye)
         let middle = eye.add(ahead.scale(std.num.min(1.0, 13.0 / std.num.max(ahead.length(), 0.1))))
+        let before = particles.len() / SPECK_FLOATS
         falling(scene.sky, middle, time, light, mut particles)
+        for at in before..particles.len() / SPECK_FLOATS { draw_speck(mut sprites, 0u32, at.to_u32()) }
     }
+    let batches = move batches
+    for i in 0..sprites.len() { batches.push(sprites[i]) }
     Frame {
         instances: placed
         batches

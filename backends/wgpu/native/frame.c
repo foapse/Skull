@@ -52,7 +52,7 @@ static void draw_batches(WGPURenderPassEncoder pass, const Job *job, WGPURenderP
                          WGPURenderPipeline skinned) {
     wgpuRenderPassEncoderSetVertexBuffer(pass, 1, gpu.instances.buffer, 0, WGPU_WHOLE_SIZE);
     for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS)
-        if (job->batches[i] != WATER_MESH && !(job->batches[i] & GLASS_FLAG))
+        if (job->batches[i] != WATER_MESH && !(job->batches[i] & (GLASS_FLAG | SPECK_FLAG)))
             draw_batch(pass, job->batches + i, plain, skinned);
 }
 
@@ -148,10 +148,14 @@ static void encode_scene(WGPUCommandEncoder encoder, const Job *job) {
     for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS)
         if (job->batches[i] & GLASS_FLAG) draw_batch(pass, job->batches + i, gpu.glass, gpu.glass_skinned);
     uint32_t specks = (uint32_t)(job->speck_floats / SPECK_FLOATS);
-    if (specks) {
+    for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS) {
+        const uint32_t *batch = job->batches + i;
+        if (!(batch[0] & SPECK_FLAG) || batch[2] + batch[3] > specks) continue;
         wgpuRenderPassEncoderSetPipeline(pass, gpu.speck);
+        WGPUBindGroup image = batch[1] < MAX_TEXTURES && gpu.images[batch[1]].group ? gpu.images[batch[1]].group : gpu.images[0].group;
+        wgpuRenderPassEncoderSetBindGroup(pass, 1, image, 0, NULL);
         wgpuRenderPassEncoderSetVertexBuffer(pass, 0, gpu.specks.buffer, 0, WGPU_WHOLE_SIZE);
-        wgpuRenderPassEncoderDraw(pass, 6, specks, 0, 0);
+        wgpuRenderPassEncoderDraw(pass, 6, batch[3], 0, batch[2]);
     }
     finish_pass(pass);
 }
@@ -225,6 +229,8 @@ static int prepare(const Job *job) {
     if (code) return code;
     size_t count = job->instance_floats / INSTANCE_FLOATS;
     for (size_t i = 0; i + BATCH_WORDS <= job->batch_words; i += BATCH_WORDS) {
+        /* Particles are counted in their own buffer, and checked where they are drawn. */
+        if (job->batches[i] & SPECK_FLAG) continue;
         uint32_t mesh = MESH_OF(job->batches[i]);
         if (mesh >= MAX_MESHES || !gpu.meshes[mesh].buffer) return 9;
         if ((uint64_t)job->batches[i + 2] + job->batches[i + 3] > count) return 1;

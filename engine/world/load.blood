@@ -77,7 +77,11 @@ pub fn build(level: skull.scene.Level) -> World {
             })
         }
         if item.light is .Some(light) { w.lights.set(e, light) }
-        if item.emitter is .Some(spec) { w.emitters.set(e, Spray.new(spec)) }
+        if item.emitter is .Some(spec) {
+            let spray = Spray.new(spec)
+            spray.texture = texture
+            w.emitters.set(e, spray)
+        }
         if item.role == skull.scene.Role.Player || item.logic.walks() || !item.logic.script.is_empty() { w.poses.set(e, Pose {}) }
         if !item.animation.is_empty() { w.clips_wanted.set(e, item.animation.clone()) }
         if body(item) is .Some(found) { w.bodies.set(e, found) }

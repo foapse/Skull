@@ -741,6 +741,8 @@ area = [24, 0, 24]
 
 Ready-made: `fire`, `smoke`, `sparks`, `magic`, `fountain`, `rain`, `snow` and `fireflies`. Anything about them can be changed: `rate` per second, `life` in seconds, `speed`, `spread` in degrees, `direction`, `area` they start in, `gravity`, `drag`, `size` at birth and death, `color` and `fade_to`, `alpha`, and `glow` (0 covers, more adds light). An emitter attaches and moves like any object and can wait for a signal.
 
+`texture = "fx/smoke.png"` draws each particle with your own picture, transparency and all, and `frames = [4, 4]` plays a sheet of columns and rows once over the particle's life, for explosions and flames. The picture keeps its colors unless `color` tints it.
+
 Some happen by themselves: a sparkle when something is collected, a puff when an enemy goes or the player dies, dust after a hard landing and confetti on winning. Particles are decoration and pass through everything.
 
 ## Interface

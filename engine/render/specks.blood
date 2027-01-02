@@ -1,12 +1,15 @@
 namespace skull.render
 
 /// Per particle: position and width, then color and how much it covers, then the streak it is
-/// drawn out along and one unused value.
-pub const SPECK_FLOATS: u64 = 12
+/// drawn out along and one unused value, then the part of its picture to show as offset and size.
+pub const SPECK_FLOATS: u64 = 16
 
-/// The particles of `scene` that `seen` shows, farthest from `eye` first. `light` dims those
-/// that do not shine by themselves.
-pub fn specks(scene: skull.world.World, eye: math.Vec3, seen: Seen, alpha: f32, light: f32) -> Vec<f32> {
+/// As the mesh of a batch, its particles are those from `first` on, with the batch's picture.
+pub const SPECKS: u32 = 0x20000
+
+/// The particles of `scene` that `seen` shows, farthest from `eye` first, and the batches that
+/// draw them. `light` dims those that do not shine by themselves.
+pub fn specks(scene: skull.world.World, eye: math.Vec3, seen: Seen, alpha: f32, light: f32) -> (Vec<f32>, Vec<u32>) {
     let behind = (1.0 - alpha) * skull.world.STEP.to_f32()
     let order: Vec<(i64, u64)> = []
     for i in 0..scene.specks.len() {
@@ -16,6 +19,7 @@ pub fn specks(scene: skull.world.World, eye: math.Vec3, seen: Seen, alpha: f32, 
     }
     std.Vec.sort_by_key(mut order, { o => o.0 })
     let out: Vec<f32> = []
+    let batches: Vec<u32> = []
     for k in 0..order.len() {
         let s = scene.specks[order[k].1]
         let t = std.num.clamp(s.age / s.life, 0.0, 1.0)
@@ -39,6 +43,21 @@ pub fn specks(scene: skull.world.World, eye: math.Vec3, seen: Seen, alpha: f32, 
         out.push(tail.y)
         out.push(tail.z)
         out.push(0.0)
+        let (across, down) = (std.num.max(s.frames[0], 1u32), std.num.max(s.frames[1], 1u32))
+        let frame = std.num.min((t * (across * down).to_f32()).to_u32(), across * down - 1u32)
+        let (wide, tall) = (1.0 / across.to_f32(), 1.0 / down.to_f32())
+        for value in [(frame % across).to_f32() * wide, (frame / across).to_f32() * tall, wide, tall] { out.push(value) }
+        draw_speck(mut batches, s.texture, (out.len() / SPECK_FLOATS - 1).to_u32())
     }
-    out
+    (out, batches)
+}
+
+// Adds speck number `at` to the last batch, or opens one if its picture differs.
+fn draw_speck(mut batches: Vec<u32>, texture: u32, at: u32) {
+    let n = batches.len()
+    if n >= 4 && batches[n - 3] == texture {
+        batches[n - 1] = batches[n - 1] + 1u32
+    } else {
+        for value in [SPECKS, texture, at, 1u32] { batches.push(value) }
+    }
 }

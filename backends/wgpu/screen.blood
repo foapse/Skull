@@ -6,12 +6,15 @@ struct SpeckIn {
     @location(0) place: vec4f,
     @location(1) color: vec4f,
     @location(2) tail: vec4f,
+    // The part of the picture to show, as offset and size.
+    @location(10) window: vec4f,
 }
 
 struct SpeckOut {
     @builtin(position) pos: vec4f,
     @location(0) color: vec4f,
     @location(1) corner: vec2f,
+    @location(2) uv: vec2f,
 }
 
 // A square that faces the camera, drawn out along its tail if it has one.
@@ -33,10 +36,15 @@ struct SpeckOut {
         across = (right * way.y - up * way.x) * half;
     }
     let world = s.place.xyz + across * corner.x + along * corner.y;
-    return SpeckOut(m * vec4f(world, 1.0), s.color, corner);
+    let uv = s.window.xy + (corner * vec2f(0.5, -0.5) + 0.5) * s.window.zw;
+    return SpeckOut(m * vec4f(world, 1.0), s.color, corner, uv);
 }
 
 @fragment fn fs_speck(i: SpeckOut) -> @location(0) vec4f {
+    let texel = textureSample(image, blurry, i.uv);
+    if (textureDimensions(image).x > 1u) {
+        return vec4f(i.color.rgb * pow(texel.rgb, vec3f(2.2)) * texel.a, i.color.a * texel.a);
+    }
     return i.color * (1.0 - smoothstep(0.35, 1.0, length(i.corner)));
 }
 

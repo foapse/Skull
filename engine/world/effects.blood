@@ -19,6 +19,9 @@ pub struct Speck {
     pub alpha: f32
     pub glow: f32
     pub streak: f32
+    /// Its picture, 0 for a soft dot, and that picture's columns and rows.
+    pub texture: u32
+    pub frames: [u32; 2]
     gravity: f32
     drag: f32
 }
@@ -27,6 +30,7 @@ pub struct Speck {
 @derive(Copy)
 pub struct Spray {
     pub spec: skull.scene.Emitter
+    pub texture: u32 = 0
     owed: f32 = 0.0
 }
 
@@ -47,7 +51,7 @@ fn linear_part(v: u8) -> f32 { std.f32.pow(v.to_f32() / 255.0, 2.2) }
 fn linear_rgb(c: skull.scene.Rgb) -> math.Vec3 { math.Vec3.new(linear_part(c.r), linear_part(c.g), linear_part(c.b)) }
 
 // One particle of `spec` from a thing placed by `place`.
-fn World.spray(mut w: World, spec: skull.scene.Emitter, place: math.Mat4) {
+fn World.spray(mut w: World, spec: skull.scene.Emitter, texture: u32, place: math.Mat4) {
     if w.specks.len() >= MOST_SPECKS { return }
     let start = math.Vec3.new(
         w.between(-0.5, 0.5) * spec.area.x,
@@ -83,6 +87,8 @@ fn World.spray(mut w: World, spec: skull.scene.Emitter, place: math.Mat4) {
         alpha: spec.alpha
         glow: spec.glow
         streak: spec.streak
+        texture
+        frames: spec.frames
         gravity: spec.gravity
         drag: spec.drag
     })
@@ -91,7 +97,7 @@ fn World.spray(mut w: World, spec: skull.scene.Emitter, place: math.Mat4) {
 /// Throws `count` particles of `spec` out of `at` at once.
 pub fn World.burst(mut w: World, spec: skull.scene.Emitter, at: math.Vec3, count: u32) {
     let place = math.Mat4.from_translation(at)
-    for _ in 0..count { w.spray(spec, place) }
+    for _ in 0..count { w.spray(spec, 0u32, place) }
 }
 
 /// Shows something in flight for one step, such as a projectile, drawn out along `velocity`.
@@ -112,6 +118,8 @@ pub fn World.trace(mut w: World, at: math.Vec3, velocity: math.Vec3, color: skul
         alpha: 1.0
         glow: 3.0
         streak: 0.025
+        texture: 0u32
+        frames: [1u32, 1u32]
         gravity: 0.0
         drag: 0.0
     })
@@ -142,7 +150,7 @@ fn World.drift(mut w: World, dt: f32) {
         if spray.owed >= 1.0 {
             let place = w.matrix_of(e, 1.0)
             while spray.owed >= 1.0 {
-                w.spray(spray.spec, place)
+                w.spray(spray.spec, spray.texture, place)
                 spray.owed = spray.owed - 1.0
             }
         }

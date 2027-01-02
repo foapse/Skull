@@ -360,8 +360,8 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     gpu.glass_skinned = new_pipeline(glass);
 
     /* Particles are hidden by what is in front of them but hide nothing themselves. */
-    Recipe speck = {"vs_speck", "fs_speck", gpu.frame_only, SCENE_FORMAT, SAMPLES, SPECK_FLOATS * 4, 3, 0,
-                    {WGPUVertexFormat_Float32x4, WGPUVertexFormat_Float32x4, WGPUVertexFormat_Float32x4},
+    Recipe speck = {"vs_speck", "fs_speck", gpu.casting, SCENE_FORMAT, SAMPLES, SPECK_FLOATS * 4, 4, 0,
+                    {WGPUVertexFormat_Float32x4, WGPUVertexFormat_Float32x4, WGPUVertexFormat_Float32x4, WGPUVertexFormat_Float32x4},
                     WGPUCullMode_None, 1, 2, 3, 0, 1};
     gpu.speck = new_pipeline(speck);
 
