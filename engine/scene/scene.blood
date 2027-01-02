@@ -105,6 +105,10 @@ pub struct Look {
     pub dark: f32 = 0.0
     /// How much of the light that bounces off things reaches others; 0 for none. 3D only.
     pub indirect: f32 = 1.0
+    /// How far from the camera is sharp; nearer and farther things blur. 0 for all sharp. 3D only.
+    pub focus: f32 = 0.0
+    /// How strongly what is out of focus blurs.
+    pub aperture: f32 = 1.0
 }
 
 /// What touching something means.

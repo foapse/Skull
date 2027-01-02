@@ -48,6 +48,18 @@ In 3D the picture adapts like an eye. In a dark room it slowly opens up, and ste
 
 In 3D, edges are smoothed over several frames, so thin posts and distant outlines hold still. There is nothing to set. What has just come out from behind something is a little rougher for a few frames.
 
+## Depth of field
+
+```toml
+[look]
+focus = 9
+aperture = 1.5
+```
+
+`focus` is the distance from the camera that is sharp, in units. What is nearer or farther blurs, the more the farther it is from there, and small bright things in the distance turn into discs. `aperture` says how strongly (1, up to 4). Left out, or with `focus = 0`, everything is sharp. It is for 3D maps. `maps/focus.toml` shows it.
+
+Glass, water and particles blur as much as what lies behind them.
+
 ## Effects
 
 ```toml

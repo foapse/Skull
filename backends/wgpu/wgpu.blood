@@ -60,7 +60,7 @@ pub layer Backend = { Native, Wgpu }
 
 // One module for the GPU, kept in several files.
 fn source() -> Vec<u8> {
-    std.bytes.of_str("$SHADER$SCREEN$WATER$MIRROR$BOUNCE$TEMPORAL$EXPOSURE$FOG")
+    std.bytes.of_str("$SHADER$SCREEN$WATER$MIRROR$BOUNCE$TEMPORAL$EXPOSURE$FOG$FOCUS")
 }
 
 fn bounced(frame: skull.render.Frame) -> Vec<u32> {
@@ -70,8 +70,8 @@ fn bounced(frame: skull.render.Frame) -> Vec<u32> {
 
 // Same order as the uniform block in the shader.
 // The end is filled in by the backend, which knows what it drew before.
-fn pack(frame: skull.render.Frame) -> [f32; 996] {
-    let out: [f32; 996] = [0.0; 996]
+fn pack(frame: skull.render.Frame) -> [f32; 1000] {
+    let out: [f32; 1000] = [0.0; 1000]
     for i in 0..16u64 {
         out[i] = frame.camera[i]
         out[16 + i] = frame.light[i]
@@ -132,6 +132,8 @@ fn pack(frame: skull.render.Frame) -> [f32; 996] {
     out[608] = look.outline
     out[609] = look.rays
     out[610] = look.dark
+    out[996] = look.focus
+    out[997] = look.aperture
     let stride_of = skull.render.FOG_FLOATS
     let boxes = std.num.min(frame.fogs.len() / stride_of, skull.render.MOST_FOGS)
     out[896] = boxes.to_f32()

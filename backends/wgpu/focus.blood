@@ -1,0 +1,155 @@
+namespace skull.wgpu
+
+// Depth of field: what is nearer or farther than the sharp distance is spread over a disc, the
+// wider the farther it is from it. Worked out at half size, what stands in front apart from the
+// rest, so that it can spread past its own edges.
+const FOCUS: str = r#"
+@group(1) @binding(1) var focused: texture_2d<f32>;
+
+// The widest radius of a blur, as a share of the height of the picture.
+const WIDEST: f32 = 0.025;
+
+// The radius a point this far off is spread to, in pixels of the scene: below nothing in front
+// of the sharp distance, above it behind.
+fn spread_of(away: f32) -> f32 {
+    let tall = frame.screen.y;
+    let circle = frame.optics.y * tall * 0.012 * (1.0 - frame.optics.x / max(away, 0.01));
+    return clamp(circle, -tall * WIDEST, tall * WIDEST);
+}
+
+// A pixel on an edge goes with what is in front, or the edge of something sharp turns ragged.
+fn spread_at(pixel: vec2i) -> f32 {
+    var depth = textureLoad(scene_depth, pixel, 0);
+    for (var s = 1; s < 4; s++) {
+        depth = min(depth, textureLoad(scene_depth, pixel, s));
+    }
+    return spread_of(select(reach(depth), 1e6, depth >= 1.0));
+}
+
+// Four pixels of the scene as one, keeping the color of the nearest and its radius, so that
+// nothing sharp mixes into something blurred.
+@fragment fn fs_focus_shrink(i: Back) -> @location(0) vec4f {
+    let size = vec2i(textureDimensions(scene_depth));
+    let corner = vec2i(i.pos.xy) * 2;
+    var spreads: array<f32, 4>;
+    var least = 1e9;
+    for (var k = 0; k < 4; k++) {
+        spreads[k] = spread_at(min(corner + vec2i(k & 1, k >> 1), size - 1));
+        least = min(least, spreads[k]);
+    }
+    var sum = vec3f(0.0);
+    var weights = 0.0;
+    for (var k = 0; k < 4; k++) {
+        let weight = 1.0 / (0.2 + (spreads[k] - least));
+        sum += textureLoad(focused, min(corner + vec2i(k & 1, k >> 1), size - 1), 0).rgb * weight;
+        weights += weight;
+    }
+    return vec4f(sum / weights, least);
+}
+
+// Spot `k` of `count` spread evenly over a disc of radius one.
+fn on_disc(k: i32, count: i32, turn: f32) -> vec2f {
+    let angle = f32(k) * 2.3999632 + turn;
+    return vec2f(cos(angle), sin(angle)) * sqrt((f32(k) + 0.5) / f32(count));
+}
+
+// What is behind or at the sharp distance, each pixel gathered from a disc as wide as its own
+// radius, which it keeps in the alpha. What is sharper than the pixel does not bleed into it.
+@fragment fn fs_focus_far(i: Back) -> @location(0) vec4f {
+    let size = vec2i(textureDimensions(focused));
+    let pixel = vec2i(i.pos.xy);
+    let here = textureLoad(focused, pixel, 0);
+    let own = abs(here.a);
+    if (own < 0.75) {
+        return here;
+    }
+    let turn = turned(i.pos.xy);
+    var sum = here.rgb;
+    var weights = 1.0;
+    for (var k = 0; k < 48; k++) {
+        let off = on_disc(k, 48, turn) * own * 0.5;
+        let there = textureLoad(focused, clamp(pixel + vec2i(round(off)), vec2i(0), size - 1), 0);
+        let away = length(off) * 2.0;
+        let cover = smoothstep(away - 1.5, away + 0.5, min(abs(there.a), own));
+        sum += there.rgb * cover;
+        weights += cover;
+    }
+    return vec4f(sum / weights, here.a);
+}
+
+// What stands in front of the sharp distance, as light and the share of the pixel it covers.
+// Each spot that reaches this far counts the less the wider it is spread.
+@fragment fn fs_focus_near(i: Back) -> @location(0) vec4f {
+    let size = vec2i(textureDimensions(focused));
+    let pixel = vec2i(i.pos.xy);
+    let widest = frame.screen.y * WIDEST;
+    let here = textureLoad(focused, pixel, 0).a;
+    let turn = turned(i.pos.xy);
+    var sum = vec3f(0.0);
+    var weights = 0.0;
+    var covered = 0.0;
+    for (var k = 0; k < 64; k++) {
+        let off = on_disc(k, 64, turn) * widest * 0.5;
+        let there = textureLoad(focused, clamp(pixel + vec2i(round(off)), vec2i(0), size - 1), 0);
+        let own = -there.a;
+        // Only what is out of focus in front, and not behind what this pixel shows.
+        if (own < 0.75 || there.a > here + 1.0) {
+            continue;
+        }
+        let away = length(off) * 2.0;
+        let cover = smoothstep(away - 1.5, away + 1.5, own) * smoothstep(0.75, 2.5, own);
+        let share = cover * widest * widest / (64.0 * max(own * own, 4.0));
+        sum += there.rgb * share;
+        weights += share;
+        covered += share;
+    }
+    let alpha = saturate(covered);
+    return vec4f(sum / max(weights, 1e-6) * alpha, alpha);
+}
+
+// The half size picture between its pixels, from those as far from sharp as the pixel itself.
+fn upsampled(at: vec2f, own: f32) -> vec3f {
+    let half = vec2i(textureDimensions(focused));
+    let place = at * 0.5 - 0.5;
+    let base = vec2i(floor(place));
+    let f = place - floor(place);
+    var sum = vec3f(0.0);
+    var weights = 0.0;
+    for (var y = 0; y < 2; y++) {
+        for (var x = 0; x < 2; x++) {
+            let q = clamp(base + vec2i(x, y), vec2i(0), half - 1);
+            let there = textureLoad(focused, q, 0);
+            let share = select(1.0 - f.x, f.x, x == 1) * select(1.0 - f.y, f.y, y == 1);
+            let weight = (share + 0.001) / (0.05 + abs(there.a - own));
+            sum += there.rgb * weight;
+            weights += weight;
+        }
+    }
+    return sum / weights;
+}
+
+// Lays the blur over the scene where it is out of focus; alpha is how much of the sharp scene
+// stays.
+@fragment fn fs_focus_over(i: Back) -> @location(0) vec4f {
+    let own = spread_at(vec2i(i.pos.xy));
+    let share = smoothstep(0.75, 2.5, abs(own));
+    if (share <= 0.0) {
+        return vec4f(0.0, 0.0, 0.0, 1.0);
+    }
+    return vec4f(upsampled(i.pos.xy, own) * share, 1.0 - share);
+}
+
+// Then what stands in front, over everything.
+@fragment fn fs_focus_front(i: Back) -> @location(0) vec4f {
+    let place = i.pos.xy * 0.5 - 0.5;
+    let half = vec2i(textureDimensions(focused));
+    let base = vec2i(floor(place));
+    let f = place - floor(place);
+    let low = clamp(base, vec2i(0), half - 1);
+    let high = clamp(base + 1, vec2i(0), half - 1);
+    let top = mix(textureLoad(focused, low, 0), textureLoad(focused, vec2i(high.x, low.y), 0), f.x);
+    let bottom = mix(textureLoad(focused, vec2i(low.x, high.y), 0), textureLoad(focused, high, 0), f.x);
+    let front = mix(top, bottom, f.y);
+    return vec4f(front.rgb, 1.0 - front.a);
+}
+"#

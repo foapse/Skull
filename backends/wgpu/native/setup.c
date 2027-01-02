@@ -235,6 +235,7 @@ static int bounce_pipelines(Recipe mesh);
 static int temporal_pipelines(void);
 static int exposure_pipeline(void);
 static int mist_pipelines(void);
+static int focus_pipelines(void);
 
 int gpu_setup(const uint8_t *shader, size_t shader_len) {
     WGPUShaderSourceWGSL source = {0};
@@ -481,7 +482,7 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
                     WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding)) return 0;
     if (!gpu_fit_lamps(1)) return 0;
 
-    if (!bounce_pipelines(mesh) || !temporal_pipelines() || !exposure_pipeline() || !mist_pipelines()) return 0;
+    if (!bounce_pipelines(mesh) || !temporal_pipelines() || !exposure_pipeline() || !mist_pipelines() || !focus_pipelines()) return 0;
 
     return gpu.solid && gpu.shadow && gpu.solid_skinned && gpu.shadow_skinned && gpu.lamp && gpu.lamp_skinned && gpu.far_sun && gpu.far_sun_skinned && gpu.sky && gpu.speck && gpu.water && gpu.mirror && gpu.glass && gpu.glass_skinned && gpu.bright && gpu.down && gpu.up && gpu.occlude && gpu.frame_group && gpu.shadow_group && !gpu.failed;
 }
@@ -599,6 +600,24 @@ static int mist_pipelines(void) {
     return gpu.mist && gpu.mist_over && !gpu.failed;
 }
 
+/* What blurs what is out of focus. The passes bind the depth and one picture, as the mist does. */
+static int focus_pipelines(void) {
+    WGPUPipelineLayout over = new_pipeline_layout(gpu.layouts[0], gpu.layouts[11], NULL);
+    Recipe post = {"vs_full", "fs_focus_shrink", over, SCENE_FORMAT, 1, 0, 0, 0, {0}, WGPUCullMode_None, 0, 0, 0, 0};
+    gpu.focus_shrink = new_pipeline(post);
+    post.fragment = "fs_focus_far";
+    gpu.focus_far = new_pipeline(post);
+    post.fragment = "fs_focus_near";
+    gpu.focus_near = new_pipeline(post);
+    post.fragment = "fs_focus_over";
+    post.blend = 4;
+    gpu.focus_over = new_pipeline(post);
+    post.fragment = "fs_focus_front";
+    gpu.focus_front = new_pipeline(post);
+    wgpuPipelineLayoutRelease(over);
+    return gpu.focus_shrink && gpu.focus_far && gpu.focus_near && gpu.focus_over && gpu.focus_front && !gpu.failed;
+}
+
 /* What measures how bright the scene is. */
 static int exposure_pipeline(void) {
     WGPUBindGroupLayoutEntry entries[2] = {0};
@@ -659,6 +678,10 @@ int gpu_resize(uint32_t w, uint32_t h) {
     gpu_drop_target(&gpu.composed);
     gpu_drop_target(&gpu.mist_target);
     RELEASE(BindGroup, gpu.mist_group);
+    gpu_drop_target(&gpu.focus_small);
+    gpu_drop_target(&gpu.focus_soft);
+    gpu_drop_target(&gpu.focus_close);
+    for (int i = 0; i < 4; i++) RELEASE(BindGroup, gpu.focus_groups[i]);
     for (int i = 0; i < 2; i++) {
         gpu_drop_target(&gpu.history[i]);
         RELEASE(BindGroup, gpu.temporal_groups[i]);
@@ -703,6 +726,15 @@ int gpu_resize(uint32_t w, uint32_t h) {
     misty[1].binding = 1;
     misty[1].textureView = gpu.mist_target.view;
     gpu.mist_group = gpu_new_group(gpu.layouts[11], misty, 2);
+    Target *halves[3] = {&gpu.focus_small, &gpu.focus_soft, &gpu.focus_close};
+    for (int i = 0; i < 3; i++)
+        if (!gpu_new_target(halves[i], w / 2 ? w / 2 : 1, h / 2 ? h / 2 : 1, SCENE_FORMAT, 1, sampled)) return 0;
+    WGPUTextureView pictures[4] = {gpu.focus_small.view, gpu.focus_soft.view, gpu.focus_close.view, gpu.resolved.view};
+    for (int i = 0; i < 4; i++) {
+        misty[1].textureView = pictures[i];
+        gpu.focus_groups[i] = gpu_new_group(gpu.layouts[11], misty, 2);
+        if (!gpu.focus_groups[i]) return 0;
+    }
     WGPUBindGroupEntry metered[2] = {0};
     metered[0].textureView = gpu.resolved.view;
     metered[1].binding = 1;

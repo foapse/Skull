@@ -101,6 +101,8 @@ outline = 0.0     # lines along the edges of things as in a comic, 0 to 1; 3D
 dark = 0.0        # how dark a 2D map is away from its lamps, 0 to 1
 indirect = 1.0    # light that bounces off things, 0 for none; 3D
 rays = 0.0        # shafts of light from the sun of a [sky], 0 to 1; 3D
+focus = 0.0       # this far from the camera is sharp and the rest blurs, 0 for all sharp; 3D
+aperture = 1.0    # how strongly what is out of focus blurs, up to 4; 3D
 ```
 
 `ramp = true` cuts a box into a slope that rises towards its +x side; `rotate` turns it. It can be walked up while it is no higher than it is long, free bodies roll down it, and everything that finds its way round the level uses it. In 2D, turn a `rect` instead.

@@ -1,0 +1,173 @@
+background = "#1a2030"
+
+[sun]
+from = [0.4, 0.8, 0.5]
+intensity = 2.5
+
+[camera]
+position = [0, 2.2, 9]
+target = [0, 1.2, 0]
+
+[look]
+focus = 9
+aperture = 1.5
+
+[[box]]
+at = [0, -0.5, -20]
+size = [60, 1, 70]
+color = "#6a6660"
+
+[[cylinder]]
+at = [-3.2, 1.5, 5.0]
+radius = 0.18
+height = 3
+color = "#d06040"
+
+[[cylinder]]
+at = [3.2, 1.5, 5.0]
+radius = 0.18
+height = 3
+color = "#d06040"
+
+[[cylinder]]
+at = [-3.2, 1.5, 0.0]
+radius = 0.18
+height = 3
+color = "#4080c0"
+
+[[cylinder]]
+at = [3.2, 1.5, 0.0]
+radius = 0.18
+height = 3
+color = "#4080c0"
+
+[[cylinder]]
+at = [-3.2, 1.5, -6.0]
+radius = 0.18
+height = 3
+color = "#d06040"
+
+[[cylinder]]
+at = [3.2, 1.5, -6.0]
+radius = 0.18
+height = 3
+color = "#d06040"
+
+[[cylinder]]
+at = [-3.2, 1.5, -14.0]
+radius = 0.18
+height = 3
+color = "#4080c0"
+
+[[cylinder]]
+at = [3.2, 1.5, -14.0]
+radius = 0.18
+height = 3
+color = "#4080c0"
+
+[[cylinder]]
+at = [-3.2, 1.5, -26.0]
+radius = 0.18
+height = 3
+color = "#d06040"
+
+[[cylinder]]
+at = [3.2, 1.5, -26.0]
+radius = 0.18
+height = 3
+color = "#d06040"
+
+[[sphere]]
+at = [0, 1, 0]
+radius = 1
+color = "#e0d0b0"
+roughness = 0.35
+
+[[box]]
+at = [-2.2, 1.1, 4.5]
+size = [0.5, 2.2, 0.5]
+color = "#40a060"
+
+[[sphere]]
+at = [-6.5, 1.60, -18]
+radius = 0.12
+color = "#ffd070"
+glow = 4
+
+[[sphere]]
+at = [-5.5, 2.10, -18]
+radius = 0.12
+color = "#ffd070"
+glow = 4
+
+[[sphere]]
+at = [-4.5, 1.47, -18]
+radius = 0.12
+color = "#ffd070"
+glow = 4
+
+[[sphere]]
+at = [-3.5, 1.14, -18]
+radius = 0.12
+color = "#ffd070"
+glow = 4
+
+[[sphere]]
+at = [-2.5, 1.85, -18]
+radius = 0.12
+color = "#ffd070"
+glow = 4
+
+[[sphere]]
+at = [-1.5, 2.00, -18]
+radius = 0.12
+color = "#ffd070"
+glow = 4
+
+[[sphere]]
+at = [-0.5, 1.25, -18]
+radius = 0.12
+color = "#ffd070"
+glow = 4
+
+[[sphere]]
+at = [0.5, 1.29, -18]
+radius = 0.12
+color = "#ffd070"
+glow = 4
+
+[[sphere]]
+at = [1.5, 2.03, -18]
+radius = 0.12
+color = "#ffd070"
+glow = 4
+
+[[sphere]]
+at = [2.5, 1.80, -18]
+radius = 0.12
+color = "#ffd070"
+glow = 4
+
+[[sphere]]
+at = [3.5, 1.12, -18]
+radius = 0.12
+color = "#ffd070"
+glow = 4
+
+[[sphere]]
+at = [4.5, 1.53, -18]
+radius = 0.12
+color = "#ffd070"
+glow = 4
+
+[[sphere]]
+at = [5.5, 2.10, -18]
+radius = 0.12
+color = "#ffd070"
+glow = 4
+
+[[sphere]]
+at = [6.5, 1.55, -18]
+radius = 0.12
+color = "#ffd070"
+glow = 4

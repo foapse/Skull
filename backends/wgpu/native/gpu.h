@@ -37,9 +37,11 @@
 #define SPECK_FLAG 0x20000u
 #define RIGGED_FLOATS 20
 #define FIRST_JOINTS 256
-#define UNIFORM_FLOATS 996
+#define UNIFORM_FLOATS 1000
 /* How many boxes of mist a frame has. */
 #define MISTS 896
+/* The distance that is sharp, 0 for no blur. */
+#define FOCUS 996
 #define EYE 32
 #define LIT 44
 /* Filled here: where to look within a pixel, then the way back to the frame before. */
@@ -129,6 +131,12 @@ typedef struct {
     WGPURenderPipeline mist, mist_over;
     Target mist_target;
     WGPUBindGroup mist_group;
+    /* What is out of focus is blurred at half size: the scene made small, then what lies around
+       and behind the sharp distance, then what stands before it. */
+    WGPURenderPipeline focus_shrink, focus_far, focus_near, focus_over, focus_front;
+    Target focus_small, focus_soft, focus_close;
+    /* The depth with each of these, in that order, and with the scene. */
+    WGPUBindGroup focus_groups[4];
     WGPUComputePipeline metering;
     WGPUBuffer meter;
     WGPUBindGroup meter_group;

@@ -221,6 +221,16 @@ static void encode_mist(WGPUCommandEncoder encoder, const Job *job) {
     gpu_post_pass(encoder, gpu.mist_over, gpu.mist_group, gpu.resolved.view, WGPULoadOp_Load);
 }
 
+/* Blurs what is out of focus, if the level asks for a focus. */
+static void encode_focus(WGPUCommandEncoder encoder, const Job *job) {
+    if (job->uniforms[LIT] <= 0.5f || job->uniforms[FOCUS] <= 0.0f) return;
+    gpu_post_pass(encoder, gpu.focus_shrink, gpu.focus_groups[3], gpu.focus_small.view, WGPULoadOp_Clear);
+    gpu_post_pass(encoder, gpu.focus_far, gpu.focus_groups[0], gpu.focus_soft.view, WGPULoadOp_Clear);
+    gpu_post_pass(encoder, gpu.focus_near, gpu.focus_groups[0], gpu.focus_close.view, WGPULoadOp_Clear);
+    gpu_post_pass(encoder, gpu.focus_over, gpu.focus_groups[1], gpu.resolved.view, WGPULoadOp_Load);
+    gpu_post_pass(encoder, gpu.focus_front, gpu.focus_groups[2], gpu.resolved.view, WGPULoadOp_Load);
+}
+
 /* Measures the scene and hands the exposure to the pass that puts the picture together. */
 static void encode_exposure(WGPUCommandEncoder encoder, const Job *job) {
     if (job->uniforms[LIT] <= 0.5f || job->uniforms[EXPOSURE] > 0.0f) return;
@@ -282,6 +292,7 @@ static WGPUCommandEncoder encode_picture(const Job *job, int offline) {
         if (!n) gpu_encode_bounce(encoder, job);
         encode_scene(encoder, job);
         encode_mist(encoder, job);
+        encode_focus(encoder, job);
         encode_exposure(encoder, job);
         encode_occlusion(encoder, job);
         encode_bloom(encoder);

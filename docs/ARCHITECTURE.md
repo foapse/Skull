@@ -111,6 +111,8 @@ Unless a map fixes the exposure, a small compute pass measures every frame how b
 
 Mist (`backends/wgpu/fog.blood`) is drawn after the scene, at half size: each ray takes 40 steps through the boxes it crosses and asks at every step what of sun and lamps arrives there, against their shadow maps. The result is laid over the scene taking each pixel from where the scene is about as far off, and the smoothing over time evens out the steps. A map without mist pays nothing for it.
 
+With a focus set, what is out of it is blurred next (`backends/wgpu/focus.blood`), at half size and in two layers: what is behind gathers from a disc as wide as its own blur and takes nothing from what is sharper, and what is in front is gathered apart, so that it spreads past its own edges.
+
 Edges are smoothed over time (`backends/wgpu/temporal.blood`). In 3D each frame looks through its pixels at one of eight slightly different spots, and the finished picture is gathered with what the frames before showed, before text and widgets are drawn over it. Where the camera moved, the depth says where each pixel was. What was gathered is dropped where something nearer has since left, and held close to the colors around the pixel, so that moving things leave no trail. A new map or a jump of the camera starts over, and a picture drawn from nothing takes all eight spots at once. 2D maps are drawn as they are.
 
 ## Effects
