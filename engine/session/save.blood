@@ -65,6 +65,10 @@ fn resume(mut s: Session) needs { std.sys.Fs } {
     let parts = body.split("\nroom\t")
     s.pending = "${parts[0]}\n"
     s.rooms.clear()
+    // The save says everything; nothing of the way that led here counts.
+    s.brought = skull.rules.Luggage {}
+    s.entry = ""
+    s.arrival = ""
     for i in 1..parts.len() {
         let line = parts[i].find("\n") ?? parts[i].len()
         if line == parts[i].len() { continue }

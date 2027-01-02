@@ -36,4 +36,20 @@ pub fn Game.arrive(mut g: Game, mut world: skull.world.World, place: str) {
     moved.position = world.matrix_of(there, 1.0).transform_point3(math.Vec3 {})
     world.place(player, moved)
     g.spawn = moved.position
+    g.hold_doors(world)
+}
+
+// A door one arrives in waits until it has been left, or it would lead straight back.
+fn Game.hold_doors(mut g: Game, world: skull.world.World) {
+    let .Some(player) = g.player else { return }
+    let .Some(body) = skull.physics.collider(world, player) else { return }
+    for i in 0..g.senders.len() {
+        if g.senders[i].deed is .Some(deed) {
+            if g.deeds[deed].leads.is_empty() { continue }
+            let .Some(door) = skull.physics.collider(world, g.senders[i].entity) else { continue }
+            if skull.physics.overlap(body.center, body.half.add(math.Vec3.splat(REACH + 0.1)), door) is .None { continue }
+            g.senders[i].on = true
+            g.senders[i].touched = true
+        }
+    }
 }
