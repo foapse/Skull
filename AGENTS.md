@@ -43,4 +43,4 @@ Build with `blood build skull.app.main --opt 2 -o skull.exe` from PowerShell or 
 - C is there to talk to libraries. Math and decisions stay in Blood.
 - The engine ships no ready-made characters, plants or buildings. Games bring their own models and pictures.
 - Comments are rare, in English, and say why rather than what.
-- A source file has at most 500 lines. A test checks this and that every package is listed in the architecture document.
+- A file has one subject and is named after it. There is no line limit; split a file when a second subject moves in. A test checks that every package is listed in the architecture document.

@@ -44,7 +44,7 @@ app  ->  backends  ->  engine
 - Every package states its host access with `caps`.
 - A new subsystem gets its own package instead of growing an existing one.
 - Tests live next to the code they test.
-- Source files have at most 500 lines. `app/repo_tests.blood` checks that, and that the table above is complete.
+- A file has one subject and is named after it, so a name is enough to find things. `app/repo_tests.blood` checks that the table above is complete.
 
 ## Several players
 
