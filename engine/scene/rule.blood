@@ -59,6 +59,9 @@ pub struct Rule {
     pub value: str = ""
     pub compare: Compare = .AtLeast
     pub than: i64 = 0
+    /// Seconds between two times it acts, or once this long has been played.
+    pub every: f32 = 0.0
+    pub after: f32 = 0.0
     /// A signal this switches on.
     pub sends: str = ""
     pub does: Does

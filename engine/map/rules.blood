@@ -95,7 +95,13 @@ fn condition(mut rule: skull.scene.Rule, when: str, label: str) fails { BadLevel
         if words[0] != "start" { rule.signal = words[0].clone() }
         return
     }
-    let bad = BadLevel { why: "$label: when must be a signal, \"start\" or like \"score >= 10\"" }
+    let bad = BadLevel { why: "$label: when must be a signal, \"start\", like \"score >= 10\", or \"every 2\" or \"after 30\" seconds" }
+    if words.len() == 2 && (words[0] == "every" || words[0] == "after") {
+        let seconds = (std.num.parse_f64(words[1]) ?? 0.0).to_f32()
+        if !(seconds >= 0.1 && seconds <= 86400.0) { fail bad }
+        if words[0] == "every" { rule.every = seconds } else { rule.after = seconds }
+        return
+    }
     if words.len() != 3 { fail bad }
     rule.value = words[0].clone()
     rule.compare = match words[1] {

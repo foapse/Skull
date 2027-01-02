@@ -485,7 +485,7 @@ say = "The bridge is down"
 | `shake` | shakes the view, 0.1 for a nudge to 0.5 for a heavy blow; blasts do so by themselves |
 | `sends` | switches a signal on |
 | `goto` | takes the player to another map, as `"cave.toml"`, or `"cave.toml#door"` to start at the object named `door` there |
-| `when` | of a `[[rule]]`: `"start"`, the name of a signal, or a comparison such as `"ammo <= 0"` |
+| `when` | of a `[[rule]]`: `"start"`, the name of a signal, a comparison such as `"ammo <= 0"`, or a time: `"every 1"`, `"after 30"` |
 
 On an object these happen each time it is switched on: touched, taken or destroyed. A `[[rule]]` acts each time its `when` comes true. Through `goto` and `next`, values that both maps have keep their numbers and texts, so a score or a key goes along. A door also keeps the health, and a map one comes back to through a door is as it was left. Put the object one arrives at a step away from a door, or it leads straight back.
 

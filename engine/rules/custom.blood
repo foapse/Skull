@@ -21,6 +21,8 @@ struct Watch {
     value: str
     compare: skull.scene.Compare
     than: i64
+    every: f32
+    after: f32
     sends: str
     deed: u64
     was: bool = false
@@ -39,6 +41,8 @@ fn Game.learn(mut g: Game, level: skull.scene.Level) {
             value: level.rules[i].value.clone()
             compare: level.rules[i].compare
             than: level.rules[i].than
+            every: level.rules[i].every
+            after: level.rules[i].after
             sends: level.rules[i].sends.clone()
             deed: g.deeds.len()
         })
@@ -129,6 +133,12 @@ fn Game.perform(mut g: Game, mut world: skull.world.World, deed: u64) {
 
 fn Game.holds(g: Game, i: u64) -> bool {
     if !g.watches[i].signal.is_empty() { return g.signal(g.watches[i].signal) }
+    let every = g.watches[i].every
+    if every > 0.0 {
+        let before = g.age - skull.world.STEP.to_f32()
+        return std.f32.floor(g.age / every) > std.f32.floor(before / every)
+    }
+    if g.watches[i].after > 0.0 { return g.age >= g.watches[i].after }
     if g.watches[i].value.is_empty() { return true }
     let value = g.value(g.watches[i].value)
     let than = g.watches[i].than
