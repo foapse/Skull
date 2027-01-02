@@ -18,7 +18,7 @@
 #define FACE_STRIDE 256
 /* The slot after the lamps' faces holds the wider view of the sun. */
 #define FAR_SLOT LAMP_FACES
-#define VERTEX_FLOATS 8
+#define VERTEX_FLOATS 12
 #define INSTANCE_FLOATS 28
 #define MAX_MESHES 4096
 #define MAX_TEXTURES 4096
@@ -33,7 +33,7 @@
 #define LAMP_WORDS 5
 #define OVERLAY_FLOATS 6
 #define SPECK_FLOATS 12
-#define RIGGED_FLOATS 16
+#define RIGGED_FLOATS 20
 #define FIRST_JOINTS 256
 #define UNIFORM_FLOATS 868
 #define SCENE_WIDTH 48

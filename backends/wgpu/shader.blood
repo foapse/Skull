@@ -68,6 +68,8 @@ struct In {
     @location(7) color: vec4f,
     @location(8) surface: vec4f,
     @location(9) window: vec4f,
+    // The color the mesh brings at this corner, white for none.
+    @location(10) tint: vec4f,
 }
 
 struct Out {
@@ -80,6 +82,7 @@ struct Out {
     @location(5) local: vec3f,
     @location(6) facing: vec3f,
     @location(7) window: vec4f,
+    @location(8) tint: vec4f,
 }
 
 fn place(v: In) -> vec4f {
@@ -98,7 +101,7 @@ fn turn(v: In) -> vec3f {
 // edge and stick to moving things.
 fn output(v: In, clip: vec4f, world: vec3f) -> Out {
     let size = vec3f(length(v.model0.xyz), length(v.model1.xyz), length(v.model2.xyz));
-    return Out(clip, world, turn(v), v.color, v.surface, v.uv, (v.pos * vec3f(1.0, -1.0, 1.0) + 0.5) * size, v.normal, v.window);
+    return Out(clip, world, turn(v), v.color, v.surface, v.uv, (v.pos * vec3f(1.0, -1.0, 1.0) + 0.5) * size, v.normal, v.window, v.tint);
 }
 
 @vertex fn vs_main(v: In) -> Out {
@@ -112,8 +115,8 @@ fn output(v: In, clip: vec4f, world: vec3f) -> Out {
 }
 
 struct Skin {
-    @location(10) joints: vec4f,
-    @location(11) weights: vec4f,
+    @location(11) joints: vec4f,
+    @location(12) weights: vec4f,
 }
 
 // Moves a vertex with its joints. The instance's window slot holds where its matrices start.
@@ -359,10 +362,10 @@ fn shaded(i: Out) -> vec4f {
     let p = i.local / max(i.surface.z, 1e-4);
     let tx = dpdx(p);
     let ty = dpdy(p);
-    if (paint.a < 0.5) {
+    if (paint.a * i.tint.a < 0.5) {
         discard;
     }
-    let base = i.color.rgb * paint.rgb;
+    let base = i.color.rgb * paint.rgb * i.tint.rgb;
     // What gives off light: the whole surface, or what its map says.
     var given = base;
     if (textureDimensions(glow_map).x > 1u) {

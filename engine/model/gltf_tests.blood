@@ -31,7 +31,7 @@ fn word(mut out: Vec<u8>, value: u32) {
 test "reads a triangle with its material and node transform" {
     let model = parse(sample().view_of())?
     assert model.parts.len() == 1
-    assert model.parts[0].vertices.len() == 24
+    assert model.parts[0].vertices.len() == 3 * PLAIN
     assert model.parts[0].vertices[1] == 2.0
     assert model.parts[0].vertices[5] > 0.9
     assert model.parts[0].color.r == 255u8 && model.parts[0].color.g == 0u8
@@ -86,7 +86,7 @@ fn moving() -> Vec<u8> {
 test "an animated node moves its vertices through a joint" {
     let model = parse(moving().view_of())?
     assert model.parts[0].vertices.len() == 3 * RIGGED
-    assert model.parts[0].vertices[12] == 1.0
+    assert model.parts[0].vertices[PLAIN + 4] == 1.0
     let .Some(rig) = model.rig else {
         assert false
         return

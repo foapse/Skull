@@ -59,7 +59,7 @@ pub fn ground_mesh(ground: skull.scene.Ground, tile: f32) -> (Vec<f32>, Vec<f32>
                     for n in 2..count {
                         for corner in [out[0], out[n - 1], out[n]] {
                             let (p, way) = (corner.at, corner.normal.normalize_or_zero())
-                            for value in [p.x, p.y, p.z, way.x, way.y, way.z, p.x / repeat, p.z / repeat] {
+                            for value in [p.x, p.y, p.z, way.x, way.y, way.z, p.x / repeat, p.z / repeat, 1.0, 1.0, 1.0, 1.0] {
                                 if side < 0.0 { steep.push(value) } else { gentle.push(value) }
                             }
                         }

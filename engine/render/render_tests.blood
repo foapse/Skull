@@ -63,8 +63,8 @@ test "shapes are closed lists of triangles facing outwards" {
         for t in 0..vertices.len() / (VERTEX_FLOATS * 3) {
             let at = t * VERTEX_FLOATS * 3
             let a = math.Vec3.new(vertices[at], vertices[at + 1], vertices[at + 2])
-            let b = math.Vec3.new(vertices[at + 8], vertices[at + 9], vertices[at + 10])
-            let c = math.Vec3.new(vertices[at + 16], vertices[at + 17], vertices[at + 18])
+            let b = math.Vec3.new(vertices[at + VERTEX_FLOATS], vertices[at + VERTEX_FLOATS + 1], vertices[at + VERTEX_FLOATS + 2])
+            let c = math.Vec3.new(vertices[at + VERTEX_FLOATS * 2], vertices[at + VERTEX_FLOATS * 2 + 1], vertices[at + VERTEX_FLOATS * 2 + 2])
             let normal = math.Vec3.new(vertices[at + 3], vertices[at + 4], vertices[at + 5])
             assert b.sub(a).cross(c.sub(a)).dot(normal) >= 0.0
         }

@@ -68,6 +68,7 @@ test "a joint moves the vertices that hang on it" {
         let corners: [f32; 6] = [-31.0, -1.0, -29.0, -1.0, -30.0, 1.0]
         for i in 0..3 {
             for v in [corners[i * 2], corners[i * 2 + 1], 0.0, 0.0, 0.0, 1.0, 0.0, 0.0] { vertices.push(v) }
+            for v in [1.0f32, 1.0, 1.0, 1.0] { vertices.push(v) }
             for v in [0.0f32, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0] { vertices.push(v) }
         }
         assert skull.render.Renderer.skinned(100u32, vertices.view_of()) == 0i32

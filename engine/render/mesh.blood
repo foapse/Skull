@@ -21,9 +21,9 @@ pub const SHAPES: u32 = 11
 /// Added to the mesh of a batch that is to be blended over what is behind it.
 pub const GLASS: u32 = 0x10000
 
-/// Position, normal and texture coordinate per vertex.
-pub const VERTEX_FLOATS: u64 = 8
-pub const RIGGED_FLOATS: u64 = 16
+/// Position, normal, texture coordinate and color per vertex.
+pub const VERTEX_FLOATS: u64 = 12
+pub const RIGGED_FLOATS: u64 = 20
 
 @derive(Copy)
 struct Point { at: math.Vec3, normal: math.Vec3, u: f32 = 0.0, v: f32 = 0.0 }
@@ -66,6 +66,7 @@ fn push(p: Point, mut out: Vec<f32>) {
     out.push(p.normal.z)
     out.push(p.u)
     out.push(p.v)
+    for _ in 0..4u64 { out.push(1.0) }
 }
 
 // Winds the triangle counter-clockwise around its normals so the GPU can drop back faces.

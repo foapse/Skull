@@ -2,8 +2,8 @@ namespace skull.model
 
 /// One material's triangles. In a model without a rig the node transforms are already applied.
 pub struct Part {
-    /// Position, normal and texture coordinate, three vertices per triangle. A model with a rig
-    /// adds four joint numbers and four weights to each vertex.
+    /// Position, normal, texture coordinate and color, three vertices per triangle. A model with a
+    /// rig adds four joint numbers and four weights to each vertex.
     pub vertices: Vec<f32> = []
     /// The still encoded color image, empty for none.
     pub image: Vec<u8> = []
@@ -46,8 +46,8 @@ enum Bind {
 }
 
 /// Floats per vertex without and with a rig.
-pub const PLAIN: u64 = 8
-pub const RIGGED: u64 = 16
+pub const PLAIN: u64 = 12
+pub const RIGGED: u64 = 20
 
 /// Reads a binary glTF 2.0 file (.glb) with embedded images.
 pub fn parse(bytes: [u8]) -> Model fails { BadModel } {
@@ -163,9 +163,9 @@ fn reach(model: Model) -> f32 {
                 // The joint with the most weight places the vertex well enough for a radius.
                 let best = 0u64
                 for c in 1..4u64 {
-                    if model.parts[p].vertices[at + 12 + c] > model.parts[p].vertices[at + 12 + best] { best = c }
+                    if model.parts[p].vertices[at + PLAIN + 4 + c] > model.parts[p].vertices[at + PLAIN + 4 + best] { best = c }
                 }
-                let joint = model.parts[p].vertices[at + 8 + best].to_u64()
+                let joint = model.parts[p].vertices[at + PLAIN + best].to_u64()
                 if (joint + 1) * 16 <= matrices.len() {
                     let m = joint * 16
                     v = math.Vec3.new(
@@ -275,6 +275,15 @@ fn part(doc: std.json.Value, binary: [u8], primitive: std.json.Value, bind: Bind
     if number(attributes, "NORMAL") is .Some(n) { normals = .Some(access(doc, binary, n.to_u64(), 3)?) }
     let uvs: Option<Access> = .None
     if number(attributes, "TEXCOORD_0") is .Some(n) { uvs = .Some(access(doc, binary, n.to_u64(), 2)?) }
+    // Colors painted onto the corners, three or four numbers each.
+    let paints: Option<Access> = .None
+    let channels = 3u64
+    if number(attributes, "COLOR_0") is .Some(n) {
+        if element(doc, "accessors", n.to_u64()) is .Some(a) {
+            if a.get_view("type") is .Some(kind) { if (kind.as_str() ?? "") == "VEC4" { channels = 4u64 } }
+        }
+        paints = .Some(access(doc, binary, n.to_u64(), channels)?)
+    }
     let indices: Option<Access> = .None
     if number(primitive, "indices") is .Some(n) { indices = .Some(access(doc, binary, n.to_u64(), 1)?) }
 
@@ -336,6 +345,15 @@ fn part(doc: std.json.Value, binary: [u8], primitive: std.json.Value, bind: Bind
             part.vertices.push(normal[c].z)
             part.vertices.push(u[c])
             part.vertices.push(v[c])
+            // glTF has them in linear light, the engine's colors are what you see.
+            let paint: [f32; 4] = [1.0; 4]
+            if paints is .Some(a) {
+                if index[c] < a.count {
+                    for k in 0..3u64 { paint[k] = std.f32.pow(std.num.clamp(read(binary, a, index[c], k), 0.0, 1.0), 1.0 / 2.2) }
+                    if channels == 4 && !part.opaque { paint[3] = read(binary, a, index[c], 3) }
+                }
+            }
+            for k in 0..4u64 { part.vertices.push(paint[k]) }
             match bind {
                 .Baked { place: _ } => {}
                 .Rigid { joint } => {

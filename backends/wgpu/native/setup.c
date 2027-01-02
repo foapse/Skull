@@ -5,7 +5,7 @@ typedef struct {
     WGPUPipelineLayout layout;
     WGPUTextureFormat format;
     uint32_t samples, stride, attributes, instanced;
-    WGPUVertexFormat formats[5];
+    WGPUVertexFormat formats[6];
     WGPUCullMode cull;
     int depth, depth_test, blend;
     float slope_bias;
@@ -20,7 +20,7 @@ static WGPURenderPipeline new_pipeline(Recipe r) {
     for (; location < r.attributes; location++) {
         attributes[location].format = r.formats[location];
         attributes[location].offset = offset;
-        /* Joints and weights sit after the instance data in the shader's numbering. */
+        /* Color, joints and weights sit after the instance data in the shader's numbering. */
         attributes[location].shaderLocation = location < 3 ? location : 10 + (location - 3);
         offset += r.formats[location] == WGPUVertexFormat_Float32x2 ? 8
                 : r.formats[location] == WGPUVertexFormat_Float32x3 ? 12 : 16;
@@ -261,8 +261,8 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     gpu.textured = new_pipeline_layout(gpu.layouts[0], gpu.layouts[2], NULL);
     gpu.occluding = new_pipeline_layout(gpu.layouts[0], gpu.layouts[4], NULL);
 
-    Recipe mesh = {"vs_main", "fs_main", gpu.lit, SCENE_FORMAT, SAMPLES, VERTEX_FLOATS * 4, 3, 1,
-                   {WGPUVertexFormat_Float32x3, WGPUVertexFormat_Float32x3, WGPUVertexFormat_Float32x2},
+    Recipe mesh = {"vs_main", "fs_main", gpu.lit, SCENE_FORMAT, SAMPLES, VERTEX_FLOATS * 4, 4, 1,
+                   {WGPUVertexFormat_Float32x3, WGPUVertexFormat_Float32x3, WGPUVertexFormat_Float32x2, WGPUVertexFormat_Float32x4},
                    WGPUCullMode_Back, 1, 1, 0, 0};
     gpu.solid = new_pipeline(mesh);
     Recipe caster = mesh;
@@ -277,16 +277,16 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     Recipe skinned = mesh;
     skinned.vertex = "vs_skinned";
     skinned.stride = RIGGED_FLOATS * 4;
-    skinned.attributes = 5;
-    skinned.formats[3] = WGPUVertexFormat_Float32x4;
+    skinned.attributes = 6;
     skinned.formats[4] = WGPUVertexFormat_Float32x4;
+    skinned.formats[5] = WGPUVertexFormat_Float32x4;
     gpu.solid_skinned = new_pipeline(skinned);
     Recipe skinned_caster = caster;
     skinned_caster.vertex = "vs_skinned_shadow";
     skinned_caster.stride = skinned.stride;
-    skinned_caster.attributes = 5;
-    skinned_caster.formats[3] = skinned.formats[3];
+    skinned_caster.attributes = 6;
     skinned_caster.formats[4] = skinned.formats[4];
+    skinned_caster.formats[5] = skinned.formats[5];
     gpu.shadow_skinned = new_pipeline(skinned_caster);
     Recipe lamp = caster;
     lamp.vertex = "vs_lamp";
@@ -336,8 +336,8 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     glass.vertex = skinned.vertex;
     glass.stride = skinned.stride;
     glass.attributes = skinned.attributes;
-    glass.formats[3] = skinned.formats[3];
     glass.formats[4] = skinned.formats[4];
+    glass.formats[5] = skinned.formats[5];
     gpu.glass_skinned = new_pipeline(glass);
 
     /* Particles are hidden by what is in front of them but hide nothing themselves. */
