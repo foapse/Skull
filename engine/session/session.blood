@@ -255,7 +255,7 @@ fn steer(mut s: Session, input: skull.input.Input) {
         // Up jumps too, as 2D games usually have it.
         if actions.walk.y > 0.5 { held = true }
     } else {
-        let view = viewed(camera, mode, s.rig, s.focus)
+        let view = camera_view(s, camera, mode)
         let ahead = view.target.sub(view.at)
         ahead.y = 0.0
         ahead = ahead.normalize_or_zero()
@@ -440,7 +440,7 @@ pub fn mark(s: Session) -> u32 {
 pub fn listener(s: Session) -> Option<(math.Vec3, math.Vec3)> {
     let .Some(camera) = s.camera else { return .None }
     let .Some(mode) = mode_of(s) else { return .None }
-    let view = viewed(camera, mode, s.rig, s.focus)
+    let view = camera_view(s, camera, mode)
     if mode == skull.scene.Mode.Flat {
         return .Some((math.Vec3.new(view.at.x, view.at.y, 0.0), math.Vec3.X))
     }

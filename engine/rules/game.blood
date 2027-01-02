@@ -95,6 +95,8 @@ pub struct Game {
     pub message: str = ""
     pub message_left: f32 = 0.0
     // The last blow that shook the view.
+    view: View = View {}
+    view_before: View = View {}
     tremor: f32 = 0.0
     tremor_left: f32 = 0.0
     tremor_at: Option<math.Vec3> = .None

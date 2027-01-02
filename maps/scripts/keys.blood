@@ -9,6 +9,16 @@ pub fn slider(mut me: Me) {
     if me.key("i") { me.memory[1] -= speed }
     if me.pressed("t") { me.memory[2] += 1.0 }
     me.move_to(me.memory[0], me.memory[2], me.memory[1])
+    // Holding c takes the camera: behind the box, turned by the mouse or the arrow keys.
+    if me.key("c") {
+        me.memory[3] += me.mouse_dx * 0.2
+        if me.key("right") { me.memory[3] += 90.0 * me.dt }
+        let turn = me.memory[3] * 0.0174533
+        me.camera(me.memory[0] - std.f32.sin(turn) * 4.0, me.memory[2] + 2.0, me.memory[1] + std.f32.cos(turn) * 4.0)
+        me.look(me.memory[3], -20.0)
+        me.fov(70.0)
+    }
+    if me.pressed("v") { me.camera_back() }
     let x = std.f32.floor(me.memory[0] * 10.0 + 0.5).to_i64()
     me.label("${x} ${me.memory[2].to_i64()}")
 }

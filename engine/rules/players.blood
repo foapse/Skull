@@ -125,6 +125,7 @@ fn Game.advance(mut g: Game, mut world: skull.world.World, asked: skull.physics.
 pub fn Game.step_all(mut g: Game, mut world: skull.world.World, controls: [skull.physics.Controls]) {
     if g.pilots.is_empty() { return }
     g.take(0)
+    g.view_before = g.view
     g.click = .None
     g.dragged = false
     g.boxed.clear()

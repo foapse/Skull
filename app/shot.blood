@@ -140,6 +140,8 @@ fn eyes(level: skull.scene.Level, game: skull.rules.Game, world: skull.world.Wor
         }
         view = skull.session.cleared(game, world, skull.session.viewed(level.camera, world.mode, rig, focus))
     }
+    view = game.view_through(view, 1.0)
+    if game.filming() { hidden = .None }
     if game.cutscene() is .Some((eye, target, _)) {
         view = skull.session.filmed(level.camera, eye, target)
         hidden = .None

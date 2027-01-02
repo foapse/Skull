@@ -253,6 +253,28 @@ pub fn Me.turn(mut me: Me, degrees: f32) {
     me.angle = degrees
 }
 
+/// Put the camera at a place counted from home. It stays there until moved or given back.
+pub fn Me.camera(mut me: Me, x: f32, y: f32, z: f32) { me.said.push("camera $x $y $z\n") }
+
+/// Point the camera at a place counted from home.
+pub fn Me.look_at(mut me: Me, x: f32, y: f32, z: f32) { me.said.push("lookat $x $y $z\n") }
+
+/// Turn the camera, in degrees: `yaw` 0 looks toward -z and grows to the right, `pitch` above 0
+/// looks up.
+pub fn Me.look(mut me: Me, yaw: f32, pitch: f32) { me.said.push("look $yaw $pitch\n") }
+
+/// The camera's field of view from top to bottom, in degrees.
+pub fn Me.fov(mut me: Me, degrees: f32) { me.said.push("fov $degrees\n") }
+
+/// Hold the mouse in the window, so that `mouse_dx` and `mouse_dy` can turn a view forever.
+pub fn Me.grab_mouse(mut me: Me, on: bool) {
+    let held: i64 = if on { 1 } else { 0 }
+    me.said.push("grab $held\n")
+}
+
+/// Give the camera back to the map.
+pub fn Me.camera_back(mut me: Me) { me.said.push("unview 0\n") }
+
 /// Show a message to the player.
 pub fn Me.say(mut me: Me, text: str) {
     let line = text.replace("\n", " ")

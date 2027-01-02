@@ -33,7 +33,9 @@ fn camera_view(s: Session, camera: skull.scene.Camera, mode: skull.scene.Mode) -
         if game.cutscene() is .Some((eye, target, _)) { return filmed(camera, eye, target) }
     }
     if !s.editing || mode == skull.scene.Mode.Flat || s.editor_angle == skull.render.EditorAngle.Perspective {
-        return viewed(camera, mode, s.rig, s.focus)
+        let view = viewed(camera, mode, s.rig, s.focus)
+        if s.game is .Some(game) { return game.view_through(view, s.ticker.alpha()) }
+        return view
     }
     let (eye, _, _) = editor_axes(s.editor_angle)
     let pan = math.Vec3.new(s.rig.pan_x, s.rig.lift, s.rig.pan_y)
@@ -212,7 +214,10 @@ fn track(mut s: Session, world: skull.world.World, player: skull.world.Entity, s
 /// Whether the mouse should be held by the window to turn the view.
 pub fn wants_mouse(s: Session) -> bool {
     let .Some(camera) = s.camera else { return false }
-    camera.view != skull.scene.View.Fixed && s.screen == skull.scene.Screen.Play && !s.editing && s.game is .Some(_)
+    if s.screen != skull.scene.Screen.Play || s.editing { return false }
+    let .Some(game) = s.game else { return false }
+    // Once a script films, only it says whether the mouse is held.
+    game.grabs() || (!game.filming() && camera.view != skull.scene.View.Fixed)
 }
 
 // Turns the view by `x` to the right and `y` downwards, in radians.

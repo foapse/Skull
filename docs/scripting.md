@@ -54,6 +54,9 @@ It runs once a step for every object that names it. Scripts need [Blood](https:/
 | `me.write("title", "..")`, `me.text("title")` | a text of `[values]`, such as `title = "Wave 1"`, which widgets show as `{title}` |
 | `me.sound("boom")`, `me.burst("sparkle", 20)`, `me.burst_at("puff", 12, x, y, z)` | a name from `[sounds]`; particles of a ready-made effect |
 | `me.shake(0.3)` | shakes the view |
+| `me.camera(x, y, z)`, `me.look_at(x, y, z)` | places the camera and points it; it stays until moved or given back |
+| `me.look(yaw, pitch)` | turns the camera, in degrees: `yaw` 0 looks toward -z and grows to the right, `pitch` above 0 looks up |
+| `me.fov(70)`, `me.grab_mouse(true)`, `me.camera_back()` | the field of view; hold the mouse in the window; give the camera back to the map |
 | `me.say("..")`, `me.send("alarm")`, `me.set("score", 0)`, `me.add("score", 1)` | |
 | `me.spawn("crate")`, `me.spawn_at("crate", x, y, z)` | a copy of the `[[spawn]]` with that `id`, here or elsewhere |
 | `me.die()` | it is gone, and its signal is on; what has `shatter` leaves rubble |

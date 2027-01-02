@@ -11,6 +11,7 @@ fn Game.speak(mut g: Game, mut world: skull.world.World, i: u64) {
         let words = lines[n].split(" ")
         if words.len() < 2 { continue }
         match words[0] {
+            "camera" | "lookat" | "look" | "fov" | "grab" | "unview" => g.aim_camera(g.minds[i].home, words)
             "label" => {
                 let e = g.minds[i].entity
                 g.write_above(e, lines[n][6..lines[n].len()].clone())

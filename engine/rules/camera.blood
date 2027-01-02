@@ -1,0 +1,82 @@
+namespace skull.rules
+
+// The camera as scripts set it. Only what is seen and what the player steers by changes with
+// it; a level plays the same wherever it is looked at from.
+
+const REACH_SEEN: f32 = 18.0
+
+/// What scripts have set of the camera. The rest stays as the map has it.
+@derive(Copy)
+pub struct View {
+    pub at: Option<math.Vec3> = .None
+    pub target: Option<math.Vec3> = .None
+    /// The way it looks, when no place to look at was given.
+    pub way: Option<math.Vec3> = .None
+    pub fov: Option<f32> = .None
+    /// The window holds the mouse, which then only reports how far it moved.
+    pub grab: bool = false
+}
+
+// One line a script said about the camera. Places count from `home`.
+fn Game.aim_camera(mut g: Game, home: math.Vec3, words: Vec<str>) {
+    let n: [f32; 3] = [0.0; 3]
+    for k in 0..std.num.min(words.len(), 4) {
+        if k > 0 { n[k - 1] = (std.num.parse_f64(words[k]) ?? 0.0).to_f32() }
+    }
+    let place = home.add(math.Vec3.new(n[0], n[1], n[2]))
+    match words[0] {
+        "camera" => {
+            if words.len() == 4 { g.view.at = .Some(place) }
+        }
+        "lookat" => {
+            g.view.target = .Some(place)
+            g.view.way = .None
+        }
+        "look" => {
+            let (yaw, pitch) = (n[0] * 0.0174533, std.num.clamp(n[1], -89.0, 89.0) * 0.0174533)
+            let flat = std.f32.cos(pitch)
+            g.view.way = .Some(math.Vec3.new(std.f32.sin(yaw) * flat, std.f32.sin(pitch), -std.f32.cos(yaw) * flat))
+            g.view.target = .None
+        }
+        "fov" => g.view.fov = .Some(std.num.clamp(n[0], 5.0, 150.0))
+        "grab" => g.view.grab = n[0] > 0.5
+        "unview" => g.view = View {}
+        _ => {}
+    }
+}
+
+/// Whether a script has taken the camera's place or direction.
+pub fn Game.filming(g: Game) -> bool {
+    !(g.view.at is .None) || !(g.view.target is .None) || !(g.view.way is .None)
+}
+
+/// Whether a script wants the window to hold the mouse.
+pub fn Game.grabs(g: Game) -> bool { g.view.grab }
+
+/// `base` with what scripts have set, `alpha` of the way from the step before to the last one.
+pub fn Game.view_through(g: Game, base: skull.scene.Camera, alpha: f32) -> skull.scene.Camera {
+    let out = base
+    if g.view.fov is .Some(fov) { out.fov = fov }
+    if !g.filming() { return out }
+    let away = base.target.sub(base.at)
+    out.view = skull.scene.View.Fixed
+    out.follow = false
+    if g.view.at is .Some(at) { out.at = between(g.view_before.at, at, alpha) }
+    if g.view.target is .Some(target) {
+        out.target = between(g.view_before.target, target, alpha)
+    } else if g.view.way is .Some(way) {
+        out.target = out.at.add(between(g.view_before.way, way, alpha))
+    } else {
+        out.target = out.at.add(away)
+    }
+    // The renderer takes the distance to the target for how far the level around it is of
+    // interest, which a script that only says which way to look does not mean.
+    let ahead = out.target.sub(out.at)
+    if ahead.length() < REACH_SEEN { out.target = out.at.add(ahead.normalize_or_zero().scale(REACH_SEEN)) }
+    out
+}
+
+fn between(before: Option<math.Vec3>, now: math.Vec3, alpha: f32) -> math.Vec3 {
+    if before is .Some(was) { return was.lerp(now, alpha) }
+    now
+}
