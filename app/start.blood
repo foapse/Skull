@@ -151,8 +151,10 @@ Building blocks, each described in `GUIDE.md`:
 | moving and acting | `jumps = 2`, `dash = 4`, `strike = true` or `shoot = true` on the player |
 | slopes | `ramp = true` on a box, `rotate` on a 2D rect |
 | things to do | `pickup`, `hazard`, `goal`, `health`, `talk`, `sends` and `on`, `[[rule]]`, `[values]` |
+| belts, wind, updrafts | `flow = [x, y, z]` |
 | depth in 2D | `parallax` |
-| another level | `next`, or `goto = "cave.toml"` on a door |
+| another level or place | `next`, or `goto = "cave.toml"` or `goto = "#name"` on a door |
+| best times and scores | `[records]` |
 "##
 
 fn create(folder: str, flat: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
