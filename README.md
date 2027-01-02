@@ -211,7 +211,7 @@ size = [8, 0.5, 2]
 flow = [3, 0, 0]
 ```
 
-`water = true` makes a box water: its top is drawn as a waving surface that mirrors the sky, darkens with depth, bends what lies under it and foams where it meets something, and anything that walks into it wades or floats. Holding jump swims up, and pressing it near the surface jumps out. `maps/pool.toml` shows it.
+`water = true` makes a box water: its top is drawn as a waving surface that mirrors the sky and what is on screen around it, darkens with depth, bends what lies under it and foams where it meets something, and anything that walks into it wades or floats. Holding jump swims up, and pressing it near the surface jumps out. `maps/pool.toml` shows it.
 
 ## Playing
 
