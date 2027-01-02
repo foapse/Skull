@@ -179,6 +179,8 @@ saturation = 1.0  # 0 for grey, up to 2
 contrast = 1.0    # up to 2
 tint = "#ffffff"  # colors are multiplied by this
 vignette = 0.0    # darker corners, 0 to 1
+outline = 0.0     # lines along the edges of things as in a comic, 0 to 1; 3D
+rays = 0.0        # shafts of light from the sun of a [sky], 0 to 1; 3D
 ```
 
 `ramp = true` cuts a box into a slope that rises towards its +x side; `rotate` turns it. It can be walked up while it is no higher than it is long, free bodies roll down it, and everything that finds its way round the level uses it. In 2D, turn a `rect` instead.

@@ -51,8 +51,8 @@ fn source() -> Vec<u8> {
 }
 
 // Same order as the uniform block in the shader.
-fn pack(frame: skull.render.Frame) -> [f32; 608] {
-    let out: [f32; 608] = [0.0; 608]
+fn pack(frame: skull.render.Frame) -> [f32; 612] {
+    let out: [f32; 612] = [0.0; 612]
     for i in 0..16u64 {
         out[i] = frame.camera[i]
         out[16 + i] = frame.light[i]
@@ -106,5 +106,7 @@ fn pack(frame: skull.render.Frame) -> [f32; 608] {
     out[605] = look.tint.g.to_f32() / 255.0
     out[606] = look.tint.b.to_f32() / 255.0
     out[607] = look.vignette
+    out[608] = look.outline
+    out[609] = look.rays
     out
 }

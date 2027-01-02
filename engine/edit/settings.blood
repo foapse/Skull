@@ -60,5 +60,9 @@ fn Editor.level_fields(e: Editor) -> Vec<Field> {
     out.push(numeric_field("Contrast", "look.contrast", look.contrast))
     out.push(shade_field("Tint", "look.tint", look.tint))
     out.push(numeric_field("Vignette", "look.vignette", look.vignette))
+    if e.level.mode == skull.scene.Mode.Space {
+        out.push(numeric_field("Outline", "look.outline", look.outline))
+        out.push(numeric_field("Sun rays", "look.rays", look.rays))
+    }
     out
 }

@@ -26,6 +26,8 @@ struct Frame {
     // Exposure, bloom, saturation and contrast, then the tint and the vignette.
     grade: vec4f,
     tint: vec4f,
+    // How strong outlines and the rays of the sun are.
+    extra: vec4f,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;

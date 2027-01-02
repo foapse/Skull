@@ -35,7 +35,7 @@
 #define SPECK_FLOATS 12
 #define RIGGED_FLOATS 16
 #define FIRST_JOINTS 256
-#define UNIFORM_FLOATS 608
+#define UNIFORM_FLOATS 612
 #define SCENE_WIDTH 48
 #define SCENE_HEIGHT 49
 #define SCENE_LEFT 592
@@ -47,7 +47,7 @@
 #define SCENE_FORMAT WGPUTextureFormat_RGBA16Float
 #define PICTURE_FORMAT WGPUTextureFormat_RGBA8Unorm
 #define BLOOM_LEVELS 5
-#define OCCLUSION_FORMAT WGPUTextureFormat_R8Unorm
+#define OCCLUSION_FORMAT WGPUTextureFormat_RGBA8Unorm
 #define RELEASE(kind, x) do { if (x) { wgpu##kind##Release(x); (x) = NULL; } } while (0)
 
 typedef struct {

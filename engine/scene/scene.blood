@@ -84,6 +84,10 @@ pub struct Look {
     pub tint: Rgb = Rgb { r: 255, g: 255, b: 255 }
     /// How much the corners are darkened, from 0 to 1.
     pub vignette: f32 = 0.0
+    /// Draws lines along the edges of things, as in a comic; 3D only.
+    pub outline: f32 = 0.0
+    /// Shafts of light from the sun of a sky.
+    pub rays: f32 = 0.0
 }
 
 /// What touching something means.

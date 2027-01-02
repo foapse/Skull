@@ -179,13 +179,27 @@ fn slope(before: vec3f, here: vec3f, after: vec3f) -> vec3f {
     return here - before;
 }
 
+// How much a pixel lies on an edge: where the depth jumps or the surface bends sharply.
+fn edge_at(pixel: vec2i, here: vec3f) -> f32 {
+    let left = seen_at(pixel - vec2i(2, 0));
+    let right = seen_at(pixel + vec2i(2, 0));
+    let up = seen_at(pixel - vec2i(0, 2));
+    let down = seen_at(pixel + vec2i(0, 2));
+    let far = select(here.z, 20.0, frame.projection.x > 0.5);
+    let jump = max(left.z + right.z - 2.0 * here.z, up.z + down.z - 2.0 * here.z);
+    let first = normalize(cross(here - left, here - up));
+    let second = normalize(cross(right - here, down - here));
+    return max(smoothstep(0.02 * far, 0.04 * far, jump), 1.0 - smoothstep(0.55, 0.85, dot(first, second)));
+}
+
 // Ambient occlusion: how much of the surroundings of a point is covered by what stands around it.
 @fragment fn fs_occlude(i: Back) -> @location(0) vec4f {
     let size = vec2f(textureDimensions(scene_depth));
     // One in from the border, so there is a neighbour on both sides.
     let pixel = clamp(vec2i(i.uv * size), vec2i(1), vec2i(size) - 2);
     if (textureLoad(scene_depth, pixel, 0) >= 1.0) {
-        return vec4f(1.0);
+        // Red is light that gets in, green an edge, blue open sky.
+        return vec4f(1.0, 0.0, 1.0, 1.0);
     }
     let here = seen_at(pixel);
     let across = slope(seen_at(pixel - vec2i(1, 0)), here, seen_at(pixel + vec2i(1, 0)));
@@ -205,7 +219,38 @@ fn slope(before: vec3f, here: vec3f, after: vec3f) -> vec3f {
         let above = dot(normal, to) / sqrt(square + 1e-4);
         covered += max(above - 0.1, 0.0) * saturate(1.0 - square / (reach * reach));
     }
-    return vec4f(saturate(1.0 - covered / 16.0 * 3.6));
+    var edge = 0.0;
+    if (frame.extra.x > 0.0) {
+        edge = edge_at(pixel, here);
+    }
+    return vec4f(saturate(1.0 - covered / 16.0 * 3.6), edge, 0.0, 1.0);
+}
+
+// Light streaming toward the camera: what is open sky around the sun, drawn out away from it,
+// so that what stands in front of it cuts shafts into the light.
+fn shafts(uv: vec2f) -> vec3f {
+    let clip = frame.view_proj * vec4f(frame.sun.xyz, 0.0);
+    if (frame.extra.y <= 0.0 || clip.w <= 0.0 || frame.sun_color.w < 0.5) {
+        return vec3f(0.0);
+    }
+    let at = clip.xy / clip.w * vec2f(0.5, -0.5) + 0.5;
+    let shape = vec2f(frame.screen.x / frame.screen.y, 1.0);
+    let reach = 1.0 - smoothstep(0.1, 1.1, length((uv - at) * shape));
+    if (reach <= 0.0) {
+        return vec3f(0.0);
+    }
+    let stride = (at - uv) / 48.0;
+    // Starting at a different depth for every pixel hides the steps.
+    var p = uv + stride * fract(52.9829189 * fract(dot(uv * frame.screen.xy, vec2f(0.06711056, 0.00583715))));
+    var weight = 1.0;
+    var sum = 0.0;
+    for (var k = 0; k < 48; k++) {
+        p += stride;
+        let open = textureSampleLevel(occlusion, smooth_sampler, p, 0.0).b;
+        sum += open * (1.0 - smoothstep(0.02, 0.22, length((p - at) * shape))) * weight;
+        weight *= 0.975;
+    }
+    return frame.sun_color.rgb * (sum / 28.0) * frame.extra.y * reach * 0.5;
 }
 
 // Averaged over the neighbours, which hides the grain.
@@ -257,8 +302,11 @@ fn graded(color: vec3f, uv: vec2f) -> vec3f {
     let shining = saturate(max(c.r, max(c.g, c.b)) - 1.0);
     c *= mix(open_sky(i.uv), 1.0, shining);
     let glow = textureSampleLevel(bloom, smooth_sampler, i.uv, 0.0).rgb;
-    let lit = (c + glow * 0.35 * frame.grade.y) * frame.grade.x;
-    return vec4f(graded(pow(saturate(tonemap(lit)), vec3f(1.0 / 2.2)), i.uv) + grain, 1.0);
+    let lit = (c + glow * 0.35 * frame.grade.y + shafts(i.uv)) * frame.grade.x;
+    var shown = pow(saturate(tonemap(lit)), vec3f(1.0 / 2.2));
+    let line = textureSampleLevel(occlusion, smooth_sampler, i.uv, 0.0).g * frame.extra.x;
+    shown = mix(shown, shown * 0.12, line);
+    return vec4f(graded(shown, i.uv) + grain, 1.0);
 }
 
 struct Flat {

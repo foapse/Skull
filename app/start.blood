@@ -156,6 +156,7 @@ Building blocks, each described in `GUIDE.md`:
 | depth in 2D | `parallax` |
 | another level or place | `next`, or `goto = "cave.toml"` or `goto = "#name"` on a door |
 | best times and scores | `[records]` |
+| mood and style | `[sky]`, `[sun]`, `[look]` with `bloom`, `vignette`, `outline`, `rays` |
 "##
 
 fn create(folder: str, flat: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
