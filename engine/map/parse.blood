@@ -288,7 +288,9 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     let texture = word(t, "texture", label)?
     // A texture shows its own colors unless a tint is given.
     let plain: u8 = if texture.is_empty() && !mesh { 220 } else { 255 }
-    let hitbox: Option<math.Vec3> = if t.get("hitbox") is .None {
+    let shaped = (t.get_str("hitbox") ?? "") == "mesh"
+    if shaped && !(mesh && space) { fail BadLevel { why: "$label: hitbox = \"mesh\" is for models in 3D" } }
+    let hitbox: Option<math.Vec3> = if t.get("hitbox") is .None || shaped {
         .None
     } else {
         let size = if space { vector(t, "hitbox", one, label)? } else { point(t, "hitbox", one, label)? }
@@ -324,6 +326,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         speed: if spraying { 6.0 } else { within(t, "speed", 6.0, 100.0, label)? }
         sound: word(t, "sound", label)?
         footstep: word(t, "footstep", label)?
+        mesh_hitbox: shaped
         volume: within(t, "volume", 1.0, 4.0, label)?
         animation: word(t, "animation", label)?
         sheet: sheet(t, label)?

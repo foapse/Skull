@@ -1,0 +1,70 @@
+namespace skull.map
+
+// Models that are bumped into as they are shaped are read with the map, so that the level knows
+// their triangles wherever it is built, with a window or without.
+
+const MOST_FACETS: u64 = 200000
+
+// A mesh stands still and is only there: what moves, fights or reacts takes a box.
+fn still_meshes(level: skull.scene.Level) fails { BadLevel } {
+    for i in 0..level.items.len() {
+        if !level.items[i].mesh_hitbox { continue }
+        let name = level.items[i].model.clone()
+        let moves = level.items[i].travel.length() > 0.0 || !level.items[i].path.is_empty() || level.items[i].spin != 0.0 || !(level.items[i].parent is .None)
+        let acts = level.items[i].role != skull.scene.Role.Scenery || level.items[i].logic.walks() || level.items[i].logic.click || level.items[i].logic.health > 0u32 || !(level.items[i].logic.loose is .None) || !(level.items[i].logic.drive is .None) || !level.items[i].logic.sends.is_empty() || !level.items[i].logic.does.nothing()
+        if moves || acts { fail BadLevel { why: "model \"$name\": hitbox = \"mesh\" is for scenery that stays where it is; give it a box instead" } }
+    }
+}
+
+// Reads the triangles of every model with `hitbox = "mesh"`, from beside the map at `path`.
+fn shape_meshes(mut level: skull.scene.Level, path: str) needs { std.sys.Fs } fails { BadLevel } {
+    let folder = std.path.parent_in(std.path.host_flavor(), path) ?? "."
+    let total = 0u64
+    for i in 0..level.items.len() {
+        if !level.items[i].mesh_hitbox || !level.items[i].solid { continue }
+        let name = level.items[i].model.clone()
+        // A model used many times is read once.
+        let found = false
+        for k in 0..i {
+            if level.items[k].model != name || level.items[k].facets.is_empty() { continue }
+            let again: Vec<f32> = Vec.with_capacity(level.items[k].facets.len())
+            for n in 0..level.items[k].facets.len() { again.push(level.items[k].facets[n]) }
+            level.items[i].facets = move again
+            found = true
+            break
+        }
+        if !found { level.items[i].facets = triangles_of(std.path.join_in(std.path.host_flavor(), folder, name), name)? }
+        total += level.items[i].facets.len() / 9
+        if total > MOST_FACETS { fail BadLevel { why: "model \"$name\": more than $MOST_FACETS triangles to collide with; use hitbox = \"mesh\" on simpler models" } }
+    }
+}
+
+/// The files beside the map at `path` that the level's collisions were read from.
+pub fn mesh_files(level: skull.scene.Level, path: str) -> Vec<str> {
+    let folder = std.path.parent_in(std.path.host_flavor(), path) ?? "."
+    let out: Vec<str> = []
+    for i in 0..level.items.len() {
+        if level.items[i].mesh_hitbox { out.push(std.path.join_in(std.path.host_flavor(), folder, level.items[i].model)) }
+    }
+    out
+}
+
+fn triangles_of(path: str, name: str) -> Vec<f32> needs { std.sys.Fs } fails { BadLevel } {
+    let bytes = read_part(path, name)?
+    let names = try { skull.model.wanted(bytes.view_of())? } catch {
+        skull.model.BadModel { why } => fail BadLevel { why: "model \"$name\": $why" }
+    }
+    let folder = std.path.parent_in(std.path.host_flavor(), path) ?? "."
+    let files: Vec<Vec<u8>> = []
+    for i in 0..names.len() { files.push(read_part(std.path.join_in(std.path.host_flavor(), folder, names[i]), name)?) }
+    let model = try { skull.model.parse_with(bytes.view_of(), files.view_of())? } catch {
+        skull.model.BadModel { why } => fail BadLevel { why: "model \"$name\": $why" }
+    }
+    skull.model.triangles(model)
+}
+
+fn read_part(path: str, name: str) -> Vec<u8> needs { std.sys.Fs } fails { BadLevel } {
+    try { std.sys.Fs.read(path)? } catch {
+        _ => fail BadLevel { why: "model \"$name\": cannot read the file" }
+    }
+}

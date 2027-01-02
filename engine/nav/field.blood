@@ -100,6 +100,15 @@ fn Field.stand_on(mut f: Field, body: skull.physics.Collider) {
                 f.add(cell, body.center.y + ground.height(x, z))
                 continue
             }
+            if body.hull is .Triangle { a: first, b: second, c: third } {
+                if height_on(spot, first, second, third) is .Some(y) {
+                    if y >= f.feet - BELOW && y <= f.feet + ABOVE {
+                        f.add(cell, y)
+                        f.rise[cell] = std.num.max(f.rise[cell], y)
+                    }
+                }
+                continue
+            }
             if body.hull is .Wedge {
                 // Its height at the middle of the cell, if that lies on it.
                 let (x, z) = (spot.x - body.center.x, spot.z - body.center.z)
@@ -119,6 +128,18 @@ fn Field.stand_on(mut f: Field, body: skull.physics.Collider) {
             if skull.physics.overlap(probe, math.Vec3.new(0.01, 0.005, 0.01), body) is .Some(_) { f.add(cell, top) }
         }
     }
+}
+
+// How high a triangle that can be walked on lies at `spot`, seen from above.
+fn height_on(spot: math.Vec3, a: math.Vec3, b: math.Vec3, c: math.Vec3) -> Option<f32> {
+    let normal = b.sub(a).cross(c.sub(a)).normalize_or_zero()
+    if std.f32.abs(normal.y) <= 0.7 { return .None }
+    let det = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
+    if std.f32.abs(det) < 0.000001 { return .None }
+    let u = ((b.z - c.z) * (spot.x - c.x) + (c.x - b.x) * (spot.z - c.z)) / det
+    let v = ((c.z - a.z) * (spot.x - c.x) + (a.x - c.x) * (spot.z - c.z)) / det
+    if u < 0.0 || v < 0.0 || u + v > 1.0 { return .None }
+    .Some(u * a.y + v * b.y + (1.0 - u - v) * c.y)
 }
 
 fn Field.add(mut f: Field, cell: u64, height: f32) {
@@ -157,6 +178,7 @@ fn Field.covered(f: Field, body: skull.physics.Collider, margin: f32) -> (u64, u
         .Pillar => body.half.x
         .Box | .Wedge => std.f32.sqrt(body.half.x * body.half.x + body.half.z * body.half.z)
         .Land { ground } => std.num.max(ground.width, ground.depth) * 0.5
+        .Triangle { a: _, b: _, c: _ } => std.num.max(body.half.x, body.half.z)
     }
     let last = f.side.to_f32()
     let a0 = std.num.clamp((body.center.x - reach - f.low_x) / CELL, 0.0, last).to_u64()

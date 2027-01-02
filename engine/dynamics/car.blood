@@ -183,6 +183,14 @@ fn under(around: Around, from: math.Vec3, way: math.Vec3, long: f32) -> Option<(
         best = near
         normal = s.turn.mul_vec3(axis.scale(-sign(part(run, face))))
     }
+    for k in 0..around.facets.len() {
+        let .Some(far) = skull.physics.ray(from, way, around.facets[k]) else { continue }
+        let .Triangle { a, b, c } = around.facets[k].hull else { continue }
+        if far >= best { continue }
+        best = far
+        normal = b.sub(a).cross(c.sub(a)).normalize_or_zero()
+        if normal.dot(way) > 0.0 { normal = normal.neg() }
+    }
     for k in 0..around.land.len() {
         let land = around.land[k]
         let .Land { ground } = land.hull else { continue }

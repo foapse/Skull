@@ -6,6 +6,7 @@ namespace skull.dynamics
 struct Around {
     solid: Vec<Shape> = []
     land: Vec<skull.physics.Collider> = []
+    facets: Vec<skull.physics.Collider> = []
     water: Vec<skull.physics.Collider> = []
     flows: Vec<skull.physics.Collider> = []
 }
@@ -87,6 +88,7 @@ fn Pile.surroundings(p: Pile, world: skull.world.World, space: skull.physics.Spa
             .Pillar => out.solid.push(Shape { at: c.center, turn: math.Quat.IDENTITY, half: math.Vec3.new(c.half.x * 0.88, c.half.y, c.half.x * 0.88), ball: false })
             .Box => out.solid.push(Shape { at: c.center, turn: math.Quat.from_axis_angle(math.Vec3.Y, std.f32.atan2(-c.turn.y, c.turn.x)), half: c.half, ball: false })
             .Wedge => ramp(c, mut out.solid)
+            .Triangle { a: _, b: _, c: _ } => out.facets.push(c)
         }
     }
     out
@@ -201,6 +203,7 @@ fn Pile.touching(mut p: Pile, world: skull.world.World, around: [Around], pairs:
             hits.clear()
             for k in 0..around[i].solid.len() { collide(a.shape, around[i].solid[k], mut hits) }
             for k in 0..around[i].land.len() { on_land(a.shape, around[i].land[k], mut hits) }
+            for k in 0..around[i].facets.len() { on_facet(a.shape, around[i].facets[k], mut hits) }
             for k in 0..hits.len() { out.push(joint(a, i, .None, hits[k], a.bounce, a.friction)) }
         }
         let n = next
@@ -262,6 +265,59 @@ fn on_land(shape: Shape, land: skull.physics.Collider, mut out: Vec<Hit>) {
             .add(ways[2].scale(if n / 4 == 0 { 1.0 } else { -1.0 }))
         if under_land(ground, land.center, corner) is .Some(hit) { out.push(hit) }
     }
+}
+
+// A ball at its nearest point to a triangle of a mesh, or the corners of a box that went
+// through it. Both are pushed back to the side their middle is on.
+fn on_facet(shape: Shape, facet: skull.physics.Collider, mut out: Vec<Hit>) {
+    let .Triangle { a, b, c } = facet.hull else { return }
+    let normal = b.sub(a).cross(c.sub(a)).normalize_or_zero()
+    if normal.length() < 0.5 { return }
+    if shape.at.sub(a).dot(normal) < 0.0 { normal = normal.neg() }
+    if shape.ball {
+        let near = nearest(shape.at, a, b, c)
+        let away = shape.at.sub(near)
+        let far = away.length()
+        if far >= shape.half.x { return }
+        let way = if far > 0.0001 { away.scale(1.0 / far) } else { normal }
+        out.push(Hit { point: near, normal: way, depth: shape.half.x - far })
+        return
+    }
+    let ways = [shape.turn.mul_vec3(math.Vec3.X).scale(shape.half.x), shape.turn.mul_vec3(math.Vec3.Y).scale(shape.half.y), shape.turn.mul_vec3(math.Vec3.Z).scale(shape.half.z)]
+    // Deeper than half the box it is taken to be on the other side of a wall, not in it.
+    let most = std.num.max(shape.half.x, std.num.max(shape.half.y, shape.half.z))
+    for n in 0..8u32 {
+        let corner = shape.at
+            .add(ways[0].scale(if n % 2 == 0 { 1.0 } else { -1.0 }))
+            .add(ways[1].scale(if n / 2 % 2 == 0 { 1.0 } else { -1.0 }))
+            .add(ways[2].scale(if n / 4 == 0 { 1.0 } else { -1.0 }))
+        let depth = a.sub(corner).dot(normal)
+        if depth <= 0.0 || depth > most { continue }
+        let on = corner.add(normal.scale(depth))
+        if on.sub(nearest(on, a, b, c)).length() > 0.001 { continue }
+        out.push(Hit { point: corner, normal, depth })
+    }
+}
+
+// The point of the triangle nearest to `p`.
+fn nearest(p: math.Vec3, a: math.Vec3, b: math.Vec3, c: math.Vec3) -> math.Vec3 {
+    let (ab, ac, ap) = (b.sub(a), c.sub(a), p.sub(a))
+    let (d1, d2) = (ab.dot(ap), ac.dot(ap))
+    if d1 <= 0.0 && d2 <= 0.0 { return a }
+    let bp = p.sub(b)
+    let (d3, d4) = (ab.dot(bp), ac.dot(bp))
+    if d3 >= 0.0 && d4 <= d3 { return b }
+    let vc = d1 * d4 - d3 * d2
+    if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 { return a.add(ab.scale(d1 / (d1 - d3))) }
+    let cp = p.sub(c)
+    let (d5, d6) = (ab.dot(cp), ac.dot(cp))
+    if d6 >= 0.0 && d5 <= d6 { return c }
+    let vb = d5 * d2 - d1 * d6
+    if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 { return a.add(ac.scale(d2 / (d2 - d6))) }
+    let va = d3 * d6 - d5 * d4
+    if va <= 0.0 && d4 - d3 >= 0.0 && d5 - d6 >= 0.0 { return b.add(c.sub(b).scale((d4 - d3) / ((d4 - d3) + (d5 - d6)))) }
+    let whole = 1.0 / (va + vb + vc)
+    a.add(ab.scale(vb * whole)).add(ac.scale(vc * whole))
 }
 
 fn under_land(ground: skull.scene.Ground, center: math.Vec3, point: math.Vec3) -> Option<Hit> {

@@ -228,7 +228,7 @@ Give one object `player = true` and the level can be played: WASD or the arrows 
 | `goal` | wins the level when touched; without a goal, collecting every pickup wins |
 | `solid` | `false` lets the player pass through |
 | `slippery` | `true` makes a box or rect icy: whoever walks on it is slow to get going and to stop |
-| `hitbox` | size used for collisions instead of the shape's own; a model is solid only if it has one |
+| `hitbox` | size used for collisions instead of the shape's own; a model is solid only if it has one. `"mesh"` takes the shape of a model that stands still |
 
 In 2D, a `rect` with `rotate` is a ramp; up to about 45 degrees it can be walked up and stood on.
 
@@ -858,6 +858,8 @@ scale = 1.5
 Models are glTF 2.0 files, as Blender and most tools export them: a single `.glb`, or a `.gltf` with its `.bin` and images next to it or written into it. `color` tints a copy and `glow` makes it shine. Node transforms, materials, vertex colors, skins, animations and the color, normal, metallic-roughness, occlusion and emissive textures are read, as are two-sided materials, see-through blending, the alpha cutoff and texture transforms. Morph targets work too, sparse ones included, with their weights animated by the clips, so faces can smile and talk. A detailed model without them gets two coarser copies while it loads, drawn when it is small on the screen, so that a crowd or a forest of them stays fast. See `maps/grove.toml`.
 
 An animated model plays its first clip, or the one named by `animation = "Wave"`. The player plays the clip whose name fits what they do: `idle`, `walk` or `run`, `jump`, and `attack` while striking. A model that is the player needs a `hitbox` and should face +z. `maps/trail.toml` has one.
+
+`hitbox = "mesh"` is for the things of a level that do not move: a house one can walk into, a cave, a bridge, a flight of stairs. Walkers, shots, loose things, wheels and path finding then meet its triangles instead of a box around it. Skinned and morphed models are taken as they rest, and a map may hold 200 000 such triangles, so a simpler model for walls and floors pays off.
 
 ## Lights
 

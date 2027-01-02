@@ -338,14 +338,41 @@ fn Walker.show(w: Walker, mut world: skull.world.World, e: skull.world.Entity, w
     world.act(e, action, left)
 }
 
-// Pushes the walker out of everything solid, deepest overlap first.
-fn resolve(mut w: Walker, mut center: math.Vec3, half: math.Vec3, nearby: [Collider], was_grounded: bool) {
+// How far the walker is inside what stands still, floors aside.
+fn sunk(center: math.Vec3, half: math.Vec3, nearby: [Collider]) -> f32 {
+    let out = 0.0f32
+    for i in 0..nearby.len() {
+        if !nearby[i].solid || nearby[i].moves { continue }
+        if overlap(center, half, nearby[i]) is .Some(push) {
+            if push.normal.y <= 0.7 { out = std.num.max(out, push.depth) }
+        }
+    }
+    out
+}
+
+// A push by something moving, cut short where it would press the walker into what stands
+// still: past the middle of a thin wall or under an overhang, the way out leads further in.
+fn held(center: math.Vec3, half: math.Vec3, shift: math.Vec3, nearby: [Collider]) -> math.Vec3 {
+    let most = std.num.max(sunk(center, half, nearby), 0.02)
+    if sunk(center.add(shift), half, nearby) <= most { return shift }
+    let low = 0.0f32
+    let high = 1.0f32
     for _ in 0..6 {
+        let middle = (low + high) * 0.5
+        if sunk(center.add(shift.scale(middle)), half, nearby) <= most { low = middle } else { high = middle }
+    }
+    shift.scale(low)
+}
+
+// Pushes the walker out of everything solid, deepest overlap first. What stands still has the
+// last word, so that nothing moving presses a walker into a wall.
+fn resolve(mut w: Walker, mut center: math.Vec3, half: math.Vec3, nearby: [Collider], was_grounded: bool) {
+    for round in 0..9u32 {
         let worst = math.Vec3 {}
         let depth = 0.0f32
         let found: Option<u64> = .None
         for i in 0..nearby.len() {
-            if !nearby[i].solid { continue }
+            if !nearby[i].solid || (round >= 6u32 && nearby[i].moves) { continue }
             if overlap(center, half, nearby[i]) is .Some(push) {
                 if push.depth > depth {
                     depth = push.depth
@@ -368,7 +395,8 @@ fn resolve(mut w: Walker, mut center: math.Vec3, half: math.Vec3, nearby: [Colli
             // Ground only holds up: pushing along its slant would let the walker slide off.
             center.y = center.y + depth / worst.y
         } else {
-            center = center.add(worst.scale(depth))
+            let shift = worst.scale(depth)
+            center = center.add(if other.moves { held(center, half, shift, nearby) } else { shift })
         }
         if worst.y > 0.7 {
             w.grounded = true

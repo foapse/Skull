@@ -29,6 +29,7 @@ pub fn build(level: skull.scene.Level) -> World {
         made.push(e)
         w.items.push(e)
         if !item.footstep.is_empty() { w.treads.set(e, w.sound(item.footstep)) }
+        if !item.facets.is_empty() { w.stand_mesh(e, item) }
         if !(item.piece_of is .None) { w.gone.set(e, true) }
         if item.lid {
             if item.shape is .Box { size } { w.lids.set(e, size.scale(0.5)) }
@@ -144,6 +145,25 @@ pub fn build(level: skull.scene.Level) -> World {
     w.warm()
     for i in 0..waiting.len() { let _ = w.gone.remove(waiting[i]) }
     w
+}
+
+// Places the triangles of a model where the map has it. They do not move afterwards.
+fn World.stand_mesh(mut w: World, e: Entity, item: skull.scene.Item) {
+    let axis = if w.mode == skull.scene.Mode.Space { math.Vec3.Y } else { math.Vec3.Z }
+    let scale = match item.shape {
+        .Model { scale } => scale
+        _ => 1.0
+    }
+    let t = w.posed(Motion { path: 0, base: item.at, axis, angle: item.rotate, spin: 0.0, travel: math.Vec3 {}, period: item.period }, 0.0)
+    for i in 0..item.facets.len() / 9 {
+        let corners: [math.Vec3; 3] = [math.Vec3 {}; 3]
+        for c in 0..3u64 {
+            let at = i * 9 + c * 3
+            let local = math.Vec3.new(item.facets[at], item.facets[at + 1], item.facets[at + 2])
+            corners[c] = t.position.add(t.rotation.mul_vec3(local.scale(scale)))
+        }
+        w.facets.push(Facet { entity: e, a: corners[0], b: corners[1], c: corners[2] })
+    }
 }
 
 fn usual_sound(role: skull.scene.Role) -> str {

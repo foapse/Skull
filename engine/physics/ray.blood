@@ -10,8 +10,26 @@ const STRIDE: f32 = 0.5
 pub fn ray(from: math.Vec3, way: math.Vec3, c: Collider) -> Option<f32> {
     match c.hull {
         .Land { ground } => hills(from, way, c.center, ground)
+        .Triangle { a, b, c: third } => crossing(from, way, a, b, third)
         _ => slabs(from.sub(c.center), way, c)
     }
+}
+
+// Where the ray goes through a triangle, from either side.
+fn crossing(from: math.Vec3, way: math.Vec3, a: math.Vec3, b: math.Vec3, c: math.Vec3) -> Option<f32> {
+    let (one, two) = (b.sub(a), c.sub(a))
+    let across = way.cross(two)
+    let det = one.dot(across)
+    if std.f32.abs(det) < 0.0000001 { return .None }
+    let start = from.sub(a)
+    let u = start.dot(across) / det
+    if u < 0.0 || u > 1.0 { return .None }
+    let other = start.cross(one)
+    let v = way.dot(other) / det
+    if v < 0.0 || u + v > 1.0 { return .None }
+    let far = two.dot(other) / det
+    if far < 0.0 { return .None }
+    .Some(far)
 }
 
 // Against the box around the shape, turned as it is.

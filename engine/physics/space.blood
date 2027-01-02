@@ -20,7 +20,22 @@ struct Filed {
     body: Collider
 }
 
+// A mesh triangle is filed in every cell it reaches into.
+const FACET_CELL: f32 = 2.0
+// One that would reach into more cells than this is looked at every time.
+const MOST_CELLS: i64 = 128
+
+@derive(Copy)
+struct Reaching {
+    key: i64
+    at: u32
+}
+
 pub struct Space {
+    // The triangles of meshes, which never move.
+    facets: Vec<Collider> = []
+    reaching: Vec<Reaching> = []
+    huge: Vec<u32> = []
     // Still bodies no wider than a cell, sorted by `key`.
     filed: Vec<Filed> = []
     // Still bodies too wide to file, such as floors.
@@ -59,8 +74,65 @@ pub fn Space.new(world: skull.world.World, movers: [skull.world.Entity]) -> Spac
     }
     std.Vec.sort_by_key(mut loose, { f => f.key })
     out.filed = move loose
+    for i in 0..world.facets.len() { out.file_facet(world.facets[i]) }
+    std.Vec.sort_by_key(mut out.reaching, { r => r.key })
     out.refresh(world)
     out
+}
+
+fn Space.file_facet(mut s: Space, f: skull.world.Facet) {
+    let low = f.a.min(f.b).min(f.c)
+    let high = f.a.max(f.b).max(f.c)
+    let at = s.facets.len().to_u32()
+    s.facets.push(Collider {
+        entity: f.entity
+        role: skull.scene.Role.Scenery
+        hull: skull.world.Hull.Triangle { a: f.a, b: f.b, c: f.c }
+        center: low.add(high).scale(0.5)
+        half: high.sub(low).scale(0.5)
+    })
+    let (a0, a1) = (facet_cell(low.x), facet_cell(high.x))
+    let (b0, b1) = (facet_cell(low.z), facet_cell(high.z))
+    if (a1 - a0 + 1) * (b1 - b0 + 1) > MOST_CELLS {
+        s.huge.push(at)
+        return
+    }
+    for a in a0..a1 + 1 {
+        for b in b0..b1 + 1 { s.reaching.push(Reaching { key: key(a, b), at }) }
+    }
+}
+
+fn facet_cell(x: f32) -> i64 { std.f32.floor(x / FACET_CELL).to_i64() }
+
+// The triangles whose box comes within `reach` of `center`, in the order they were filed.
+fn Space.facets_near(s: Space, world: skull.world.World, except: skull.world.Entity, center: math.Vec3, reach: f32, mut out: Vec<Collider>) {
+    if s.facets.is_empty() { return }
+    let found: Vec<u32> = []
+    for a in facet_cell(center.x - reach)..facet_cell(center.x + reach) + 1 {
+        for b in facet_cell(center.z - reach)..facet_cell(center.z + reach) + 1 {
+            let wanted = key(a, b)
+            let low = 0u64
+            let high = s.reaching.len()
+            while low < high {
+                let middle = (low + high) / 2
+                if s.reaching[middle].key < wanted { low = middle + 1 } else { high = middle }
+            }
+            while low < s.reaching.len() && s.reaching[low].key == wanted {
+                found.push(s.reaching[low].at)
+                low += 1
+            }
+        }
+    }
+    for i in 0..s.huge.len() { found.push(s.huge[i]) }
+    std.Vec.sort_by_key(mut found, { i => i.to_i64() })
+    for i in 0..found.len() {
+        if i > 0 && found[i] == found[i - 1] { continue }
+        let f = s.facets[found[i].to_u64()]
+        if f.entity == except || !world.alive(f.entity) || world.absent(f.entity) { continue }
+        let gap = f.center.sub(center)
+        if std.f32.abs(gap.x) > f.half.x + reach || std.f32.abs(gap.y) > f.half.y + reach || std.f32.abs(gap.z) > f.half.z + reach { continue }
+        out.push(f)
+    }
 }
 
 /// Files the movers where they are now. Call once a step, before anything asks what is near.
@@ -139,6 +211,7 @@ pub fn Space.near_but(s: Space, world: skull.world.World, except: skull.world.En
     for i in 0..s.wide.len() {
         if near_enough(world, s.wide[i], except, center, reach) { out.push(s.wide[i]) }
     }
+    s.facets_near(world, except, center, reach, mut out)
     for i in 0..s.broad.len() { movers.push(s.broad[i]) }
     // In the order they were listed, so that the result does not depend on where they stand.
     std.Vec.sort_by_key(mut movers, { i => i })
@@ -147,7 +220,9 @@ pub fn Space.near_but(s: Space, world: skull.world.World, except: skull.world.En
         if e == except || (e.slot() < skip.len() && skip[e.slot()]) { continue }
         // Where it is now, not where it was filed.
         if collider(world, e) is .Some(found) {
-            if near_enough(world, found, except, center, reach) { out.push(found) }
+            let mover = found
+            mover.moves = true
+            if near_enough(world, mover, except, center, reach) { out.push(mover) }
         }
     }
     out

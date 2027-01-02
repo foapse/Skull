@@ -19,6 +19,8 @@ pub struct Collider {
     /// A ceiling or roof, which the camera looks through from beneath.
     pub lid: bool = false
     pub slippery: bool = false
+    /// It moves, so it gives way to what does not when a walker is caught between the two.
+    pub moves: bool = false
 }
 
 /// The shortest way out of an overlap.
@@ -40,6 +42,7 @@ pub fn overlap(center: math.Vec3, half: math.Vec3, other: Collider) -> Option<Pu
         .Box => block(d, half, other)
         .Wedge => wedge(d, half, other)
         .Land { ground } => land(d, half, ground)
+        .Triangle { a, b, c } => triangle(center, half, a, b, c)
     }
 }
 
@@ -111,6 +114,52 @@ fn wedge(d: math.Vec3, half: math.Vec3, other: Collider) -> Option<Push> {
     let side: f32 = if lz < 0.0 { -1.0 } else { 1.0 }
     .Some(Push { normal: math.Vec3.new(v.x * side, 0.0, v.y * side), depth: oz })
 }
+
+// A box against one triangle of a mesh. They touch if neither the box's axes, the triangle's
+// normal nor a crossing of their edges keeps them apart. The way out is along the normal, which
+// keeps walkers from snagging where triangles meet; a wall may also be stepped onto, and a
+// floor's rim walked past rather than climbed.
+fn triangle(center: math.Vec3, half: math.Vec3, a: math.Vec3, b: math.Vec3, c: math.Vec3) -> Option<Push> {
+    let (p, q, r) = (a.sub(center), b.sub(center), c.sub(center))
+    let low = p.min(q).min(r)
+    let high = p.max(q).max(r)
+    if low.x >= half.x || high.x <= -half.x || low.y >= half.y || high.y <= -half.y || low.z >= half.z || high.z <= -half.z { return .None }
+    let normal = b.sub(a).cross(c.sub(a)).normalize_or_zero()
+    if normal.length() < 0.5 { return .None }
+    let apart = p.dot(normal)
+    let room = half.x * std.f32.abs(normal.x) + half.y * std.f32.abs(normal.y) + half.z * std.f32.abs(normal.z)
+    if std.f32.abs(apart) >= room { return .None }
+    let edges: [math.Vec3; 3] = [b.sub(a), c.sub(b), a.sub(c)]
+    let sides: [math.Vec3; 3] = [math.Vec3.X, math.Vec3.Y, math.Vec3.Z]
+    for e in edges {
+        for u in sides {
+            let axis = u.cross(e)
+            let (i, j, k) = (p.dot(axis), q.dot(axis), r.dot(axis))
+            let wide = half.x * std.f32.abs(axis.x) + half.y * std.f32.abs(axis.y) + half.z * std.f32.abs(axis.z)
+            if std.num.min(i, std.num.min(j, k)) > wide || std.num.max(i, std.num.max(j, k)) < -wide { return .None }
+        }
+    }
+    // Towards the side the middle of the box is on.
+    if apart > 0.0 { normal = normal.scale(-1.0) }
+    let push = Push { normal, depth: room - std.f32.abs(apart) }
+    if std.f32.abs(push.normal.y) <= 0.7 {
+        let up = high.y + half.y
+        if up < push.depth { push = Push { normal: math.Vec3.Y, depth: up } }
+    } else if push.normal.y > 0.7 && push.depth > RIM {
+        let right = high.x + half.x
+        let left = half.x - low.x
+        let ahead = high.z + half.z
+        let behind = half.z - low.z
+        if right < push.depth { push = Push { normal: math.Vec3.X, depth: right } }
+        if left < push.depth { push = Push { normal: math.Vec3.new(-1.0, 0.0, 0.0), depth: left } }
+        if ahead < push.depth { push = Push { normal: math.Vec3.Z, depth: ahead } }
+        if behind < push.depth { push = Push { normal: math.Vec3.new(0.0, 0.0, -1.0), depth: behind } }
+    }
+    .Some(push)
+}
+
+// A floor this far above the feet is not climbed by walking against it.
+const RIM: f32 = 0.4
 
 // Below the surface the way out is straight up.
 fn land(d: math.Vec3, half: math.Vec3, ground: skull.scene.Ground) -> Option<Push> {

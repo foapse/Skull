@@ -96,6 +96,17 @@ pub enum Hull {
     Pillar
     /// Hills; only what is below their surface is inside.
     Land { ground: skull.scene.Ground }
+    /// One triangle of a model's mesh, where it stands in the world.
+    Triangle { a: math.Vec3, b: math.Vec3, c: math.Vec3 }
+}
+
+/// A triangle of a model that is collided with as it is shaped.
+@derive(Copy)
+pub struct Facet {
+    pub entity: Entity
+    pub a: math.Vec3
+    pub b: math.Vec3
+    pub c: math.Vec3
 }
 
 /// Land whose meshes are to be made, under the name its model has.

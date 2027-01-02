@@ -108,6 +108,10 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock, std.s
     s.seen = skull.map.stamp_all(s.path, s.included.view_of())
     try {
         let next = skull.map.load_for(s.path, s.players)?
+        // Collisions read from model files are renewed when those change.
+        let shaped = skull.map.mesh_files(next, s.path)
+        for i in 0..shaped.len() { s.included.push(shaped[i].clone()) }
+        s.seen = skull.map.stamp_all(s.path, s.included.view_of())
         let objects = next.items.len()
         let keys = skull.input.Bindings.usual()
         for i in 0..next.keys.len() { let _ = keys.rebind(next.keys[i].action, next.keys[i].keys) }

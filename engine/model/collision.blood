@@ -1,0 +1,42 @@
+namespace skull.model
+
+// What of a model there is to bump into.
+
+/// The triangles of a model at rest, nine numbers each.
+pub fn triangles(model: Model) -> Vec<f32> {
+    let joints: Vec<f32> = []
+    let stride = PLAIN
+    if model.rig is .Some(rig) {
+        rig.pose(.None, 0.0, .None, mut joints)
+        stride = RIGGED
+    }
+    let out: Vec<f32> = []
+    for p in 0..model.parts.len() {
+        // The back of a two-sided part is the same surface again.
+        let count = model.parts[p].vertices.len() / stride
+        if model.parts[p].two_sided { count = count / 2 }
+        for v in 0..count {
+            let at = v * stride
+            let x = math.Vec3.new(model.parts[p].vertices[at], model.parts[p].vertices[at + 1], model.parts[p].vertices[at + 2])
+            if stride == RIGGED {
+                let moved = math.Vec3 {}
+                for k in 0..4u64 {
+                    let weight = model.parts[p].vertices[at + 16 + k]
+                    if weight == 0.0 { continue }
+                    let m = model.parts[p].vertices[at + 12 + k].to_u64() * 16
+                    let part = math.Vec3.new(
+                        joints[m] * x.x + joints[m + 4] * x.y + joints[m + 8] * x.z + joints[m + 12],
+                        joints[m + 1] * x.x + joints[m + 5] * x.y + joints[m + 9] * x.z + joints[m + 13],
+                        joints[m + 2] * x.x + joints[m + 6] * x.y + joints[m + 10] * x.z + joints[m + 14],
+                    )
+                    moved = moved.add(part.scale(weight))
+                }
+                x = moved
+            }
+            out.push(x.x)
+            out.push(x.y)
+            out.push(x.z)
+        }
+    }
+    out
+}
