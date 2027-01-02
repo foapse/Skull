@@ -113,13 +113,26 @@ fn take(path: str, mut maps: Vec<str>, mut files: Vec<str>) needs { std.sys.Fs }
     let models = world.models()
     for i in 0..models.len() {
         // What the engine makes from numbers has no file.
-        if !skull.scene.made_name(models[i]) { add(mut files, join(beside, models[i])) }
+        if skull.scene.made_name(models[i]) { continue }
+        add(mut files, join(beside, models[i]))
+        take_parts(join(beside, models[i]), mut files)
     }
     if !world.panorama.is_empty() { add(mut files, join(beside, world.panorama)) }
     // Sounds without a dot are built in.
     let sounds = world.sounds()
     for i in 0..sounds.len() {
         if sounds[i].contains(".") { add(mut files, join(beside, sounds[i])) }
+    }
+}
+
+// A .gltf model keeps parts of itself in files next to it. One that cannot be read is left to
+// the check before packing.
+fn take_parts(model: str, mut files: Vec<str>) needs { std.sys.Fs } {
+    try {
+        let names = skull.model.wanted(std.sys.Fs.read(model)?.view_of())?
+        for i in 0..names.len() { add(mut files, join(folder_of(model), names[i])) }
+    } catch {
+        _ => {}
     }
 }
 

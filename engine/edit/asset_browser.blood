@@ -48,7 +48,7 @@ pub fn Editor.scan_assets(mut e: Editor, folder: str) needs { std.sys.Fs } {
             else if entry.kind == std.sys.FileKind.File {
                 let lower = std.text.ascii_lower_str(name)
                 if lower.ends_with(".png") { textures.push(move child) }
-                else if lower.ends_with(".glb") { models.push(move child) }
+                else if lower.ends_with(".glb") || lower.ends_with(".gltf") { models.push(move child) }
             }
         }
     }

@@ -1,0 +1,135 @@
+namespace skull.model
+
+// The bytes behind a model. A .glb file brings them along; a .gltf file is text that names files
+// next to it or carries them written out as data URIs.
+
+// Every buffer and every image of its own, one after another.
+struct Data {
+    bytes: Vec<u8> = []
+    buffers: Vec<Stretch> = []
+    // By image number, empty for one that lies in a buffer.
+    images: Vec<Stretch> = []
+}
+
+@derive(Copy)
+struct Stretch { at: u64 = 0, len: u64 = 0 }
+
+// The JSON of a model and, from a .glb file, the bytes that came with it.
+fn split(bytes: [u8]) -> (Vec<u8>, Vec<u8>) fails { BadModel } {
+    if bytes.len() >= 4 && std.bytes.load_u32_le(bytes, 0) == 0x46546c67u32 { return chunks(bytes)? }
+    let at = 0u64
+    // A mark some editors put before the text.
+    if bytes.len() >= 3 && bytes[0] == 0xefu8 && bytes[1] == 0xbbu8 && bytes[2] == 0xbfu8 { at = 3 }
+    // Spaces, tabs and line ends.
+    while at < bytes.len() && (bytes[at] == 32u8 || bytes[at] == 9u8 || bytes[at] == 13u8 || bytes[at] == 10u8) { at += 1 }
+    if at >= bytes.len() || bytes[at] != 123u8 { fail BadModel { why: "not a .glb or .gltf file" } }
+    let json: Vec<u8> = Vec.with_capacity(bytes.len() - at)
+    for i in at..bytes.len() { json.push(bytes[i]) }
+    (json, [])
+}
+
+fn chunks(bytes: [u8]) -> (Vec<u8>, Vec<u8>) fails { BadModel } {
+    if bytes.len() < 20 { fail BadModel { why: "the file is cut off" } }
+    if std.bytes.load_u32_le(bytes, 4) != 2u32 { fail BadModel { why: "only glTF 2 is supported" } }
+    let json: Vec<u8> = []
+    let binary: Vec<u8> = []
+    let at = 12u64
+    while at + 8 <= bytes.len() {
+        let len = std.bytes.load_u32_le(bytes, at).to_u64()
+        let kind = std.bytes.load_u32_le(bytes, at + 4)
+        if len > bytes.len() - at - 8 { fail BadModel { why: "the file is cut off" } }
+        for i in at + 8..at + 8 + len {
+            if kind == 0x4e4f534au32 { json.push(bytes[i]) }
+            if kind == 0x004e4942u32 { binary.push(bytes[i]) }
+        }
+        at += 8 + len
+    }
+    (json, binary)
+}
+
+fn document(json: [u8]) -> std.json.Value fails { BadModel } {
+    try { std.json.Value.parse_bytes(json)? } catch {
+        _ => fail BadModel { why: "the JSON part is broken" }
+    }
+}
+
+/// The files a model refers to, as paths from its own folder, in the order `parse_with` wants
+/// their contents.
+pub fn wanted(bytes: [u8]) -> Vec<str> fails { BadModel } {
+    let (json, _) = split(bytes)?
+    let doc = document(json.view_of())?
+    let out: Vec<str> = []
+    for list in ["buffers", "images"] {
+        for i in 0..count(doc, list) {
+            if uri_of(doc, list, i) is .Some(uri) {
+                if !uri.starts_with("data:") { out.push(file_named(uri)?) }
+            }
+        }
+    }
+    out
+}
+
+fn uri_of(doc: std.json.Value, list: str, index: u64) -> Option<str> {
+    let .Some(entry) = element(doc, list, index) else { return .None }
+    let .Some(uri) = entry.get_view("uri") else { return .None }
+    .Some(uri.as_str() ?? "")
+}
+
+// A model may only reach into its own folder and what lies below it.
+fn file_named(uri: str) -> str fails { BadModel } {
+    let bad = BadModel { why: "it names a file outside its folder" }
+    let name = ""
+    try { std.enc.push_percent_decode(mut name, uri)? } catch {
+        _ => fail BadModel { why: "a file name in it is broken" }
+    }
+    if name.is_empty() || name.contains(":") || name.starts_with("/") || name.starts_with("\\") { fail bad }
+    for part in name.split("/") {
+        for piece in part.split("\\") {
+            if piece == ".." { fail bad }
+        }
+    }
+    name
+}
+
+fn written_out(uri: str) -> Vec<u8> fails { BadModel } {
+    let bad = BadModel { why: "a data URI in it is broken" }
+    let mark = uri.find(";base64,") ?? uri.len()
+    if mark == uri.len() { fail bad }
+    let text = uri[mark + 8..uri.len()].clone()
+    try { std.enc.base64_decode_vec(std.bytes.of_str(text).view_of(), std.enc.Base64.Standard)? } catch {
+        _ => fail bad
+    }
+}
+
+// Puts together what the model's text names. `files` are the contents of what `wanted` lists.
+fn gather(doc: std.json.Value, move binary: Vec<u8>, files: [Vec<u8>]) -> Data fails { BadModel } {
+    let inside = binary.len()
+    let data = Data { bytes: move binary }
+    let next = 0u64
+    for list in ["buffers", "images"] {
+        for i in 0..count(doc, list) {
+            let stretch = Stretch {}
+            if uri_of(doc, list, i) is .Some(uri) {
+                stretch.at = data.bytes.len()
+                if uri.starts_with("data:") {
+                    let bytes = written_out(uri)?
+                    for k in 0..bytes.len() { data.bytes.push(bytes[k]) }
+                } else {
+                    if next >= files.len() {
+                        let name = file_named(uri)?
+                        fail BadModel { why: "it needs the file \"$name\"" }
+                    }
+                    for k in 0..files[next].len() { data.bytes.push(files[next][k]) }
+                    next += 1
+                }
+                stretch.len = data.bytes.len() - stretch.at
+            } else if list == "buffers" {
+                // Only the first buffer may be the one inside a .glb file.
+                if i != 0 { fail BadModel { why: "a buffer has no data" } }
+                stretch.len = inside
+            }
+            if list == "buffers" { data.buffers.push(stretch) } else { data.images.push(stretch) }
+        }
+    }
+    data
+}

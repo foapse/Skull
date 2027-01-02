@@ -49,7 +49,7 @@ fn refusal(bytes: [u8]) -> str {
 }
 
 test "refuses broken files" {
-    assert refusal(std.bytes.of_str("hello, this is not a model").view_of()) == "not a .glb file"
+    assert refusal(std.bytes.of_str("hello, this is not a model").view_of()) == "not a .glb or .gltf file"
     let cut = sample()
     cut.truncate(cut.len() - 8)
     assert refusal(cut.view_of()) == "the file is cut off"

@@ -12,6 +12,8 @@ const DETAILED: u64 = 1500
 struct Slot {
     file: str
     stamp: skull.map.Stamp
+    // Further files it is read from, as a .gltf model names them.
+    also: Vec<str> = []
 }
 
 /// What currently sits in the renderer under which id.
@@ -114,9 +116,13 @@ fn sync_models(mut lib: Library, files: [str], lands: [skull.world.Land], folder
     let same = files.len() == lib.models.len()
     for i in 0..files.len() {
         let path = beside(folder, files[i])
-        let stamp = skull.map.stamp(path)
+        let also: Vec<str> = []
+        if i < lib.models.len() && lib.models[i].file == path {
+            for k in 0..lib.models[i].also.len() { also.push(lib.models[i].also[k].clone()) }
+        }
+        let stamp = skull.map.stamp_all(path, also.view_of())
         if same && !(lib.models[i].file == path && lib.models[i].stamp == stamp) { same = false }
-        stamps.push(Slot { file: path, stamp })
+        stamps.push(Slot { file: path, stamp, also: move also })
     }
     if same { return false }
     lib.infos.clear()
@@ -131,7 +137,12 @@ fn sync_models(mut lib: Library, files: [str], lands: [skull.world.Land], folder
             made = true
             break
         }
-        if !made { lib.model_problems.push(upload_model(stamps[i].file, files[i], mut next, mut info)) }
+        if !made {
+            let also: Vec<str> = []
+            lib.model_problems.push(upload_model(stamps[i].file, files[i], mut also, mut next, mut info))
+            stamps[i].stamp = skull.map.stamp_all(stamps[i].file, also.view_of())
+            stamps[i].also = move also
+        }
         lib.infos.push(move info)
     }
     lib.models = move stamps
@@ -220,7 +231,8 @@ pub fn check(world: skull.world.World, folder: str) -> Vec<str> needs { std.sys.
         // Land is made, not read.
         if models[i].starts_with("terrain: ") { continue }
         try {
-            let _ = read_model(beside(folder, models[i]), models[i])?
+            let also: Vec<str> = []
+            let _ = read_model(beside(folder, models[i]), models[i], mut also)?
         } catch {
             Broken { why } => out.push(why.clone())
         }
@@ -258,10 +270,18 @@ fn picture_of(painted: skull.model.Painted) -> image.Image {
     image.Image { w: painted.w, h: painted.h, pixels: painted.pixels.clone() }
 }
 
-fn read_model(path: str, name: str) -> skull.model.Model needs { std.sys.Fs } fails { Broken } {
+// `also` is told the other files the model is read from, also the ones that are missing.
+fn read_model(path: str, name: str, mut also: Vec<str>) -> skull.model.Model needs { std.sys.Fs } fails { Broken } {
     let what = "model \"$name\""
     let bytes = read_file(path, what)?
-    try { skull.model.parse(bytes.view_of())? } catch {
+    let names = try { skull.model.wanted(bytes.view_of())? } catch {
+        skull.model.BadModel { why } => fail Broken { why: "$what: $why" }
+    }
+    let folder = std.path.parent_in(std.path.host_flavor(), path) ?? "."
+    for i in 0..names.len() { also.push(beside(folder, names[i])) }
+    let files: Vec<Vec<u8>> = []
+    for i in 0..names.len() { files.push(read_file(also[i], "$what: \"${names[i]}\"")?) }
+    try { skull.model.parse_with(bytes.view_of(), files.view_of())? } catch {
         skull.model.BadModel { why } => fail Broken { why: "$what: $why" }
     }
 }
@@ -346,9 +366,9 @@ fn send_white(id: u32, what: str) needs { skull.render.Renderer } fails { Broken
 @derive(Copy)
 struct Ids { mesh: u32, texture: u32 }
 
-fn upload_model(path: str, name: str, mut next: Ids, mut info: skull.world.ModelInfo) -> str needs { std.sys.Fs, skull.render.Renderer } {
+fn upload_model(path: str, name: str, mut also: Vec<str>, mut next: Ids, mut info: skull.world.ModelInfo) -> str needs { std.sys.Fs, skull.render.Renderer } {
     try {
-        let model = read_model(path, name)?
+        let model = read_model(path, name, mut also)?
         let what = "model \"$name\""
         if next.mesh.to_u64() + model.parts.len() * 3 > MOST_PARTS { fail Broken { why: "$what: too many parts in this level" } }
         for i in 0..model.parts.len() {

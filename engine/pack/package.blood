@@ -3,6 +3,7 @@ Package {
     caps: [.Fs]
     deps: [
         Dep { name: "skull.map", caps: [.Fs] }
+        Dep { name: "skull.model" }
         Dep { name: "skull.scene" }
         Dep { name: "skull.world" }
     ]

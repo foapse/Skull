@@ -33,12 +33,13 @@ fn skeleton(doc: std.json.Value) -> Vec<Node> fails { BadModel } {
 }
 
 // Appends the joints of one skin and returns where they start.
-fn skin_joints(doc: std.json.Value, binary: [u8], index: u64, mut rig: Rig) -> u32 fails { BadModel } {
+fn skin_joints(doc: std.json.Value, data: Data, index: u64, mut rig: Rig) -> u32 fails { BadModel } {
+    let binary = data.bytes.view_of()
     let bad = BadModel { why: "a skin is broken" }
     let .Some(skin) = element(doc, "skins", index) else { fail bad }
     let .Some(joints) = skin.get_view("joints") else { fail bad }
     let inverses: Option<Access> = .None
-    if number(skin, "inverseBindMatrices") is .Some(a) { inverses = .Some(access(doc, binary, a.to_u64(), 16)?) }
+    if number(skin, "inverseBindMatrices") is .Some(a) { inverses = .Some(access(doc, data, a.to_u64(), 16)?) }
     let first = rig.joints.len().to_u32()
     for i in 0..joints.len() {
         let .Some(node) = item(joints, i) else { fail bad }
@@ -59,7 +60,8 @@ fn skin_joints(doc: std.json.Value, binary: [u8], index: u64, mut rig: Rig) -> u
     first
 }
 
-fn animations(doc: std.json.Value, binary: [u8]) -> Vec<Clip> fails { BadModel } {
+fn animations(doc: std.json.Value, data: Data) -> Vec<Clip> fails { BadModel } {
+    let binary = data.bytes.view_of()
     let out: Vec<Clip> = []
     let .Some(list) = doc.get_view("animations") else { return out }
     let bad = BadModel { why: "an animation is broken" }
@@ -91,8 +93,8 @@ fn animations(doc: std.json.Value, binary: [u8]) -> Vec<Clip> fails { BadModel }
             let .Some(input) = number(sampler, "input") else { fail bad }
             let .Some(output) = number(sampler, "output") else { fail bad }
             let width: u64 = if property == Part3.Turn { 4 } else { 3 }
-            let times = access(doc, binary, input.to_u64(), 1)?
-            let values = access(doc, binary, output.to_u64(), width)?
+            let times = access(doc, data, input.to_u64(), 1)?
+            let values = access(doc, data, output.to_u64(), width)?
             // Cubic splines store two tangents around every value; only the values are used.
             let (each, skip) = if mode == "CUBICSPLINE" { (3u64, 1u64) } else { (1u64, 0u64) }
             if values.count < times.count * each { fail bad }
