@@ -1,50 +1,40 @@
 # Working on Skull
 
-For people and coding agents who change this repository.
+Rules for everyone who changes this repository, people and coding agents alike. They are not suggestions. What the owner of the repository asks for comes first. Otherwise, if you cannot follow a rule, stop and say which one and why.
 
-## Direction
+## The one test
 
-Skull gives game makers tools, as Unreal does. The engine does the hard technical work and decides nothing about the game. The test for any change: does the engine decide something a game should decide? Then it does not belong in the engine.
+Skull gives game makers tools. The engine does the hard technical work and decides nothing about the game. Before you add anything, ask: **does the engine decide something a game should decide?** If it does, it does not go into the engine.
 
 - **In the engine:** rendering and light, physics and collision, animation, sound, input, path finding, interface drawing, saving, networking, the editor, and general building blocks such as a walking body or a wheel. A building block does nothing until a map or script uses it.
 - **Not in the engine:** finished behaviour, keys that act by themselves, and content.
-- **Templates:** a finished setup such as a car or a character lives in `templates/` and uses only what any game can use. Templates come after the engine and stay few.
+- **Templates:** a finished setup such as a car or a character lives in `templates/` and uses only what any game can use. Templates come last and stay few.
 
-Much finished behaviour is still built in: the player walks, jumps and throws things without a script, `drive` is a ready car, and there are jump pads, ladders, a pause menu and particle presets. It moves out once scripts can do the same. Do not add more of it.
+Some finished behaviour is still built in: the player walks, jumps and throws things without a script, `car = true` is a ready car, and there are jump pads, ladders, a pause menu and particle presets. It leaves when scripts can do the same. Never add to it or extend it.
 
-## Order of work
+## What to work on
 
-1. Light and graphics toward photorealism, indirect (bounced) light first.
-2. Scripts that can do what games need: read every key, move the camera, apply forces, cast rays.
-3. Take the finished behaviour out, the car first: wheels stay as a building block.
-4. Large worlds: streaming and terrain detail.
+- Work on the first unticked item of [docs/ROADMAP.md](docs/ROADMAP.md). If the owner asks for something else, do that and only that.
+- One item at a time. Finish it, or say why you could not.
+- Never add features nobody asked for, not even small ones. Put ideas into your report.
+- Never build demo games, showcase levels, characters, props or other content. A small test map for the item at hand is fine.
+- Never rewrite or restyle code your task does not touch.
+- Write no new tests for now. Keep the existing ones passing, and change one only when you changed the behaviour it checks on purpose.
+- Ask before you add a dependency, break existing maps or scripts, or leave the roadmap.
 
-Work on the first open item only. Tell the user about other ideas instead of building them. Do not make demo games. Write no new tests for now; keep the existing ones passing.
+## Before you change anything
 
-## Find your way
+1. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), which lists every package with its folder and job. Open only the packages your change touches.
+2. Run `git status`. Others may be working in the same folder. Never discard, overwrite, stash or commit changes that are not yours.
+3. Run `blood check`, so that you know the state you start from.
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) lists every package with its folder and job. Start there and open only the packages your change touches.
-- `blood map engine/rules --sig` prints every signature in a package, so you need not read its files to use it.
-- `blood show skull.rules.Game.step --callers` prints one symbol and who calls it.
-- `*_tests.blood` next to the code shows how each package is used.
-
-## Check your work
-
-| Command | When |
-|---|---|
-| `blood check` | after every edit, it takes a fraction of a second |
-| `blood test` and `blood lint` | before a commit |
-| `skull shot <map> out.png` | for anything visible, then look at the picture; add a time and `title` or `pause` for menus, `map` for the whole level from above |
-| `skull sim <map> "right 1, right+jump 0.5"` | for anything that moves or collides |
-| `skull perf <map>` | for anything that costs time per step or frame |
-
-Build with `blood build skull.app.main --opt 2 -o skull.exe` from PowerShell or cmd. `blood guide` explains the language.
+`blood map engine/rules --sig` prints every signature in a package. `blood show skull.rules.Game.step --callers` prints one symbol and who calls it. `*_tests.blood` next to the code shows how a package is used. `blood guide` explains the language.
 
 ## Where a change goes
 
 | Change | Places |
 |---|---|
-| a new key in maps | `skull.scene` (the data), `skull.map` (reading it), `skull.world` `load.blood` (turning it into components), the table in the README |
+| a new key in maps | `skull.scene` (the data), `skull.map` (reading it), `skull.world` `load.blood` (turning it into components), the page in `docs/` that covers it |
 | something about particles | `skull.scene` `emitter.blood` and `skull.world` `effects.blood`; no new presets |
 | a way to reuse things across maps | `skull.map` `prefab.blood` and `include.blood` |
 | something the editor should do | `skull.edit`; it changes the map text and never keeps its own state of the level |
@@ -57,11 +47,38 @@ Build with `blood build skull.app.main --opt 2 -o skull.exe` from PowerShell or 
 | another renderer or window | a new package under `backends/`, one line in `app/main.blood` |
 | a new subsystem | a new package under `engine/`, a row in the architecture document |
 
-## Rules
+## Code
 
-- Dependencies only point down. Engine packages never depend on a backend.
+- Dependencies only point down. An engine package never depends on a backend.
 - C is there to talk to libraries. Math and decisions stay in Blood.
-- The engine ships no ready-made behaviour, characters, plants or buildings. Games bring their own models and pictures.
+- The rules give the same result on every machine and every run: no clock, no unordered containers, nothing that differs between computers. Network play depends on it.
+- A file has one subject and is named after it. There is no line limit; split a file when a second subject moves in.
+- Comments are rare and say why rather than what.
 - Everything in the repository is in English.
-- Comments are rare, in English, and say why rather than what.
-- A file has one subject and is named after it. There is no line limit; split a file when a second subject moves in. A test checks that every package is listed in the architecture document.
+
+## Done means checked
+
+Build with `blood build skull.app.main --opt 2 -o skull.exe` from PowerShell or cmd. A change is done only when every line that applies is true.
+
+| When | Check |
+|---|---|
+| after every edit | `blood check` |
+| always, before a commit | `blood test` passes, `blood lint` reports nothing new, the program builds |
+| something can be seen | `skull shot <map> out.png`, and you looked at the picture. Add a time and `title` or `pause` for menus, `map` for the level from above |
+| something moves or collides | `skull sim <map> "right 1, right+jump 0.5"` |
+| something costs time per step or frame | `skull perf <map>`, before and after |
+| the rules changed | `skull host` and `skull join` with `--script` print the same mark on every machine |
+| keys, commands or behaviour changed | the page in `docs/` says so |
+| a roadmap item is complete | its "done when" holds, then tick it |
+
+Check without windows. Never capture the screen, take over mouse or keyboard, or stop programs you did not start.
+
+## Git
+
+- Commit and push in small steps, one change each, with a plain message saying what changed.
+- Use a GitHub noreply address. Add no tool or AI model as author, co-author or trailer.
+- Never force-push, rewrite history, or delete branches or tags. Never commit build output or large assets.
+
+## Report
+
+End every task with what changed, how you checked it, with numbers, and what does not work or was left out. Never say that something works if you have not run it.
