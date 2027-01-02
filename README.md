@@ -161,6 +161,8 @@ range = 9
 
 `gravity = 0.3` at the top of a map is how hard things fall there, 1 being as on earth: jumps go higher and last longer, and free bodies drift down.
 
+`image = "sky/dusk.jpg"` under `[sky]` puts your own picture all around, an equirectangular panorama as wide as twice its height (PNG or JPEG, up to 4096 across). It is the sky, metal and smooth surfaces mirror it, and it lights what the sun does not reach; set `[sun]` to where the sun stands in it.
+
 Without more, the `background` color fades a little from top to bottom. A 3D map with a `[sky]` gets a sky to look around in, with the sun where its light comes from and `background` at the horizon (a pale day blue if it is left out and there are no stars):
 
 ```toml

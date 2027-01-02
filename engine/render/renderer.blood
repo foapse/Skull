@@ -74,6 +74,8 @@ pub service Renderer {
     /// and metal in blue with occlusion in red (`SHINE`), or of the light it gives off (`GLOW`), all
     /// as glTF has them.
     fn detail(id: u32, kind: u32, width: u32, height: u32, pixels: [u8]) -> i32;
+    /// The picture all around, one pixel for none.
+    fn panorama(width: u32, height: u32, pixels: [u8]) -> i32;
     /// Writes RGBA8 rows into `pixels` and returns 0, or a backend specific error code.
     fn draw(frame: Frame, mut pixels: [u8]) -> i32;
     /// Draws into a window and returns 0, or a backend specific error code.
@@ -89,6 +91,7 @@ pub layer Renderer.Blank: Renderer {
     fn texture(id: u32, width: u32, height: u32, pixels: [u8]) -> i32 { 0i32 }
 
     fn detail(id: u32, kind: u32, width: u32, height: u32, pixels: [u8]) -> i32 { 0i32 }
+    fn panorama(width: u32, height: u32, pixels: [u8]) -> i32 { 0i32 }
 
     fn draw(frame: Frame, mut pixels: [u8]) -> i32 {
         for i in 0..frame.width.to_u64() * frame.height.to_u64() {

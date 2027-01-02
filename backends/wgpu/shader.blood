@@ -34,6 +34,8 @@ struct Frame {
 
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var<storage, read> joints: array<mat4x4f>;
+@group(0) @binding(2) var panorama: texture_2d<f32>;
+@group(0) @binding(3) var panorama_sampler: sampler;
 
 @group(2) @binding(0) var shadow_map: texture_depth_2d;
 @group(2) @binding(1) var shadow_sampler: sampler_comparison;
@@ -311,8 +313,43 @@ fn fogged(away: f32) -> f32 {
     return 1.0 - (1.0 - beyond) * (1.0 - haze);
 }
 
+// One pixel stands for no picture all around.
+fn photographed() -> bool {
+    return textureDimensions(panorama).x > 1u;
+}
+
+fn pictured(d: vec3f, level: f32) -> vec3f {
+    let uv = vec2f(atan2(d.z, d.x) / 6.2831853 + 0.5, acos(clamp(d.y, -1.0, 1.0)) / 3.14159265);
+    return pow(textureSampleLevel(panorama, panorama_sampler, uv, level).rgb, vec3f(2.2));
+}
+
+// The level at which the picture is blurred enough to stand for the light from half the sky.
+fn hazy() -> f32 {
+    return max(f32(textureNumLevels(panorama)) - 4.0, 0.0);
+}
+
+// What a smooth or rough surface mirrors.
+fn mirrored_surroundings(direction: vec3f, roughness: f32) -> vec3f {
+    if (photographed()) {
+        // Blur grows faster than roughness at first, as highlights do.
+        return pictured(direction, roughness * (2.0 - roughness) * hazy());
+    }
+    return surroundings(direction);
+}
+
+// The color that far things fade into, seen in the direction of `toward`.
+fn air(toward: vec3f) -> vec3f {
+    if (photographed()) {
+        return pictured(normalize(vec3f(toward.x, 0.03 * length(toward), toward.z)), max(hazy() - 2.0, 0.0));
+    }
+    return pow(frame.sky.rgb, vec3f(2.2));
+}
+
 // What a surface sees in a direction: sky above, a warm dim ground below.
 fn surroundings(direction: vec3f) -> vec3f {
+    if (photographed()) {
+        return pictured(direction, hazy());
+    }
     let horizon = pow(frame.sky.rgb, vec3f(2.2));
     let above = mix(horizon, sky_top(), clamp(direction.y, 0.0, 1.0));
     return mix(vec3f(0.16, 0.13, 0.11), above * 0.75 + 0.08, clamp(direction.y * 2.0 + 0.5, 0.0, 1.0));
@@ -456,10 +493,10 @@ fn shaded(i: Out) -> vec4f {
     let mirrored = reflect(-view, n);
     let blurred = normalize(mix(mirrored, n, roughness * roughness));
     let grazing = f0 + (max(vec3f(1.0 - roughness), f0) - f0) * pow(1.0 - saturate(dot(n, view)), 5.0);
-    c += (diffuse * surroundings(n) + surroundings(blurred) * grazing * (1.0 - roughness * 0.7)) * (1.0 - frame.projection.y) * open;
+    c += (diffuse * surroundings(n) + mirrored_surroundings(blurred, roughness) * grazing * (1.0 - roughness * 0.7)) * (1.0 - frame.projection.y) * open;
     c += pow(given, vec3f(2.2)) * i.surface.y;
 
-    c = mix(c, pow(frame.sky.rgb, vec3f(2.2)), fogged(distance(frame.eye.xyz, i.world)));
+    c = mix(c, air(i.world - frame.eye.xyz), fogged(distance(frame.eye.xyz, i.world)));
     return vec4f(c, 1.0);
 }
 "#

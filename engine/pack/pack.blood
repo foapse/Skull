@@ -115,6 +115,7 @@ fn take(path: str, mut maps: Vec<str>, mut files: Vec<str>) needs { std.sys.Fs }
         // What the engine makes from numbers has no file.
         if !skull.scene.made_name(models[i]) { add(mut files, join(beside, models[i])) }
     }
+    if !world.panorama.is_empty() { add(mut files, join(beside, world.panorama)) }
     // Sounds without a dot are built in.
     let sounds = world.sounds()
     for i in 0..sounds.len() {

@@ -14,6 +14,7 @@ pub struct World {
     pub sky: skull.scene.Sky = skull.scene.Sky {}
     pub gravity: f32 = 1.0
     pub look: skull.scene.Look = skull.scene.Look {}
+    pub panorama: str = ""
     pub visuals: Pool<Visual> = Pool<Visual> {}
     pub lights: Pool<skull.scene.Light> = Pool<skull.scene.Light> {}
     pub emitters: Pool<Spray> = Pool<Spray> {}

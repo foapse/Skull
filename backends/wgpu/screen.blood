@@ -122,6 +122,9 @@ fn open_air(d: vec3f) -> vec3f {
     if (frame.sun_color.w < 0.5 || frame.projection.x > 0.5) {
         return vec4f(mix(sky_top(), sky_low(), saturate(i.uv.y * 1.25)), 1.0);
     }
+    if (photographed()) {
+        return vec4f(pictured(ray(i.uv), 0.0), 1.0);
+    }
     return vec4f(open_air(ray(i.uv)), 1.0);
 }
 

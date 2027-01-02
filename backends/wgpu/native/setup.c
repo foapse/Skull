@@ -111,6 +111,21 @@ static WGPUPipelineLayout new_pipeline_layout(WGPUBindGroupLayout first, WGPUBin
     return wgpuDeviceCreatePipelineLayout(gpu.device, &descriptor);
 }
 
+static int group_frame(void) {
+    WGPUBindGroupEntry entries[4] = {0};
+    entries[0].buffer = gpu.uniforms;
+    entries[0].size = UNIFORM_FLOATS * sizeof(float);
+    entries[1].binding = 1;
+    entries[1].buffer = gpu.joints;
+    entries[1].size = gpu.joint_capacity * sizeof(float);
+    entries[2].binding = 2;
+    entries[2].textureView = gpu.panorama.view;
+    entries[3].binding = 3;
+    entries[3].sampler = gpu.panorama_sampler;
+    gpu.frame_group = gpu_new_group(gpu.layouts[0], entries, 4);
+    return gpu.frame_group != NULL;
+}
+
 int gpu_fit_joints(size_t floats) {
     if (floats <= gpu.joint_capacity) return 1;
     size_t capacity = floats + floats / 2;
@@ -120,16 +135,13 @@ int gpu_fit_joints(size_t floats) {
     gpu.joint_capacity = 0;
     gpu.joints = gpu_new_buffer(bytes, WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst);
     if (!gpu.joints || gpu.failed) return 0;
-    WGPUBindGroupEntry entries[2] = {0};
-    entries[0].buffer = gpu.uniforms;
-    entries[0].size = UNIFORM_FLOATS * sizeof(float);
-    entries[1].binding = 1;
-    entries[1].buffer = gpu.joints;
-    entries[1].size = bytes;
-    gpu.frame_group = gpu_new_group(gpu.layouts[0], entries, 2);
-    if (!gpu.frame_group) return 0;
     gpu.joint_capacity = capacity;
-    return 1;
+    return group_frame();
+}
+
+int gpu_set_panorama(uint32_t w, uint32_t h, const uint8_t *pixels) {
+    RELEASE(BindGroup, gpu.frame_group);
+    return gpu_upload(&gpu.panorama, w, h, pixels) && group_frame();
 }
 
 /* The shadow maps of the lamps: one texture seen as cubes for reading, and face by face for drawing. */
@@ -179,12 +191,19 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     gpu.module = wgpuDeviceCreateShaderModule(gpu.device, &module_descriptor);
     if (!gpu.module || gpu.failed) return 0;
 
-    WGPUBindGroupLayoutEntry frame_entries[2] = {0};
+    WGPUBindGroupLayoutEntry frame_entries[4] = {0};
     frame_entries[0].visibility = WGPUShaderStage_Vertex | WGPUShaderStage_Fragment;
     frame_entries[0].buffer.type = WGPUBufferBindingType_Uniform;
     frame_entries[1].binding = 1;
     frame_entries[1].visibility = WGPUShaderStage_Vertex;
     frame_entries[1].buffer.type = WGPUBufferBindingType_ReadOnlyStorage;
+    frame_entries[2].binding = 2;
+    frame_entries[2].visibility = WGPUShaderStage_Fragment;
+    frame_entries[2].texture.sampleType = WGPUTextureSampleType_Float;
+    frame_entries[2].texture.viewDimension = WGPUTextureViewDimension_2D;
+    frame_entries[3].binding = 3;
+    frame_entries[3].visibility = WGPUShaderStage_Fragment;
+    frame_entries[3].sampler.type = WGPUSamplerBindingType_Filtering;
     WGPUBindGroupLayoutEntry shadow_entries[4] = {0};
     shadow_entries[0].visibility = WGPUShaderStage_Fragment;
     shadow_entries[0].texture.sampleType = WGPUTextureSampleType_Depth;
@@ -220,7 +239,7 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     depth_entry.texture.viewDimension = WGPUTextureViewDimension_2D;
     depth_entry.texture.multisampled = 1;
 
-    gpu.layouts[0] = new_layout(frame_entries, 2);
+    gpu.layouts[0] = new_layout(frame_entries, 4);
     gpu.layouts[1] = new_layout(shadow_entries, 4);
     gpu.layouts[5] = new_layout(&face_entry, 1);
     gpu.layouts[2] = new_layout(post_entries, 4);
@@ -374,10 +393,16 @@ int gpu_setup(const uint8_t *shader, size_t shader_len) {
     block.mipmapFilter = WGPUMipmapFilterMode_Nearest;
     block.maxAnisotropy = 1;
     gpu.block_sampler = wgpuDeviceCreateSampler(gpu.device, &block);
+    /* Around the sides it goes on, over the top it does not. */
+    WGPUSamplerDescriptor round = wrap;
+    round.addressModeV = WGPUAddressMode_ClampToEdge;
+    round.maxAnisotropy = 1;
+    gpu.panorama_sampler = wgpuDeviceCreateSampler(gpu.device, &round);
     const uint8_t white[4] = {255, 255, 255, 255};
     const uint8_t level[4] = {128, 128, 255, 255};
     if (!gpu_upload(&gpu.flat, 1, 1, level)) return 0;
     if (!gpu_store_image(0, 1, 1, white)) return 0;
+    if (!gpu_upload(&gpu.panorama, 1, 1, white)) return 0;
 
     gpu.joint_capacity = 0;
     if (!gpu_fit_joints(FIRST_JOINTS * 16)) return 0;

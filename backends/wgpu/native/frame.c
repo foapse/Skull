@@ -284,6 +284,16 @@ int32_t skull_wgpu_texture(const uint8_t *shader, size_t shader_len, uint32_t id
     return gpu.failed ? 7 : 0;
 }
 
+int32_t skull_wgpu_panorama(const uint8_t *shader, size_t shader_len, uint32_t w, uint32_t h, const uint8_t *pixels,
+                            size_t pixels_len) {
+    if (!w || !h || w > 8192 || h > 8192 || pixels_len < (size_t)w * h * 4) return 1;
+    int code = ensure_ready(shader, shader_len);
+    if (code) return code;
+    gpu.failed = 0;
+    if (!gpu_set_panorama(w, h, pixels)) return 5;
+    return gpu.failed ? 7 : 0;
+}
+
 int32_t skull_wgpu_detail(const uint8_t *shader, size_t shader_len, uint32_t id, uint32_t kind, uint32_t w, uint32_t h,
                           const uint8_t *pixels, size_t pixels_len) {
     if (!id || id >= MAX_TEXTURES || kind < 1 || kind > 3 || !w || !h || w > 8192 || h > 8192 || pixels_len < (size_t)w * h * 4)

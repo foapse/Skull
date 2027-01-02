@@ -17,6 +17,8 @@ struct Slot {
 /// What currently sits in the renderer under which id.
 pub struct Library {
     priv textures: Vec<Slot> = []
+    priv panorama: Option<Slot> = .None
+    priv panorama_problem: str = ""
     priv texture_problems: Vec<str> = []
     priv models: Vec<Slot> = []
     priv model_problems: Vec<str> = []
@@ -29,6 +31,7 @@ pub fn Library.new() -> Library { Library {} }
 
 /// The first thing that went wrong, empty if every file loaded.
 pub fn Library.problem(lib: Library) -> str {
+    if !lib.panorama_problem.is_empty() { return lib.panorama_problem.clone() }
     for i in 0..lib.texture_problems.len() {
         if !lib.texture_problems[i].is_empty() { return lib.texture_problems[i].clone() }
     }
@@ -45,6 +48,7 @@ pub fn Library.problem(lib: Library) -> str {
 /// `folder`. Only new or changed files are read; true if anything was uploaded.
 pub fn sync(mut lib: Library, mut world: skull.world.World, folder: str) -> bool needs { std.sys.Fs, skull.render.Renderer } {
     let uploaded = sync_textures(mut lib, world.textures(), world.normals(), folder)
+    if sync_panorama(mut lib, world.panorama, folder) { uploaded = true }
     if sync_models(mut lib, world.models(), world.lands.view_of(), folder) { uploaded = true }
     // A reloaded world has not been told about its models yet.
     for i in 0..lib.infos.len() {
@@ -55,6 +59,33 @@ pub fn sync(mut lib: Library, mut world: skull.world.World, folder: str) -> bool
         world.describe_model(id, move info)
     }
     uploaded
+}
+
+fn sync_panorama(mut lib: Library, file: str, folder: str) -> bool needs { std.sys.Fs, skull.render.Renderer } {
+    let path = if file.is_empty() { "" } else { beside(folder, file) }
+    let stamp = skull.map.stamp(path)
+    if lib.panorama is .Some(held) { if held.file == path && held.stamp == stamp { return false } }
+    lib.panorama = .Some(Slot { file: path.clone(), stamp })
+    lib.panorama_problem = upload_panorama(path, file)
+    true
+}
+
+fn upload_panorama(path: str, name: str) -> str needs { std.sys.Fs, skull.render.Renderer } {
+    let white: [u8] = [255u8, 255u8, 255u8, 255u8]
+    try {
+        if name.is_empty() {
+            sent(skull.render.Renderer.panorama(1u32, 1u32, white), "sky")?
+        } else {
+            let picture = read_image(path, name)?
+            sent(skull.render.Renderer.panorama(picture.w, picture.h, picture.pixels.view_of()), "sky image \"$name\"")?
+        }
+        ""
+    } catch {
+        Broken { why } => {
+            let _ = skull.render.Renderer.panorama(1u32, 1u32, white)
+            why.clone()
+        }
+    }
 }
 
 fn sync_textures(mut lib: Library, files: [str], normals: [str], folder: str) -> bool needs { std.sys.Fs, skull.render.Renderer } {
@@ -165,6 +196,13 @@ pub fn check(world: skull.world.World, folder: str) -> Vec<str> needs { std.sys.
         if textures[i].is_empty() { continue }
         try {
             let _ = read_image(beside(folder, textures[i]), textures[i])?
+        } catch {
+            Broken { why } => out.push(why.clone())
+        }
+    }
+    if !world.panorama.is_empty() {
+        try {
+            let _ = read_image(beside(folder, world.panorama), world.panorama)?
         } catch {
             Broken { why } => out.push(why.clone())
         }

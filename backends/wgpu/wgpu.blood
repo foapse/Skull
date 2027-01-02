@@ -5,6 +5,7 @@ pub extern service Native {
     fn skinned(shader: [u8], id: u32, vertices: [f32]) -> i32 = "skull_wgpu_skinned"
     fn texture(shader: [u8], id: u32, width: u32, height: u32, pixels: [u8]) -> i32 = "skull_wgpu_texture"
     fn detail(shader: [u8], id: u32, kind: u32, width: u32, height: u32, pixels: [u8]) -> i32 = "skull_wgpu_detail"
+    fn panorama(shader: [u8], width: u32, height: u32, pixels: [u8]) -> i32 = "skull_wgpu_panorama"
     fn draw(shader: [u8], instances: [f32], batches: [u32], lamp_batches: [u32], uniforms: [f32], overlay: [f32], joints: [f32], specks: [f32], faces: [f32], width: u32, height: u32, mut out: [u8]) -> i32 = "skull_wgpu_draw"
     fn present(window: u64, shader: [u8], instances: [f32], batches: [u32], lamp_batches: [u32], uniforms: [f32], overlay: [f32], joints: [f32], specks: [f32], faces: [f32], width: u32, height: u32) -> i32 = "skull_wgpu_present"
 }
@@ -28,6 +29,10 @@ pub layer Wgpu: skull.render.Renderer needs { Native } {
     fn detail(id: u32, kind: u32, width: u32, height: u32, pixels: [u8]) -> i32 {
         let shader = source()
         Native.detail(shader.view_of(), id, kind, width, height, pixels)
+    }
+    fn panorama(width: u32, height: u32, pixels: [u8]) -> i32 {
+        let shader = source()
+        Native.panorama(shader.view_of(), width, height, pixels)
     }
 
     fn draw(frame: skull.render.Frame, mut pixels: [u8]) -> i32 {
