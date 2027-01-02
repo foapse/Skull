@@ -24,6 +24,21 @@ pub fn Level.ends(level: Level) -> bool {
     false
 }
 
+/// Every music the level changes to, so that it is ready when asked for.
+pub fn Level.tunes(level: Level) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0..level.items.len() {
+        if !level.items[i].logic.does.music.is_empty() { out.push(level.items[i].logic.does.music.clone()) }
+        for a in 0..level.items[i].logic.answers.len() {
+            if !level.items[i].logic.answers[a].does.music.is_empty() { out.push(level.items[i].logic.answers[a].does.music.clone()) }
+        }
+    }
+    for i in 0..level.rules.len() {
+        if !level.rules[i].does.music.is_empty() { out.push(level.rules[i].does.music.clone()) }
+    }
+    out
+}
+
 /// Every `goto` of a level: other maps, and places as "#name" at the end.
 pub fn Level.doors(level: Level) -> Vec<str> {
     let out: Vec<str> = []
@@ -63,6 +78,8 @@ pub struct Does {
     pub win: bool = false
     /// The run ends here: the screen for a lost game.
     pub over: bool = false
+    /// The music that takes over: a built-in tune, a WAV file or "none".
+    pub music: str = ""
     /// The player starts over.
     pub lose: bool = false
     /// A checkpoint: the player starts over here from now on, and the progress is kept.
@@ -74,7 +91,7 @@ pub struct Does {
 }
 
 pub fn Does.nothing(d: Does) -> bool {
-    d.changes.is_empty() && d.say.is_empty() && !d.win && !d.over && !d.lose && !d.save && d.shake == 0.0 && d.leads.is_empty()
+    d.changes.is_empty() && d.say.is_empty() && !d.win && !d.over && !d.lose && !d.save && d.shake == 0.0 && d.leads.is_empty() && d.music.is_empty()
 }
 
 @derive(Copy, Eq)

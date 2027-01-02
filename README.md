@@ -528,6 +528,7 @@ say = "The bridge is down"
 |---|---|
 | `add`, `set` | change values; `health` can be changed too, up to what the player started with |
 | `say` | shows a line of text for a few seconds |
+| `music` | changes the music, one tune fading into the other: `"tense"` when the boss appears, a WAV file or `"none"` |
 | `win`, `lose` | wins the level, or starts the player over |
 | `over` | ends the run with the screen for a lost game, as after `when = "falls >= 3"` or when time is up |
 | `shake` | shakes the view, 0.1 for a nudge to 0.5 for a heavy blow; blasts do so by themselves |

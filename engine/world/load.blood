@@ -107,6 +107,8 @@ pub fn build(level: skull.scene.Level) -> World {
         break
     }
     w.music = w.sound(level.music)
+    let tunes = level.tunes()
+    for i in 0..tunes.len() { let _ = w.sound(tunes[i]) }
     // Rain is heard without being asked for.
     w.ambient = w.sound(if level.ambient.is_empty() && level.sky.rain > 0.0 { "rain" } else { level.ambient })
     for i in 0..level.items.len() {

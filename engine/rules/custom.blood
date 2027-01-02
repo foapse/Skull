@@ -59,7 +59,7 @@ fn copy(d: skull.scene.Does) -> skull.scene.Does {
     for i in 0..d.changes.len() {
         changes.push(skull.scene.Change { name: d.changes[i].name.clone(), amount: d.changes[i].amount, set: d.changes[i].set })
     }
-    skull.scene.Does { changes: move changes, say: d.say.clone(), win: d.win, over: d.over, lose: d.lose, save: d.save, shake: d.shake, leads: d.leads.clone() }
+    skull.scene.Does { changes: move changes, say: d.say.clone(), music: d.music.clone(), win: d.win, over: d.over, lose: d.lose, save: d.save, shake: d.shake, leads: d.leads.clone() }
 }
 
 /// A number of the map, or one of health, collected, defeated, falls and seconds.
@@ -124,6 +124,7 @@ fn Game.perform(mut g: Game, mut world: skull.world.World, deed: u64, by: Option
         g.message = g.deeds[deed].say.clone()
         g.message_left = SAID
     }
+    if !g.deeds[deed].music.is_empty() { world.music = world.sound(g.deeds[deed].music) }
     if g.deeds[deed].lose {
         g.health = 0u32
         g.doomed = true

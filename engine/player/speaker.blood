@@ -15,6 +15,9 @@ struct Speaker {
     loops: Vec<Loop> = []
     music: str = ""
     playing: u32 = 0
+    // The music that is going out, and how far the change has come, 0 to 1.
+    parting: u32 = 0
+    changed: f32 = 1.0
     ambient: str = ""
     air: u32 = 0
     // The motor of the car being driven.
@@ -36,8 +39,6 @@ fn Speaker.restart(mut s: Speaker, world: skull.world.World, fresh: bool) needs 
         let voice = skull.audio.Audio.play(world.noises.at(i).sound, 0.0, 0.0, 1.0, true)
         if voice != 0u32 { s.loops.push(Loop { entity: e, voice }) }
     }
-    let music = ""
-    if world.music != 0u32 { music = world.sounds()[world.music.to_u64() - 1].clone() }
     let ambient = ""
     if world.ambient != 0u32 { ambient = world.sounds()[world.ambient.to_u64() - 1].clone() }
     if ambient != s.ambient || fresh {
@@ -47,10 +48,41 @@ fn Speaker.restart(mut s: Speaker, world: skull.world.World, fresh: bool) needs 
     }
     if s.motor != 0u32 { skull.audio.Audio.stop(s.motor) }
     s.motor = 0
-    if music == s.music && !fresh { return }
-    if s.playing != 0u32 { skull.audio.Audio.stop(s.playing) }
-    s.music = music
-    s.playing = if world.music == 0u32 { 0u32 } else { skull.audio.Audio.play(world.music, 0.7, 0.7, 1.0, true) }
+    if fresh {
+        if s.playing != 0u32 { skull.audio.Audio.stop(s.playing) }
+        s.playing = 0
+        s.music = ""
+    }
+    s.tune(world)
+}
+
+const MUSIC: f32 = 0.7
+// How much of a change of music each frame brings.
+const CHANGE: f32 = 0.015
+
+// Changes to the music the world asks for, the old one fading out as the new one comes in.
+fn Speaker.tune(mut s: Speaker, world: skull.world.World) needs { skull.audio.Audio } {
+    let wanted = ""
+    if world.music != 0u32 { wanted = world.sounds()[world.music.to_u64() - 1].clone() }
+    if wanted != s.music {
+        if s.parting != 0u32 { skull.audio.Audio.stop(s.parting) }
+        s.parting = s.playing
+        // Nothing to fade from: the first music starts at full.
+        s.changed = if s.parting == 0u32 { 1.0 } else { 0.0 }
+        s.music = wanted
+        s.playing = if world.music == 0u32 { 0u32 } else { skull.audio.Audio.play(world.music, MUSIC * s.changed, MUSIC * s.changed, 1.0, true) }
+        return
+    }
+    if s.changed >= 1.0 && s.parting == 0u32 { return }
+    s.changed = std.num.min(s.changed + CHANGE, 1.0)
+    if s.playing != 0u32 { skull.audio.Audio.adjust(s.playing, MUSIC * s.changed, MUSIC * s.changed) }
+    if s.parting == 0u32 { return }
+    if s.changed < 1.0 {
+        skull.audio.Audio.adjust(s.parting, MUSIC * (1.0 - s.changed), MUSIC * (1.0 - s.changed))
+    } else {
+        skull.audio.Audio.stop(s.parting)
+        s.parting = 0
+    }
 }
 
 // Plays what just happened and places the loops around the listener.
@@ -72,6 +104,7 @@ fn Speaker.update(mut s: Speaker, mut session: skull.session.Session) needs { sk
     }
     s.drive(session)
     s.walk(session)
+    if session.world is .Some(world) { s.tune(world) }
     let .Some((at, right)) = ears else { return }
     // The motor of the car being driven has its own voice.
     let seated: Option<skull.world.Entity> = .None
