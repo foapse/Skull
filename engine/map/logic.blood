@@ -129,7 +129,7 @@ fn gun(t: toml.Value, label: str) -> Option<skull.scene.Gun> fails { BadLevel } 
         return .None
     }
     let inside = "$label: shoot"
-    only(g, ["damage", "speed", "wait", "range", "size", "color", "uses"], inside)?
+    only(g, ["damage", "speed", "wait", "range", "size", "color", "uses", "drop", "blast"], inside)?
     let out = skull.scene.Gun {
         damage: whole(g, "damage", 1.0, inside)?
         speed: within(g, "speed", usual.speed, 500.0, inside)?
@@ -137,6 +137,8 @@ fn gun(t: toml.Value, label: str) -> Option<skull.scene.Gun> fails { BadLevel } 
         range: within(g, "range", usual.range, 10000.0, inside)?
         size: within(g, "size", usual.size, 5.0, inside)?
         color: color(g, "color", usual.color, inside)?
+        sink: within(g, "drop", 0.0, 500.0, inside)?
+        blast: within(g, "blast", 0.0, 100.0, inside)?
     }
     if !(out.speed > 0.0) { fail BadLevel { why: "$inside: speed must be positive" } }
     .Some(out)

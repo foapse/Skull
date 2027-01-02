@@ -198,9 +198,21 @@ fn Game.take_aim(mut g: Game, mut world: skull.world.World, i: u64) {
     let far = way.length()
     if far > gunner.gun.range || far < 0.01 { return }
     if g.open_way(world, gunner.entity, body.center, prey) < 1.0 { return }
-    let aim = way.scale(1.0 / far)
+    let aim = lob(way, gunner.gun.speed, gunner.gun.sink)
     g.shoot(mut world, Shot { at: body.center, velocity: aim.scale(gunner.gun.speed), far: gunner.gun.range, by: gunner.entity, gun: gunner.gun, friendly: false })
     g.gunners[i].cooling = gunner.gun.wait
+}
+
+// The way to point so that a shot that sinks still arrives `way` from here: the flat arc, or
+// as far as it goes if that is too far.
+fn lob(way: math.Vec3, speed: f32, sink: f32) -> math.Vec3 {
+    let flat = math.Vec3.new(way.x, 0.0, way.z)
+    let d = flat.length()
+    if !(sink > 0.0) || d < 0.01 { return way.normalize_or_zero() }
+    let v = speed * speed
+    let under = v * v - sink * (sink * d * d + 2.0 * way.y * v)
+    let rise: f32 = if under > 0.0 { (v - std.f32.sqrt(under)) / (sink * d) } else { 1.0 }
+    flat.scale(1.0 / d).add(math.Vec3.new(0.0, rise, 0.0)).normalize_or_zero()
 }
 
 fn Game.shoot(mut g: Game, mut world: skull.world.World, shot: Shot) {
@@ -214,8 +226,11 @@ fn Game.fly(mut g: Game, mut world: skull.world.World) {
     let i = 0u64
     while i < g.shots.len() {
         let shot = g.shots[i]
+        shot.velocity.y = shot.velocity.y - shot.gun.sink * dt
         let step = shot.velocity.scale(dt)
-        if g.strikes(mut world, shot, step) || !(shot.far > 0.0) {
+        let struck = g.strikes(mut world, shot, step)
+        if !struck && !(shot.far > 0.0) { g.explode(shot, shot.at) }
+        if struck || !(shot.far > 0.0) {
             g.shots[i] = g.shots[g.shots.len() - 1]
             g.shots.truncate(g.shots.len() - 1)
             continue
@@ -251,6 +266,7 @@ fn Game.strikes(mut g: Game, mut world: skull.world.World, shot: Shot, step: mat
                 if g.wound(mut world, shot.gun.damage) { g.add(Event { sound: world.fall, volume: 0.8 }) }
                 g.take(taken)
             }
+            g.explode(shot, point)
             return true
         }
     }

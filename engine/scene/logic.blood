@@ -25,6 +25,10 @@ pub struct Gun {
     pub range: f32 = 30.0
     pub size: f32 = 0.14
     pub color: Rgb = Rgb { r: 255, g: 206, b: 80 }
+    /// How fast a shot is pulled down, for arrows and grenades.
+    pub sink: f32 = 0.0
+    /// How far it blows up around where it ends.
+    pub blast: f32 = 0.0
 }
 
 /// How heavy, springy and grippy a free body is.

@@ -35,6 +35,11 @@ fn Game.light(mut g: Game, world: skull.world.World, e: skull.world.Entity) {
     }
 }
 
+// A shot that carries a charge goes off where it ends.
+fn Game.explode(mut g: Game, shot: Shot, at: math.Vec3) {
+    if shot.gun.blast > 0.0 { g.fuses.push(Fuse { entity: shot.by, at, radius: shot.gun.blast, left: 0.0 }) }
+}
+
 fn Game.burn(mut g: Game, mut world: skull.world.World) {
     let i = 0u64
     while i < g.fuses.len() {
