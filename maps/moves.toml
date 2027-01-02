@@ -116,3 +116,11 @@ at = [0, 0.9, -5.5]
 text = "Coins {coins}"
 anchor = "top left"
 offset = [24, 20]
+
+# A pane to look through.
+[[box]]
+at = [-9, 1.25, 1]
+size = [0.1, 2.5, 4]
+color = "#80c8ff"
+opacity = 0.3
+roughness = 0.1
