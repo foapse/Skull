@@ -151,6 +151,7 @@ Building blocks, each described in `GUIDE.md`:
 | moving and acting | `jumps = 2`, `dash = 4`, `wall_jump = true`, `strike = true` or `shoot = true` on the player |
 | slopes | `ramp = true` on a box, `rotate` on a 2D rect |
 | things to do | `pickup`, `hazard`, `goal`, `health`, `talk`, `sends` and `on`, `[[rule]]`, `[values]`, `win` and `over` |
+| enemies | `chase`, `patrol`, `fly = true`, `shoot` |
 | belts, wind, updrafts | `flow = [x, y, z]` |
 | depth in 2D | `parallax` |
 | another level or place | `next`, or `goto = "cave.toml"` or `goto = "#name"` on a door |

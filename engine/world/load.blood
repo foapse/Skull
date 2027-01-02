@@ -176,5 +176,5 @@ fn body(item: skull.scene.Item) -> Option<Body> {
     // Crates give way slower than anyone walks, and never jump.
     let speed: f32 = if item.logic.push && item.speed == 6.0 { 2.5 } else { item.speed }
     let jump: f32 = if item.logic.push { 0.0 } else { item.jump }
-    .Some(Body { role: item.role, hull, half, lift, speed, jump, jumps: item.jumps, dash: item.dash, wall_jump: item.wall_jump, solid: item.solid, flow: item.logic.flow })
+    .Some(Body { role: item.role, hull, half, lift, speed, jump, jumps: item.jumps, dash: item.dash, wall_jump: item.wall_jump, flies: item.logic.fly, solid: item.solid, flow: item.logic.flow })
 }

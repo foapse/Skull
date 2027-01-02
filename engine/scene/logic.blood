@@ -78,6 +78,8 @@ pub struct Logic {
     /// The signal it waits for before saying that, and what it says until then.
     pub wants: str = ""
     pub waiting: Vec<str> = []
+    /// Walks, patrols and chases through the air, where gravity has no hold on it.
+    pub fly: bool = false
     /// Carries along whatever stands on it or moves through it, in units per second.
     pub flow: math.Vec3 = math.Vec3 {}
     /// A hazard that is defeated by landing on it.

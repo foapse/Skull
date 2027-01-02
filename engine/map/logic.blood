@@ -69,6 +69,7 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         slide
         time
         hidden: flag(t, "hidden", label)?
+        fly: flag(t, "fly", label)?
         chase: within(t, "chase", 0.0, 1000.0, label)?
         leap: if role == skull.scene.Role.Player || t.get("jump") is .None { 0.0 } else { within(t, "jump", 0.0, 100.0, label)? }
         patrol: points(t, "patrol", if space { 3 } else { 2 }, label)?
@@ -280,6 +281,10 @@ fn walker_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLe
         if item.role != skull.scene.Role.Scenery || !item.solid { fail BadLevel { why: "$label: only solid scenery can be pushed" } }
         if item.logic.walks() { fail BadLevel { why: "$label: choose one of push, chase and patrol" } }
     }
+    if item.logic.fly && !item.logic.walks() && item.logic.script.is_empty() {
+        fail BadLevel { why: "$label: fly needs chase, patrol or a script" }
+    }
+    if item.logic.fly && !(t.get("jump") is .None) { fail BadLevel { why: "$label: something that flies does not jump" } }
     if !item.logic.walks() && !item.logic.push { return }
     if item.role != skull.scene.Role.Hazard && item.role != skull.scene.Role.Scenery {
         fail BadLevel { why: "$label: only hazards and scenery can chase or patrol" }

@@ -294,7 +294,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     keys.push("script")
     for key in ["slide", "time", "appear", "vanish", "hidden"] { keys.push(key.clone()) }
     if solid || mesh {
-        for key in ["sends", "hold", "toggle", "click", "click_walk", "label", "tag", "stomp", "chase", "patrol", "push", "dynamic", "pin", "mass", "bounce", "friction", "health", "shatter", "talk", "answers", "wants", "waiting", "harm", "blast", "drops", "shoot", "strike", "after", "every", "add", "set", "say", "win", "over", "lose", "save", "shake", "goto", "flow"] { keys.push(key.clone()) }
+        for key in ["sends", "hold", "toggle", "click", "click_walk", "label", "tag", "stomp", "chase", "patrol", "push", "dynamic", "pin", "mass", "bounce", "friction", "health", "shatter", "talk", "answers", "wants", "waiting", "harm", "blast", "drops", "shoot", "strike", "after", "every", "add", "set", "say", "win", "over", "lose", "save", "shake", "goto", "flow", "fly"] { keys.push(key.clone()) }
         if !(t.get("chase") is .None && t.get("patrol") is .None && t.get("push") is .None && t.get("script") is .None) {
             keys.push("speed")
             keys.push("jump")

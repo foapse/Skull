@@ -40,6 +40,7 @@ fn Editor.behaviour_fields(e: Editor, i: u64, mut out: Vec<Field>) {
     out.push(switch_field("Solid", "solid", item.solid))
     out.push(switch_field("Physics", "dynamic", !(item.logic.loose is .None)))
     out.push(switch_field("Clickable", "click", item.logic.click))
+    if item.logic.walks() || !item.logic.script.is_empty() { out.push(switch_field("Flies", "fly", item.logic.fly)) }
 }
 
 fn Editor.flip(mut e: Editor, i: u64, field: Field) -> Step {

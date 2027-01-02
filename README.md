@@ -296,6 +296,7 @@ Objects talk through signals with names you choose. A signal is on when everythi
 | `push` | can be shoved by walking into it, at `speed` (2.5), and falls; it presses switches too |
 | `chase` | runs after the player who comes this close |
 | `patrol` | list of points to walk to, from `at` and back again |
+| `fly` | `true` lets it chase and patrol straight through the air, up and down too: ghosts, drones, birds |
 | `stomp` | a hazard that is defeated by landing on it |
 
 Chasers find their way around walls, doors and crates, up stairs and down from low ledges, and keep away from holes. Give one `jump = 1.5` and it also jumps up after the player and drops from higher places. Anything with `chase` or `patrol` walks like the player, with `speed` and gravity, and needs a `hitbox` if it is a model. With `on` and `appear` it joins only once a signal comes, which makes waves: a `[[rule]]` can send one after a time or a score. Dying puts enemies and crates back where they began. `maps/vault.toml` puts it together.
