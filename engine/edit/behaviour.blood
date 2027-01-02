@@ -24,6 +24,11 @@ fn Editor.behaviour_fields(e: Editor, i: u64, mut out: Vec<Field>) {
     out.push(text_field("Goes to", "goto", item.logic.does.leads))
     if item.role == skull.scene.Role.Player {
         out.push(switch_field("Click walk", "click_walk", item.logic.click_walk))
+        out.push(numeric_field("Speed", "speed", item.speed))
+        out.push(numeric_field("Jump height", "jump", item.jump))
+        out.push(numeric_field("Jumps", "jumps", item.jumps.to_f32()))
+        out.push(numeric_field("Dash", "dash", item.dash))
+        out.push(switch_field("Strike", "strike", !(item.logic.strike is .None)))
         return
     }
     out.push(numeric_field("Jump pad", "launch", item.logic.launch))

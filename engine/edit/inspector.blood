@@ -123,6 +123,11 @@ fn Editor.fields(e: Editor, i: u64) -> Vec<Field> {
         if !(item.shape is .Empty) {
             out.push(color_field(made_color(item.model) ?? item.color))
             if item.table != "terrain" && item.table != "car" { out.push(numeric_field("Opacity", "opacity", item.opacity)) }
+            if e.level.mode == skull.scene.Mode.Flat {
+                out.push(numeric_field("Glow", "glow", item.glow))
+                out.push(numeric_field("Parallax", "parallax", item.parallax))
+            }
+            if item.table == "box" { out.push(switch_field("Ramp", "ramp", item.ramp)) }
         }
     }
     out.push(Field { label: "Name", key: "name", value: item.name.clone(), kind: .Text })
