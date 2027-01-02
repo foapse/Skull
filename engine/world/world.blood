@@ -420,23 +420,29 @@ pub fn World.bounds(w: World) -> (math.Vec3, f32) {
     let lo = math.Vec3.new(1000000.0, 1000000.0, 1000000.0)
     let hi = math.Vec3.new(-1000000.0, -1000000.0, -1000000.0)
     for i in 0..w.visuals.len() {
-        let size = match w.visuals.items[i].shape {
-            .Empty => 0.0
-            .Box { size } => size.length() * 0.5
-            .Ball { radius } => radius
-            .Pillar { radius, height } => std.f32.sqrt(radius * radius + height * height * 0.25)
-            .Terrain { ground, rock: _ } => std.f32.sqrt(ground.width * ground.width + ground.depth * ground.depth) * 0.5
-            .Model { scale } => {
-                let id = w.visuals.items[i].model.to_u64()
-                if id == 0 || id > w.infos.len() { 0.0 } else { w.infos[id - 1].radius * scale }
-            }
-        }
+        let size = w.size_of(w.visuals.owner(i))
         let (anchor, slack) = w.reach(w.visuals.owner(i))
         let r = size + slack
         lo = lo.min(anchor.sub(math.Vec3.splat(r)))
         hi = hi.max(anchor.add(math.Vec3.splat(r)))
     }
     (lo.add(hi).scale(0.5), hi.sub(lo).length() * 0.5)
+}
+
+/// How far what `e` draws reaches from its middle, 0 for what draws nothing.
+pub fn World.size_of(w: World, e: Entity) -> f32 {
+    let .Some(i) = w.visuals.find(e) else { return 0.0 }
+    match w.visuals.items[i].shape {
+        .Empty => 0.0
+        .Box { size } => size.length() * 0.5
+        .Ball { radius } => radius
+        .Pillar { radius, height } => std.f32.sqrt(radius * radius + height * height * 0.25)
+        .Terrain { ground, rock: _ } => std.f32.sqrt(ground.width * ground.width + ground.depth * ground.depth) * 0.5
+        .Model { scale } => {
+            let id = w.visuals.items[i].model.to_u64()
+            if id == 0 || id > w.infos.len() { 0.0 } else { w.infos[id - 1].radius * scale }
+        }
+    }
 }
 
 // A fixed point and how far the entity can get from it, since parents may turn their children anywhere.

@@ -1,0 +1,259 @@
+namespace skull.app
+
+// Pictures of a level without a window: through the player's camera, or from wherever is asked.
+
+struct Ask {
+    out: str = "shot.png"
+    seconds: f32 = 0.0
+    screen: skull.scene.Screen = skull.scene.Screen.Play
+    above: bool = false
+    around: bool = false
+    names: bool = false
+    from: Option<math.Vec3> = .None
+    // The name of a thing, or a point.
+    at: str = ""
+    height: f32 = 0.0
+}
+
+fn shot(path: str, args: [str]) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, skull.render.Renderer, skull.script.Library } {
+    let .Some(ask) = asked(args) else { skull.player.say(USAGE); return 2u8 }
+    try {
+        let level = skull.map.load(path)?
+        let world = skull.world.build(level)
+        let game = skull.rules.Game.new(level, mut world)
+        if !scripts_ready(game, path) { return 1u8 }
+        let steps = (std.num.max(ask.seconds, 0.0).to_f64() / skull.world.STEP + 0.5).to_u64()
+        for _ in 0..steps {
+            skull.session.step(mut game, mut world, [skull.physics.Controls {}])
+        }
+        let values = skull.session.values_of(game, steps.to_f64() * skull.world.STEP)
+        picture(mut world, level, game, path, ask, values)
+    } catch {
+        skull.map.BadLevel { why } => { skull.player.say("error: $why"); 1u8 }
+    }
+}
+
+fn asked(args: [str]) -> Option<Ask> {
+    let ask = Ask {}
+    for i in 2..args.len() {
+        let word = args[i].clone()
+        if i == 2 {
+            ask.out = word
+        } else if word.starts_with("from=") {
+            let .Some(p) = point_of(word[5..word.len()].clone()) else { return .None }
+            ask.from = .Some(p)
+        } else if word.starts_with("at=") {
+            ask.at = word[3..word.len()].clone()
+        } else if word.starts_with("height=") {
+            let .Some(n) = number(word[7..word.len()].clone()) else { return .None }
+            ask.height = n
+        } else {
+            match word {
+                "play" => ask.screen = skull.scene.Screen.Play
+                "title" => ask.screen = skull.scene.Screen.Title
+                "pause" => ask.screen = skull.scene.Screen.Pause
+                "won" => ask.screen = skull.scene.Screen.Won
+                "over" => ask.screen = skull.scene.Screen.Over
+                "map" => ask.above = true
+                "around" => ask.around = true
+                "names" => ask.names = true
+                _ => {
+                    let .Some(n) = number(word) else { return .None }
+                    ask.seconds = n
+                }
+            }
+        }
+    }
+    .Some(ask)
+}
+
+fn number(text: str) -> Option<f32> {
+    try { .Some(std.num.parse_f64(text)?.to_f32()) } catch { std.Malformed { .. } => .None }
+}
+
+// "x,y,z", or "x,y" in a flat level.
+fn point_of(text: str) -> Option<math.Vec3> {
+    let n: Vec<f32> = []
+    for part in text.split(",") {
+        let .Some(v) = number(part.trim()) else { return .None }
+        n.push(v)
+    }
+    if n.len() < 2 || n.len() > 3 { return .None }
+    .Some(math.Vec3.new(n[0], n[1], if n.len() == 3 { n[2] } else { 0.0 }))
+}
+
+// High over everything in the level, north at the top.
+fn above_all(level: skull.scene.Level, world: skull.world.World) -> skull.scene.Camera {
+    let (center, radius) = world.bounds()
+    let view = level.camera
+    view.view = skull.scene.View.Fixed
+    view.follow = false
+    view.fov = 40.0
+    view.height = radius * 1.3
+    view.target = center
+    view.at = if level.mode == skull.scene.Mode.Space { center.add(math.Vec3.new(0.0, radius * 1.7, radius * 0.55)) } else { center }
+    view
+}
+
+// What to look at, how far off to stand and how much a flat view takes in.
+fn subject(world: skull.world.World, at: str) -> Option<(math.Vec3, f32, f32)> {
+    if at.is_empty() {
+        let (center, radius) = world.bounds()
+        return .Some((center, radius * 1.25, radius * 1.3))
+    }
+    if point_of(at) is .Some(p) { return .Some((p, 10.0, 10.0)) }
+    let .Some(e) = world.find(at) else { return .None }
+    let size = world.size_of(e)
+    let middle = world.matrix_of(e, 1.0).transform_point3(math.Vec3 {})
+    .Some((middle, std.num.max(size * 3.5, 4.0), std.num.max(size * 4.0, 6.0)))
+}
+
+// A camera that stands at `from`, or in the direction `side` of what it looks at.
+fn placed(level: skull.scene.Level, world: skull.world.World, ask: Ask, side: math.Vec3) -> Option<skull.scene.Camera> {
+    let .Some((target, away, height)) = subject(world, ask.at) else { return .None }
+    let view = level.camera
+    view.view = skull.scene.View.Fixed
+    view.follow = false
+    view.fov = 45.0
+    view.target = target
+    if level.mode == skull.scene.Mode.Space {
+        view.at = ask.from ?? target.add(side.normalize_or_zero().scale(away))
+    } else {
+        view.at = math.Vec3.new(target.x, target.y, 0.0)
+        view.target = view.at
+        view.height = if ask.height > 0.0 { ask.height } else { height }
+    }
+    .Some(view)
+}
+
+// Where the player's camera is after the last step, and what it leaves out.
+fn eyes(level: skull.scene.Level, game: skull.rules.Game, world: skull.world.World) -> (skull.scene.Camera, Option<skull.world.Entity>) {
+    let view = level.camera
+    let hidden: Option<skull.world.Entity> = .None
+    if game.subject(world) is .Some(e) {
+        let focus = world.matrix_of(e, 1.0).transform_point3(math.Vec3 {})
+        if view.view == skull.scene.View.First {
+            hidden = .Some(e)
+            if world.bodies.find(e) is .Some(i) { focus.y = focus.y + world.bodies.at(i).lift + world.bodies.at(i).half.y - 0.18 }
+        }
+        let rig = skull.render.Rig {}
+        if game.driving() is .Some((yaw, _)) {
+            if view.view != skull.scene.View.Fixed { rig.yaw = skull.session.behind(level.camera, yaw) }
+        }
+        view = skull.session.cleared(game, world, skull.session.viewed(level.camera, world.mode, rig, focus))
+    }
+    if game.cutscene() is .Some((eye, target, _)) {
+        view = skull.session.filmed(level.camera, eye, target)
+        hidden = .None
+    }
+    (view, hidden)
+}
+
+// The names the map gives, each over its thing.
+fn write_names(mut frame: skull.render.Frame, level: skull.scene.Level, world: skull.world.World, width: u32, height: u32) {
+    for i in 0..level.items.len() {
+        if level.items[i].name.is_empty() || i >= world.items.len() || !world.shown(world.items[i]) { continue }
+        let at = world.matrix_of(world.items[i], 1.0).transform_point3(math.Vec3 {})
+        let .Some(spot) = skull.render.projected(frame.camera, at, width.to_f32(), height.to_f32()) else { continue }
+        skull.ui.tag(mut frame.overlay, spot.x, spot.y, level.items[i].name, -1.0, height)
+    }
+}
+
+// What the player would see, with everything written over it.
+fn played(mut world: skull.world.World, level: skull.scene.Level, game: skull.rules.Game, ask: Ask, values: skull.ui.Values) -> skull.render.Frame {
+    let (view, hidden) = eyes(level, game, world)
+    let screen = ask.screen
+    if screen == skull.scene.Screen.Play { view = skull.session.shaken(game, view, world.mode, view.target, 0.0) }
+    let frame = skull.render.frame_without(world, view, 1.0, 1280u32, 720u32, hidden)
+    let widgets = skull.session.widgets_of(level, game)
+    let told = values.clone()
+    skull.session.complete(mut told, widgets.view_of(), game, world, view.target.sub(view.at).cross(math.Vec3.Y).normalize_or_zero())
+    let focus_button: Option<u64> = .None
+    let buttons = skull.ui.buttons(widgets.view_of(), screen)
+    if screen != skull.scene.Screen.Play && !buttons.is_empty() { focus_button = .Some(buttons[0]) }
+    if game.cutscene() is .Some((_, _, say)) && screen == skull.scene.Screen.Play {
+        skull.ui.letterbox(mut frame.overlay, say, 1280u32, 720u32)
+    } else {
+        if screen == skull.scene.Screen.Play { skull.session.write_tags(mut frame, game, world, view.at, 1.0, 1280u32, 720u32) }
+        skull.ui.draw(mut frame.overlay, widgets.view_of(), screen, told, focus_button, 1280u32, 720u32)
+        if game.message_left > 0.0 && screen == skull.scene.Screen.Play { skull.ui.notice(mut frame.overlay, game.message, 1280u32, 720u32) }
+        if screen == skull.scene.Screen.Play {
+            if game.speech() is .Some((name, line)) { skull.ui.dialogue(mut frame.overlay, name, line, game.choices().view_of(), game.picked_choice(), 1280u32, 720u32) }
+        }
+    }
+    frame
+}
+
+// Four views of one thing or of the whole level, as one picture.
+fn around(level: skull.scene.Level, world: skull.world.World, ask: Ask) -> Option<Vec<u8>> needs { skull.render.Renderer } fails { skull.render.NoFrame } {
+    let sides = [math.Vec3.new(0.0, 0.55, 1.0), math.Vec3.new(1.0, 0.55, 0.0), math.Vec3.new(0.0, 0.55, -1.0), math.Vec3.new(-1.0, 0.55, 0.0)]
+    let titles = ["from +z", "from +x", "from -z", "from -x"]
+    let views: Vec<Vec<u8>> = []
+    for k in 0..4u64 {
+        let .Some(view) = placed(level, world, ask, sides[k]) else { return .None }
+        let frame = skull.render.frame_without(world, view, 1.0, 640u32, 360u32, .None)
+        if ask.names { write_names(mut frame, level, world, 640u32, 360u32) }
+        skull.ui.tag(mut frame.overlay, 320.0, 30.0, titles[k], -1.0, 720u32)
+        views.push(skull.render.pixels(frame)?)
+    }
+    let whole: Vec<u8> = []
+    for pair in 0..2u64 {
+        for row in 0..360u64 {
+            for side in 0..2u64 {
+                let k = pair * 2 + side
+                for i in row * 2560..(row + 1) * 2560 { whole.push(views[k][i]) }
+            }
+        }
+    }
+    .Some(move whole)
+}
+
+fn picture(mut world: skull.world.World, level: skull.scene.Level, game: skull.rules.Game, path: str, ask: Ask, values: skull.ui.Values) -> u8 needs { std.sys.Fs, std.sys.Stdio, skull.render.Renderer } {
+    try {
+        skull.render.load_shapes()?
+        let library = skull.assets.Library.new()
+        let _ = skull.assets.sync(mut library, mut world, skull.session.folder_of(path))
+        if !library.problem().is_empty() { skull.player.say("error: ${library.problem()}") }
+        let chosen = ask.around || !ask.at.is_empty() || !(ask.from is .None)
+        if ask.above {
+            world.flatten()
+            // Nothing in the way of seeing it all.
+            world.sky.haze = 0.0
+            world.sky.clouds = 0.0
+        }
+        if ask.around && level.mode != skull.scene.Mode.Space {
+            skull.player.say("error: around needs a 3D map")
+            return 1u8
+        }
+        let missing = "error: nothing is named \"${ask.at}\""
+        let pixels = if ask.around {
+            let .Some(four) = around(level, world, ask)? else { skull.player.say(missing); return 1u8 }
+            four
+        } else {
+            let frame = if ask.above || chosen {
+                let view = if ask.above {
+                    above_all(level, world)
+                } else {
+                    let .Some(found) = placed(level, world, ask, math.Vec3.new(0.6, 0.55, 1.0)) else { skull.player.say(missing); return 1u8 }
+                    found
+                }
+                // A look at the place is not about what is written over the game.
+                let frame = skull.render.frame_without(world, view, 1.0, 1280u32, 720u32, .None)
+                if ask.names { write_names(mut frame, level, world, 1280u32, 720u32) }
+                frame
+            } else {
+                let frame = played(mut world, level, game, ask, values)
+                if ask.names { write_names(mut frame, level, world, 1280u32, 720u32) }
+                frame
+            }
+            skull.render.pixels(frame)?
+        }
+        let png = image.png.encode(image.Image { w: 1280u32, h: 720u32, pixels: move pixels })?
+        std.sys.Fs.write(ask.out, png)?
+        skull.player.say("wrote ${ask.out}")
+        0u8
+    } catch {
+        skull.render.NoFrame { code } => { skull.player.say("error: graphics error $code"); 1u8 }
+        _ => { skull.player.say("error: cannot write ${ask.out}"); 1u8 }
+    }
+}
