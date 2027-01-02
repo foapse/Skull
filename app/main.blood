@@ -125,12 +125,24 @@ fn linked(level: skull.scene.Level, path: str) -> bool needs { std.sys.Fs, std.s
     for i in 0..level.widgets.len() {
         if level.widgets[i].action.ends_with(".toml") { files.push(level.widgets[i].action.clone()) }
     }
+    for i in 0..level.items.len() {
+        if !level.items[i].logic.does.leads.is_empty() { files.push(level.items[i].logic.does.leads.clone()) }
+    }
+    for i in 0..level.rules.len() {
+        if !level.rules[i].does.leads.is_empty() { files.push(level.rules[i].does.leads.clone()) }
+    }
     let good = true
     for i in 0..files.len() {
-        let file = files[i].clone()
+        let end = files[i].find("#") ?? files[i].len()
+        let place = if end < files[i].len() { files[i][end + 1..files[i].len()].clone() } else { "" }
+        let file = files[i][0..end].clone()
         let target = std.path.join_in(std.path.host_flavor(), skull.session.folder_of(path), file)
         try {
-            let _ = skull.map.load(target)?
+            let there = skull.map.load(target)?
+            if !place.is_empty() && skull.world.build(there).find(place) is .None {
+                skull.player.say("error: $file: nothing is named \"$place\"")
+                good = false
+            }
         } catch {
             skull.map.BadLevel { why } => {
                 skull.player.say("error: $file: $why")
@@ -192,6 +204,7 @@ fn sim(path: str, script: str, out: str) -> u8 needs { std.sys.Fs, std.sys.Stdio
             let kept = ""
             for i in 0..numbers.len() { kept = "$kept, ${numbers[i].0} ${numbers[i].1}" }
             if game.message_left > 0.0 { kept = "$kept, says \"${game.message}\"" }
+            if !game.leaving.is_empty() { kept = "$kept, leaves for ${game.leaving}" }
             let active = ""
             let signals = game.signals()
             for i in 0..signals.len() { active = "$active ${signals[i]}" }

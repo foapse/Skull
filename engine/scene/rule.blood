@@ -33,10 +33,12 @@ pub struct Does {
     pub save: bool = false
     /// How far the view is thrown.
     pub shake: f32 = 0.0
+    /// The map the player goes on to.
+    pub leads: str = ""
 }
 
 pub fn Does.nothing(d: Does) -> bool {
-    d.changes.is_empty() && d.say.is_empty() && !d.win && !d.lose && !d.save && d.shake == 0.0
+    d.changes.is_empty() && d.say.is_empty() && !d.win && !d.lose && !d.save && d.shake == 0.0 && d.leads.is_empty()
 }
 
 @derive(Copy, Eq)

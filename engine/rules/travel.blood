@@ -1,0 +1,34 @@
+namespace skull.rules
+
+// Doors to other maps: what is taken along and where one arrives.
+
+/// The values a player takes to the next map.
+pub struct Luggage {
+    pub numbers: Vec<(str, i64)> = []
+    pub words: Vec<(str, str)> = []
+}
+
+pub fn Game.luggage(g: Game) -> Luggage {
+    let words: Vec<(str, str)> = []
+    for i in 0..g.words.len() { words.push((g.words[i].name.clone(), g.words[i].text.clone())) }
+    Luggage { numbers: g.numbers(), words: move words }
+}
+
+/// Puts what was brought in place of the starting values, where this map has them too.
+pub fn Game.unpack(mut g: Game, brought: Luggage) {
+    for i in 0..brought.numbers.len() {
+        if brought.numbers[i].0 != "health" { g.change(brought.numbers[i].0, brought.numbers[i].1, true) }
+    }
+    for i in 0..brought.words.len() { let _ = g.rewrite(brought.words[i].0, brought.words[i].1.clone()) }
+}
+
+/// Starts the player at the object named `place`.
+pub fn Game.arrive(mut g: Game, mut world: skull.world.World, place: str) {
+    let .Some(there) = world.find(place) else { return }
+    let .Some(player) = g.player else { return }
+    let .Some(t) = world.transform(player) else { return }
+    let moved = t
+    moved.position = world.matrix_of(there, 1.0).transform_point3(math.Vec3 {})
+    world.place(player, moved)
+    g.spawn = moved.position
+}

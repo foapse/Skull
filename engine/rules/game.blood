@@ -26,6 +26,8 @@ pub struct Game {
     goals: u64 = 0
     /// A goal was touched, or without goals everything was collected.
     pub won: bool = false
+    /// The map the player is on the way to, as "file.toml" or "file.toml#place".
+    pub leaving: str = ""
     pub spawn: math.Vec3 = math.Vec3 {}
     // Where the map puts the player, before any checkpoint.
     start: math.Vec3 = math.Vec3 {}

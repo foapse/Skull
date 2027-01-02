@@ -35,6 +35,10 @@ pub struct Session {
     pub quit: bool = false
     pub view_width: f32 = 1280.0
     next: str = ""
+    // What was brought from the map before, and where to start in this one.
+    brought: skull.rules.Luggage = skull.rules.Luggage {}
+    arrival: str = ""
+    travelled: bool = false
     choice: u64 = 0
     /// Time played, without pauses and menus.
     pub seconds: f64 = 0.0
@@ -98,6 +102,10 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock, std.s
         if s.game is .Some(old_game) {
             if s.world is .Some(old) { if !restart { game.carry_over(mut built, old_game, old) } }
         }
+        if s.game is .None || restart {
+            game.unpack(s.brought)
+            if !s.arrival.is_empty() { game.arrive(mut built, s.arrival) }
+        }
         let resumed = false
         if !s.pending.is_empty() {
             resumed = game.restore(mut built, s.pending)
@@ -124,7 +132,9 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock, std.s
         s.next = next.next.clone()
         let titled = !skull.ui.buttons(s.widgets.view_of(), skull.scene.Screen.Title).is_empty()
         if fresh || restart { s.seconds = 0.0 }
-        if fresh && titled && !resumed {
+        let travelled = s.travelled
+        s.travelled = false
+        if fresh && titled && !resumed && !travelled {
             go(mut s, skull.scene.Screen.Title)
         } else if fresh || restart || s.screen == skull.scene.Screen.Won || (s.screen == skull.scene.Screen.Title && !titled) {
             go(mut s, skull.scene.Screen.Play)
@@ -363,6 +373,7 @@ pub fn settle(mut s: Session, seconds: f64) {
         s.game = .Some(move playing)
     }
     s.world = .Some(move world)
+    travel(mut s)
 }
 
 /// The game's mark, equal on all machines that compute the same.
