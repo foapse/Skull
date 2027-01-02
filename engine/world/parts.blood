@@ -29,13 +29,16 @@ pub struct Motion {
     pub spin: f32 = 0.0
     pub travel: math.Vec3 = math.Vec3 {}
     pub period: f32 = 0.0
+    // A way of the world's that is gone round once a period, 0 for none; `travel` then only
+    // says how far from home it leads.
+    path: u64 = 0
 }
 
 pub fn Motion.moves(m: Motion) -> bool { m.spin != 0.0 || m.period > 0.0 }
 
 pub fn Motion.pose(m: Motion, time: f64) -> Transform {
     let position = m.base
-    if m.period > 0.0 {
+    if m.period > 0.0 && m.path == 0 {
         let round = std.f64.fract(time / m.period.to_f64()).to_f32()
         position = position.add(m.travel.scale(0.5 - 0.5 * std.f32.cos(round * 6.2831853)))
     }

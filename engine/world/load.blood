@@ -24,12 +24,24 @@ pub fn build(level: skull.scene.Level) -> World {
         made.push(e)
         w.items.push(e)
         if !(item.piece_of is .None) { w.gone.set(e, true) }
+        // How far from home a way leads is what culling needs to know of it.
+        let (path, travel) = (0u64, item.travel)
+        if !item.path.is_empty() {
+            let points: Vec<math.Vec3> = []
+            for k in 0..item.path.len() {
+                points.push(item.path[k])
+                travel.x = std.num.max(travel.x, item.path[k].length())
+            }
+            w.paths.push(move points)
+            path = w.paths.len()
+        }
         w.animate(e, Motion {
+            path
             base: item.at
             axis
             angle: item.rotate
             spin: item.spin
-            travel: item.travel
+            travel
             period: item.period
         })
         if item.shape is .Empty {} else {

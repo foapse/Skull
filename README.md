@@ -122,7 +122,8 @@ color = "#cfc8b8"
 | `rotate` | angle in degrees |
 | `spin` | degrees per second |
 | `move` | offset the object travels to and back |
-| `period` | seconds for one round trip, 4 if left out |
+| `path` | places it goes round by instead, counted from `at`, as `[[4, 0, 0], [4, 3, 0]]`: at an even pace and back to the start |
+| `period` | seconds for one round; 4 with `move`, and with `path` what 2 units a second takes |
 | `name` | lets other objects attach to this one |
 | `parent` | name of the object to hang on; `at`, `rotate` and `move` are then relative to it |
 

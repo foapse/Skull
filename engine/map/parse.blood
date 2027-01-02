@@ -232,7 +232,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
     let mesh = kind == "model" || made_here
     let spraying = kind == "emitter"
     let solid = !group && !lamp && !mesh && !spraying
-    let keys: Vec<str> = ["name", "parent", "at", "rotate", "spin", "move", "period"]
+    let keys: Vec<str> = ["name", "parent", "at", "rotate", "spin", "move", "period", "path"]
     if space { keys.push("ground") }
     if solid {
         keys.push("color")
@@ -331,6 +331,9 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         .Some(size)
     }
     let travel = if space { vector(t, "move", zero, label)? } else { point(t, "move", zero, label)? }
+    let path = points(t, "path", if space { 3 } else { 2 }, label)?
+    if !path.is_empty() && !(t.get("move") is .None) { fail BadLevel { why: "$label: choose one of move and path" } }
+    let usual = if path.is_empty() { if t.get("move") is .None { 0.0 } else { 4.0 } } else { round_trip(path.view_of()) / 2.0 }
     let logic = logic(t, label, space, role)?
     let made = skull.scene.Item {
         name: word(t, "name", label)?
@@ -361,7 +364,8 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         rotate: scalar(t, "rotate", 0.0, label)?
         spin: scalar(t, "spin", 0.0, label)?
         travel
-        period: scalar(t, "period", if t.get("move") is .None { 0.0 } else { 4.0 }, label)?
+        period: scalar(t, "period", usual, label)?
+        path: move path
         logic: move logic
     }
     if kind == "car" { car_logic(t, mut made, label)? }

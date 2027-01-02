@@ -48,6 +48,7 @@ pub struct World {
     priv entities: Entities = Entities {}
     priv nodes: Pool<Node> = Pool<Node> {}
     priv motions: Pool<Motion> = Pool<Motion> {}
+    priv paths: Vec<Vec<math.Vec3>> = []
     priv names: Map<str, Entity> = Map.new()
     priv images: Vec<str> = []
     priv normals: Vec<str> = []
@@ -162,7 +163,7 @@ pub fn World.preview_pose(mut w: World, e: Entity, position: math.Vec3, angle: f
     let motion = w.motions.items[index]
     motion.base = position
     motion.angle = angle
-    let pose = motion.pose(w.time())
+    let pose = w.posed(motion, w.time())
     w.nodes.items[node].local = pose
     w.nodes.items[node].previous = pose
 }
@@ -181,10 +182,38 @@ pub fn World.place(mut w: World, e: Entity, local: Transform) {
     if w.nodes.find(e) is .Some(i) { w.nodes.items[i].local = local }
 }
 
+// Where a motion has got to after `time` seconds.
+fn World.posed(w: World, m: Motion, time: f64) -> Transform {
+    let pose = m.pose(time)
+    if m.path == 0 || !(m.period > 0.0) { return pose }
+    let points: view Vec<math.Vec3> = w.paths[m.path - 1]
+    let long = 0.0f32
+    let last = math.Vec3 {}
+    for i in 0..points.len() {
+        long += points[i].distance(last)
+        last = points[i]
+    }
+    long += last.length()
+    let left = std.f64.fract(time / m.period.to_f64()).to_f32() * long
+    let from = math.Vec3 {}
+    // Past the last place it goes back to where it started.
+    for i in 0..points.len() + 1 {
+        let to = if i < points.len() { points[i] } else { math.Vec3 {} }
+        let leg = to.distance(from)
+        if left <= leg && leg > 0.0 {
+            pose.position = m.base.add(from.lerp(to, left / leg))
+            break
+        }
+        left -= leg
+        from = to
+    }
+    pose
+}
+
 pub fn World.animate(mut w: World, e: Entity, motion: Motion) {
     if !w.alive(e) { return }
     w.motions.set(e, motion)
-    let pose = motion.pose(w.time())
+    let pose = w.posed(motion, w.time())
     if w.nodes.find(e) is .Some(i) {
         w.nodes.items[i].local = pose
         w.nodes.items[i].previous = pose
@@ -298,7 +327,7 @@ fn World.apply_motions(mut w: World) {
     let time = w.time()
     for i in 0..w.motions.len() {
         if !w.motions.items[i].moves() { continue }
-        if w.nodes.find(w.motions.owner(i)) is .Some(n) { w.nodes.items[n].local = w.motions.items[i].pose(time) }
+        if w.nodes.find(w.motions.owner(i)) is .Some(n) { w.nodes.items[n].local = w.posed(w.motions.items[i], time) }
     }
 }
 

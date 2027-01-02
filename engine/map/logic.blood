@@ -145,6 +145,16 @@ fn gun(t: toml.Value, label: str) -> Option<skull.scene.Gun> fails { BadLevel } 
     .Some(out)
 }
 
+// The length of the way through `points` and back to the start.
+fn round_trip(points: [math.Vec3]) -> f32 {
+    let (last, long) = (math.Vec3 {}, 0.0f32)
+    for i in 0..points.len() {
+        long += points[i].distance(last)
+        last = points[i]
+    }
+    long + last.length()
+}
+
 // A list of points such as `patrol = [[x, y, z], ...]`, two numbers each in 2D.
 fn points(t: toml.Value, key: str, width: u64, label: str) -> Vec<math.Vec3> fails { BadLevel } {
     let out: Vec<math.Vec3> = []
@@ -230,7 +240,7 @@ fn walker_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLe
     if item.shape is .Model { scale: _ } {
         if item.hitbox is .None { fail BadLevel { why: "$label: a model that walks needs a hitbox" } }
     }
-    for key in ["move", "spin", "parent", "slide"] {
+    for key in ["move", "path", "spin", "parent", "slide"] {
         if !(t.get(key) is .None) { fail BadLevel { why: "$label: something that walks cannot also use $key" } }
     }
 }
@@ -250,7 +260,7 @@ fn loose_rules(t: toml.Value, item: skull.scene.Item, label: str) fails { BadLev
     }
     if !fits { fail BadLevel { why: "$label: dynamic is for boxes and spheres, or rects and circles" } }
     if item.logic.walks() || item.logic.push { fail BadLevel { why: "$label: something dynamic cannot walk or be pushed" } }
-    for key in ["move", "spin", "parent", "slide", "hitbox"] {
+    for key in ["move", "path", "spin", "parent", "slide", "hitbox"] {
         if !(t.get(key) is .None) { fail BadLevel { why: "$label: something dynamic cannot also use $key" } }
     }
 }
