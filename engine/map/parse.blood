@@ -426,7 +426,8 @@ fn only(t: toml.Value, keys: [str], label: str) fails { BadLevel } {
         }
         if !known {
             let name = entries[i].key.clone()
-            fail BadLevel { why: "$label: unknown key \"$name\"" }
+            let hint = meant(name, keys)
+            fail BadLevel { why: "$label: unknown key \"$name\"$hint" }
         }
     }
 }

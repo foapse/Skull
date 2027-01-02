@@ -1,0 +1,46 @@
+namespace skull.map
+
+// What was probably meant by a key that does not exist.
+
+// Names other engines and habits use for the same thing.
+const OTHERWISE: [(str, str); 8] = [("position", "at"), ("pos", "at"), ("rotation", "rotate"), ("colour", "color"), ("dimensions", "size"), ("velocity", "speed"), ("text", "say"), ("gravity", "drop")]
+
+// How many letters must change to turn one word into the other; two swapped ones count once.
+fn letters_apart(one: str, other: str) -> u64 {
+    let (a, b) = (std.bytes.of_str(one), std.bytes.of_str(other))
+    let width = b.len() + 1
+    let table: Vec<u64> = []
+    for i in 0..a.len() + 1 {
+        for k in 0..width {
+            if i == 0 || k == 0 {
+                table.push(i + k)
+                continue
+            }
+            let changed = if a[i - 1] == b[k - 1] { 0u64 } else { 1u64 }
+            let best = std.num.min(std.num.min(table[(i - 1) * width + k] + 1, table[i * width + k - 1] + 1), table[(i - 1) * width + k - 1] + changed)
+            if i > 1 && k > 1 && a[i - 1] == b[k - 2] && a[i - 2] == b[k - 1] { best = std.num.min(best, table[(i - 2) * width + k - 2] + 1) }
+            table.push(best)
+        }
+    }
+    table[table.len() - 1]
+}
+
+/// ", did you mean \"size\"?" for a word close to one of `known`, or nothing.
+fn meant(word: str, known: [str]) -> str {
+    for pair in OTHERWISE {
+        if pair.0 != word { continue }
+        for name in known {
+            if name == pair.1 { return ", did you mean \"$name\"?" }
+        }
+    }
+    let best = ""
+    // Short words have too many neighbours to guess at more than one letter.
+    let within = if word.len() < 5 { 1u64 } else { 2u64 }
+    for name in known {
+        let far = letters_apart(word, name)
+        if far > within || far >= name.len() { continue }
+        within = far - std.num.min(far, 1u64)
+        best = name.clone()
+    }
+    if best.is_empty() { "" } else { ", did you mean \"$best\"?" }
+}

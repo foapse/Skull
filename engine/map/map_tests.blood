@@ -14,7 +14,7 @@ test "reports unknown keys" {
     } catch {
         BadLevel { why: w } => why = w
     }
-    assert why == "rect #1: unknown key \"sise\""
+    assert why == "rect #1: unknown key \"sise\", did you mean \"size\"?"
 }
 
 fn refusal(text: str) -> str {
