@@ -91,7 +91,7 @@ snow = 0.0      # up to 1; lies on everything that faces the sky
 
 ```toml
 [look]
-exposure = 1.0    # brightness of the scene, up to 4
+exposure = 0      # 0 adapts to what is seen, in 3D; up to 4 fixes the brightness, 1 as it is
 bloom = 1.0       # how strongly bright things glow, 0 to 4
 saturation = 1.0  # 0 for grey, up to 2
 contrast = 1.0    # up to 2

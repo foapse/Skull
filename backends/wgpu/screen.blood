@@ -307,13 +307,15 @@ fn graded(color: vec3f, uv: vec2f) -> vec3f {
         // Only what is brighter than white has anything in the bloom.
         let halo = textureSampleLevel(bloom, smooth_sampler, i.uv, 0.0).rgb * 0.35 * frame.grade.y;
         let soft = grain * step(0.001, frame.tint.w + max(halo.r, max(halo.g, halo.b)));
-        return vec4f(graded((c + halo) * frame.grade.x, i.uv) + soft, 1.0);
+        let fixed = select(1.0, frame.grade.x, frame.grade.x > 0.0);
+        return vec4f(graded((c + halo) * fixed, i.uv) + soft, 1.0);
     }
     // What shines by itself is not darkened.
     let shining = saturate(max(c.r, max(c.g, c.b)) - 1.0);
     c *= mix(open_sky(i.uv), 1.0, shining);
     let glow = textureSampleLevel(bloom, smooth_sampler, i.uv, 0.0).rgb;
-    let lit = (c + glow * 0.35 * frame.grade.y + shafts(i.uv)) * frame.grade.x;
+    let exposure = select(frame.extra.w, frame.grade.x, frame.grade.x > 0.0);
+    let lit = (c + glow * 0.35 * frame.grade.y + shafts(i.uv)) * exposure;
     var shown = pow(saturate(tonemap(lit)), vec3f(1.0 / 2.2));
     let line = textureSampleLevel(occlusion, smooth_sampler, i.uv, 0.0).g * frame.extra.x;
     shown = mix(shown, shown * 0.12, line);

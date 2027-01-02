@@ -4,7 +4,7 @@ fn look(doc: toml.Value) -> skull.scene.Look fails { BadLevel } {
     let .Some(t) = doc.get_table("look") else { return skull.scene.Look {} }
     only(t, ["exposure", "bloom", "saturation", "contrast", "tint", "vignette", "outline", "rays", "dark", "indirect"], "look")?
     skull.scene.Look {
-        exposure: within(t, "exposure", 1.0, 4.0, "look")?
+        exposure: within(t, "exposure", 0.0, 4.0, "look")?
         bloom: within(t, "bloom", 1.0, 4.0, "look")?
         saturation: within(t, "saturation", 1.0, 2.0, "look")?
         contrast: within(t, "contrast", 1.0, 2.0, "look")?

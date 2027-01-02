@@ -46,6 +46,9 @@
 #define SCENE_HEIGHT 49
 #define SCENE_LEFT 592
 #define SCENE_TOP 593
+/* The exposure a level asks for, 0 to adapt, and where the adapted one goes. */
+#define EXPOSURE 600
+#define ADAPTED 611
 /* Where the wider sun view and whether there is one sit in the uniforms. */
 #define FAR_MATRIX 572
 #define FAR_FLAG 588
@@ -102,7 +105,7 @@ typedef struct {
     WGPUDevice device;
     WGPUQueue queue;
     WGPUShaderModule module;
-    WGPUBindGroupLayout layouts[10];
+    WGPUBindGroupLayout layouts[11];
     WGPUPipelineLayout frame_only, casting, lamp_casting, lit, textured, occluding, watery, filling, tracing;
     WGPURenderPipeline voxelize;
     WGPUComputePipeline trace, blend;
@@ -119,6 +122,10 @@ typedef struct {
     Target composed, history[2];
     WGPUBindGroup temporal_groups[2], copy_groups[2];
     float camera[16], eye[3];
+    /* The exposure the picture has adapted to, kept from frame to frame. */
+    WGPUComputePipeline metering;
+    WGPUBuffer meter;
+    WGPUBindGroup meter_group;
     uint32_t spot;
     int latest, gathered;
     WGPURenderPipeline solid, shadow, solid_skinned, shadow_skinned, lamp, lamp_skinned, far_sun, far_sun_skinned, sky, bright, down, up, occlude, speck, water, mirror, glass, glass_skinned;

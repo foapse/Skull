@@ -20,6 +20,12 @@ In 3D, light bounces. A sunlit red wall tints the floor beside it, a room gets i
 
 It reaches about 18 units to each side of what the camera looks at, and beyond that surfaces are lit from the sky. Animated figures receive it but do not block or reflect it, and walls thinner than a quarter of a unit can let some of it through.
 
+## Brightness
+
+In 3D the picture adapts like an eye. In a dark room it slowly opens up, and stepping out into the sun it closes down again, both within about a second. A picture of ordinary brightness is left exactly as it is, and the correction only goes part of the way, so a night still looks like one.
+
+`exposure` under `[look]` fixes the brightness instead: 1 is the picture as it is, up to 4. Left out, or at 0, it adapts. 2D maps do not adapt.
+
 ## Edges
 
 In 3D, edges are smoothed over several frames, so thin posts and distant outlines hold still. There is nothing to set. What has just come out from behind something is a little rougher for a few frames.

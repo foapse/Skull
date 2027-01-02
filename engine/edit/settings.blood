@@ -54,7 +54,7 @@ fn Editor.level_fields(e: Editor) -> Vec<Field> {
         out.push(numeric_field("Rain", "sky.rain", sky.rain))
         out.push(numeric_field("Snow", "sky.snow", sky.snow))
     }
-    out.push(numeric_field("Exposure", "look.exposure", look.exposure))
+    out.push(numeric_field("Exposure (0 auto)", "look.exposure", look.exposure))
     out.push(numeric_field("Bloom", "look.bloom", look.bloom))
     out.push(numeric_field("Saturation", "look.saturation", look.saturation))
     out.push(numeric_field("Contrast", "look.contrast", look.contrast))

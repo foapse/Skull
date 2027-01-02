@@ -79,7 +79,8 @@ pub struct Sky {
 /// How the finished picture is graded, which sets the mood of a level. As it is, nothing changes.
 @derive(Copy)
 pub struct Look {
-    pub exposure: f32 = 1.0
+    /// A fixed brightness, 1 as it is. At 0 a 3D picture adapts to how bright it is.
+    pub exposure: f32 = 0.0
     /// How strongly bright things glow into their surroundings.
     pub bloom: f32 = 1.0
     pub saturation: f32 = 1.0

@@ -26,7 +26,8 @@ struct Frame {
     // Exposure, bloom, saturation and contrast, then the tint and the vignette.
     grade: vec4f,
     tint: vec4f,
-    // How strong outlines and the rays of the sun are, and how dark a flat level is.
+    // How strong outlines and the rays of the sun are, how dark a flat level is, and the
+    // exposure the picture has adapted to, which exposure.blood writes.
     extra: vec4f,
     // Where each spot points and the cosine of half its cone.
     aims: array<vec4f, 64>,

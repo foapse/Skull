@@ -1,0 +1,47 @@
+namespace skull.wgpu
+
+// Automatic exposure: how bright the scene is as a whole says how far the picture is opened up
+// or closed down, and it gets there over about a second, as an eye does.
+const EXPOSURE: str = r#"
+@group(1) @binding(0) var metered: texture_2d<f32>;
+// The exposure reached and the level time it was reached at.
+@group(1) @binding(1) var<storage, read_write> meter: vec4f;
+
+// A picture whose brightness lies between these is left as it is.
+const DIM: f32 = 0.08;
+const GLARING: f32 = 0.4;
+
+var<workgroup> columns: array<f32, 64>;
+
+// One of the group for each of 64 columns of 36 spots; the first then sums them up.
+@compute @workgroup_size(64) fn cs_meter(@builtin(local_invocation_index) column: u32) {
+    let size = vec2f(textureDimensions(metered));
+    // The mean of the logarithms, so that a lamp or a window counts for its size more than for
+    // its strength.
+    var sum = 0.0;
+    for (var y = 0; y < 36; y++) {
+        let at = vec2i((vec2f(f32(column), f32(y)) + 0.5) / vec2f(64.0, 36.0) * size);
+        let light = dot(textureLoad(metered, at, 0).rgb, vec3f(0.2126, 0.7152, 0.0722));
+        sum += log(clamp(light, 0.0, 64.0) + 0.001);
+    }
+    columns[column] = sum;
+    workgroupBarrier();
+    if (column != 0u) {
+        return;
+    }
+    var total = 0.0;
+    for (var i = 0; i < 64; i++) {
+        total += columns[i];
+    }
+    let average = exp(total / 2304.0);
+    // Only part of the way back, so that a night still looks like one.
+    let past = average / clamp(average, DIM, GLARING);
+    var now = clamp(pow(past, -0.6), 0.6, 2.0);
+    // A share of one means there is no frame before to come from.
+    if (frame.jitter.z < 1.0 && meter.x > 0.0) {
+        let passed = clamp(frame.eye.w - meter.y, 0.0, 0.5);
+        now = exp(mix(log(meter.x), log(now), 1.0 - exp(-passed * 3.0)));
+    }
+    meter = vec4f(now, frame.eye.w, 0.0, 0.0);
+}
+"#

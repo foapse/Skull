@@ -204,6 +204,19 @@ static void encode_occlusion(WGPUCommandEncoder encoder, const Job *job) {
     gpu_post_pass(encoder, gpu.occlude, gpu.occlude_group, gpu.occlusion.view, WGPULoadOp_Clear);
 }
 
+/* Measures the scene and hands the exposure to the pass that puts the picture together. */
+static void encode_exposure(WGPUCommandEncoder encoder, const Job *job) {
+    if (job->uniforms[LIT] <= 0.5f || job->uniforms[EXPOSURE] > 0.0f) return;
+    WGPUComputePassEncoder pass = wgpuCommandEncoderBeginComputePass(encoder, NULL);
+    wgpuComputePassEncoderSetPipeline(pass, gpu.metering);
+    wgpuComputePassEncoderSetBindGroup(pass, 0, gpu.frame_group, 0, NULL);
+    wgpuComputePassEncoderSetBindGroup(pass, 1, gpu.meter_group, 0, NULL);
+    wgpuComputePassEncoderDispatchWorkgroups(pass, 1, 1, 1);
+    wgpuComputePassEncoderEnd(pass);
+    wgpuComputePassEncoderRelease(pass);
+    wgpuCommandEncoderCopyBufferToBuffer(encoder, gpu.meter, 0, gpu.uniforms, ADAPTED * sizeof(float), sizeof(float));
+}
+
 /* Shrinks the bright parts level by level, then adds them back up into the largest one. */
 static void encode_bloom(WGPUCommandEncoder encoder) {
     for (int i = 0; i < BLOOM_LEVELS; i++)
@@ -251,6 +264,7 @@ static WGPUCommandEncoder encode_picture(const Job *job, int offline) {
         encoder = wgpuDeviceCreateCommandEncoder(gpu.device, NULL);
         if (!n) gpu_encode_bounce(encoder, job);
         encode_scene(encoder, job);
+        encode_exposure(encoder, job);
         encode_occlusion(encoder, job);
         encode_bloom(encoder);
         gpu_encode_temporal(encoder);

@@ -10,7 +10,7 @@ Items are done from top to bottom, one at a time. Only the owner of the reposito
   Done when a white floor next to a sunlit red wall turns reddish, a room with one window gets darker away from it, moving a lamp or a wall changes the light at once, and `skull perf maps/village.toml` stays under 8 ms a frame.
 - [x] **Temporal anti-aliasing.**
   Done when thin posts and distant edges hold still under a still camera and moving things leave no trails.
-- [ ] **Automatic exposure.**
+- [x] **Automatic exposure.**
   Done when the picture adapts over about a second on the way from a dark room into sunlight, and `[look]` can fix it to one value.
 - [ ] **Soft shadows from many lamps.**
   Done when sun shadows soften with the distance from what casts them and 32 lamps throw shadows within the frame budget.

@@ -60,7 +60,7 @@ pub layer Backend = { Native, Wgpu }
 
 // One module for the GPU, kept in several files.
 fn source() -> Vec<u8> {
-    std.bytes.of_str("$SHADER$SCREEN$WATER$MIRROR$BOUNCE$TEMPORAL")
+    std.bytes.of_str("$SHADER$SCREEN$WATER$MIRROR$BOUNCE$TEMPORAL$EXPOSURE")
 }
 
 fn bounced(frame: skull.render.Frame) -> Vec<u32> {
