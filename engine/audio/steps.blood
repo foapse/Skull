@@ -1,0 +1,41 @@
+namespace skull.audio
+
+// One footstep for each kind of ground.
+fn tread(name: str) -> Option<Sound> {
+    match name {
+        "step_stone" => .Some(strike(0.06, 0.6, 0.05, 150.0, 0.35, 0.002, 0.35))
+        "step_wood" => .Some(strike(0.09, 0.15, 0.0, 190.0, 0.7, 0.002, 0.4))
+        "step_metal" => .Some(strike(0.18, 0.7, 0.2, 830.0, 0.65, 0.001, 0.22))
+        "step_grass" => .Some(strike(0.12, 0.8, 0.35, 0.0, 0.0, 0.02, 0.16))
+        "step_dirt" => .Some(strike(0.08, 0.1, 0.003, 80.0, 0.35, 0.004, 0.4))
+        "step_sand" => .Some(strike(0.14, 0.35, 0.05, 0.0, 0.0, 0.03, 0.22))
+        "step_ice" => .Some(strike(0.06, 0.95, 0.6, 2100.0, 0.3, 0.001, 0.22))
+        "step_water" => .Some(sweep(0.18, 260.0, 110.0, 0.28, 0.9))
+        _ => .None
+    }
+}
+
+// A band of noise with a knock under it. A small `smooth` is dull, a large `thin` takes the
+// low end away, and `ring` is how much of it is the knock.
+fn strike(seconds: f32, smooth: f32, thin: f32, pitch: f32, ring: f32, attack: f32, loud: f32) -> Sound {
+    let count = (seconds * RATE.to_f32()).to_u64()
+    let out = Sound { rate: RATE }
+    let random = 2463534242u32
+    let (low, floor) = (0.0f32, 0.0f32)
+    let level = 0.6 / std.f32.sqrt(smooth / (2.0 - smooth))
+    for i in 0..count {
+        let at = i.to_f32() / RATE.to_f32()
+        random = random ^ (random << 13u32)
+        random = random ^ (random >> 17u32)
+        random = random ^ (random << 5u32)
+        let hiss = (random >> 8u32).to_f32() / 8388608.0 - 1.0
+        low += (hiss - low) * smooth
+        floor += (low - floor) * thin
+        let noise = std.num.clamp((low - floor) * level, -1.0, 1.0)
+        let knock = std.f32.sin(at * pitch * TAU) * 0.7 + std.f32.sin(at * pitch * 1.7 * TAU) * 0.3
+        let left = 1.0 - i.to_f32() / count.to_f32()
+        let fade = left * left * std.num.min(at / attack, 1.0)
+        out.samples.push((noise * (1.0 - ring) + knock * ring) * loud * fade)
+    }
+    out
+}

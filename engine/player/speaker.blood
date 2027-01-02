@@ -135,7 +135,14 @@ fn Speaker.walk(mut s: Speaker, session: skull.session.Session) needs { skull.au
     let beat = (world.time() * 3.2).to_u64()
     if beat == s.stride { return }
     s.stride = beat
-    let _ = skull.audio.Audio.play(world.step, 0.25, 0.25, 1.0, false)
+    let sound = world.step
+    if game.walker.stands_on() is .Some(under) {
+        if world.treads.find(under) is .Some(i) { sound = world.treads.at(i) }
+    }
+    if game.walker.wading() && world.wade != 0u32 { sound = world.wade }
+    // One foot does not sound quite like the other.
+    let pitch = 0.94 + (beat % 3u64).to_f32() * 0.06
+    let _ = skull.audio.Audio.play(sound, 0.25, 0.25, pitch, false)
 }
 
 // The motor runs while someone drives, higher the faster.

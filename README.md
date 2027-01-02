@@ -807,7 +807,7 @@ music = "happy"     # or calm, tense, or a WAV file next to the map
 ambient = "birds"   # or wind, night, stream, rain
 ```
 
-Set `sound` on the player, a pickup or a hazard to change what it is heard as: `jump`, `coin`, `hurt`, `land`, `win`, `click`, `shot`, `splash`, `thud`, `boom`, `step`, `door`, `powerup`, `pop`, `laser`, `swing`, `none`, or a WAV file. On any other object the sound loops and is heard up to `range` units away, quieter with distance and from the side it is on. `volume` scales a sound, and M mutes.
+Set `sound` on the player, a pickup or a hazard to change what it is heard as: `jump`, `coin`, `hurt`, `land`, `win`, `click`, `shot`, `splash`, `thud`, `boom`, `step`, `door`, `powerup`, `pop`, `laser`, `swing`, `none`, or a WAV file. The player's footsteps follow the ground: on a built-in surface they sound like stone, wood, metal, grass, dirt, sand or ice, and in water they splash. On any other object the sound loops and is heard up to `range` units away, quieter with distance and from the side it is on. `volume` scales a sound, and M mutes.
 
 ## Textures
 

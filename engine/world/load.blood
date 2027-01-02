@@ -23,6 +23,8 @@ pub fn build(level: skull.scene.Level) -> World {
         let e = w.spawn(Transform { position: item.at })
         made.push(e)
         w.items.push(e)
+        let tread = skull.scene.tread_of(item.texture)
+        if !tread.is_empty() { w.treads.set(e, w.sound(tread)) }
         if !(item.piece_of is .None) { w.gone.set(e, true) }
         if item.lid {
             if item.shape is .Box { size } { w.lids.set(e, size.scale(0.5)) }
@@ -107,6 +109,9 @@ pub fn build(level: skull.scene.Level) -> World {
         for name in ["jump", "coin", "hurt", "land", "win", "click", "shot", "splash", "thud", "boom", "step", "door", "powerup", "pop", "laser", "swing"] {
             let _ = w.sound(name)
         }
+        for name in ["step_stone", "step_wood", "step_metal", "step_grass", "step_dirt", "step_sand", "step_ice", "step_water"] {
+            let _ = w.sound(name)
+        }
         break
     }
     w.music = w.sound(level.music)
@@ -122,7 +127,10 @@ pub fn build(level: skull.scene.Level) -> World {
         }
         if charged && w.boom == 0u32 { w.boom = w.sound("boom") }
         if level.items[i].logic.drive is .Some(_) && w.engine == 0u32 { w.engine = w.sound("engine") }
-        if level.items[i].role == skull.scene.Role.Water && w.splash == 0u32 { w.splash = w.sound("splash") }
+        if level.items[i].role == skull.scene.Role.Water && w.splash == 0u32 {
+            w.splash = w.sound("splash")
+            w.wade = w.sound("step_water")
+        }
     }
     for i in 0..level.items.len() {
         if level.items[i].parent is .Some(p) { let _ = w.attach(made[i], made[p]) }

@@ -29,6 +29,8 @@ pub struct World {
     pub gone: Pool<bool> = Pool<bool> {}
     /// Half the size of each ceiling or roof.
     pub lids: Pool<math.Vec3> = Pool<math.Vec3> {}
+    /// The footstep heard on each thing that has one of its own.
+    pub treads: Pool<u32> = Pool<u32> {}
     /// The entity of each item of the level, in the level's order.
     pub items: Vec<Entity> = []
     /// Sound ids of the music, of falling out of the level and of winning, 0 for none.
@@ -37,6 +39,7 @@ pub struct World {
     pub ambient: u32 = 0
     pub thud: u32 = 0
     pub splash: u32 = 0
+    pub wade: u32 = 0
     pub engine: u32 = 0
     pub fall: u32 = 0
     pub win: u32 = 0
@@ -128,6 +131,7 @@ pub fn World.despawn(mut w: World, e: Entity) {
         let _ = w.invisible.remove(other)
         let _ = w.gone.remove(other)
         let _ = w.lids.remove(other)
+        let _ = w.treads.remove(other)
         let _ = w.entities.despawn(other)
     }
 }

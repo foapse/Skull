@@ -5,6 +5,22 @@ namespace skull.scene
 
 pub const SURFACES: [str; 9] = ["bricks", "stone", "planks", "tiles", "metal", "grass", "dirt", "sand", "ice"]
 
+/// The built-in footstep of a surface of the engine's own, empty for any other texture.
+pub fn tread_of(texture: str) -> str {
+    match texture {
+        "bricks" => "step_stone"
+        "stone" => "step_stone"
+        "tiles" => "step_stone"
+        "planks" => "step_wood"
+        "metal" => "step_metal"
+        "grass" => "step_grass"
+        "dirt" => "step_dirt"
+        "sand" => "step_sand"
+        "ice" => "step_ice"
+        _ => ""
+    }
+}
+
 const BUMPS_PREFIX: str = "bumps:"
 
 pub fn surface_named(name: str) -> Option<u64> {
