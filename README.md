@@ -448,6 +448,7 @@ sends = "guards"
 | `harm` | what touching it takes from the player; without it a `hazard` takes everything |
 | `shoot` | `true`, or a table with `damage` (1), `speed` (24), `wait` between shots (0.3), `range` (30), `size` and `color`; `drop` pulls the shot down for arrows and grenades (try 10), and `blast` makes it explode that far around where it ends |
 | `shatter` | a box that breaks into rubble when destroyed; needs `health` |
+| `drops` | the `id` of a `[[spawn]]` that brings something out where this is destroyed: a coin, ammunition, what is left of a crate |
 | `blast` | how far it blows up around itself when destroyed: free bodies fly, things and players lose health, and other such things go off in turn; needs `health` |
 
 Whatever has been hurt shows a bar of the health it has left above itself. `label = "Mara"` writes a name above anything, and is the name that talking shows.

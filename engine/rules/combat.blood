@@ -19,6 +19,21 @@ struct Pad {
     height: f32
 }
 
+// What something brings out as it is destroyed.
+struct Loot {
+    entity: skull.world.Entity
+    id: str
+}
+
+fn Game.leave_behind(mut g: Game, mut world: skull.world.World, e: skull.world.Entity) {
+    for i in 0..g.loot.len() {
+        if g.loot[i].entity != e { continue }
+        let id = g.loot[i].id.clone()
+        g.drop(mut world, id, place_of(world, e))
+        return
+    }
+}
+
 // Something that can be damaged.
 @derive(Copy)
 struct Target {
@@ -67,6 +82,7 @@ fn Game.arm(mut g: Game, level: skull.scene.Level, i: u64, e: skull.world.Entity
     }
     if health > 0u32 { g.targets.push(Target { entity: e, full: health, left: health }) }
     if level.items[i].logic.blast > 0.0 { g.charges.push(Charge { entity: e, radius: level.items[i].logic.blast }) }
+    if !level.items[i].logic.drops.is_empty() { g.loot.push(Loot { entity: e, id: level.items[i].logic.drops.clone() }) }
     if level.items[i].logic.launch > 0.0 { g.pads.push(Pad { entity: e, height: level.items[i].logic.launch }) }
     if harm > 0u32 { g.stings.push(Sting { entity: e, harm, hazard: level.items[i].role == skull.scene.Role.Hazard }) }
     // A script decides itself when to fire.

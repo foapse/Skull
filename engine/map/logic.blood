@@ -85,6 +85,7 @@ fn logic(t: toml.Value, label: str, space: bool, role: skull.scene.Role) -> skul
         harm
         blast
         launch: within(t, "launch", 0.0, 100.0, label)?
+        drops: identifier(t, "drops", label)?
         gun: gun(t, label)?
         after
         every
@@ -318,6 +319,16 @@ fn signals_connect(level: skull.scene.Level, labels: [str]) fails { BadLevel } {
         let label = labels[i].clone()
         if !level.camera.cursor { fail BadLevel { why: "$label: click needs cursor = true in [camera]" } }
         if level.items[i].shape is .Model { scale: _ } && level.items[i].hitbox is .None { fail BadLevel { why: "$label: a model needs a hitbox to be clicked" } }
+    }
+    for i in 0..level.items.len() {
+        let wanted = level.items[i].logic.drops.clone()
+        if wanted.is_empty() { continue }
+        let there = false
+        for k in 0..level.spawners.len() {
+            if level.spawners[k].id == wanted { there = true }
+        }
+        let label = labels[i].clone()
+        if !there { fail BadLevel { why: "$label: there is no [[spawn]] with id \"$wanted\"" } }
     }
     for i in 0..level.spawners.len() {
         let wanted = level.spawners[i].on.clone()

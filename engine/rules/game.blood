@@ -102,6 +102,7 @@ pub struct Game {
     fuses: Vec<Fuse> = []
     stings: Vec<Sting> = []
     pads: Vec<Pad> = []
+    loot: Vec<Loot> = []
     gunners: Vec<Gunner> = []
     shots: Vec<Shot> = []
     clocks: Vec<Clock> = []
@@ -303,6 +304,7 @@ fn Game.destroy(mut g: Game, mut world: skull.world.World, e: skull.world.Entity
     g.light(world, e)
     g.fired(mut world, e)
     g.collapse(mut world, e)
+    g.leave_behind(mut world, e)
     g.add(Event { sound: world.stomp, volume: 1.0, at: .Some(place_of(world, e)) })
     burst_of(mut world, "puff", e, 26u32)
     g.remove(mut world, e)
