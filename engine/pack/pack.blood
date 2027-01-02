@@ -108,7 +108,7 @@ fn take(path: str, mut maps: Vec<str>, mut files: Vec<str>) needs { std.sys.Fs }
     let normals = world.normals()
     for i in 0..textures.len() {
         if !textures[i].is_empty() && !skull.scene.made_name(textures[i]) { add(mut files, join(beside, textures[i])) }
-        if !normals[i].is_empty() { add(mut files, join(beside, normals[i])) }
+        if !normals[i].is_empty() && !skull.scene.made_name(normals[i]) { add(mut files, join(beside, normals[i])) }
     }
     let models = world.models()
     for i in 0..models.len() {
