@@ -171,7 +171,8 @@ fn Game.turn(mut g: Game, mut world: skull.world.World, i: u64, on: bool) {
     let before = g.senders[i].on
     g.senders[i].on = on
     if !on || before { return }
-    if g.senders[i].deed is .Some(deed) { g.perform(mut world, deed) }
+    let sender = g.senders[i].entity
+    if g.senders[i].deed is .Some(deed) { g.perform(mut world, deed, .Some(sender)) }
 }
 
 fn Game.tick(mut g: Game, mut world: skull.world.World, i: u64, dt: f32) {

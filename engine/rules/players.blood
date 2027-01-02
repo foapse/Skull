@@ -208,6 +208,7 @@ pub fn Game.step_all(mut g: Game, mut world: skull.world.World, controls: [skull
         g.mourn(mut world, turns[i].moved)
     }
     g.take(0)
+    g.warp(mut world)
     // Not in mid-air, where starting over would mean falling.
     if g.save_asked && g.walker.grounded {
         g.save_asked = false

@@ -35,6 +35,12 @@ pub fn Looks.read(file: str) -> Option<Looks> {
     .Some(Looks { shirt: colors[0], trousers: colors[1], skin: colors[2], hair: colors[3] })
 }
 
+/// Whether the engine makes this model itself, so that no file stands behind the name.
+pub fn made_model_name(file: str) -> bool {
+    if file.starts_with("terrain: ") || file == WHEEL_MODEL { return true }
+    Looks.read(file) is .Some(_) || limb_read(file) is .Some(_) || Plant.read(file) is .Some(_) || car_paint(file) is .Some(_)
+}
+
 /// How many rigid pieces a figure falls apart into.
 pub const LIMBS: u64 = 10
 

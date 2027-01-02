@@ -39,6 +39,57 @@ pub fn Game.arrive(mut g: Game, mut world: skull.world.World, place: str) {
     g.hold_doors(world)
 }
 
+// A jump to another place of the same map, made once the step is over.
+struct Warp {
+    place: str
+    // Whoever stands in it goes; with nobody in it, everyone does.
+    from: Option<skull.world.Entity>
+}
+
+fn Game.warp(mut g: Game, mut world: skull.world.World) {
+    for w in 0..g.warps.len() {
+        let .Some(there) = world.find(g.warps[w].place) else { continue }
+        let to = world.matrix_of(there, 1.0).transform_point3(math.Vec3 {})
+        let from = g.warps[w].from
+        let inside: Vec<bool> = []
+        let anyone = false
+        for i in 0..g.pilots.len() {
+            g.take(i)
+            inside.push(g.stands_in(world, from))
+            if inside[i] { anyone = true }
+        }
+        for i in 0..g.pilots.len() {
+            if anyone && !inside[i] { continue }
+            g.take(i)
+            let .Some(player) = g.player else { continue }
+            let .Some(t) = world.transform(player) else { continue }
+            let moved = t
+            moved.position = to.add(g.pilots[i].beside)
+            world.place(player, moved)
+            g.hold_doors(world)
+            // Whoever walked to a click would turn back for the place they came from.
+            let s = 0u64
+            while s < g.strolls.len() {
+                if g.strolls[s].pilot != i {
+                    s += 1
+                    continue
+                }
+                try { let _ = g.strolls.remove(s)? } catch { std.NotFound { .. } => break }
+            }
+        }
+        g.take(0)
+    }
+    g.warps.clear()
+}
+
+fn Game.stands_in(g: Game, world: skull.world.World, thing: Option<skull.world.Entity>) -> bool {
+    let .Some(e) = thing else { return false }
+    let .Some(player) = g.player else { return false }
+    let .Some(body) = skull.physics.collider(world, player) else { return false }
+    let .Some(other) = skull.physics.collider(world, e) else { return false }
+    !(skull.physics.overlap(body.center, body.half.add(math.Vec3.splat(REACH + 0.1)), other) is .None)
+}
+
 // A door one arrives in waits until it has been left, or it would lead straight back.
 fn Game.hold_doors(mut g: Game, world: skull.world.World) {
     let .Some(player) = g.player else { return }

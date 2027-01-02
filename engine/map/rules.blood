@@ -45,6 +45,18 @@ fn records(doc: toml.Value) -> Vec<skull.scene.Record> fails { BadLevel } {
     out
 }
 
+// A jump within the map needs somewhere to end.
+fn places_known(level: skull.scene.Level) fails { BadLevel } {
+    let doors = level.doors()
+    for d in 0..doors.len() {
+        if !doors[d].starts_with("#") { continue }
+        let place = doors[d][1..doors[d].len()].clone()
+        let found = false
+        for i in 0..level.items.len() { if level.items[i].name == place { found = true } }
+        if !found { fail BadLevel { why: "goto = \"#$place\": nothing is called \"$place\"" } }
+    }
+}
+
 // A record is filled into texts by its name, so that must not mean something else already.
 fn records_known(level: skull.scene.Level) fails { BadLevel } {
     for i in 0..level.records.len() {
@@ -155,6 +167,7 @@ fn condition(mut rule: skull.scene.Rule, when: str, label: str) fails { BadLevel
 // Every value that is read or changed must be one the map has.
 fn values_known(level: skull.scene.Level, labels: [str]) fails { BadLevel } {
     records_known(level)?
+    places_known(level)?
     for i in 0..level.items.len() {
         let label = labels[i].clone()
         changeable(level, level.items[i].logic.does.changes.view_of(), label)?

@@ -110,6 +110,8 @@ pub struct Game {
     // The value shots take from.
     ammo: str = ""
     vars: Vec<Var> = []
+    // Jumps within the map that wait for the step to end.
+    warps: Vec<Warp> = []
     /// The bests the map wants remembered.
     pub records: Vec<skull.scene.Record> = []
     words: Vec<Phrase> = []

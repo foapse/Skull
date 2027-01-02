@@ -14,6 +14,21 @@ pub struct Word {
     pub start: str
 }
 
+/// Every `goto` of a level: other maps, and places as "#name" at the end.
+pub fn Level.doors(level: Level) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0..level.items.len() {
+        if !level.items[i].logic.does.leads.is_empty() { out.push(level.items[i].logic.does.leads.clone()) }
+        for a in 0..level.items[i].logic.answers.len() {
+            if !level.items[i].logic.answers[a].does.leads.is_empty() { out.push(level.items[i].logic.answers[a].does.leads.clone()) }
+        }
+    }
+    for i in 0..level.rules.len() {
+        if !level.rules[i].does.leads.is_empty() { out.push(level.rules[i].does.leads.clone()) }
+    }
+    out
+}
+
 /// The best a player ever reached, kept between starts of the game.
 pub struct Record {
     pub name: str

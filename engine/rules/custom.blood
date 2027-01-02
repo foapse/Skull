@@ -115,7 +115,7 @@ fn Game.change(mut g: Game, name: str, amount: i64, set: bool) {
     }
 }
 
-fn Game.perform(mut g: Game, mut world: skull.world.World, deed: u64) {
+fn Game.perform(mut g: Game, mut world: skull.world.World, deed: u64, by: Option<skull.world.Entity>) {
     for i in 0..g.deeds[deed].changes.len() {
         let name = g.deeds[deed].changes[i].name.clone()
         g.change(name, g.deeds[deed].changes[i].amount, g.deeds[deed].changes[i].set)
@@ -129,7 +129,14 @@ fn Game.perform(mut g: Game, mut world: skull.world.World, deed: u64) {
         g.doomed = true
     }
     if g.deeds[deed].save { g.save_asked = true }
-    if !g.deeds[deed].leads.is_empty() { g.leaving = g.deeds[deed].leads.clone() }
+    if !g.deeds[deed].leads.is_empty() {
+        let to = g.deeds[deed].leads.clone()
+        if to.starts_with("#") {
+            g.warps.push(Warp { place: to[1..to.len()].clone(), from: by })
+        } else {
+            g.leaving = to.clone()
+        }
+    }
     if g.deeds[deed].shake > 0.0 { g.rumble(g.deeds[deed].shake, .None, 0.0) }
     if g.deeds[deed].win { g.win(mut world, .None) }
 }
@@ -164,7 +171,7 @@ fn Game.judge(mut g: Game, mut world: skull.world.World) {
         let now = g.holds(i)
         if now && !g.watches[i].was {
             if !g.watches[i].sends.is_empty() { g.raised.push(g.watches[i].sends.clone()) }
-            g.perform(mut world, g.watches[i].deed)
+            g.perform(mut world, g.watches[i].deed, .None)
         }
         g.watches[i].was = now
     }

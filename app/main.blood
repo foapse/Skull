@@ -120,25 +120,18 @@ fn check(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, sk
 
 // Loads every map this one leads to, so that a broken link shows before a player finds it.
 fn linked(level: skull.scene.Level, path: str) -> bool needs { std.sys.Fs, std.sys.Stdio } {
-    let files: Vec<str> = []
+    let files = level.doors()
     if !level.next.is_empty() { files.push(level.next.clone()) }
     for i in 0..level.widgets.len() {
         if level.widgets[i].action.ends_with(".toml") { files.push(level.widgets[i].action.clone()) }
-    }
-    for i in 0..level.items.len() {
-        for k in 0..level.items[i].logic.answers.len() {
-            if !level.items[i].logic.answers[k].does.leads.is_empty() { files.push(level.items[i].logic.answers[k].does.leads.clone()) }
-        }
-        if !level.items[i].logic.does.leads.is_empty() { files.push(level.items[i].logic.does.leads.clone()) }
-    }
-    for i in 0..level.rules.len() {
-        if !level.rules[i].does.leads.is_empty() { files.push(level.rules[i].does.leads.clone()) }
     }
     let good = true
     for i in 0..files.len() {
         let end = files[i].find("#") ?? files[i].len()
         let place = if end < files[i].len() { files[i][end + 1..files[i].len()].clone() } else { "" }
         let file = files[i][0..end].clone()
+        // A place in this map, which loading it has looked for.
+        if file.is_empty() { continue }
         let target = std.path.join_in(std.path.host_flavor(), skull.session.folder_of(path), file)
         try {
             let there = skull.map.load(target)?

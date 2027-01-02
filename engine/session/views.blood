@@ -184,6 +184,8 @@ fn aimed(view: skull.scene.Camera, ahead: math.Vec3, rig: skull.render.Rig) -> m
 }
 
 // Where the camera follows: the player's eyes, or its middle eased after it.
+const LEAP: f32 = 12.0
+
 fn track(mut s: Session, world: skull.world.World, player: skull.world.Entity, seconds: f64) {
     let at = world.matrix_of(player, s.ticker.alpha()).transform_point3(math.Vec3 {})
     let first = false
@@ -197,6 +199,8 @@ fn track(mut s: Session, world: skull.world.World, player: skull.world.Entity, s
     } else {
         // A model stands on its origin; the camera looks at the middle of the body.
         if world.bodies.find(player) is .Some(i) { at.y = at.y + world.bodies.at(i).lift }
+        // Someone who jumped to another place is not followed there through the walls.
+        if s.focus.distance(at) > LEAP { s.focus = at }
         // The camera eases after the player instead of copying every bump.
         s.focus = s.focus.lerp(at, (1.0 - std.f64.exp(-14.0 * seconds)).to_f32())
     }

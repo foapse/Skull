@@ -95,6 +95,12 @@ fn take(path: str, mut maps: Vec<str>, mut files: Vec<str>) needs { std.sys.Fs }
     for i in 0..level.widgets.len() {
         if level.widgets[i].action.ends_with(".toml") { add(mut maps, join(beside, level.widgets[i].action)) }
     }
+    let doors = level.doors()
+    for i in 0..doors.len() {
+        let end = doors[i].find("#") ?? doors[i].len()
+        let file = doors[i][0..end].clone()
+        if !file.is_empty() { add(mut maps, join(beside, file)) }
+    }
     let included = skull.map.included(path)
     for i in 0..included.len() { add(mut files, included[i]) }
     let world = skull.world.build(level)
@@ -106,8 +112,8 @@ fn take(path: str, mut maps: Vec<str>, mut files: Vec<str>) needs { std.sys.Fs }
     }
     let models = world.models()
     for i in 0..models.len() {
-        // Land is made from numbers in the map.
-        if !models[i].starts_with("terrain: ") { add(mut files, join(beside, models[i])) }
+        // Land, figures and plants are made from numbers in the map.
+        if !skull.scene.made_model_name(models[i]) { add(mut files, join(beside, models[i])) }
     }
     // Sounds without a dot are built in.
     let sounds = world.sounds()

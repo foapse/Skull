@@ -113,7 +113,7 @@ fn Game.give(mut g: Game, mut world: skull.world.World, answer: u64) {
     let signal = g.talkers[talk.who].answers[answer].sends.clone()
     if !signal.is_empty() { g.raised.push(signal) }
     let deed = g.talkers[talk.who].answers[answer].deed
-    g.perform(mut world, deed)
+    g.perform(mut world, deed, .None)
 }
 
 // While answers are shown, jump goes through them instead of jumping.

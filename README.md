@@ -523,6 +523,8 @@ say = "The bridge is down"
 
 On an object these happen each time it is switched on: touched, taken or destroyed. A `[[rule]]` acts each time its `when` comes true. Through `goto` and `next`, values that both maps have keep their numbers and texts, so a score or a key goes along. A door also keeps the health, and a map one comes back to through a door is as it was left. A door one arrives in does nothing until it has been left.
 
+`goto = "#name"` jumps to the object of that name within the same map, which makes a teleporter: two doors that name each other lead there and back. Whoever stands in it goes; a `[[rule]]` moves everyone.
+
 Comparisons can read the map's values and `health`, `collected`, `defeated`, `falls` and `seconds` since the player last started. Texts show a value as `{score}`. With `shoot = { uses = "ammo" }` every shot takes one and none are left at 0.
 
 ## Scripts
