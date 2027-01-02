@@ -93,7 +93,7 @@ Check your work without opening a window:
 While `skull run main.toml` is open, saving a file reloads it.
 "##
 
-fn create(folder: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
+fn create(folder: str, flat: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
     let flavor = std.path.host_flavor()
     let map = std.path.join_in(flavor, folder, "main.toml")
     let scripts = std.path.join_in(flavor, folder, "scripts")
@@ -107,8 +107,8 @@ fn create(folder: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
     }
     try {
         std.sys.Fs.make_dir_all(scripts)?
-        std.sys.Fs.write(map, std.bytes.of_str(START_MAP))?
-        std.sys.Fs.write(std.path.join_in(flavor, scripts, "main.blood"), std.bytes.of_str(START_SCRIPT))?
+        std.sys.Fs.write(map, std.bytes.of_str(if flat { FLAT_MAP } else { START_MAP }))?
+        std.sys.Fs.write(std.path.join_in(flavor, scripts, "main.blood"), std.bytes.of_str(if flat { FLAT_SCRIPT } else { START_SCRIPT }))?
         std.sys.Fs.write(std.path.join_in(flavor, folder, "AGENTS.md"), std.bytes.of_str(START_NOTES))?
         // The reference comes along if it lies next to the program.
         let guide = std.path.join_in(flavor, std.path.parent_in(flavor, program()) ?? ".", "README.md")
