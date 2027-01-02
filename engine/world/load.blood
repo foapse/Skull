@@ -15,7 +15,7 @@ pub fn build(level: skull.scene.Level) -> World {
     let made: Vec<Entity> = []
     for i in 0..level.items.len() {
         let item = level.items[i]
-        let texture = w.texture(item.texture, item.normal)
+        let texture = w.texture(item.texture, item.maps)
         let model = w.model(item.model)
         let shape = item.shape
         let color = item.color

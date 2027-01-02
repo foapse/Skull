@@ -242,6 +242,13 @@ fn bumped(n: vec3f, px: vec3f, py: vec3f, du: vec2f, dv: vec2f, bump: vec3f) -> 
     return normalize(t * (bump.x * scale) - b * (bump.y * scale) + n * bump.z);
 }
 
+// A map repeated every `tile` units and seen from three sides, as `painted` lays a texture.
+fn threefold(map: texture_2d<f32>, p: vec3f, px: vec3f, py: vec3f, weight: vec3f) -> vec4f {
+    return textureSampleGrad(map, blurry, p.zy, px.zy, py.zy) * weight.x
+        + textureSampleGrad(map, blurry, p.xz, px.xz, py.xz) * weight.y
+        + textureSampleGrad(map, blurry, p.xy, px.xy, py.xy) * weight.z;
+}
+
 fn tilt(uv: vec2f, du: vec2f, dv: vec2f) -> vec3f {
     return textureSampleGrad(bumps, blurry, uv, du, dv).xyz * 2.0 - 1.0;
 }
@@ -505,10 +512,18 @@ fn shaded(i: Out) -> vec4f {
         discard;
     }
     let base = i.color.rgb * paint.rgb * i.tint.rgb;
+    // Where a texture repeats from three sides, so do the maps that go with it.
+    let tiled = i.surface.z > 0.0;
+    var weight = pow(abs(normalize(i.facing)), vec3f(8.0));
+    weight /= weight.x + weight.y + weight.z;
     // What gives off light: the whole surface, or what its map says.
     var given = base;
     if (textureDimensions(glow_map).x > 1u) {
-        given = textureSampleGrad(glow_map, blurry, uv, du, dv).rgb;
+        if (tiled) {
+            given = threefold(glow_map, p, tx, ty, weight).rgb;
+        } else {
+            given = textureSampleGrad(glow_map, blurry, uv, du, dv).rgb;
+        }
     }
     if (frame.options.x < 0.5) {
         // Flat levels show colors as they are; what glows is brighter than white and blooms.
@@ -530,18 +545,19 @@ fn shaded(i: Out) -> vec4f {
     var n = normalize(i.normal);
     var material = vec2f(i.color.a, i.surface.x);
     var open = 1.0;
-    if (i.surface.z <= 0.0) {
-        let shining = textureSampleGrad(shine_map, blurry, uv, du, dv);
-        material *= shining.gb;
-        open = shining.r;
+    var shining: vec4f;
+    if (tiled) {
+        shining = threefold(shine_map, p, tx, ty, weight);
+    } else {
+        shining = textureSampleGrad(shine_map, blurry, uv, du, dv);
     }
+    material *= shining.gb;
+    open = shining.r;
     // A single texel stands for no normal map.
     if (textureDimensions(bumps).x > 1u) {
         if (i.surface.z <= 0.0) {
             n = bumped(n, px, py, du, dv, tilt(uv, du, dv));
         } else {
-            var weight = pow(abs(normalize(i.facing)), vec3f(8.0));
-            weight /= weight.x + weight.y + weight.z;
             let side = bumped(n, px, py, tx.zy, ty.zy, tilt(p.zy, tx.zy, ty.zy));
             let top = bumped(n, px, py, tx.xz, ty.xz, tilt(p.xz, tx.xz, ty.xz));
             let front = bumped(n, px, py, tx.xy, ty.xy, tilt(p.xy, tx.xy, ty.xy));

@@ -140,7 +140,12 @@ fn Editor.fields(e: Editor, i: u64) -> Vec<Field> {
         out.push(Field { label: "Model file", key: "file", value: item.model.clone(), kind: .Text })
     } else if !(item.shape is .Empty) {
         out.push(Field { label: "Texture", key: "texture", value: item.texture.clone(), kind: .Text })
-        out.push(Field { label: "Normal map", key: "normal", value: item.normal.clone(), kind: .Text })
+        out.push(Field { label: "Normal map", key: "normal", value: item.maps.normal.clone(), kind: .Text })
+        if e.level.mode == skull.scene.Mode.Space {
+            out.push(Field { label: "Metal/rough map", key: "metal_rough", value: item.maps.metal_rough.clone(), kind: .Text })
+            out.push(Field { label: "Occlusion map", key: "occlusion", value: item.maps.occlusion.clone(), kind: .Text })
+        }
+        out.push(Field { label: "Emission map", key: "emission", value: item.maps.emission.clone(), kind: .Text })
     }
     e.behaviour_fields(i, mut out)
     out

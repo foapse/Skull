@@ -67,6 +67,14 @@ tile = 3
 
 `normal = "textures/brick_n.png"` adds a normal map that lies where the texture does, so that light catches bumps and joints. It works with or without a texture, and expects the usual OpenGL kind, green pointing up.
 
+Further maps say how a surface takes light, each laid like the texture and each usable without one. They are the ones glTF has, so what a modelling or painting tool exports for a model also fits a box. `maps/materials.toml` shows them.
+
+| Key | What the image holds |
+|---|---|
+| `metal_rough` | roughness in green and metal in blue, multiplied with `roughness` and `metallic`, so set those to 1 to take the image as it is; 3D |
+| `occlusion` | in red, how much of the light from all around gets in: dark in grooves; 3D |
+| `emission` | the light the surface gives off; `glow` says how strongly, 1 if left out |
+
 ## Animation
 
 ```toml

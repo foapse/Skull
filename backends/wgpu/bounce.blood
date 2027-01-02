@@ -159,8 +159,15 @@ fn packed_voxel(color: vec3f, glow: f32) -> u32 {
     let du = dpdx(uv);
     let dv = dpdy(uv);
     var color = i.color.rgb * paint.rgb * i.tint.rgb;
-    if (i.surface.y > 0.0 && textureDimensions(glow_map).x > 1u) {
-        color = textureSampleGrad(glow_map, blurry, uv, du, dv).rgb;
+    // Where a map of the light given off is dark, the surface only reflects.
+    var glow = i.surface.y;
+    if (glow > 0.0 && textureDimensions(glow_map).x > 1u) {
+        let given = textureSampleGrad(glow_map, blurry, uv, du, dv).rgb;
+        if (max(given.r, max(given.g, given.b)) > 0.1) {
+            color = given;
+        } else {
+            glow = 0.0;
+        }
     }
     if (paint.a * i.tint.a < 0.5) {
         discard;
@@ -181,7 +188,7 @@ fn packed_voxel(color: vec3f, glow: f32) -> u32 {
     if (n.z > 0.35) { faces |= 16u; }
     if (n.z < -0.35) { faces |= 32u; }
     let index = u32(c.x + counts.x * (c.y + counts.y * c.z));
-    atomicMax(&written[index * 2u], packed_voxel(color, i.surface.y));
+    atomicMax(&written[index * 2u], packed_voxel(color, glow));
     atomicOr(&written[index * 2u + 1u], faces);
     let brick = c / 4;
     atomicStore(&marked[u32(brick.x + counts.x / 4 * (brick.y + counts.y / 4 * brick.z))], 1u);

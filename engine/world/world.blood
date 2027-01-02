@@ -59,7 +59,7 @@ pub struct World {
     priv paths: Vec<Vec<math.Vec3>> = []
     priv names: Map<str, Entity> = Map.new()
     priv images: Vec<str> = []
-    priv normals: Vec<str> = []
+    priv maps: Vec<skull.scene.Maps> = []
     priv files: Vec<str> = []
     priv infos: Vec<ModelInfo> = []
     priv tick: u64 = 0
@@ -283,23 +283,27 @@ pub fn World.find(w: World, name: str) -> Option<Entity> {
     if w.alive(e) { .Some(e) } else { .None }
 }
 
-/// The id that visuals use for an image file and its normal map, either of which may be empty.
-/// The same pair always gets the same id.
-pub fn World.texture(mut w: World, file: str, normal: str) -> u32 {
-    if file.is_empty() && normal.is_empty() { return 0u32 }
+/// The id that visuals use for an image file and the maps that go with it, any of which may be
+/// empty. The same files always get the same id.
+pub fn World.texture(mut w: World, file: str, maps: skull.scene.Maps) -> u32 {
+    let files = maps.files()
+    if file.is_empty() && std.Vec.all(files, { f => f.is_empty() }) { return 0u32 }
     for i in 0..w.images.len() {
-        if w.images[i] == file && w.normals[i] == normal { return (i + 1).to_u32() }
+        let known = w.maps[i]
+        if w.images[i] == file && known.normal == maps.normal && known.metal_rough == maps.metal_rough && known.occlusion == maps.occlusion && known.emission == maps.emission {
+            return (i + 1).to_u32()
+        }
     }
     w.images.push(file.clone())
-    w.normals.push(normal.clone())
+    w.maps.push(maps.duplicate())
     w.images.len().to_u32()
 }
 
 /// Image files in use; the file with id `n` is at index `n - 1`.
 pub fn World.textures(w: World) -> [str] { w.images.view_of() }
 
-/// Their normal maps, in the same order.
-pub fn World.normals(w: World) -> [str] { w.normals.view_of() }
+/// Their other maps, in the same order.
+pub fn World.maps(w: World) -> [skull.scene.Maps] { w.maps.view_of() }
 
 /// The id that visuals use for a model file, counted like texture ids.
 pub fn World.model(mut w: World, file: str) -> u32 {

@@ -164,6 +164,25 @@ pub struct Placed {
     pub scale: f32
 }
 
+/// The other images of a surface, each laid where its texture is, which they do not need. Empty
+/// for none.
+pub struct Maps {
+    pub normal: str = ""
+    /// Roughness in green and metal in blue, as glTF has them.
+    pub metal_rough: str = ""
+    /// In red, how much of the light from all around gets in.
+    pub occlusion: str = ""
+    /// The light the surface gives off.
+    pub emission: str = ""
+}
+
+pub fn Maps.duplicate(m: Maps) -> Maps {
+    Maps { normal: m.normal.clone(), metal_rough: m.metal_rough.clone(), occlusion: m.occlusion.clone(), emission: m.emission.clone() }
+}
+
+/// The image files, in the order of the fields.
+pub fn Maps.files(m: Maps) -> Vec<str> { [m.normal.clone(), m.metal_rough.clone(), m.occlusion.clone(), m.emission.clone()] }
+
 pub struct Item {
     /// The kind of `[[table]]` it was written as.
     pub table: str = ""
@@ -205,8 +224,7 @@ pub struct Item {
     pub emitter: Option<Emitter> = .None
     /// Image file next to the map, empty for a plain surface.
     pub texture: str = ""
-    /// Normal map for the same places as the texture, which it does not need.
-    pub normal: str = ""
+    pub maps: Maps = Maps {}
     /// World units one repeat of the texture covers; 0 stretches it once over each face.
     pub tile: f32 = 0.0
     /// Keeps hard pixel edges instead of smoothing.

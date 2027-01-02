@@ -14,7 +14,7 @@ Items are done from top to bottom, one at a time. Only the owner of the reposito
   Done when the picture adapts over about a second on the way from a dark room into sunlight, and `[look]` can fix it to one value.
 - [x] **Soft shadows from many lamps.**
   Done when sun shadows soften with the distance from what casts them and 32 lamps throw shadows within the frame budget.
-- [ ] **Materials on shapes.**
+- [x] **Materials on shapes.**
   Done when a box takes the same roughness, metallic, occlusion and emission textures as a glTF model.
 - [ ] **Volumetric fog.**
   Done when fog can be placed in a level and lamps and the sun draw visible shafts through it.

@@ -184,6 +184,7 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         keys.push("opacity")
         keys.push("texture")
         keys.push("normal")
+        keys.push("emission")
         keys.push("tile")
         keys.push("pixelated")
         for key in ["frames", "fps", "clips"] { keys.push(key.clone()) }
@@ -191,6 +192,8 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         if space {
             keys.push("roughness")
             keys.push("metallic")
+            keys.push("metal_rough")
+            keys.push("occlusion")
         }
         keys.push("glow")
         if !space { keys.push("parallax") }
@@ -287,6 +290,14 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         .None
     }
     let texture = word(t, "texture", label)?
+    let maps = skull.scene.Maps {
+        normal: word(t, "normal", label)?
+        metal_rough: word(t, "metal_rough", label)?
+        occlusion: word(t, "occlusion", label)?
+        emission: word(t, "emission", label)?
+    }
+    // A surface with a map of the light it gives off gives it off unless told how much.
+    let shines: f32 = if maps.emission.is_empty() { 0.0 } else { 1.0 }
     // A texture shows its own colors unless a tint is given.
     let plain: u8 = if texture.is_empty() && !mesh { 220 } else { 255 }
     let leaning = numbers(t, "tilt", 2, label)?
@@ -315,14 +326,14 @@ fn item(t: toml.Value, kind: str, label: str, mode: skull.scene.Mode) -> skull.s
         color: if spraying { skull.scene.Rgb { r: plain, g: plain, b: plain } } else { color(t, "color", skull.scene.Rgb { r: plain, g: plain, b: plain }, label)? }
         roughness: within(t, "roughness", 0.6, 1.0, label)?
         metallic: within(t, "metallic", 0.0, 1.0, label)?
-        glow: if spraying { 0.0 } else { within(t, "glow", 0.0, 50.0, label)? }
+        glow: if spraying { 0.0 } else { within(t, "glow", shines, 50.0, label)? }
         opacity: within(t, "opacity", 1.0, 1.0, label)?
         parallax: scalar(t, "parallax", 0.0, label)?
         ramp: flag(t, "ramp", label)?
         light
         emitter: if spraying { .Some(emitter(t, label, space)?) } else { .None }
         tile: within(t, "tile", 0.0, 10000.0, label)?
-        normal: word(t, "normal", label)?
+        maps: maps
         pixelated: flag(t, "pixelated", label)?
         texture
         model

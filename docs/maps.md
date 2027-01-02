@@ -44,7 +44,7 @@ color = "#cfc8b8"
 | `name` | lets other objects attach to this one |
 | `parent` | name of the object to hang on; `at`, `rotate` and `move` are then relative to it |
 
-In 3D, shapes also take `roughness` from 0 (glossy) to 1 (dull, 0.6 if left out) and `metallic` from 0 to 1. Glossy floors and metal mirror what is on screen around them. In 2D and 3D, `glow` makes a surface shine by itself and bloom.
+In 3D, shapes also take `roughness` from 0 (glossy) to 1 (dull, 0.6 if left out) and `metallic` from 0 to 1. Images can say both for every spot, and where a surface is shaded or gives off light; see [graphics](graphics.md#textures). Glossy floors and metal mirror what is on screen around them. In 2D and 3D, `glow` makes a surface shine by itself and bloom.
 
 In 2D, `parallax` gives depth: 0.5 moves half as much as the level when the camera does, 1 stays with the camera like a far moon, and a value below 0 passes by in front. Such things are scenery that nothing bumps into.
 

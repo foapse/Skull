@@ -51,7 +51,7 @@ pub fn Library.problem(lib: Library) -> str {
 /// Brings the renderer and `world` up to date with the files the world names, relative to
 /// `folder`. Only new or changed files are read; true if anything was uploaded.
 pub fn sync(mut lib: Library, mut world: skull.world.World, folder: str) -> bool needs { std.sys.Fs, skull.render.Renderer } {
-    let uploaded = sync_textures(mut lib, world.textures(), world.normals(), folder)
+    let uploaded = sync_textures(mut lib, world.textures(), world.maps(), folder)
     if sync_panorama(mut lib, world.panorama, folder) { uploaded = true }
     if sync_models(mut lib, world.models(), world.lands.view_of(), folder) { uploaded = true }
     // A reloaded world has not been told about its models yet.
@@ -92,11 +92,14 @@ fn upload_panorama(path: str, name: str) -> str needs { std.sys.Fs, skull.render
     }
 }
 
-fn sync_textures(mut lib: Library, files: [str], normals: [str], folder: str) -> bool needs { std.sys.Fs, skull.render.Renderer } {
+fn sync_textures(mut lib: Library, files: [str], maps: [skull.scene.Maps], folder: str) -> bool needs { std.sys.Fs, skull.render.Renderer } {
     let uploaded = false
     for i in 0..files.len() {
-        let path = "${files[i]}|${normals[i]}|$folder"
-        let stamp = skull.map.stamp_all(beside(folder, files[i]), [beside(folder, normals[i])])
+        let others = maps[i].files()
+        let path = "${files[i]}|${others[0]}|${others[1]}|${others[2]}|${others[3]}|$folder"
+        let beside_it: Vec<str> = []
+        for k in 0..others.len() { beside_it.push(beside(folder, others[k])) }
+        let stamp = skull.map.stamp_all(beside(folder, files[i]), beside_it.view_of())
         if i < lib.textures.len() {
             if lib.textures[i].file == path && lib.textures[i].stamp == stamp { continue }
             lib.textures[i] = Slot { file: path.clone(), stamp }
@@ -104,7 +107,7 @@ fn sync_textures(mut lib: Library, files: [str], normals: [str], folder: str) ->
             lib.textures.push(Slot { file: path.clone(), stamp })
             lib.texture_problems.push("")
         }
-        lib.texture_problems[i] = upload_texture((i + 1).to_u32(), folder, files[i], normals[i])
+        lib.texture_problems[i] = upload_texture((i + 1).to_u32(), folder, files[i], maps[i])
         uploaded = true
     }
     lib.textures.truncate(files.len())
@@ -203,7 +206,8 @@ pub fn check(world: skull.world.World, folder: str) -> Vec<str> needs { std.sys.
     let textures: Vec<str> = []
     for i in 0..world.textures().len() {
         textures.push(world.textures()[i].clone())
-        textures.push(world.normals()[i].clone())
+        let others = world.maps()[i].files()
+        for k in 0..others.len() { textures.push(others[k].clone()) }
     }
     for i in 0..textures.len() {
         if textures[i].is_empty() { continue }
@@ -330,10 +334,10 @@ fn sent(code: i32, what: str) fails { Broken } {
     if code != 0i32 { fail Broken { why: "$what: graphics error $code" } }
 }
 
-fn upload_texture(id: u32, folder: str, name: str, normal: str) -> str needs { std.sys.Fs, skull.render.Renderer } {
+fn upload_texture(id: u32, folder: str, name: str, maps: skull.scene.Maps) -> str needs { std.sys.Fs, skull.render.Renderer } {
     try {
         if name.is_empty() {
-            send_white(id, "normal map \"$normal\"")?
+            send_white(id, "maps without a texture")?
         } else {
             send(id, read_image(beside(folder, name), name)?, "texture \"$name\"")?
         }
@@ -343,14 +347,57 @@ fn upload_texture(id: u32, folder: str, name: str, normal: str) -> str needs { s
             return why.clone()
         }
     }
-    if normal.is_empty() { return "" }
-    // Without its normal map a surface still shows its texture.
+    // Without one of its maps a surface still shows what it has.
+    let problem = upload_bumps(id, folder, maps.normal)
+    let shine = upload_shine(id, folder, maps.metal_rough, maps.occlusion)
+    let glow = upload_emission(id, folder, maps.emission)
+    if !problem.is_empty() { return problem }
+    if !shine.is_empty() { return shine }
+    glow
+}
+
+fn upload_bumps(id: u32, folder: str, name: str) -> str needs { std.sys.Fs, skull.render.Renderer } {
+    if name.is_empty() { return "" }
     try {
-        let picture = read_image(beside(folder, normal), normal)?
-        sent(skull.render.Renderer.detail(id, skull.render.BUMPS, picture.w, picture.h, picture.pixels.view_of()), "normal map \"$normal\"")?
+        let picture = read_image(beside(folder, name), name)?
+        sent(skull.render.Renderer.detail(id, skull.render.BUMPS, picture.w, picture.h, picture.pixels.view_of()), "normal map \"$name\"")?
         ""
     } catch {
         Broken { why } => why.clone()
+    }
+}
+
+fn upload_shine(id: u32, folder: str, metal_rough: str, occlusion: str) -> str needs { std.sys.Fs, skull.render.Renderer } {
+    if metal_rough.is_empty() && occlusion.is_empty() { return "" }
+    try {
+        let shine: Vec<u8> = []
+        if !metal_rough.is_empty() { shine = read_file(beside(folder, metal_rough), "texture \"$metal_rough\"")? }
+        let creases: Vec<u8> = []
+        if !occlusion.is_empty() { creases = read_file(beside(folder, occlusion), "texture \"$occlusion\"")? }
+        send_shine(id, shine.view_of(), creases.view_of(), 1.0, "maps \"$metal_rough\" and \"$occlusion\"")?
+        ""
+    } catch {
+        Broken { why } => why.clone()
+    }
+}
+
+fn upload_emission(id: u32, folder: str, name: str) -> str needs { std.sys.Fs, skull.render.Renderer } {
+    if name.is_empty() { return "" }
+    try {
+        let bytes = read_file(beside(folder, name), "texture \"$name\"")?
+        send_emission(id, bytes.view_of(), skull.scene.Rgb { r: 255, g: 255, b: 255 }, "emission map \"$name\"")?
+        ""
+    } catch {
+        Broken { why } => {
+            // Without its map the whole surface would give off light.
+            let none: Vec<u8> = []
+            try {
+                send_emission(id, none.view_of(), skull.scene.Rgb { r: 0, g: 0, b: 0 }, "emission map \"$name\"")?
+                why.clone()
+            } catch {
+                Broken { why: worse } => worse.clone()
+            }
+        }
     }
 }
 

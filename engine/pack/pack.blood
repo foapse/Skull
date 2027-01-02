@@ -104,10 +104,12 @@ fn take(path: str, mut maps: Vec<str>, mut files: Vec<str>) needs { std.sys.Fs }
     for i in 0..included.len() { add(mut files, included[i]) }
     let world = skull.world.build(level)
     let textures = world.textures()
-    let normals = world.normals()
     for i in 0..textures.len() {
         if !textures[i].is_empty() { add(mut files, join(beside, textures[i])) }
-        if !normals[i].is_empty() { add(mut files, join(beside, normals[i])) }
+        let others = world.maps()[i].files()
+        for k in 0..others.len() {
+            if !others[k].is_empty() { add(mut files, join(beside, others[k])) }
+        }
     }
     let models = world.models()
     for i in 0..models.len() {
