@@ -88,6 +88,17 @@ pub fn made_name(file: str) -> bool {
     Looks.read(file) is .Some(_) || limb_read(file) is .Some(_) || Plant.read(file) is .Some(_) || car_paint(file) is .Some(_)
 }
 
+/// The main color of a thing the engine makes, which travels in its model or texture name and
+/// not in the object's color.
+pub fn made_tint(file: str) -> Option<Rgb> {
+    if Plant.read(file) is .Some(plant) { return .Some(plant.color) }
+    if Looks.read(file) is .Some(looks) { return .Some(looks.shirt) }
+    if Looks.read_sprite(file) is .Some(looks) { return .Some(looks.shirt) }
+    if Creature.read(file) is .Some(of) { return .Some(of.color) }
+    if Creature.read_sprite(file) is .Some(of) { return .Some(of.color) }
+    car_paint(file)
+}
+
 /// How many rigid pieces a figure falls apart into.
 pub const LIMBS: u64 = 10
 

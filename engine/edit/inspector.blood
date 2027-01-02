@@ -125,7 +125,7 @@ fn Editor.fields(e: Editor, i: u64) -> Vec<Field> {
             .Empty => {}
         }
         if !(item.shape is .Empty) {
-            out.push(color_field(made_color(item.model) ?? made_color(item.texture) ?? item.color))
+            out.push(color_field(skull.scene.made_tint(item.model) ?? skull.scene.made_tint(item.texture) ?? item.color))
             if item.table != "terrain" && item.table != "car" { out.push(numeric_field("Opacity", "opacity", item.opacity)) }
             if e.level.mode == skull.scene.Mode.Flat {
                 out.push(numeric_field("Glow", "glow", item.glow))
@@ -163,16 +163,6 @@ fn Editor.fields(e: Editor, i: u64) -> Vec<Field> {
     }
     e.behaviour_fields(i, mut out)
     out
-}
-
-// The color of a thing the engine makes, which travels in its model or texture name.
-fn made_color(model: str) -> Option<skull.scene.Rgb> {
-    if skull.scene.Plant.read(model) is .Some(plant) { return .Some(plant.color) }
-    if skull.scene.Looks.read(model) is .Some(looks) { return .Some(looks.shirt) }
-    if skull.scene.Looks.read_sprite(model) is .Some(looks) { return .Some(looks.shirt) }
-    if skull.scene.Creature.read(model) is .Some(of) { return .Some(of.color) }
-    if skull.scene.Creature.read_sprite(model) is .Some(of) { return .Some(of.color) }
-    skull.scene.car_paint(model)
 }
 
 fn Editor.scroll_inspector(mut e: Editor, point: math.Vec2, view: View, wheel: f32) -> bool {
