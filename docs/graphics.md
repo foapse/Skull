@@ -1,0 +1,74 @@
+# Graphics
+
+Lights, particles, textures, animation and models.
+
+## Lights
+
+A `[[light]]` shines in all directions up to `range` and can move and attach like any object. Of the lamps that light something in view the 64 nearest are used, and the first 6 of those throw shadows, as the sun does. What glows lets a lamp's light through, so a lamp can sit inside a bulb or a flame. See `maps/gallery.toml`.
+
+`cone = 40` makes it a spot with a beam that many degrees across, for torches, headlights and stage lights. It shines down unless `direction = [x, y, z]` says otherwise, and `rotate`, `spin` and whatever it is attached to turn the beam with it.
+
+A `[[group]]` is not drawn. It is a pivot that carries whatever is attached to it, as in `maps/orrery.toml`, where a moon circles a planet that circles a sun.
+
+In a 2D map `[[light]]` works too, for torches and caves. A map with a lamp is dim wherever none shines; `dark` under `[look]` says how dim, from 0 to 1 (0.7), and what glows stays bright. 2D lamps throw no shadows. Spots work there too, with `direction = [x, y]`.
+
+## Effects
+
+```toml
+[[emitter]]
+at = [0, 0.3, 0]
+effect = "fire"
+
+[[emitter]]
+at = [0, 9, 0]
+effect = "rain"
+area = [24, 0, 24]
+```
+
+Ready-made: `fire`, `smoke`, `sparks`, `magic`, `fountain`, `rain`, `snow` and `fireflies`. Anything about them can be changed: `rate` per second, `life` in seconds, `speed`, `spread` in degrees, `direction`, `area` they start in, `gravity`, `drag`, `size` at birth and death, `color` and `fade_to`, `alpha`, and `glow` (0 covers, more adds light). An emitter attaches and moves like any object and can wait for a signal.
+
+`texture = "fx/smoke.png"` draws each particle with your own picture, transparency and all, and `frames = [4, 4]` plays a sheet of columns and rows once over the particle's life, for explosions and flames. The picture keeps its colors unless `color` tints it.
+
+Dust after a hard landing and splashes happen by themselves. Particles are decoration and pass through everything.
+
+## Textures
+
+```toml
+[[box]]
+at = [0, -0.5, 0]
+size = [60, 1, 60]
+texture = "textures/grass.png"
+tile = 3
+```
+
+`texture` names an image file relative to the map. Without `tile` every face shows it once; with `tile` it repeats every so many units. `color` tints it, `pixelated = true` keeps hard pixel edges, and transparent pixels are cut out, which is all a 2D sprite needs. Changed image files are reloaded like the map. See `maps/keep.toml` and `maps/meadow.toml`.
+
+`normal = "textures/brick_n.png"` adds a normal map that lies where the texture does, so that light catches bumps and joints. It works with or without a texture, and expects the usual OpenGL kind, green pointing up.
+
+## Animation
+
+```toml
+[[rect]]
+player = true
+texture = "textures/skull_moves.png"
+frames = [7, 1]
+fps = 9
+clips = { idle = [0, 1], walk = [2, 5], jump = [6, 6] }
+```
+
+`frames` cuts a texture into columns and rows, numbered left to right and top to bottom, and `fps` sets the speed. Anything with frames loops through all of them. The player instead plays the clip for what they are doing, and in 2D turns to face the way they walk.
+
+## Models
+
+```toml
+[[model]]
+file = "models/pine.glb"
+at = [2, 0, -1]
+scale = 1.5
+```
+
+Models are glTF 2.0 files, as Blender and most tools export them: a single `.glb`, or a `.gltf` with its `.bin` and images next to it or written into it. `color` tints a copy and `glow` makes it shine. Node transforms, materials, vertex colors, skins, animations and the color, normal, metallic-roughness, occlusion and emissive textures are read, as are two-sided materials, see-through blending, the alpha cutoff and texture transforms. Morph targets work too, sparse ones included, with their weights animated by the clips, so faces can smile and talk. A detailed model without them gets two coarser copies while it loads, drawn when it is small on the screen, so that a crowd or a forest of them stays fast. See `maps/grove.toml`.
+
+An animated model plays its first clip, or the one named by `animation = "Wave"`. The player plays the clip whose name fits what they do: `idle`, `walk` or `run`, `jump`. A model that is the player needs a `hitbox` and should face +z. `maps/trail.toml` has one.
+
+`hitbox = "mesh"` is for the things of a level that do not move: a house one can walk into, a cave, a bridge, a flight of stairs. Walkers, loose things, wheels and path finding then meet its triangles instead of a box around it. Skinned and morphed models are taken as they rest, and a map may hold 200 000 such triangles, so a simpler model for walls and floors pays off.

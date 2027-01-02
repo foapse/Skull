@@ -55,7 +55,7 @@ Building blocks, each described in `GUIDE.md`:
 | moving and acting | `jumps = 2`, `dash = 4`, `wall_jump = true` on the player, `launch = 4` on a pad |
 | slopes | `ramp = true` on a box, `rotate` on a 2D rect |
 | things that happen | `sends` and `on`, `[[rule]]`, `[values]`, `[[spawn]]`, `[[cutscene]]` |
-| things that move by themselves | `move`, `path`, `dynamic`, `drive`, and `script` for behaviour of your own |
+| things that move by themselves | `move`, `path`, `dynamic`, `car`, and `script` for behaviour of your own |
 | belts, wind, updrafts | `flow = [x, y, z]` |
 | depth in 2D | `parallax` |
 | another level or place | `goto = "cave.toml"` or `goto = "#name"` on a door |
@@ -78,11 +78,17 @@ fn create(folder: str, flat: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.
         std.sys.Fs.make_dir_all(scripts)?
         std.sys.Fs.write(map, std.bytes.of_str(if flat { FLAT_MAP } else { START_MAP }))?
         std.sys.Fs.write(std.path.join_in(flavor, folder, "AGENTS.md"), std.bytes.of_str(START_NOTES))?
-        // The reference comes along if it lies next to the program.
-        let guide = std.path.join_in(flavor, std.path.parent_in(flavor, program()) ?? ".", "README.md")
-        try { std.sys.Fs.write(std.path.join_in(flavor, folder, "GUIDE.md"), std.bytes.of_str(std.sys.Fs.read_text(guide)?))? } catch {
-            std.sys.IoError { .. } => skull.player.say("no README.md next to skull, so no GUIDE.md")
-            std.Malformed { .. } => skull.player.say("README.md next to skull cannot be read, so no GUIDE.md")
+        // The reference comes along if the docs lie next to the program.
+        let docs = std.path.join_in(flavor, std.path.parent_in(flavor, program()) ?? ".", "docs")
+        try {
+            let guide = ""
+            for page in ["maps", "gameplay", "scripting", "graphics", "interface-and-sound", "command-line"] {
+                guide = "$guide${std.sys.Fs.read_text(std.path.join_in(flavor, docs, "$page.md"))?}\n"
+            }
+            std.sys.Fs.write(std.path.join_in(flavor, folder, "GUIDE.md"), std.bytes.of_str(guide))?
+        } catch {
+            std.sys.IoError { .. } => skull.player.say("no docs folder next to skull, so no GUIDE.md")
+            std.Malformed { .. } => skull.player.say("the docs next to skull cannot be read, so no GUIDE.md")
         }
         skull.player.say("ok: made $map, play it with: skull run $map")
         0u8
