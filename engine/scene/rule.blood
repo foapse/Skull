@@ -14,6 +14,16 @@ pub struct Word {
     pub start: str
 }
 
+/// Whether anything in the level can end a run as lost.
+pub fn Level.ends(level: Level) -> bool {
+    for i in 0..level.items.len() {
+        if level.items[i].logic.does.over { return true }
+        for a in 0..level.items[i].logic.answers.len() { if level.items[i].logic.answers[a].does.over { return true } }
+    }
+    for i in 0..level.rules.len() { if level.rules[i].does.over { return true } }
+    false
+}
+
 /// Every `goto` of a level: other maps, and places as "#name" at the end.
 pub fn Level.doors(level: Level) -> Vec<str> {
     let out: Vec<str> = []
@@ -51,6 +61,8 @@ pub struct Does {
     /// Shown to the player for a few seconds.
     pub say: str = ""
     pub win: bool = false
+    /// The run ends here: the screen for a lost game.
+    pub over: bool = false
     /// The player starts over.
     pub lose: bool = false
     /// A checkpoint: the player starts over here from now on, and the progress is kept.
@@ -62,7 +74,7 @@ pub struct Does {
 }
 
 pub fn Does.nothing(d: Does) -> bool {
-    d.changes.is_empty() && d.say.is_empty() && !d.win && !d.lose && !d.save && d.shake == 0.0 && d.leads.is_empty()
+    d.changes.is_empty() && d.say.is_empty() && !d.win && !d.over && !d.lose && !d.save && d.shake == 0.0 && d.leads.is_empty()
 }
 
 @derive(Copy, Eq)

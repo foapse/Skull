@@ -183,7 +183,7 @@ fn answers(t: toml.Value, label: str) -> Vec<skull.scene.Answer> fails { BadLeve
     for i in 0..list.len() {
         let entry = list[i].clone()
         let inside = "$label: answer #${i + 1}"
-        only(entry, ["text", "sends", "add", "set", "say", "win", "lose", "save", "shake", "goto"], inside)?
+        only(entry, ["text", "sends", "add", "set", "say", "win", "over", "lose", "save", "shake", "goto"], inside)?
         let text = word(entry, "text", inside)?
         if text.is_empty() { fail BadLevel { why: "$inside needs text" } }
         out.push(skull.scene.Answer { text, sends: word(entry, "sends", inside)?, does: does(entry, inside)? })

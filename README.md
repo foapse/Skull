@@ -525,6 +525,7 @@ say = "The bridge is down"
 | `add`, `set` | change values; `health` can be changed too, up to what the player started with |
 | `say` | shows a line of text for a few seconds |
 | `win`, `lose` | wins the level, or starts the player over |
+| `over` | ends the run with the screen for a lost game, as after `when = "falls >= 3"` or when time is up |
 | `shake` | shakes the view, 0.1 for a nudge to 0.5 for a heavy blow; blasts do so by themselves |
 | `sends` | switches a signal on |
 | `goto` | takes the player to another map, as `"cave.toml"`, or `"cave.toml#door"` to start at the object named `door` there |
@@ -764,7 +765,7 @@ offset = [-20, 20]
 | `range` | how far a radar sees (30): pickups, the goal, enemies that move, other players and people to talk to, with what lies ahead up |
 | `size` | `[width, height]` of a panel, bar, radar or button; a button without one fits its text |
 | `scale`, `color`, `opacity` | size of the letters (3), color, and how solid a panel or text is |
-| `show` | `play` (if left out), `title`, `pause`, `won` or `always` |
+| `show` | `play` (if left out), `title`, `pause`, `won`, `over` or `always` |
 | `action` | of a button: `start`, `resume`, `restart`, `next`, `quit`, `volume`, `mouse`, `fullscreen`, a map file to load, or `send:name` |
 | `when` | only there while this signal is on or this value of `[values]` is not 0 |
 
@@ -772,7 +773,7 @@ A button with `action = "send:buy"` switches the signal `buy` on for a moment, w
 
 The usual pause menu lets a player set loudness, full screen and, where the mouse turns the view, how fast it does. The choices are kept next to the first map (`arena.options`). A menu of your own does the same with the actions `volume`, `fullscreen` and `mouse`, and shows them with `{volume}` and `{mouse}`.
 
-A level with a button on the title screen starts there. A game gets a pause menu and a screen for winning without asking; widgets with `show = "pause"` or `show = "won"` replace them. `next` names the map that follows, and `skull check` makes sure it loads. Menus work with mouse, keyboard and gamepad.
+A level with a button on the title screen starts there. A game gets a pause menu and a screen for winning without asking, and one for a lost run where the map has an `over`; widgets with `show = "pause"`, `"won"` or `"over"` replace them. `next` names the map that follows, and `skull check` makes sure it loads. Menus work with mouse, keyboard and gamepad.
 
 ## Sound
 

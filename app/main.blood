@@ -1,6 +1,6 @@
 namespace skull.app
 
-const USAGE: str = "usage:\n  skull new <folder> [--2d]\n  skull run <map> [--headless | --no-ui]\n  skull edit <map>\n  skull shot <map> [out.png] [seconds] [title | play | pause | won | map]\n  skull sim <map> \"right 1, right+jump 0.5\" [out.png]\n  skull perf <map> [frames]\n  skull check <map>\n  skull pack <map> <folder>\n  skull host <map> [--players n] [--port p] [--script \"right 1\"]\n  skull join <map> [address] [--script \"left 1\"]"
+const USAGE: str = "usage:\n  skull new <folder> [--2d]\n  skull run <map> [--headless | --no-ui]\n  skull edit <map>\n  skull shot <map> [out.png] [seconds] [title | play | pause | won | over | map]\n  skull sim <map> \"right 1, right+jump 0.5\" [out.png]\n  skull perf <map> [frames]\n  skull check <map>\n  skull pack <map> <folder>\n  skull host <map> [--players n] [--port p] [--script \"right 1\"]\n  skull join <map> [address] [--script \"left 1\"]"
 
 pub fn main() -> u8 {
     provide { std.sys.Host, skull.win32.Backend, skull.wgpu.Backend, skull.wasapi.Backend, skull.script.Library } {
@@ -31,6 +31,7 @@ pub fn main() -> u8 {
                     "play" => shot(path, out, seconds.to_f32(), skull.scene.Screen.Play, false)
                     "pause" => shot(path, out, seconds.to_f32(), skull.scene.Screen.Pause, false)
                     "won" => shot(path, out, seconds.to_f32(), skull.scene.Screen.Won, false)
+                    "over" => shot(path, out, seconds.to_f32(), skull.scene.Screen.Over, false)
                     "map" => shot(path, out, seconds.to_f32(), skull.scene.Screen.Play, true)
                     _ => { skull.player.say(USAGE); 2u8 }
                 }
@@ -194,7 +195,7 @@ fn sim(path: str, script: str, out: str) -> u8 needs { std.sys.Fs, std.sys.Stdio
             let depth = if level.mode == skull.scene.Mode.Space { ", ${tenths(at.z)}" } else { "" }
             let footing = if game.walker.grounded { "on the ground" } else { "in the air" }
             let word = command.trim()
-            let won = if game.won { ", won" } else { "" }
+            let won = if game.won { ", won" } else if game.over { ", over" } else { "" }
             let foes = if game.defeated > 0 { ", defeated ${game.defeated}" } else { "" }
             let numbers = game.numbers()
             let kept = ""
@@ -210,7 +211,7 @@ fn sim(path: str, script: str, out: str) -> u8 needs { std.sys.Fs, std.sys.Stdio
             skull.player.say("$word:$stands collected ${game.collected}/${game.total}, falls ${game.falls}$foes$kept$active$won$heard")
         }
         if out.is_empty() { return 0u8 }
-        let screen = if game.won { skull.scene.Screen.Won } else { skull.scene.Screen.Play }
+        let screen = if game.won { skull.scene.Screen.Won } else if game.over { skull.scene.Screen.Over } else { skull.scene.Screen.Play }
         let values = skull.session.values_of(game, played)
         picture(mut world, level, game, path, out, screen, values, false)
     } catch {

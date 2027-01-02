@@ -2,7 +2,7 @@ namespace skull.scene
 
 /// Which part of a game is showing.
 @derive(Copy, Eq)
-pub enum Screen { Title, Play, Pause, Won }
+pub enum Screen { Title, Play, Pause, Won, Over }
 
 @derive(Copy, Eq)
 pub enum WidgetKind { Text, Button, Panel, Bar, Radar }

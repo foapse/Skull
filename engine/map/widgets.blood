@@ -122,7 +122,8 @@ fn show(t: toml.Value, label: str) -> Option<skull.scene.Screen> fails { BadLeve
         "title" => .Some(skull.scene.Screen.Title)
         "pause" => .Some(skull.scene.Screen.Pause)
         "won" => .Some(skull.scene.Screen.Won)
+        "over" => .Some(skull.scene.Screen.Over)
         "always" => .None
-        _ => fail BadLevel { why: "$label: show must be title, play, pause, won or always" }
+        _ => fail BadLevel { why: "$label: show must be title, play, pause, won, over or always" }
     }
 }

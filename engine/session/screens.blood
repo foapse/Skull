@@ -83,7 +83,7 @@ pub fn write_tags(mut out: skull.render.Frame, game: skull.rules.Game, world: sk
 
 /// The widgets of a level: its own, and the usual screens and lines it does without.
 pub fn widgets_of(level: skull.scene.Level, game: skull.rules.Game) -> Vec<skull.scene.Widget> {
-    let needs = skull.ui.Needs { playable: game.player is .Some(_), has_next: !level.next.is_empty(), hurtable: game.full_health > 1u32, saves: saves(level), looks: level.camera.view != skull.scene.View.Fixed }
+    let needs = skull.ui.Needs { playable: game.player is .Some(_), has_next: !level.next.is_empty(), hurtable: game.full_health > 1u32, saves: saves(level), ends: level.ends(), looks: level.camera.view != skull.scene.View.Fixed }
     let out = skull.ui.widgets(level.widgets.view_of(), needs)
     // The usual screen for winning also names the time to beat.
     for i in 0..level.records.len() {

@@ -26,6 +26,8 @@ pub struct Game {
     goals: u64 = 0
     /// A goal was touched, or without goals everything was collected.
     pub won: bool = false
+    /// The run was lost for good.
+    pub over: bool = false
     /// The map the player is on the way to, as "file.toml" or "file.toml#place".
     pub leaving: str = ""
     pub spawn: math.Vec3 = math.Vec3 {}
@@ -325,7 +327,7 @@ fn Game.destroy(mut g: Game, mut world: skull.world.World, e: skull.world.Entity
 
 // Only the first time counts.
 fn Game.win(mut g: Game, mut world: skull.world.World, goal: Option<skull.world.Entity>) {
-    if g.won { return }
+    if g.won || g.over { return }
     g.won = true
     if g.position(world) is .Some(at) { confetti(mut world, at) }
     if goal is .Some(e) {

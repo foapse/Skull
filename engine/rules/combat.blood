@@ -138,7 +138,7 @@ fn Game.hit(mut g: Game, mut world: skull.world.World, e: skull.world.Entity, am
 
 // Takes from the player's health, unless it was hurt just now.
 fn Game.wound(mut g: Game, mut world: skull.world.World, amount: u32) -> bool {
-    if g.grace > 0.0 || amount == 0u32 { return false }
+    if g.over || g.grace > 0.0 || amount == 0u32 { return false }
     g.health -= std.num.min(amount, g.health)
     g.grace = GRACE
     if g.player is .Some(player) { burst_of(mut world, "puff", player, 8u32) }
@@ -147,6 +147,8 @@ fn Game.wound(mut g: Game, mut world: skull.world.World, amount: u32) -> bool {
 
 // A hazard takes what its `harm` says, and everything without one.
 fn Game.run_into(mut g: Game, mut world: skull.world.World, hazard: skull.world.Entity) {
+    // A lost run is not hurt any further.
+    if g.over { return }
     for i in 0..g.stings.len() {
         if g.stings[i].entity != hazard { continue }
         if g.wound(mut world, g.stings[i].harm) { g.hear(world, hazard) }

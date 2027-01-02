@@ -13,6 +13,8 @@ pub struct Needs {
     pub saves: bool = false
     /// The mouse turns the view.
     pub looks: bool = false
+    /// A run can be lost.
+    pub ends: bool = false
 }
 
 /// The widgets of a level: its own, and the usual pause and won screens where it has none.
@@ -20,16 +22,19 @@ pub fn widgets(own: [skull.scene.Widget], needs: Needs) -> Vec<skull.scene.Widge
     let out: Vec<skull.scene.Widget> = []
     let pause = false
     let won = false
+    let over = false
     let health = false
     for i in 0..own.len() {
         if own[i].text.contains("{health}") || own[i].value == "health" { health = true }
         if own[i].show == .Some(skull.scene.Screen.Pause) { pause = true }
         if own[i].show == .Some(skull.scene.Screen.Won) { won = true }
+        if own[i].show == .Some(skull.scene.Screen.Over) { over = true }
         out.push(copy(own[i]))
     }
     if !needs.playable { return out }
     if needs.hurtable && !health { out.push(health_line()) }
     if !pause { pause_menu(mut out, needs) }
+    if needs.ends && !over { over_menu(mut out, needs) }
     if !won {
         menu(mut out, skull.scene.Screen.Won, "Level complete", "Time {time}", 360.0)
         let y = 0.0f32
@@ -74,6 +79,18 @@ fn pause_menu(mut out: Vec<skull.scene.Widget>, needs: Needs) {
         y += 60.0
         out.push(button(screen, "Mouse {mouse}%", "mouse", y))
     }
+    out.push(button(screen, "Quit", "quit", y + 60.0))
+}
+
+fn over_menu(mut out: Vec<skull.scene.Widget>, needs: Needs) {
+    let screen = skull.scene.Screen.Over
+    menu(mut out, screen, "Game over", "Time {time}", 360.0)
+    let y = 0.0f32
+    if needs.saves {
+        out.push(button(screen, "Last checkpoint", "continue", y))
+        y = 60.0
+    }
+    out.push(button(screen, "Try again", "restart", y))
     out.push(button(screen, "Quit", "quit", y + 60.0))
 }
 

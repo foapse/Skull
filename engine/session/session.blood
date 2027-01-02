@@ -155,7 +155,7 @@ pub fn reload(mut s: Session) -> Change needs { std.sys.Fs, std.sys.Clock, std.s
         s.travelled = false
         if fresh && titled && !resumed && !travelled {
             go(mut s, skull.scene.Screen.Title)
-        } else if fresh || restart || s.screen == skull.scene.Screen.Won || (s.screen == skull.scene.Screen.Title && !titled) {
+        } else if fresh || restart || s.screen == skull.scene.Screen.Won || s.screen == skull.scene.Screen.Over || (s.screen == skull.scene.Screen.Title && !titled) {
             go(mut s, skull.scene.Screen.Play)
         }
         s.game = if game.player is .Some(_) { .Some(move game) } else { .None }
@@ -373,7 +373,7 @@ pub fn simulate(mut s: Session, controls: [skull.physics.Controls]) needs { skul
     let .Some(world) = s.world.take() else { return }
     if s.game.take() is .Some(playing) {
         step(mut playing, mut world, controls)
-        if s.screen == skull.scene.Screen.Play && !playing.won { s.seconds = s.seconds + skull.world.STEP }
+        if s.screen == skull.scene.Screen.Play && !playing.won && !playing.over { s.seconds = s.seconds + skull.world.STEP }
         s.game = .Some(move playing)
     } else {
         world.step()
@@ -397,6 +397,7 @@ pub fn settle(mut s: Session, seconds: f64) {
         if s.screen == skull.scene.Screen.Play {
             note_records(mut s, playing)
             if playing.won { go(mut s, skull.scene.Screen.Won) }
+            if playing.over { go(mut s, skull.scene.Screen.Over) }
         }
         s.game = .Some(move playing)
     }

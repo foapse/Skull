@@ -59,7 +59,7 @@ fn copy(d: skull.scene.Does) -> skull.scene.Does {
     for i in 0..d.changes.len() {
         changes.push(skull.scene.Change { name: d.changes[i].name.clone(), amount: d.changes[i].amount, set: d.changes[i].set })
     }
-    skull.scene.Does { changes: move changes, say: d.say.clone(), win: d.win, lose: d.lose, save: d.save, shake: d.shake, leads: d.leads.clone() }
+    skull.scene.Does { changes: move changes, say: d.say.clone(), win: d.win, over: d.over, lose: d.lose, save: d.save, shake: d.shake, leads: d.leads.clone() }
 }
 
 /// A number of the map, or one of health, collected, defeated, falls and seconds.
@@ -138,7 +138,8 @@ fn Game.perform(mut g: Game, mut world: skull.world.World, deed: u64, by: Option
         }
     }
     if g.deeds[deed].shake > 0.0 { g.rumble(g.deeds[deed].shake, .None, 0.0) }
-    if g.deeds[deed].win { g.win(mut world, .None) }
+    if g.deeds[deed].over && !g.won { g.over = true }
+    if g.deeds[deed].win && !g.over { g.win(mut world, .None) }
 }
 
 fn Game.holds(g: Game, i: u64) -> bool {
